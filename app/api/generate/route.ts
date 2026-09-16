@@ -19,6 +19,7 @@ import {
 } from '@/lib/editorial-quote-candidates';
 import { finalizeGeneratedBible } from '@/lib/finalize-generated-bible';
 import { finalizeGeneratedPoem } from '@/lib/finalize-generated-poem';
+import { isValidGeneratedSaintPayload, resolveGeneratedSaints } from '@/lib/editorial-saint-guards';
 import { formatRecentPoemExclusions, isRecentPoemRepeat } from '@/lib/poem-history';
 import { fetchVaticanSaints, type VaticanSaintCandidate } from '@/lib/vatican-saints';
 
@@ -337,7 +338,6 @@ function parseGeneratedEditorialContent(responseText: string): GeneratedDailyDat
   const poem = isRecord(parsed.poesia) ? parsed.poesia : null;
   const music = isRecord(parsed.musica) ? parsed.musica : null;
   const events = Array.isArray(parsed.avvenimenti) ? parsed.avvenimenti : null;
-  const saints = Array.isArray(parsed.santi) ? parsed.santi : null;
   const themeWordCount = typeof parsed.tema_guida === 'string'
     ? parsed.tema_guida.trim().split(/\s+/u).filter(Boolean).length
     : 0;
@@ -351,10 +351,7 @@ function parseGeneratedEditorialContent(responseText: string): GeneratedDailyDat
     && themeWordCount >= 1 && themeWordCount <= 4
     && typeof parsed.keyword_arte_en === 'string'
     && events !== null && events.every((event) => typeof event === 'string')
-    && saints !== null && saints.length >= 1 && saints.every((saint) => isRecord(saint)
-      && hasExactlyKeys(saint, ['source_saint_id', 'ruolo', 'anni', 'biografia'])
-      && typeof saint.source_saint_id === 'string' && /^S0[1-3]$/u.test(saint.source_saint_id)
-      && Object.values(saint).every((value) => typeof value === 'string'))
+    && isValidGeneratedSaintPayload(parsed.santi)
     && word !== null && hasExactlyKeys(word, ['parola', 'definizione', 'etimologia', 'esempio', 'nota'])
     && typeof word.parola === 'string' && typeof word.definizione === 'string'
     && typeof word.etimologia === 'string' && typeof word.esempio === 'string' && typeof word.nota === 'string'
@@ -968,20 +965,9 @@ Restituisci questo JSON:
         } catch (error) {
           throw new InvalidGeneratedJsonError(getSafeErrorMessage(error));
         }
-        const generatedSaints = Array.isArray(editorialData.santi) ? editorialData.santi : [];
         acceptedCandidate = {
           ...acceptedCandidate,
-          santi: generatedSaints.map((saint) => {
-            const sourceId = isRecord(saint) && typeof saint.source_saint_id === 'string' ? saint.source_saint_id : '';
-            const candidate = vaticanSaints.find((item) => item.id === sourceId);
-            if (!candidate) throw new InvalidGeneratedJsonError(`ID santo sconosciuto: ${sourceId || '(vuoto)'}`);
-            return {
-              nome: candidate.title,
-              ruolo: isRecord(saint) && typeof saint.ruolo === 'string' ? saint.ruolo : '',
-              anni: isRecord(saint) && typeof saint.anni === 'string' ? saint.anni : '',
-              biografia: isRecord(saint) && typeof saint.biografia === 'string' ? saint.biografia : '',
-            };
-          }),
+          santi: resolveGeneratedSaints(editorialData.santi, vaticanSaints),
         };
         const qualityIssues = validateEditorialQuality(acceptedCandidate, recentRows, forcedAuthor);
 
