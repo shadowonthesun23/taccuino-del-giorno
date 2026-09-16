@@ -571,6 +571,34 @@ export default function EditorPage() {
     setContentMessage('');
   }
 
+  function updateSaintOverride(index: number, field: 'nome' | 'ruolo' | 'anni' | 'biografia', value: string) {
+    setContentOverrides((current) => {
+      const automaticSaints = previewData?.santi ?? [];
+      const saints = Array.from({ length: Math.max(index + 1, current.santi?.length ?? 0) }, (_, saintIndex) => ({
+        nome: current.santi?.[saintIndex]?.nome ?? automaticSaints[saintIndex]?.nome ?? '',
+        ruolo: current.santi?.[saintIndex]?.ruolo ?? automaticSaints[saintIndex]?.ruolo ?? '',
+        anni: current.santi?.[saintIndex]?.anni ?? automaticSaints[saintIndex]?.anni ?? '',
+        biografia: current.santi?.[saintIndex]?.biografia ?? automaticSaints[saintIndex]?.biografia ?? '',
+      }));
+      saints[index] = { ...saints[index], [field]: value };
+      return { ...current, santi: saints.slice(0, 4) };
+    });
+    setContentStatus('idle');
+    setContentMessage('');
+  }
+
+  function addSaintOverride() {
+    const count = Math.max(contentOverrides.santi?.length ?? 0, previewData?.santi?.length ?? 0);
+    if (count >= 4) return;
+    updateSaintOverride(count, 'nome', '');
+  }
+
+  function removeSaintOverride(index: number) {
+    setContentOverrides((current) => ({ ...current, santi: (current.santi ?? previewData?.santi ?? []).filter((_, saintIndex) => saintIndex !== index) }));
+    setContentStatus('idle');
+    setContentMessage('');
+  }
+
   function updateEvents(value: string) {
     setContentOverrides((current) => ({ ...current, avvenimenti: value.split('\n') }));
     setContentStatus('idle');
@@ -1381,6 +1409,22 @@ export default function EditorPage() {
               <h3>Poesia e passaggio biblico</h3>
               <p>Rivedi i testi letterari e spirituali mantenendo separati testo, fonte e nota curatoriale.</p>
             </div>
+            <fieldset className="editor-content-field editor-content-field-wide">
+              <legend>Santo del giorno</legend>
+              {(contentOverrides.santi ?? previewData?.santi ?? []).slice(0, 4).map((saint, index) => (
+                <div className="editor-content-saint" key={`saint-${index}`}>
+                  <div className="editor-content-two-columns">
+                    <label><span>Nome</span><input className="editor-content-input" value={saint.nome} onChange={(event) => updateSaintOverride(index, 'nome', event.target.value)} /></label>
+                    <label><span>Ruolo</span><input className="editor-content-input" value={saint.ruolo} onChange={(event) => updateSaintOverride(index, 'ruolo', event.target.value)} /></label>
+                  </div>
+                  <label><span>Anni</span><input className="editor-content-input" value={saint.anni} onChange={(event) => updateSaintOverride(index, 'anni', event.target.value)} /></label>
+                  <label><span>Biografia</span><textarea className="editor-content-input editor-content-textarea editor-content-textarea-compact" value={saint.biografia} onChange={(event) => updateSaintOverride(index, 'biografia', event.target.value)} /></label>
+                  <button type="button" className="editor-media-clear" onClick={() => removeSaintOverride(index)}>Rimuovi</button>
+                </div>
+              ))}
+              <button type="button" className="editor-media-save" disabled={(contentOverrides.santi?.length ?? previewData?.santi?.length ?? 0) >= 4} onClick={addSaintOverride}>Aggiungi santo</button>
+              <p className="editor-content-hint">Massimo 4 santi. Gli elementi completamente vuoti vengono ignorati al salvataggio.</p>
+            </fieldset>
             <fieldset className="editor-content-field editor-content-field-wide">
               <legend>Poesia</legend>
               <label>

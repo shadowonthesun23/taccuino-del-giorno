@@ -80,3 +80,21 @@ test('preserves an explicitly empty events list', () => {
     { avvenimenti: [] },
   );
 });
+
+test('sanitizes saint overrides, removes empty entries, and caps at four', () => {
+  const saints = Array.from({ length: 6 }, (_, index) => ({ nome: index === 1 ? '' : `Santo ${index}`, ruolo: '', anni: '', biografia: '' }));
+  assert.equal(sanitizeEditorialContentOverrides({ santi: saints }).santi?.length, 4);
+  assert.equal(sanitizeEditorialContentOverrides({ santi: [{ nome: '', ruolo: '', anni: '', biografia: '' }] }).santi, undefined);
+});
+
+test('a non-empty saint override replaces automatic saints, including an empty automatic list', () => {
+  const override = sanitizeEditorialContentOverrides({ santi: [{ nome: 'Cornelio', ruolo: 'papa', anni: '253', biografia: 'Martire.' }] });
+  const applied = applyEditorialContentOverrides({
+    data_odierna: '16 settembre', autore_giorno: 'Autore', breve_descrizione: '',
+    citazione: { testo: '', autore: '', fonte: '' }, avvenimenti: [],
+    parola_giorno: { parola: '', definizione: '', etimologia: '', esempio: '', nota: '' }, santi: [],
+    bibbia: { testo: '', fonte: '', nota: '' }, poesia: { testo: '', autore: '', fonte: '', nota: '' },
+    musica: { brano: '', autore: '', genere: '', motivo: '', chiave_ricerca: '' },
+  }, override);
+  assert.deepEqual(applied.santi, override.santi);
+});

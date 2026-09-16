@@ -8,6 +8,7 @@ export interface EditorialContentOverrides {
   citazione?: Pick<TextOverrides, 'testo' | 'autore' | 'fonte'>;
   parola_giorno?: Pick<TextOverrides, 'parola' | 'definizione' | 'etimologia' | 'esempio' | 'nota'>;
   avvenimenti?: string[];
+  santi?: Array<{ nome: string; ruolo: string; anni: string; biografia: string }>;
   poesia?: Pick<TextOverrides, 'testo' | 'autore' | 'fonte' | 'nota'>;
   bibbia?: Pick<TextOverrides, 'testo' | 'fonte' | 'nota'>;
 }
@@ -24,6 +25,7 @@ const MAX_TEXT_LENGTHS: Record<TextField, number> = {
   nota: 4_000,
 };
 const MAX_EVENTS = 12;
+const MAX_SAINTS = 4;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -54,6 +56,18 @@ export function sanitizeEditorialContentOverrides(value: unknown): EditorialCont
   const parola = sanitizeTextGroup(value.parola_giorno, ['parola', 'definizione', 'etimologia', 'esempio', 'nota']);
   const poesia = sanitizeTextGroup(value.poesia, ['testo', 'autore', 'fonte', 'nota']);
   const bibbia = sanitizeTextGroup(value.bibbia, ['testo', 'fonte', 'nota']);
+  const saints = Array.isArray(value.santi)
+    ? value.santi.map((saint) => {
+      if (!isRecord(saint)) return undefined;
+      const normalized = {
+        nome: normalizeText(saint.nome, 'autore', true) ?? '',
+        ruolo: normalizeText(saint.ruolo, 'fonte', true) ?? '',
+        anni: normalizeText(saint.anni, 'fonte', true) ?? '',
+        biografia: normalizeText(saint.biografia, 'breve_descrizione', true) ?? '',
+      };
+      return Object.values(normalized).some(Boolean) ? normalized : undefined;
+    }).filter((saint): saint is NonNullable<typeof saint> => Boolean(saint)).slice(0, MAX_SAINTS)
+    : undefined;
 
   if (breveDescrizione !== undefined) result.breve_descrizione = breveDescrizione;
   if (citazione) {
@@ -69,6 +83,7 @@ export function sanitizeEditorialContentOverrides(value: unknown): EditorialCont
   if (parola) result.parola_giorno = parola as EditorialContentOverrides['parola_giorno'];
   if (poesia) result.poesia = poesia as EditorialContentOverrides['poesia'];
   if (bibbia) result.bibbia = bibbia as EditorialContentOverrides['bibbia'];
+  if (saints?.length) result.santi = saints;
 
   if (Array.isArray(value.avvenimenti)) {
     const events = value.avvenimenti
@@ -93,6 +108,7 @@ export function applyEditorialContentOverrides(
     ...(overrides.citazione ? { citazione: { ...data.citazione, ...overrides.citazione } } : {}),
     ...(overrides.parola_giorno ? { parola_giorno: { ...data.parola_giorno, ...overrides.parola_giorno } } : {}),
     ...(overrides.avvenimenti ? { avvenimenti: overrides.avvenimenti } : {}),
+    ...(overrides.santi ? { santi: overrides.santi } : {}),
     ...(overrides.poesia ? { poesia: { ...data.poesia, ...overrides.poesia } } : {}),
     ...(overrides.bibbia ? { bibbia: { ...data.bibbia, ...overrides.bibbia } } : {}),
   };
