@@ -184,3 +184,21 @@ test('the generation contract carries an internal guide theme and editorial cohe
   assert.match(route, /tema_guida[\s\S]{0,220}Bibbia/);
   assert.match(route, /const \{ tema_guida: _temaGuida/);
 });
+
+test('the author seed prompt compares candidates without changing deterministic validation', async () => {
+  const route = await readFile(new URL('../app/api/generate/route.ts', import.meta.url), 'utf8');
+  const promptStart = route.indexOf('Non fermarti alla prima figura valida');
+  const promptEnd = route.indexOf('Escludi esplicitamente', promptStart);
+  const prompt = route.slice(promptStart, promptEnd > promptStart ? promptEnd : promptStart + 2_000);
+
+  assert.ok(promptStart >= 0);
+  assert.match(prompt, /considera mentalmente le principali figure letterarie[\s\S]*confrontale/u);
+  assert.match(prompt, /maggiore rilevanza letteraria e culturale complessiva/u);
+  assert.match(prompt, /preferenza editoriale, non una condizione di validazione rigida/u);
+  assert.doesNotMatch(prompt, /scegli semplicemente una qualsiasi figura valida/u);
+  assert.match(route, /Preferisci la nascita; usa la morte/u);
+  assert.match(route, /Non scegliere in base a un tema: il tema non esiste ancora/u);
+  assert.match(route, /if \(forcedAuthor\)/u);
+  assert.match(route, /Usa ESATTAMENTE l'autore imposto/u);
+  assert.equal((route.match(/\.generateContent\(/gu) ?? []).length, 1);
+});
