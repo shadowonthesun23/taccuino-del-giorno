@@ -22,6 +22,7 @@ import { finalizeGeneratedBible } from '@/lib/finalize-generated-bible';
 import { finalizeGeneratedPoem } from '@/lib/finalize-generated-poem';
 import { isValidGeneratedSaintPayload, isValidResolvedSaintList, resolveGeneratedSaints } from '@/lib/editorial-saint-guards';
 import { formatRecentPoemExclusions, isRecentPoemRepeat } from '@/lib/poem-history';
+import { parsePoemRepairPayload } from '@/lib/poem-repair-parser';
 import { fetchVaticanSaints, type VaticanSaintCandidate } from '@/lib/vatican-saints';
 
 export const maxDuration = 180;
@@ -672,11 +673,11 @@ Restituisci esclusivamente un oggetto JSON con esattamente testo, autore, fonte,
 
 function parseGeneratedPoemRepair(responseText: string): NonNullable<GeneratedDailyData['poesia']> {
   const parsed = parseGeneratedJson(responseText);
-  if (!isRecord(parsed.poesia) || !hasExactlyKeys(parsed.poesia, ['testo', 'autore', 'fonte', 'nota'])
-    || Object.values(parsed.poesia).some((value) => typeof value !== 'string')) {
-    throw new InvalidGeneratedJsonError('Il repair poesia non contiene lo schema richiesto.');
+  try {
+    return parsePoemRepairPayload(parsed);
+  } catch (error) {
+    throw new InvalidGeneratedJsonError(getSafeErrorMessage(error));
   }
-  return parsed.poesia;
 }
 
 function buildDailyWordRepairPrompt(
@@ -1134,7 +1135,7 @@ Restituisci questo JSON:
       console.info(`Poesia verificata su Wikisource e passaggio BibbiaEdu CEI 2008 finalizzati prima dell'upsert; ${getGenerationTiming(generationStartedAt)}.`);
     } catch (error) {
       console.error(
-        `Finalizzazione CEI 2008 interrotta prima dell'upsert: ${getSafeErrorMessage(error)}`,
+        `Finalizzazione contenuti autenticati interrotta prima dell'upsert: ${getSafeErrorMessage(error)}`,
       );
       throw error;
     }
