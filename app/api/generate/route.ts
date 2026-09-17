@@ -9,6 +9,7 @@ import {
 } from "@google/generative-ai";
 import { getEditorAuthorization } from '@/lib/editor-auth';
 import { getAuthorAnniversary, getAuthorMetadata } from '@/lib/author-metadata';
+import { generateInitialAuthorSeedWithRecovery } from '@/lib/author-seed-recovery';
 import { fetchWikiquoteCandidates } from '@/lib/content-verifier/wikiquote';
 import { createPoliteCachedFetch } from '@/lib/content-verifier/rate-limited-fetch';
 import {
@@ -57,6 +58,15 @@ class EditorialQualityError extends Error {
   constructor(issues: string[]) {
     super(`Controllo editoriale fallito: ${issues.join('; ')}`);
     this.issues = issues;
+  }
+}
+
+class InvalidAutomaticAuthorSeedError extends EditorialQualityError {
+  readonly rejectedAuthor: string;
+
+  constructor(issues: string[], rejectedAuthor: string) {
+    super(issues);
+    this.rejectedAuthor = rejectedAuthor;
   }
 }
 
@@ -620,7 +630,7 @@ async function generateAuthorSeed(
   }
   if (!forcedAuthor) {
     const issues = await validateAutomaticAuthor(authorSeed, dataIso, dataDiOggiStr);
-    if (issues.length > 0) throw new EditorialQualityError(issues);
+    if (issues.length > 0) throw new InvalidAutomaticAuthorSeedError(issues, authorSeed.autore_giorno);
   }
   return authorSeed;
 }
@@ -851,13 +861,38 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
       );
     }
     const modelCandidates = uniqueModelCandidates(process.env.GEMINI_MODEL);
-    const initialAuthorSeed = await generateAuthorSeed(
-      genAI,
-      modelCandidates,
-      dataIso,
-      dataDiOggiStr,
-      generationStartedAt,
-      forcedAuthor,
+    const initialAuthorSeed = await generateInitialAuthorSeedWithRecovery(
+      () => generateAuthorSeed(
+        genAI,
+        modelCandidates,
+        dataIso,
+        dataDiOggiStr,
+        generationStartedAt,
+        forcedAuthor,
+      ),
+      (rejectedAuthor) => generateAuthorSeed(
+        genAI,
+        modelCandidates,
+        dataIso,
+        dataDiOggiStr,
+        generationStartedAt,
+        '',
+        rejectedAuthor,
+      ),
+      {
+        forcedAuthor,
+        getRecoveryInfo: (error) => error instanceof InvalidAutomaticAuthorSeedError
+          ? { rejectedAuthor: error.rejectedAuthor }
+          : null,
+        onRecoveryStarted: (rejectedAuthor) => {
+          console.warn(
+            `Author seed rifiutato: "${rejectedAuthor}" non coincide con la data; avvio recovery unico escludendo l'autore.`,
+          );
+        },
+        onRecoverySucceeded: (author) => {
+          console.info(`Recovery author seed riuscito con "${author}".`);
+        },
+      },
     );
     const { authorSeed, quotes: editorialQuotes } = await retrieveEarlyEditorialQuotes(
       initialAuthorSeed,
