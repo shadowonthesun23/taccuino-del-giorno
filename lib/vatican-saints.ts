@@ -25,7 +25,9 @@ function normalize(value: string): string {
 export function parseVaticanSaints(html: string, sourceUrl: string): VaticanSaintCandidate[] {
   const $ = load(html);
   const heading = $('h1').filter((_, element) => /santo del giorno/iu.test($(element).text())).first();
-  const scope = heading.length ? heading.parent() : $('main').first();
+  const scope = heading.length
+    ? heading.parents().filter((_, element) => $(element).find('h2, h3').length > 0).first()
+    : $('main').first();
   const candidates: VaticanSaintCandidate[] = [];
 
   scope.find('h2, h3').each((_, element) => {

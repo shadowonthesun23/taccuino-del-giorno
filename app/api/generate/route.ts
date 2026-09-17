@@ -19,7 +19,7 @@ import {
 } from '@/lib/editorial-quote-candidates';
 import { finalizeGeneratedBible } from '@/lib/finalize-generated-bible';
 import { finalizeGeneratedPoem } from '@/lib/finalize-generated-poem';
-import { isValidGeneratedSaintPayload, resolveGeneratedSaints } from '@/lib/editorial-saint-guards';
+import { isValidGeneratedSaintPayload, isValidResolvedSaintList, resolveGeneratedSaints } from '@/lib/editorial-saint-guards';
 import { formatRecentPoemExclusions, isRecentPoemRepeat } from '@/lib/poem-history';
 import { fetchVaticanSaints, type VaticanSaintCandidate } from '@/lib/vatican-saints';
 
@@ -331,7 +331,10 @@ function parseGeneratedAuthorSeed(responseText: string): AuthorSeed {
   });
 }
 
-function parseGeneratedEditorialContent(responseText: string): GeneratedDailyData & { selected_quote_id: string } {
+function parseGeneratedEditorialContent(
+  responseText: string,
+  vaticanSourceAvailable: boolean,
+): GeneratedDailyData & { selected_quote_id: string } {
   const parsed = parseGeneratedJson(responseText);
   const word = isRecord(parsed.parola_giorno) ? parsed.parola_giorno : null;
   const bible = isRecord(parsed.bibbia) ? parsed.bibbia : null;
@@ -351,7 +354,7 @@ function parseGeneratedEditorialContent(responseText: string): GeneratedDailyDat
     && themeWordCount >= 1 && themeWordCount <= 4
     && typeof parsed.keyword_arte_en === 'string'
     && events !== null && events.every((event) => typeof event === 'string')
-    && isValidGeneratedSaintPayload(parsed.santi)
+    && isValidGeneratedSaintPayload(parsed.santi, vaticanSourceAvailable)
     && word !== null && hasExactlyKeys(word, ['parola', 'definizione', 'etimologia', 'esempio', 'nota'])
     && typeof word.parola === 'string' && typeof word.definizione === 'string'
     && typeof word.etimologia === 'string' && typeof word.esempio === 'string' && typeof word.nota === 'string'
@@ -473,6 +476,7 @@ function validateEditorialQuality(
   data: GeneratedDailyData,
   recentRows: RecentContentRecord[] | null,
   forcedAuthor = '',
+  vaticanSourceAvailable: boolean,
 ): string[] {
   const issues: string[] = [];
   if (forcedAuthor) {
@@ -502,7 +506,9 @@ function validateEditorialQuality(
   if (isRecentPoemRepeat(data.poesia?.testo, recentRows)) {
     issues.push(`la stessa poesia di "${poet}" è già comparsa negli ultimi 45 giorni`);
   }
-  if (!Array.isArray(data.santi) || data.santi.length === 0) issues.push('almeno un santo del giorno è obbligatorio');
+  if (!isValidResolvedSaintList(data.santi, vaticanSourceAvailable)) {
+    issues.push('almeno un santo del giorno è obbligatorio');
+  }
 
   return issues;
 }
@@ -706,6 +712,7 @@ async function regenerateDailyWord(
   recentWordExclusions: string,
   recentRows: RecentContentRecord[] | null,
   forcedAuthor: string,
+  vaticanSourceAvailable: boolean,
   rejectedWord: string,
   startedAt: number,
 ): Promise<GeneratedDailyData> {
@@ -734,7 +741,7 @@ async function regenerateDailyWord(
         ...candidateData,
         parola_giorno: replacementWord,
       };
-      const qualityIssues = validateEditorialQuality(repairedData, recentRows, forcedAuthor);
+      const qualityIssues = validateEditorialQuality(repairedData, recentRows, forcedAuthor, vaticanSourceAvailable);
 
       if (qualityIssues.length === 0) {
         console.info(`Parola sostitutiva accettata (${replacementWord.parola.trim()}); ${getGenerationTiming(startedAt)}.`);
@@ -830,10 +837,19 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
     );
     const recentWordExclusions = formatRecentWordExclusions(recentRows);
     const recentPoemExclusions = formatRecentPoemExclusions(recentRows);
-    const vaticanSaints = await fetchVaticanSaints(
-      Number(dataIso.slice(5, 7)),
-      Number(dataIso.slice(8, 10)),
-    );
+    let vaticanSaints: VaticanSaintCandidate[] = [];
+    let vaticanSourceAvailable = false;
+    try {
+      vaticanSaints = await fetchVaticanSaints(
+        Number(dataIso.slice(5, 7)),
+        Number(dataIso.slice(8, 10)),
+      );
+      vaticanSourceAvailable = vaticanSaints.length > 0;
+    } catch (error) {
+      console.warn(
+        `Vatican News non disponibile per ${dataIso}: ${getSafeErrorMessage(error)}; generazione prosegue senza santo.`,
+      );
+    }
     const modelCandidates = uniqueModelCandidates(process.env.GEMINI_MODEL);
     const initialAuthorSeed = await generateAuthorSeed(
       genAI,
@@ -871,6 +887,17 @@ ${editorialNotes ? `- Note curatoriale da rispettare: ${editorialNotes}` : ''}
 `
       : '';
 
+    const saintsPrompt = vaticanSourceAvailable
+      ? `SANTI AUTENTICI DA VATICAN NEWS (usa almeno una voce, senza alterare titolo o sommario):
+${formatVaticanSaints(vaticanSaints)}`
+      : `SANTI:
+La fonte autenticata non è disponibile.
+Restituisci esattamente:
+"santi": []
+Non inventare nomi, festività o biografie.`;
+    const saintsJsonSchema = vaticanSourceAvailable
+      ? '"santi": [ { "source_saint_id": "S01", "ruolo": "...", "anni": "...", "biografia": "..." } ]'
+      : '"santi": []';
     const prompt = `Sei un erudito critico letterario e teologo. Cura "Il giorno da custodire" per il ${dataDiOggiStr} (${dataIso}).
 
 ${manualDirection}
@@ -884,8 +911,7 @@ ${authorSeed.breve_descrizione}
 CITAZIONI AUTENTICHE DISPONIBILI:
 ${formatEditorialQuoteCandidates(editorialQuotes)}
 
-SANTI AUTENTICI DA VATICAN NEWS (usa almeno una voce, senza alterare titolo o sommario):
-${formatVaticanSaints(vaticanSaints)}
+${saintsPrompt}
 
 REGOLE DI CURATELA:
 0. CITAZIONE PRIMA DEL TEMA: non esiste ancora un tema del giorno. Scegli prima la citazione più fertile, significativa e autosufficiente tra quelle autentiche disponibili. DOPO aver scelto la citazione, deduci tema_guida esclusivamente dal suo nucleo concettuale e dall'opera dell'autore. Non scegliere una citazione per adattarla a un tema preconcetto.
@@ -918,7 +944,7 @@ Restituisci questo JSON:
   "tema_guida": "1-4 parole",
   "avvenimenti": [ "ANNO: Descrizione evento o brevetto..." ],
   "parola_giorno": { "parola": "...", "definizione": "...", "etimologia": "...", "esempio": "...", "nota": "..." },
-  "santi": [ { "source_saint_id": "S01", "ruolo": "...", "anni": "...", "biografia": "..." } ],
+  ${saintsJsonSchema},
   "bibbia": { "testo": "", "fonte": "...", "nota": "..." },
   "poesia": { "testo": "...", "autore": "...", "fonte": "...", "nota": "..." },
   "musica": { "brano": "...", "autore": "...", "genere": "...", "motivo": "...", "chiave_ricerca": "..." },
@@ -955,7 +981,7 @@ Restituisci questo JSON:
           generationStartedAt,
           'Generazione editoriale quote-first Gemini...',
         );
-        const editorialData = parseGeneratedEditorialContent(getGeneratedResponseText(attemptResult));
+        const editorialData = parseGeneratedEditorialContent(getGeneratedResponseText(attemptResult), vaticanSourceAvailable);
         let acceptedCandidate: GeneratedDailyData;
         try {
           acceptedCandidate = injectSelectedEditorialQuote(
@@ -969,9 +995,9 @@ Restituisci questo JSON:
         }
         acceptedCandidate = {
           ...acceptedCandidate,
-          santi: resolveGeneratedSaints(editorialData.santi, vaticanSaints),
+          santi: resolveGeneratedSaints(editorialData.santi, vaticanSaints, vaticanSourceAvailable),
         };
-        const qualityIssues = validateEditorialQuality(acceptedCandidate, recentRows, forcedAuthor);
+        const qualityIssues = validateEditorialQuality(acceptedCandidate, recentRows, forcedAuthor, vaticanSourceAvailable);
 
         if (qualityIssues.length > 0) {
           console.warn(`Rifiuto editoriale: ${qualityIssues.join('; ')}; ${getGenerationTiming(generationStartedAt)}.`);
@@ -988,6 +1014,7 @@ Restituisci questo JSON:
                 recentWordExclusions,
                 recentRows,
                 forcedAuthor,
+                vaticanSourceAvailable,
                 typeof acceptedCandidate.parola_giorno?.parola === 'string'
                   ? acceptedCandidate.parola_giorno.parola.trim()
                   : '',
