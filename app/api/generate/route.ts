@@ -1214,7 +1214,8 @@ Restituisci questo JSON:
           : undefined,
       });
       finalizedData = await finalizeGeneratedBible(generatedData, { timeoutMs: 8_000 });
-      console.info(`Poesia verificata su Wikisource e passaggio BibbiaEdu CEI 2008 finalizzati prima dell'upsert; ${getGenerationTiming(generationStartedAt)}.`);
+      const finalizedPoemText = typeof finalizedData.poesia?.testo === 'string' ? finalizedData.poesia.testo : '';
+      console.info(`${finalizedPoemText.trim() ? 'Poesia verificata su Wikisource' : 'Poesia lasciata vuota perché non verificabile su Wikisource'} e passaggio BibbiaEdu CEI 2008 finalizzati prima dell'upsert; ${getGenerationTiming(generationStartedAt)}.`);
     } catch (error) {
       console.error(
         `Finalizzazione contenuti autenticati interrotta prima dell'upsert: ${getSafeErrorMessage(error)}`,

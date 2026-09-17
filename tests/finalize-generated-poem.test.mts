@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { finalizeGeneratedBible } from '../lib/finalize-generated-bible.ts';
 import { finalizeGeneratedPoem } from '../lib/finalize-generated-poem.ts';
 import { verifyPoemWithWikisource } from '../lib/content-verifier/wikisource.ts';
 
@@ -23,19 +24,55 @@ test('verified poetry persists only Wikisource matchedText', async () => {
   assert.equal(result.poesia.testo, 'testo verificato');
 });
 
-test('unverified poetry gets exactly one repair and then fails closed if still unverified', async () => {
+test('unverified poetry gets exactly one repair and then persists an empty poem if still unverified', async () => {
   let repairs = 0;
-  await assert.rejects(() => finalizeGeneratedPoem(data, {
+  const result = await finalizeGeneratedPoem(data, {
     verifyPoem: async () => unverified,
     repairPoem: async () => { repairs++; return { ...data.poesia, testo: 'altra proposta' }; },
-  }));
+  });
   assert.equal(repairs, 1);
+  assert.deepEqual(result.poesia, { testo: '', autore: '', fonte: '', nota: '' });
 });
 
-test('technical Wikisource errors do not trigger repair', async () => {
+test('technical Wikisource errors do not trigger repair and persist an empty poem', async () => {
   let repairs = 0;
-  await assert.rejects(() => finalizeGeneratedPoem(data, { verifyPoem: async () => technical, repairPoem: async () => { repairs++; return data.poesia; } }));
+  const result = await finalizeGeneratedPoem(data, { verifyPoem: async () => technical, repairPoem: async () => { repairs++; return data.poesia; } });
   assert.equal(repairs, 0);
+  assert.deepEqual(result.poesia, { testo: '', autore: '', fonte: '', nota: '' });
+});
+
+test('an unavailable repair also falls back to the exact empty poem without persisting Gemini text', async () => {
+  const result = await finalizeGeneratedPoem(data, {
+    verifyPoem: async () => unverified,
+    repairPoem: async () => { throw new Error('repair timeout'); },
+  });
+  assert.deepEqual(result.poesia, { testo: '', autore: '', fonte: '', nota: '' });
+});
+
+test('poetry fallback leaves every non-poetry field unchanged', async () => {
+  const result = await finalizeGeneratedPoem(data, { verifyPoem: async () => unverified, repairPoem: async () => ({ ...data.poesia, testo: 'non verificata' }) });
+  const { poesia: _beforePoem, ...before } = data;
+  const { poesia: _afterPoem, ...after } = result;
+  assert.deepEqual(after, before);
+});
+
+test('CEI finalization continues after the poetry fallback', async () => {
+  const poemFallback = await finalizeGeneratedPoem(data, {
+    verifyPoem: async () => unverified,
+    repairPoem: async () => ({ ...data.poesia, testo: 'non verificata' }),
+  });
+  const result = await finalizeGeneratedBible(poemFallback, {
+    fetchPassage: async () => ({
+      ok: true,
+      reference: 'Proverbi 1,1',
+      text: 'Testo CEI verificato.',
+      verses: [{ number: 1, text: 'Testo CEI verificato.' }],
+      sourceUrl: 'https://www.bibbiaedu.it/CEI2008/at/Pr/1/',
+      sourceName: 'BibbiaEdu — CEI 2008',
+    }),
+  });
+  assert.equal(result.poesia.testo, '');
+  assert.equal(result.bibbia.testo, 'Testo CEI verificato.');
 });
 
 test('one repair can change only poetry and its verified text is authoritative', async () => {

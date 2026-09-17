@@ -2011,7 +2011,7 @@ function NotebookHomeContent({
               </ul>
             </Card>
 
-            <Card key={`${dataExLibris}:poesia`} id="poesia" title={t('poemCard', lingua)} icon={Feather} isDark={isDark} className="scroll-mt-28"
+            {data.poesia.testo.trim() ? <Card key={`${dataExLibris}:poesia`} id="poesia" title={t('poemCard', lingua)} icon={Feather} isDark={isDark} className="scroll-mt-28"
               onExport={async () => {
                 await poemExportCardRef.current?.exportImage();
               }}
@@ -2062,7 +2062,7 @@ function NotebookHomeContent({
                   ) : null}
                 </div>
               </div>
-              </Card>
+              </Card> : null}
 
             <Card key={`${dataExLibris}:bibbia`} id="bibbia" title={t('bibleCard', lingua)} icon={BookOpen} isDark={isDark} className="scroll-mt-28"
               onExport={async () => {

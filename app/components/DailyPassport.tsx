@@ -147,13 +147,13 @@ export default function DailyPassport({
               </ul>
             </section>
 
-            <section>
+            {data.poesia.testo.trim() ? <section>
               <span>{label.poem}</span>
               <h4>{data.poesia.autore}</h4>
               <p className="daily-passport-source">{data.poesia.fonte}</p>
               <p className="daily-passport-poem">{data.poesia.testo}</p>
               {data.poesia.nota && <p>{data.poesia.nota}</p>}
-            </section>
+            </section> : null}
 
             <section>
               <span>{label.bible}</span>

@@ -384,7 +384,7 @@ export default function DailyCorrespondences({
           </div>
 
           <div className="daily-correspondences-readings">
-          <button type="button" className="correspondence-reading correspondence-poem" onClick={() => scrollTo('poesia')}>
+          {data.poesia.testo.trim() ? <button type="button" className="correspondence-reading correspondence-poem" onClick={() => scrollTo('poesia')}>
             <span className="correspondence-reading-label"><Feather aria-hidden="true" />{t('correspondencePoem', lingua)}</span>
             <span className={`correspondence-reading-content${poemImageAvailable ? ' has-image' : ''}`}>
               {poemImageAvailable ? (
@@ -396,7 +396,7 @@ export default function DailyCorrespondences({
               <span><strong>{data.poesia.autore}</strong><em className="correspondence-entry-full-copy">{data.poesia.fonte || getFirstSentence(data.poesia.testo)}</em><em className="correspondence-entry-export-copy">{exportPoemSource}</em></span>
             </span>
             <ContinueReadingHint />
-          </button>
+          </button> : null}
           <button type="button" className="correspondence-reading correspondence-bible" onClick={() => scrollTo('bibbia')}>
             <span className="correspondence-reading-label"><BookOpen aria-hidden="true" />{t('correspondenceBible', lingua)}</span>
             <span className={`correspondence-reading-content${bibleImageAvailable ? ' has-image' : ''}`}>

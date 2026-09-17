@@ -4,6 +4,10 @@ import type { PoemVerificationInput, VerificationResult, VerifierOptions } from 
 type GeneratedPoem = { testo?: unknown; autore?: unknown; fonte?: unknown; nota?: unknown };
 type GeneratedWithPoem = Record<string, unknown> & { poesia?: GeneratedPoem };
 
+function emptyPoem(): { testo: string; autore: string; fonte: string; nota: string } {
+  return { testo: '', autore: '', fonte: '', nota: '' };
+}
+
 export class PoemFinalizationError extends Error {
   constructor(message: string) {
     super(message);
@@ -30,15 +34,31 @@ export async function finalizeGeneratedPoem<T extends GeneratedWithPoem>(data: T
   if (result.status === 'verified' && result.matchedText) {
     return { ...data, poesia: { ...data.poesia, testo: result.matchedText } } as T & { poesia: GeneratedPoem & { testo: string } };
   }
-  if (result.status === 'error' || !options.repairPoem) {
-    throw new PoemFinalizationError(`Finalizzazione poesia fallita: ${result.reason}`);
+  if (result.status === 'error') {
+    console.warn('Wikisource non disponibile per la poesia; contenuto poesia lasciato vuoto e generazione prosegue.');
+    return { ...data, poesia: emptyPoem() } as T & { poesia: GeneratedPoem & { testo: string } };
+  }
+  if (!options.repairPoem) {
+    console.warn('Poesia non verificabile su Wikisource dopo il repair; contenuto poesia lasciato vuoto e generazione prosegue.');
+    return { ...data, poesia: emptyPoem() } as T & { poesia: GeneratedPoem & { testo: string } };
   }
 
-  const repaired = await options.repairPoem(data.poesia ?? {});
+  let repaired: GeneratedPoem;
+  try {
+    repaired = await options.repairPoem(data.poesia ?? {});
+  } catch (error) {
+    console.warn(`Repair poesia non disponibile; contenuto poesia lasciato vuoto e generazione prosegue: ${error instanceof Error ? error.message : 'errore sconosciuto'}`);
+    return { ...data, poesia: emptyPoem() } as T & { poesia: GeneratedPoem & { testo: string } };
+  }
   const repairedData = { ...data, poesia: repaired } as T;
   const second = await verify(inputFrom(repairedData), options);
-  if (second.status !== 'verified' || !second.matchedText) {
-    throw new PoemFinalizationError(`Finalizzazione poesia fallita dopo il repair: ${second.reason}`);
+  if (second.status === 'error') {
+    console.warn('Wikisource non disponibile per la poesia; contenuto poesia lasciato vuoto e generazione prosegue.');
+    return { ...data, poesia: emptyPoem() } as T & { poesia: GeneratedPoem & { testo: string } };
+  }
+  if (!second.matchedText) {
+    console.warn('Poesia non verificabile su Wikisource dopo il repair; contenuto poesia lasciato vuoto e generazione prosegue.');
+    return { ...data, poesia: emptyPoem() } as T & { poesia: GeneratedPoem & { testo: string } };
   }
   return { ...repairedData, poesia: { ...repaired, testo: second.matchedText } } as T & { poesia: GeneratedPoem & { testo: string } };
 }
