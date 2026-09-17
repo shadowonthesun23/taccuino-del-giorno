@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { generateInitialAuthorSeedWithRecovery } from '../lib/author-seed-recovery.ts';
+import {
+  generateAuthorSeedWithTechnicalFallback,
+  generateInitialAuthorSeedWithRecovery,
+} from '../lib/author-seed-recovery.ts';
 
 type Seed = { autore_giorno: string; breve_descrizione: string };
 
@@ -89,4 +92,128 @@ test('forced author keeps the existing fail-closed behavior without date recover
   ), /data biografica non valida/u);
   assert.equal(calls, 1);
   assert.equal(recoveryInfoCalls, 0);
+});
+
+function technicalFallbackOptions(budget = 2) {
+  return {
+    budget: { remaining: budget },
+    isRetryableTechnicalError: (error: unknown) => error instanceof Error && error.name.startsWith('Technical'),
+  };
+}
+
+test('a successful preferred-model author seed makes one technical attempt', async () => {
+  let preferredCalls = 0;
+  let alternateCalls = 0;
+  const result = await generateAuthorSeedWithTechnicalFallback(
+    async () => { preferredCalls++; return 'preferred'; },
+    async () => { alternateCalls++; return 'alternate'; },
+    technicalFallbackOptions(),
+  );
+  assert.equal(result, 'preferred');
+  assert.equal(preferredCalls, 1);
+  assert.equal(alternateCalls, 0);
+});
+
+test('a timeout-like technical error uses exactly one alternate-model attempt', async () => {
+  let preferredCalls = 0;
+  let alternateCalls = 0;
+  const result = await generateAuthorSeedWithTechnicalFallback(
+    async () => {
+      preferredCalls++;
+      const error = new Error('The operation was aborted');
+      error.name = 'TechnicalTimeoutError';
+      throw error;
+    },
+    async () => { alternateCalls++; return 'recovered'; },
+    technicalFallbackOptions(),
+  );
+  assert.equal(result, 'recovered');
+  assert.equal(preferredCalls, 1);
+  assert.equal(alternateCalls, 1);
+});
+
+test('a network-like technical error uses the alternate model', async () => {
+  let alternateCalls = 0;
+  const result = await generateAuthorSeedWithTechnicalFallback(
+    async () => {
+      const error = new Error('fetch failed');
+      error.name = 'TechnicalNetworkError';
+      throw error;
+    },
+    async () => { alternateCalls++; return 'network recovered'; },
+    technicalFallbackOptions(),
+  );
+  assert.equal(result, 'network recovered');
+  assert.equal(alternateCalls, 1);
+});
+
+test('an empty or malformed author seed response can be recovered by the alternate model', async () => {
+  let alternateCalls = 0;
+  const result = await generateAuthorSeedWithTechnicalFallback(
+    async () => {
+      const error = new Error('author seed JSON schema non valido');
+      error.name = 'TechnicalParseError';
+      throw error;
+    },
+    async () => { alternateCalls++; return { autore_giorno: 'Autore valido' }; },
+    technicalFallbackOptions(),
+  );
+  assert.deepEqual(result, { autore_giorno: 'Autore valido' });
+  assert.equal(alternateCalls, 1);
+});
+
+test('a biographical validation error is not converted into technical fallback', async () => {
+  let preferredCalls = 0;
+  let alternateCalls = 0;
+  await assert.rejects(() => generateAuthorSeedWithTechnicalFallback(
+    async () => {
+      preferredCalls++;
+      const error = new Error('data biografica non valida');
+      error.name = 'EditorialValidationError';
+      throw error;
+    },
+    async () => { alternateCalls++; return 'unexpected'; },
+    technicalFallbackOptions(),
+  ), /data biografica/u);
+  assert.equal(preferredCalls, 1);
+  assert.equal(alternateCalls, 0);
+});
+
+test('an alternate-model failure is fail closed with no third technical attempt', async () => {
+  let calls = 0;
+  await assert.rejects(() => generateAuthorSeedWithTechnicalFallback(
+    async () => {
+      calls++;
+      const error = new Error('primary unavailable');
+      error.name = 'TechnicalApiError';
+      throw error;
+    },
+    async () => {
+      calls++;
+      throw new Error('alternate unavailable');
+    },
+    technicalFallbackOptions(),
+  ), /alternate unavailable/u);
+  assert.equal(calls, 2);
+});
+
+test('the shared author budget prevents a fourth call across technical and editorial recovery', async () => {
+  const budget = { remaining: 3 };
+  let calls = 0;
+  const technicalOptions = {
+    budget,
+    isRetryableTechnicalError: () => true,
+  };
+  await generateAuthorSeedWithTechnicalFallback(
+    async () => { calls++; throw new Error('primary technical failure'); },
+    async () => { calls++; return 'technical recovery'; },
+    technicalOptions,
+  );
+  await assert.rejects(() => generateAuthorSeedWithTechnicalFallback(
+    async () => { calls++; throw new Error('date recovery technical failure'); },
+    async () => { calls++; return 'must not run'; },
+    technicalOptions,
+  ), /date recovery technical failure/u);
+  assert.equal(calls, 3);
+  assert.equal(budget.remaining, 0);
 });

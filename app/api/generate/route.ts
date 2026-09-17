@@ -2,14 +2,16 @@ import { createClient } from '@supabase/supabase-js';
 import {
   GoogleGenerativeAI,
   GoogleGenerativeAIAbortError,
+  GoogleGenerativeAIError,
   GoogleGenerativeAIFetchError,
+  GoogleGenerativeAIRequestInputError,
   GoogleGenerativeAIResponseError,
   type GenerateContentResult,
   type GenerativeModel,
 } from "@google/generative-ai";
 import { getEditorAuthorization } from '@/lib/editor-auth';
 import { getAuthorAnniversary, getAuthorMetadata } from '@/lib/author-metadata';
-import { generateInitialAuthorSeedWithRecovery } from '@/lib/author-seed-recovery';
+import { generateAuthorSeedWithTechnicalFallback as runAuthorSeedWithTechnicalFallback, generateInitialAuthorSeedWithRecovery, type AuthorSeedAttemptBudget } from '@/lib/author-seed-recovery';
 import { fetchWikiquoteCandidates } from '@/lib/content-verifier/wikiquote';
 import { createPoliteCachedFetch } from '@/lib/content-verifier/rate-limited-fetch';
 import {
@@ -604,16 +606,18 @@ async function generateAuthorSeed(
   startedAt: number,
   forcedAuthor = '',
   rejectedAuthor = '',
+  modelNameOverride?: string,
+  operationOverride?: string,
 ): Promise<AuthorSeed> {
-  const modelName = modelCandidates.includes(FALLBACK_GEMINI_MODEL)
+  const modelName = modelNameOverride ?? (modelCandidates.includes(FALLBACK_GEMINI_MODEL)
     ? FALLBACK_GEMINI_MODEL
-    : modelCandidates[0];
+    : modelCandidates[0]);
   if (!modelName) throw new GenerationBudgetError('Author seed impossibile: nessun modello disponibile.');
   const model = genAI.getGenerativeModel({
     model: modelName,
     generationConfig: getGeminiGenerationConfig(modelName),
   });
-  const operation = rejectedAuthor ? 'Recovery unico author seed...' : 'Author seed Gemini...';
+  const operation = operationOverride ?? (rejectedAuthor ? 'Recovery unico author seed...' : 'Author seed Gemini...');
   const result = await generateWithBudget(
     model,
     modelName,
@@ -634,6 +638,79 @@ async function generateAuthorSeed(
     if (issues.length > 0) throw new InvalidAutomaticAuthorSeedError(issues, authorSeed.autore_giorno);
   }
   return authorSeed;
+}
+
+function getAuthorSeedModelOrder(modelCandidates: string[]): string[] {
+  return [FALLBACK_GEMINI_MODEL, DEFAULT_GEMINI_MODEL, ...modelCandidates]
+    .filter((model, index, models) => models.indexOf(model) === index)
+    .filter((model) => modelCandidates.includes(model));
+}
+
+function isRetryableAuthorSeedTechnicalError(error: unknown): boolean {
+  if (error instanceof GenerationBudgetError
+    || error instanceof EditorialQualityError
+    || error instanceof GoogleGenerativeAIRequestInputError) {
+    return false;
+  }
+  return error instanceof InvalidGeneratedJsonError
+    || error instanceof MissingGeneratedResponseError
+    || error instanceof GoogleGenerativeAIAbortError
+    || error instanceof GoogleGenerativeAIFetchError
+    || error instanceof GoogleGenerativeAIResponseError
+    || error instanceof GoogleGenerativeAIError
+    || (error instanceof Error && /abort|timeout|timed out|fetch|network|econn|etimedout|enotfound|socket|gemini|api|response/iu.test(`${error.name} ${error.message}`));
+}
+
+async function generateAuthorSeedWithTechnicalFallback(
+  genAI: GoogleGenerativeAI,
+  modelCandidates: string[],
+  dataIso: string,
+  dataDiOggiStr: string,
+  startedAt: number,
+  forcedAuthor: string,
+  rejectedAuthor: string,
+  attemptBudget: AuthorSeedAttemptBudget,
+): Promise<AuthorSeed> {
+  const [primaryModel, alternateModel] = getAuthorSeedModelOrder(modelCandidates);
+  if (!primaryModel) throw new GenerationBudgetError('Author seed impossibile: nessun modello disponibile.');
+
+  return runAuthorSeedWithTechnicalFallback(
+    () => generateAuthorSeed(
+      genAI,
+      modelCandidates,
+      dataIso,
+      dataDiOggiStr,
+      startedAt,
+      forcedAuthor,
+      rejectedAuthor,
+      primaryModel,
+    ),
+    () => {
+      if (!alternateModel) throw new GenerationBudgetError('Fallback tecnico author seed impossibile: nessun modello alternativo.');
+      return generateAuthorSeed(
+        genAI,
+        modelCandidates,
+        dataIso,
+        dataDiOggiStr,
+        startedAt,
+        forcedAuthor,
+        rejectedAuthor,
+        alternateModel,
+        'Author seed fallback tecnico Gemini...',
+      );
+    },
+    {
+      budget: attemptBudget,
+      isRetryableTechnicalError: isRetryableAuthorSeedTechnicalError,
+      onTechnicalError: (error) => {
+        logTechnicalError('author seed', primaryModel, error, startedAt);
+        console.warn(`fallback tecnico author seed su ${alternateModel ?? '(nessun modello alternativo)'}.`);
+      },
+      onFallbackSucceeded: () => {
+        console.info(`Author seed fallback tecnico riuscito con ${alternateModel}.`);
+      },
+    },
+  );
 }
 
 function formatGeneratedContentContext(data: GeneratedDailyData): string {
@@ -862,16 +939,19 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
       );
     }
     const modelCandidates = uniqueModelCandidates(process.env.GEMINI_MODEL);
+    const authorSeedAttemptBudget: AuthorSeedAttemptBudget = { remaining: 3 };
     const initialAuthorSeed = await generateInitialAuthorSeedWithRecovery(
-      () => generateAuthorSeed(
+      () => generateAuthorSeedWithTechnicalFallback(
         genAI,
         modelCandidates,
         dataIso,
         dataDiOggiStr,
         generationStartedAt,
         forcedAuthor,
+        '',
+        authorSeedAttemptBudget,
       ),
-      (rejectedAuthor) => generateAuthorSeed(
+      (rejectedAuthor) => generateAuthorSeedWithTechnicalFallback(
         genAI,
         modelCandidates,
         dataIso,
@@ -879,6 +959,7 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
         generationStartedAt,
         '',
         rejectedAuthor,
+        authorSeedAttemptBudget,
       ),
       {
         forcedAuthor,
@@ -903,7 +984,7 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
           fetch: wikiquoteFetch,
           timeoutMs: 8_000,
         }),
-        recoverAuthor: (rejectedAuthor) => generateAuthorSeed(
+        recoverAuthor: (rejectedAuthor) => generateAuthorSeedWithTechnicalFallback(
           genAI,
           modelCandidates,
           dataIso,
@@ -911,6 +992,7 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
           generationStartedAt,
           '',
           rejectedAuthor,
+          authorSeedAttemptBudget,
         ),
       },
     );
