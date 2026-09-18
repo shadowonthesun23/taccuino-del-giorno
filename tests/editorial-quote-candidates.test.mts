@@ -17,6 +17,7 @@ function candidate(text: string, source = 'Opera', author = 'Autore'): Wikiquote
     source,
     sourceDetail: 'section',
     sourceUrl: 'https://it.wikiquote.org/wiki/Autore',
+    provider: 'wikiquote',
   };
 }
 
@@ -84,6 +85,7 @@ test('selected quote is injected verbatim from the server-side map and unknown I
     text: index === 6 ? 'TESTO AUTENTICO' : `Testo autentico numero ${index + 1}`,
     source: index === 6 ? 'Opera' : 'Altra opera',
     sourceUrl: 'https://it.wikiquote.org/wiki/Autore',
+    provider: 'wikiquote',
   }));
   const generated = {
     selected_quote_id: 'Q07',

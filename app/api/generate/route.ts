@@ -13,6 +13,7 @@ import { getEditorAuthorization } from '@/lib/editor-auth';
 import { getAuthorAnniversary, getAuthorMetadata } from '@/lib/author-metadata';
 import { generateAuthorSeedWithTechnicalFallback as runAuthorSeedWithTechnicalFallback, generateInitialAuthorSeedWithRecovery, type AuthorSeedAttemptBudget } from '@/lib/author-seed-recovery';
 import { fetchWikiquoteCandidates } from '@/lib/content-verifier/wikiquote';
+import { fetchLeCitazioniCandidates } from '@/lib/content-verifier/le-citazioni';
 import { createPoliteCachedFetch } from '@/lib/content-verifier/rate-limited-fetch';
 import {
   formatEditorialQuoteCandidates,
@@ -48,6 +49,7 @@ const MAX_FULL_GENERATION_ATTEMPTS = 2;
 const MAX_WORD_REPAIR_ATTEMPTS = 2;
 const RETRY_BACKOFF_MS = 250;
 const wikiquoteFetch = createPoliteCachedFetch({ serializedHosts: ['it.wikiquote.org'] });
+const leCitazioniFetch = createPoliteCachedFetch({ serializedHosts: ['le-citazioni.it'] });
 
 class GenerationBudgetError extends Error {}
 
@@ -980,10 +982,16 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
       initialAuthorSeed,
       {
         forcedAuthor,
-        fetchCandidates: (author) => fetchWikiquoteCandidates(author, {
-          fetch: wikiquoteFetch,
-          timeoutMs: 8_000,
-        }),
+        fetchCandidates: async (author) => {
+          const [wikiquote, leCitazioni] = await Promise.all([
+            fetchWikiquoteCandidates(author, { fetch: wikiquoteFetch, timeoutMs: 8_000 }),
+            fetchLeCitazioniCandidates(author, { fetch: leCitazioniFetch, timeoutMs: 8_000 }),
+          ]);
+          console.info(
+            `Citazioni per "${author}": Wikiquote ${wikiquote.candidates.length}, le-citazioni.it ${leCitazioni.candidates.length}, pool deduplicato ${new Set([...wikiquote.candidates, ...leCitazioni.candidates].map((candidate) => candidate.text.normalize('NFKC').toLocaleLowerCase('it-IT').replace(/[\s\u00a0]+/gu, ' ').replace(/[“”«»„‟]/gu, '"').replace(/[’‘]/gu, "'").trim())).size}.`,
+          );
+          return [wikiquote, leCitazioni];
+        },
         recoverAuthor: (rejectedAuthor) => generateAuthorSeedWithTechnicalFallback(
           genAI,
           modelCandidates,
@@ -996,7 +1004,7 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
         ),
       },
     );
-    console.info(`Author seed e ${editorialQuotes.length} citazioni Wikiquote pronti prima della generazione editoriale; ${getGenerationTiming(generationStartedAt)}.`);
+    console.info(`Author seed e ${editorialQuotes.length} citazioni multi-source pronti prima della generazione editoriale; ${getGenerationTiming(generationStartedAt)}.`);
     const manualDirection = forcedAuthor || editorialNotes
       ? `
 DIREZIONE EDITORIALE MANUALE — PRIORITÀ MASSIMA:

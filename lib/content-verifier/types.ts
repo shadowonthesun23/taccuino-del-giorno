@@ -24,6 +24,16 @@ export interface QuoteVerificationInput {
   author: string;
 }
 
+export type QuoteProvider = 'wikiquote' | 'le-citazioni';
+
+export interface QuoteCandidate {
+  author: string;
+  text: string;
+  source: string | null;
+  sourceUrl: string;
+  provider: QuoteProvider;
+}
+
 export interface PoemVerificationInput {
   text: string;
   author: string;

@@ -5,7 +5,7 @@ import { finalizeGeneratedQuote } from '../lib/finalize-generated-quote.ts';
 const candidateResult = (candidates: Array<{ text: string; source?: string | null }>) => ({
   ok: true as const, requestedAuthor: 'Dante Alighieri', resolvedAuthor: 'Dante Alighieri', pageFound: true,
   sourceUrl: 'https://it.wikiquote.org/wiki/Dante_Alighieri', sourceName: 'Wikiquote in italiano',
-  candidates: candidates.map((candidate) => ({ author: 'Dante Alighieri', text: candidate.text, source: candidate.source ?? null, sourceDetail: candidate.source ? 'section' as const : null, sourceUrl: 'https://it.wikiquote.org/wiki/Dante_Alighieri' })),
+  candidates: candidates.map((candidate) => ({ author: 'Dante Alighieri', text: candidate.text, source: candidate.source ?? null, sourceDetail: candidate.source ? 'section' as const : null, sourceUrl: 'https://it.wikiquote.org/wiki/Dante_Alighieri', provider: 'wikiquote' as const })),
 });
 
 test('uses exact Wikiquote match and preserves its immutable text and source', async () => {

@@ -1,3 +1,4 @@
+import type { QuoteCandidate, QuoteProvider } from './content-verifier/types.ts';
 import type { WikiquoteCandidate, WikiquoteRetrievalResult } from './content-verifier/wikiquote.ts';
 
 export const MIN_QUOTE_WORDS = 4;
@@ -12,6 +13,7 @@ export type EditorialQuoteCandidate = Readonly<{
   text: string;
   source: string | null;
   sourceUrl: string;
+  provider: QuoteProvider;
 }>;
 
 export type AuthorSeed = Readonly<{
@@ -47,7 +49,7 @@ function wordCount(value: string): number {
   return value.trim().split(/\s+/u).filter(Boolean).length;
 }
 
-function isUsable(candidate: WikiquoteCandidate): boolean {
+function isUsable(candidate: QuoteCandidate): boolean {
   const text = candidate.text.trim();
   const words = wordCount(text);
   return text.length >= MIN_QUOTE_CHARACTERS
@@ -56,7 +58,7 @@ function isUsable(candidate: WikiquoteCandidate): boolean {
     && text.length <= MAX_QUOTE_CHARACTERS;
 }
 
-function editorialLengthTier(candidate: WikiquoteCandidate): number {
+function editorialLengthTier(candidate: QuoteCandidate): number {
   const words = wordCount(candidate.text);
   if (words >= 8 && words <= 30) return 0;
   if (words >= 31 && words <= MAX_QUOTE_WORDS) return 1;
@@ -65,27 +67,30 @@ function editorialLengthTier(candidate: WikiquoteCandidate): number {
 
 /** Filters without rewriting quote text, then caps with stable source round-robin sampling. */
 export function prepareEditorialQuoteCandidates(
-  input: readonly WikiquoteCandidate[],
+  input: readonly QuoteCandidate[],
   maxCandidates = DEFAULT_MAX_EDITORIAL_QUOTES,
 ): EditorialQuoteCandidate[] {
   if (maxCandidates <= 0) return [];
 
-  const seenTexts = new Set<string>();
-  const groups = new Map<string, WikiquoteCandidate[]>();
+  const deduplicated = new Map<string, QuoteCandidate>();
 
   for (const candidate of input) {
     if (!isUsable(candidate)) continue;
     const textKey = normalizeForDeduplication(candidate.text);
-    if (seenTexts.has(textKey)) continue;
-    seenTexts.add(textKey);
+    const previous = deduplicated.get(textKey);
+    if (previous && compareCandidateQuality(candidate, previous) <= 0) continue;
+    deduplicated.set(textKey, candidate);
+  }
 
+  const groups = new Map<string, QuoteCandidate[]>();
+  for (const candidate of deduplicated.values()) {
     const sourceKey = normalizeSource(candidate.source);
     const group = groups.get(sourceKey) ?? [];
     group.push(candidate);
     groups.set(sourceKey, group);
   }
 
-  const selected: WikiquoteCandidate[] = [];
+  const selected: QuoteCandidate[] = [];
   const queues = [...groups.values()].map((group) => group
     .map((candidate, index) => ({ candidate, index }))
     .sort((left, right) => editorialLengthTier(left.candidate) - editorialLengthTier(right.candidate)
@@ -109,12 +114,13 @@ export function prepareEditorialQuoteCandidates(
     text: candidate.text,
     source: candidate.source,
     sourceUrl: candidate.sourceUrl,
+    provider: candidate.provider,
   }));
 }
 
 type EarlyRetrievalOptions = {
   forcedAuthor?: string;
-  fetchCandidates: (author: string) => Promise<WikiquoteRetrievalResult>;
+  fetchCandidates: (author: string) => Promise<QuoteRetrievalResult | QuoteRetrievalResult[]>;
   recoverAuthor: (rejectedAuthor: string) => Promise<AuthorSeed>;
 };
 
@@ -125,16 +131,20 @@ export async function retrieveEarlyEditorialQuotes(
   let authorSeed = initialAuthor;
 
   for (let retrieval = 1; retrieval <= 2; retrieval += 1) {
-    const result = await fetchCandidates(authorSeed.autore_giorno);
-    if (!result.ok) throw new EarlyWikiquoteError(result.error.code, result.error.message);
-
-    const quotes = prepareEditorialQuoteCandidates(result.candidates);
-    if (result.pageFound && quotes.length > 0) return { authorSeed, quotes };
+    const fetched = await fetchCandidates(authorSeed.autore_giorno);
+    const results = Array.isArray(fetched) ? fetched : [fetched];
+    const candidates = results.flatMap((result) => result.ok ? result.candidates : []);
+    const quotes = prepareEditorialQuoteCandidates(candidates);
+    if (quotes.length > 0) return { authorSeed, quotes };
+    const failed = results.find((result) => !result.ok);
+    if (failed && !forcedAuthor.trim()) {
+      throw new EarlyWikiquoteError(failed.error.code, failed.error.message);
+    }
 
     if (forcedAuthor.trim() || retrieval === 2) {
       throw new EarlyWikiquoteError(
         'no_candidates',
-        `Nessuna citazione Wikiquote editorialmente utilizzabile per ${authorSeed.autore_giorno}.`,
+        `Nessuna citazione editorialmente utilizzabile per ${authorSeed.autore_giorno}.`,
       );
     }
 
@@ -149,7 +159,7 @@ export async function retrieveEarlyEditorialQuotes(
 }
 
 export function formatEditorialQuoteCandidates(quotes: readonly EditorialQuoteCandidate[]): string {
-  return quotes.map((quote) => `${quote.id} | ${quote.source ?? `Wikiquote — ${quote.author}`} | ${quote.text}`).join('\n');
+  return quotes.map((quote) => `${quote.id} | ${quote.source ?? `${quote.provider === 'wikiquote' ? 'Wikiquote' : 'le-citazioni.it'} — ${quote.author}`} | ${quote.text}`).join('\n');
 }
 
 export function injectSelectedEditorialQuote<T extends Record<string, unknown>>(
@@ -173,7 +183,16 @@ export function injectSelectedEditorialQuote<T extends Record<string, unknown>>(
     citazione: {
       testo: selected.text,
       autore: selected.author,
-      fonte: selected.source ?? `Wikiquote — ${selected.author}`,
+      fonte: selected.source ?? `${selected.provider === 'wikiquote' ? 'Wikiquote' : 'le-citazioni.it'} — ${selected.author}`,
     },
   };
+}
+
+export type QuoteRetrievalResult = WikiquoteRetrievalResult | import('./content-verifier/le-citazioni.ts').LeCitazioniRetrievalResult;
+
+function compareCandidateQuality(left: QuoteCandidate, right: QuoteCandidate): number {
+  const leftHasSource = left.source ? 1 : 0;
+  const rightHasSource = right.source ? 1 : 0;
+  return leftHasSource - rightHasSource
+    || (left.provider === 'wikiquote' ? 1 : 0) - (right.provider === 'wikiquote' ? 1 : 0);
 }

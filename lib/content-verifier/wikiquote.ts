@@ -7,6 +7,7 @@ import {
   type MediaWikiQueryResponse,
 } from './mediawiki.ts';
 import type {
+  QuoteCandidate,
   QuoteVerificationInput,
   VerificationResult,
   VerifierOptions,
@@ -16,12 +17,8 @@ const SOURCE_NAME = 'Wikiquote in italiano';
 const ORIGIN = 'https://it.wikiquote.org';
 const METHOD = 'mediawiki-author-page-exact-extract';
 
-export interface WikiquoteCandidate {
-  author: string;
-  text: string;
-  source: string | null;
+export interface WikiquoteCandidate extends QuoteCandidate {
   sourceDetail: 'inline' | 'section' | null;
-  sourceUrl: string;
 }
 
 export type WikiquoteRetrievalResult = {
@@ -201,6 +198,7 @@ export function parseWikiquoteCandidates(
       source: inline.source ?? sectionSource?.title ?? null,
       sourceDetail: inline.source ? 'inline' : sectionSource ? 'section' : null,
       sourceUrl,
+      provider: 'wikiquote',
     });
   }
 
