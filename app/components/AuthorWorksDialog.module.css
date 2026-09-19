@@ -173,7 +173,7 @@
 .overlayDark .description { color: #e0d5c5; }
 .overlayDark .note { border-inline-start-color: rgba(203, 175, 137, 0.42); color: #c5ae91; }
 .overlayDark .selector { border-top-color: rgba(210, 182, 143, 0.2); }
-.overlayDark .scrollArea::after { background: linear-gradient(180deg, rgba(40, 35, 31, 0), rgba(40, 35, 31, 0.82) 72%, #28231f 100%); }
+.overlayDark .scrollArea::after { background: linear-gradient(180deg, rgba(40, 35, 31, 0), rgba(40, 35, 31, 0.34) 70%, rgba(40, 35, 31, 0.72) 100%); }
 .overlayDark .selectorLabel,
 .overlayDark .footer { color: #b8a58d; }
 .overlayDark .workButton { color: #dfd1be; }
@@ -229,15 +229,13 @@
 }
 
 .scrollArea::after {
-  -webkit-backdrop-filter: blur(5px);
-  backdrop-filter: blur(5px);
-  background: linear-gradient(180deg, rgba(241, 234, 219, 0), rgba(241, 234, 219, 0.82) 72%, #f1eadb 100%);
+  background: linear-gradient(180deg, rgba(241, 234, 219, 0), rgba(241, 234, 219, 0.34) 70%, rgba(241, 234, 219, 0.68) 100%);
   bottom: 0;
   content: "";
   display: block;
-  height: 72px;
+  height: 30px;
   inset-inline: 0;
-  margin-top: -78px;
+  margin-top: -30px;
   pointer-events: none;
   position: sticky;
   z-index: 4;
