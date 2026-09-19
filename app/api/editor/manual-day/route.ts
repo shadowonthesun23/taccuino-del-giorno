@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getEditorAuthorization } from '@/lib/editor-auth';
-import { generationModeWrite } from '@/lib/generation-control';
+import {
+  applyEditorialContentOverrides,
+  sanitizeEditorialContentOverrides,
+} from '@/lib/editorial-content';
 import {
   buildManualDayUpdate,
   createManualDaySkeleton,
@@ -9,6 +12,7 @@ import {
   sanitizeManualDayContent,
 } from '@/lib/manual-day';
 import { createAdminClient } from '@/lib/supabase/admin';
+import type { DatiTaccuino } from '@/lib/types';
 
 type ManualDayPayload = {
   data?: unknown;
@@ -41,6 +45,15 @@ function manualDayResponse(value: unknown) {
   });
 }
 
+function materializeEffectiveContent(row: unknown, overrides: unknown) {
+  return sanitizeManualDayContent(
+    applyEditorialContentOverrides(
+      row as DatiTaccuino,
+      sanitizeEditorialContentOverrides(overrides),
+    ),
+  );
+}
+
 export async function GET(request: Request) {
   const authorization = await requireEditor(request);
   if (authorization instanceof Response) return authorization;
@@ -70,30 +83,66 @@ export async function POST(request: Request) {
   const supabase = createAdminClient();
   const existing = await supabase
     .from('contenuti_giornalieri')
-    .select('data')
+    .select(MANUAL_DAY_SELECT_FIELDS)
     .eq('data', dataIso)
     .maybeSingle();
 
   if (existing.error) return new Response('Impossibile verificare la giornata.', { status: 500 });
 
-  const mutation = existing.data
-    ? supabase
-      .from('contenuti_giornalieri')
-      .update(generationModeWrite('manual'))
+  if (existing.data) {
+    const overrides = await supabase
+      .from('editorial_content_overrides')
+      .select('overrides')
       .eq('data', dataIso)
-      .select(MANUAL_DAY_SELECT_FIELDS)
-      .single()
-    : supabase
+      .maybeSingle();
+
+    if (overrides.error) {
+      return new Response('Impossibile leggere gli override editoriali della giornata.', { status: 500 });
+    }
+
+    const effectiveContent = materializeEffectiveContent(existing.data, overrides.data?.overrides);
+    const result = await supabase
       .from('contenuti_giornalieri')
-      .insert(createManualDaySkeleton(dataIso))
+      .update(buildManualDayUpdate(dataIso, effectiveContent))
+      .eq('data', dataIso)
       .select(MANUAL_DAY_SELECT_FIELDS)
       .single();
 
-  let result = await mutation;
-  if (!existing.data && result.error?.code === '23505') {
+    if (result.error || !result.data) {
+      return new Response('Impossibile proteggere la giornata manuale.', { status: 500 });
+    }
+
+    return manualDayResponse(result.data);
+  }
+
+  let result = await supabase
+    .from('contenuti_giornalieri')
+    .insert(createManualDaySkeleton(dataIso))
+    .select(MANUAL_DAY_SELECT_FIELDS)
+    .single();
+
+  if (result.error?.code === '23505') {
+    const [racedDay, overrides] = await Promise.all([
+      supabase
+        .from('contenuti_giornalieri')
+        .select(MANUAL_DAY_SELECT_FIELDS)
+        .eq('data', dataIso)
+        .single(),
+      supabase
+        .from('editorial_content_overrides')
+        .select('overrides')
+        .eq('data', dataIso)
+        .maybeSingle(),
+    ]);
+
+    if (racedDay.error || !racedDay.data || overrides.error) {
+      return new Response('Impossibile recuperare la giornata creata nel frattempo.', { status: 500 });
+    }
+
+    const effectiveContent = materializeEffectiveContent(racedDay.data, overrides.data?.overrides);
     result = await supabase
       .from('contenuti_giornalieri')
-      .update(generationModeWrite('manual'))
+      .update(buildManualDayUpdate(dataIso, effectiveContent))
       .eq('data', dataIso)
       .select(MANUAL_DAY_SELECT_FIELDS)
       .single();
