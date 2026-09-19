@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { resolveLocalAuthorArtwork, type LocalArtworkBridgePayload, type LocalArtworkExpectation } from '../lib/local-author-artwork.ts';
 
@@ -8,6 +9,8 @@ const expected: LocalArtworkExpectation = {
   sourceUrl: 'https://example.com/andrea-camilleri.jpg',
 };
 const dataUrl = 'data:image/webp;base64,UklGRg==';
+const bridgeSource = readFileSync(new URL('../scripts/local-author-artwork-bridge.mjs', import.meta.url), 'utf8');
+const workerSource = readFileSync(new URL('../scripts/local-author-artwork-worker.mjs', import.meta.url), 'utf8');
 
 function jsonResponse(status: number, payload: LocalArtworkBridgePayload) {
   return new Response(JSON.stringify(payload), {
@@ -68,7 +71,11 @@ test('su preview 404 genera il ritratto e restituisce il WebP della generazione'
   assert.equal(result, dataUrl);
   assert.deepEqual(messages, ['missing', 'started']);
   assert.equal(requests[1].method, 'POST');
-  assert.deepEqual(JSON.parse(requests[1].body ?? '{}'), { data: expected.dataIso });
+  assert.deepEqual(JSON.parse(requests[1].body ?? '{}'), {
+    data: expected.dataIso,
+    authorName: expected.authorName,
+    sourceUrl: expected.sourceUrl,
+  });
 });
 
 test('su 409 attende con polling e attiva il WebP quando compare', async () => {
@@ -131,4 +138,27 @@ test('rifiuta risultati con data, autore, sorgente o formato WebP non coerenti',
       /non corrisponde|WebP valido/,
     );
   }
+});
+
+test('non accetta la foto sorgente come risultato del disegno', async () => {
+  const sourceDataUrl = 'data:image/webp;base64,UklGRk==';
+  const sourceExpected = { ...expected, sourceUrl: sourceDataUrl };
+  const { fetchImpl } = queuedFetch([jsonResponse(200, {
+    ...validPayload(),
+    dataUrl: sourceDataUrl,
+    sourceUrl: sourceDataUrl,
+  })]);
+
+  await assert.rejects(
+    resolveLocalAuthorArtwork(sourceExpected, { fetchImpl }),
+    /foto sorgente invece del WebP generato/,
+  );
+});
+
+test('bridge e worker trasportano la sorgente corrente e accettano gli upload incorporati', () => {
+  assert.match(bridgeSource, /TACCUINO_ARTWORK_REQUEST_PATH/);
+  assert.match(bridgeSource, /JSON\.stringify\(\{ data: date, authorName, sourceUrl \}\)/);
+  assert.match(workerSource, /payload\.editorial_media\.autore_source/);
+  assert.match(workerSource, /sourceUrl\.startsWith\('data:image\/'\)/);
+  assert.match(workerSource, /previousState\.sourceSha256 === sourceInfo\.sha256/);
 });

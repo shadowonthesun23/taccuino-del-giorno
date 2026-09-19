@@ -28,6 +28,12 @@
   cursor: pointer;
 }
 
+.sectionButton > span:first-child {
+  font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-size: 16px;
+  font-weight: 400;
+}
+
 .sectionButton:hover,
 .sectionButton:focus-visible {
   background: var(--editor-surface-muted);
@@ -103,6 +109,8 @@
   line-height: 1.5;
   outline: none;
   resize: vertical;
+  font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-size: 15px;
 }
 
 .field input:focus,

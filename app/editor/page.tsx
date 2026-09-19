@@ -16,8 +16,13 @@ import {
   clearEditorialMediaOverrides,
   DEFAULT_EDITORIAL_MEDIA_CROP,
   getEditorialMediaCropImageStyle,
+  getEditorialAuthorImage,
+  getEditorialAuthorManualSource,
+  getEditorialAuthorSource,
   getEditorialMediaDocument,
+  hasEditorialAuthorArtwork,
   normalizeEditorialMediaValue,
+  replaceEditorialAuthorSource,
   sanitizeEditorialMediaCrops,
   sanitizeEditorialMediaOverrides,
   saveEditorialMediaDocument,
@@ -25,7 +30,7 @@ import {
   type EditorialMediaCropId,
   type EditorialMediaCrops,
   type EditorialMediaOverrides,
-  type EditorialMediaSectionId,
+  type EditorialMediaFieldId,
 } from '@/lib/editorial-media';
 
 function todayInRome() {
@@ -53,7 +58,7 @@ type EditorPreviewData = DatiTaccuino & {
 };
 
 const MEDIA_FIELDS: Array<{
-  id: EditorialMediaSectionId;
+  id: EditorialMediaFieldId;
   label: string;
   hint: string;
 }> = [
@@ -64,7 +69,7 @@ const MEDIA_FIELDS: Array<{
   { id: 'apod', label: 'Foto astronomica', hint: 'Un’immagine astronomica alternativa.' },
 ];
 
-function mediaSearchQuery(id: EditorialMediaSectionId, preview: EditorPreviewData | null, author: string, date: string) {
+function mediaSearchQuery(id: EditorialMediaFieldId, preview: EditorPreviewData | null, author: string, date: string) {
   const currentAuthor = preview?.autore_giorno?.trim() || author.trim() || 'autore del giorno';
 
   switch (id) {
@@ -588,8 +593,10 @@ export default function EditorPage() {
     }
   }
 
-  function updateMediaOverride(section: EditorialMediaSectionId, value: string) {
-    setMediaOverrides((current) => ({ ...current, [section]: value }));
+  function updateMediaOverride(section: EditorialMediaFieldId, value: string) {
+    setMediaOverrides((current) => section === 'autore'
+      ? replaceEditorialAuthorSource(current, value)
+      : { ...current, [section]: value });
     if (section === 'autore' || section === 'santi') {
       setMediaCrops((current) => {
         const next = { ...current };
@@ -640,7 +647,7 @@ export default function EditorPage() {
     setAutomaticContentDirty(true);
   }
 
-  async function handleMediaFileChange(section: EditorialMediaSectionId, event: ChangeEvent<HTMLInputElement>) {
+  async function handleMediaFileChange(section: EditorialMediaFieldId, event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
@@ -698,11 +705,19 @@ export default function EditorPage() {
   async function handleActivateAuthorArtwork() {
     const dataIso = date.trim();
     const currentAuthor = previewData?.autore_giorno?.trim() ?? '';
-    const sourcePhoto = normalizeEditorialMediaValue(previewData?.foto_autore_url);
+    const rawManualSource = mediaOverrides.autore_source?.trim() ?? '';
+    const manualSource = getEditorialAuthorManualSource(mediaOverrides);
+    const sourcePhoto = getEditorialAuthorSource(mediaOverrides, previewData?.foto_autore_url);
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dataIso)) {
       setMediaStatus('error');
       setMediaMessage('Inserisci una data valida prima di attivare il disegno.');
+      return;
+    }
+
+    if (rawManualSource && !normalizeEditorialMediaValue(rawManualSource)) {
+      setMediaStatus('error');
+      setMediaMessage('La foto sorgente non è valida. Usa un URL https diretto oppure carica il file.');
       return;
     }
 
@@ -718,17 +733,28 @@ export default function EditorPage() {
     const expectedArtwork = { dataIso, authorName: currentAuthor, sourceUrl: sourcePhoto };
 
     try {
+      const sourceOverrides = manualSource
+        ? replaceEditorialAuthorSource(mediaOverrides, manualSource)
+        : { ...mediaOverrides };
+      delete sourceOverrides.autore;
+      const sourceCrops = { ...mediaCrops };
+      delete sourceCrops.autore;
+      delete sourceCrops.tavola_autore;
+      await persistMediaDocument(sourceOverrides, sourceCrops);
+
       const artworkDataUrl = await resolveLocalAuthorArtwork(expectedArtwork, {
         onPreviewMissing: () => setMediaMessage('Nessun disegno pronto. Lo genero ora sul Mac…'),
         onGenerationStarted: () => setMediaMessage('Generazione del ritratto in corso…'),
         onGenerationInProgress: () => setMediaMessage('La generazione è già in corso. Attendo il risultato…'),
       });
 
-      const nextOverrides = { ...mediaOverrides, autore: artworkDataUrl };
-      const nextCrops = { ...mediaCrops };
-      delete nextCrops.autore;
-      delete nextCrops.tavola_autore;
-      await persistMediaDocument(nextOverrides, nextCrops);
+      const savedArtwork = await persistMediaDocument({ ...sourceOverrides, autore: artworkDataUrl }, sourceCrops);
+      if (
+        savedArtwork.savedOverrides.autore !== artworkDataUrl
+        || !/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/i.test(savedArtwork.savedOverrides.autore)
+      ) {
+        throw new Error('Il salvataggio editoriale non ha conservato il WebP generato.');
+      }
       setMediaStatus('success');
       setMediaMessage(`Disegno di ${currentAuthor} attivato in WebP per il ${dataIso}.`);
     } catch (error) {
@@ -764,7 +790,9 @@ export default function EditorPage() {
     try {
       await persistMediaDocument(nextOverrides, nextCrops);
       setMediaStatus('success');
-      setMediaMessage('Foto originale ripristinata. Il disegno parcheggiato resta disponibile.');
+      setMediaMessage(normalizeEditorialMediaValue(nextOverrides.autore_source)
+        ? 'Foto manuale ripristinata. Il disegno parcheggiato resta disponibile.'
+        : 'Foto automatica ripristinata. Il disegno parcheggiato resta disponibile.');
     } catch (error) {
       setMediaStatus('error');
       setMediaMessage(error instanceof Error ? error.message : 'Ripristino della foto originale non riuscito.');
@@ -773,7 +801,7 @@ export default function EditorPage() {
 
   async function handleSaveMedia() {
     const invalidField = MEDIA_FIELDS.find(({ id }) => {
-      const value = mediaOverrides[id];
+      const value = id === 'autore' ? mediaOverrides.autore_source : mediaOverrides[id];
       return Boolean(value?.trim()) && !normalizeEditorialMediaValue(value);
     });
 
@@ -1182,10 +1210,12 @@ export default function EditorPage() {
 
           <div className="editor-media-grid">
             {MEDIA_FIELDS.map((field) => {
-              const value = mediaOverrides[field.id] ?? '';
+              const value = field.id === 'autore'
+                ? mediaOverrides.autore_source ?? getEditorialAuthorManualSource(mediaOverrides)
+                : mediaOverrides[field.id] ?? '';
               const query = mediaSearchQuery(field.id, previewData, author, date);
               const cropSource = field.id === 'autore'
-                ? normalizeEditorialMediaValue(value) || normalizeEditorialMediaValue(previewData?.foto_autore_url)
+                ? getEditorialAuthorImage(mediaOverrides, previewData?.foto_autore_url)
                 : '';
               const authorCrop = mediaCrops.autore ?? DEFAULT_EDITORIAL_MEDIA_CROP;
               return (
@@ -1221,20 +1251,20 @@ export default function EditorPage() {
                           type="button"
                           className="editor-media-artwork-action"
                           onClick={() => void handleActivateAuthorArtwork()}
-                          disabled={mediaStatus === 'loading' || artworkLoading || !normalizeEditorialMediaValue(previewData?.foto_autore_url)}
+                          disabled={mediaStatus === 'loading' || artworkLoading || !getEditorialAuthorSource(mediaOverrides, previewData?.foto_autore_url)}
                           title="Attiva il disegno già preparato sul Mac per questa data"
                         >
                           <Sparkles aria-hidden="true" />
                           <span>{artworkLoading ? 'Attivo…' : 'Attiva disegno'}</span>
                         </button>
                       ) : null}
-                      {field.id === 'autore' && normalizeEditorialMediaValue(mediaOverrides.autore) ? (
+                      {field.id === 'autore' && hasEditorialAuthorArtwork(mediaOverrides) ? (
                         <button
                           type="button"
                           className="editor-media-artwork-action editor-media-original-action"
                           onClick={() => void handleRestoreOriginalAuthor()}
                           disabled={mediaStatus === 'loading' || artworkLoading}
-                          title="Rimuovi l’immagine manuale e torna alla foto originale"
+                          title="Rimuovi il disegno e torna alla foto sorgente scelta"
                         >
                           <RotateCcw aria-hidden="true" />
                           <span>Ripristina originale</span>
@@ -1289,7 +1319,7 @@ export default function EditorPage() {
             })}
           </div>
 
-          {(normalizeEditorialMediaValue(mediaOverrides.autore) || normalizeEditorialMediaValue(previewData?.foto_autore_url)
+          {(getEditorialAuthorImage(mediaOverrides, previewData?.foto_autore_url)
             || normalizeEditorialMediaValue(mediaOverrides.santi) || saintImageSource
             || poetImageSource) ? (
             <section className="editor-table-crop-panel" aria-labelledby="editor-table-crop-title">
@@ -1303,11 +1333,11 @@ export default function EditorPage() {
                 Questi controlli modificano solo il modo in cui il volto viene mostrato nella tavola. Le card della home, la foto dell’autore e le immagini originali restano invariate.
               </p>
               <div className="editor-table-crop-grid">
-                {(normalizeEditorialMediaValue(mediaOverrides.autore) || normalizeEditorialMediaValue(previewData?.foto_autore_url)) ? (
+                {getEditorialAuthorImage(mediaOverrides, previewData?.foto_autore_url) ? (
                   <TableCropField
                     label="Autore nella tavola"
                     hint="Sposta il punto focale senza cambiare l’inquadratura della card autore nella home."
-                    src={normalizeEditorialMediaValue(mediaOverrides.autore) || normalizeEditorialMediaValue(previewData?.foto_autore_url)}
+                    src={getEditorialAuthorImage(mediaOverrides, previewData?.foto_autore_url)}
                     crop={mediaCrops.tavola_autore ?? mediaCrops.autore ?? DEFAULT_EDITORIAL_MEDIA_CROP}
                     onChange={(crop) => updateMediaCrop('tavola_autore', crop)}
                     onReset={() => resetMediaCrop('tavola_autore')}

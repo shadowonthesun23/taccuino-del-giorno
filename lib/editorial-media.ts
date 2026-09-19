@@ -2,6 +2,7 @@ export const EDITORIAL_MEDIA_STORAGE_KEY = 'taccuino-editorial-media-v1';
 
 export const EDITORIAL_MEDIA_SECTION_IDS = [
   'autore',
+  'autore_source',
   'santi',
   'opera',
   'musica',
@@ -10,6 +11,7 @@ export const EDITORIAL_MEDIA_SECTION_IDS = [
 
 export type EditorialMediaSectionId = typeof EDITORIAL_MEDIA_SECTION_IDS[number];
 export type EditorialMediaOverrides = Partial<Record<EditorialMediaSectionId, string>>;
+export type EditorialMediaFieldId = Exclude<EditorialMediaSectionId, 'autore_source'>;
 export interface EditorialMediaCrop {
   x: number;
   y: number;
@@ -99,6 +101,48 @@ export function normalizeEditorialMediaValue(value: unknown): string {
   } catch {
     return '';
   }
+}
+
+export function getEditorialAuthorSource(
+  overrides: EditorialMediaOverrides,
+  automaticSource: unknown,
+) {
+  return getEditorialAuthorManualSource(overrides)
+    || normalizeEditorialMediaValue(automaticSource);
+}
+
+export function getEditorialAuthorManualSource(overrides: EditorialMediaOverrides) {
+  const explicitSource = normalizeEditorialMediaValue(overrides.autore_source);
+  if (explicitSource) return explicitSource;
+
+  const legacyOverride = normalizeEditorialMediaValue(overrides.autore);
+  return /^data:image\/webp;base64,/i.test(legacyOverride) ? '' : legacyOverride;
+}
+
+export function hasEditorialAuthorArtwork(overrides: EditorialMediaOverrides) {
+  const activeOverride = normalizeEditorialMediaValue(overrides.autore);
+  if (!activeOverride) return false;
+  return Boolean(normalizeEditorialMediaValue(overrides.autore_source))
+    || /^data:image\/webp;base64,/i.test(activeOverride);
+}
+
+export function getEditorialAuthorImage(
+  overrides: EditorialMediaOverrides,
+  automaticSource: unknown,
+) {
+  return normalizeEditorialMediaValue(overrides.autore)
+    || getEditorialAuthorSource(overrides, automaticSource);
+}
+
+export function replaceEditorialAuthorSource(
+  overrides: EditorialMediaOverrides,
+  source: string,
+): EditorialMediaOverrides {
+  const next = { ...overrides };
+  delete next.autore;
+  if (source.trim()) next.autore_source = source;
+  else delete next.autore_source;
+  return next;
 }
 
 export function sanitizeEditorialMediaOverrides(value: unknown): EditorialMediaOverrides {

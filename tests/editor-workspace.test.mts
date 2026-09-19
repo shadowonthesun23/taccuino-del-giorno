@@ -6,6 +6,7 @@ const editorSource = readFileSync(new URL('../app/editor/page.tsx', import.meta.
 const shellSource = readFileSync(new URL('../app/editor/components/EditorShell.tsx', import.meta.url), 'utf8');
 const contentSource = readFileSync(new URL('../app/editor/components/EditorContentPanel.tsx', import.meta.url), 'utf8');
 const workspaceCss = readFileSync(new URL('../app/editor/editorWorkspace.module.css', import.meta.url), 'utf8');
+const contentCss = readFileSync(new URL('../app/editor/editorContentPanel.module.css', import.meta.url), 'utf8');
 
 test('editor exposes the five requested workspace areas with one active area at a time', () => {
   for (const label of ['Giornata', 'Contenuti', 'Media', 'Anteprima', 'Sistema']) {
@@ -18,7 +19,8 @@ test('editor exposes the five requested workspace areas with one active area at 
 });
 
 test('header reports day mode, selected date and global automation state', () => {
-  assert.match(shellSource, /Day Atlas · Editor/);
+  assert.match(shellSource, />Day Atlas</);
+  assert.match(shellSource, / · Editor/);
   assert.match(shellSource, /AUTOMATICA/);
   assert.match(shellSource, /MANUALE/);
   assert.match(shellSource, /NON CREATA/);
@@ -61,9 +63,12 @@ test('media, snapshot, forced-author generation and preview remain reachable', (
   assert.match(editorSource, /previewFrame/);
 });
 
-test('administrative workspace uses the system font stack and compact sizing', () => {
-  assert.match(workspaceCss, /-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif/);
+test('editor uses Day Atlas typography without Segoe UI and keeps compact sizing', () => {
+  assert.match(workspaceCss, /--font-instrument-sans/);
+  assert.match(workspaceCss, /--font-im-fell-double-pica/);
+  assert.match(contentCss, /--font-im-fell-double-pica/);
+  assert.match(shellSource, /janeAust\.className/);
+  assert.doesNotMatch(`${workspaceCss}\n${contentCss}\n${shellSource}`, /Segoe UI/);
   assert.match(workspaceCss, /font-size: 14px/);
   assert.match(workspaceCss, /grid-template-columns: 208px/);
-  assert.doesNotMatch(editorSource, /IM_Fell_Double_Pica|garamond\.className/);
 });

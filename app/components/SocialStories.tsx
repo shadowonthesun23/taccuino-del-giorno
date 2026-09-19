@@ -34,6 +34,7 @@ import type {
 } from '@/lib/types';
 import type { SeasonalArtwork } from '@/lib/seasonal-artwork';
 import type { EditorialMediaCrops, EditorialMediaOverrides } from '@/lib/editorial-media';
+import { getEditorialAuthorImage } from '@/lib/editorial-media';
 import { getMoonPhase } from '@/lib/astronomy';
 import { formatExLibrisDate, getDayOfYearInfo, getInitials } from '@/lib/date-utils';
 import { getImageLoadingProps, proxiedImageUrl } from '@/lib/browser-utils';
@@ -179,7 +180,7 @@ function getSocialMedia(props: SocialStoryProps) {
     musicFallback: '',
     apod: getSocialImageUrl(editorialMedia.apod || apod?.thumbnail_url || apod?.url),
     poem: getSocialImageUrl(readingMedia.poesia?.imageUrl),
-    author: getSocialImageUrl(editorialMedia.autore || data.foto_autore_url),
+    author: getSocialImageUrl(getEditorialAuthorImage(editorialMedia, data.foto_autore_url)),
     seasonal: seasonalArtwork?.imageUrl ?? '',
   };
 }

@@ -16,7 +16,7 @@ import { janeAust } from '@/lib/fonts';
 import { MoonPhaseGlyph } from '@/components/ui/Doodles';
 import { TypewriterPhrase } from '@/components/ui/Typography';
 import type { EditorialMediaCrops, EditorialMediaOverrides } from '@/lib/editorial-media';
-import { DEFAULT_EDITORIAL_MEDIA_CROP, getEditorialMediaCropImageStyle, getRenderableImageUrl } from '@/lib/editorial-media';
+import { DEFAULT_EDITORIAL_MEDIA_CROP, getEditorialAuthorImage, getEditorialMediaCropImageStyle, getRenderableImageUrl } from '@/lib/editorial-media';
 import PlanetIcon from './PlanetIcon';
 
 const eagerImageProps = getImageLoadingProps(true);
@@ -146,7 +146,7 @@ export default function DailyCorrespondences({
   const moon = getMoonPhase(dataIso);
   const moonLabel = moonLabels[moon.phase]?.[lingua] ?? moonLabels[moon.phase]?.EN ?? t('moon', lingua);
   const { day: dayOfYear, total: totalDays } = getDayOfYearInfo(dataIso);
-  const authorImageUrl = getRenderableImageUrl(editorialMedia.autore) || getRenderableImageUrl(data.foto_autore_url);
+  const authorImageUrl = getRenderableImageUrl(getEditorialAuthorImage(editorialMedia, data.foto_autore_url));
   const artworkImageUrl = getRenderableImageUrl(editorialMedia.opera) || getRenderableImageUrl(opera?.immagine_url || opera?.immagine_url_hd);
   const authorImageAvailable = Boolean(authorImageUrl) && !failedMedia.has(authorImageUrl);
   const artworkImageAvailable = Boolean(artworkImageUrl) && !failedMedia.has(artworkImageUrl);
