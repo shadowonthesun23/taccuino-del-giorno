@@ -130,7 +130,7 @@ export default function AuthorWorksDialog({
 
   const dialog = isMounted && selectedWork ? createPortal(
     <div
-      className={`${styles.overlay} ${isOpen ? styles.overlayOpen : ''} ${garamond.className}`}
+      className={`${styles.overlay} ${isOpen ? styles.overlayOpen : ''} ${isDark ? styles.overlayDark : ''} ${garamond.className}`}
       aria-hidden={!isOpen}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) closeDialog();

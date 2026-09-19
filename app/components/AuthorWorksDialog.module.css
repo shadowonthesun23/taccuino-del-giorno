@@ -113,6 +113,69 @@
   width: min(88vw, 1240px);
 }
 
+.overlayDark {
+  background: rgba(10, 9, 8, 0.34);
+}
+
+.overlayDark .sheet {
+  background-color: #28231f;
+  box-shadow:
+    0 0 0 1px rgba(207, 188, 158, 0.16),
+    0 26px 70px -28px rgba(0, 0, 0, 0.82),
+    0 7px 22px -14px rgba(0, 0, 0, 0.68),
+    inset 0 1px rgba(255, 244, 221, 0.08);
+  color: #eee3d1;
+}
+
+.overlayDark .sheet::before {
+  mix-blend-mode: screen;
+  opacity: 0.045;
+}
+
+.overlayDark .sheet::after {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255, 244, 221, 0.08), transparent 28%),
+    radial-gradient(circle at 90% 84%, rgba(182, 137, 82, 0.08), transparent 32%),
+    linear-gradient(92deg, rgba(214, 182, 139, 0.025), transparent 14%, transparent 85%, rgba(214, 182, 139, 0.035));
+}
+
+.overlayDark .scrollArea {
+  scrollbar-color: rgba(218, 193, 157, 0.3) transparent;
+}
+
+.overlayDark .close {
+  background: rgba(59, 51, 44, 0.78);
+  box-shadow: 0 0 0 1px rgba(223, 202, 171, 0.3);
+  color: #dfd0bb;
+}
+
+.overlayDark .close:hover,
+.overlayDark .close:focus-visible {
+  background: rgba(77, 64, 53, 0.94);
+  box-shadow: 0 0 0 1px rgba(236, 216, 185, 0.55), 0 0 0 4px rgba(210, 173, 126, 0.14);
+  color: #edb79c;
+}
+
+.overlayDark .breadcrumb { color: #b7a58e; }
+.overlayDark .breadcrumb span { color: #796e61; }
+.overlayDark .title,
+.overlayDark .workTitle { color: #f1e7d7; }
+.overlayDark .subtitle { color: #c8b29a; }
+.overlayDark .metadata { color: #c0b09d; }
+.overlayDark .metadata span + span::before { color: #827567; }
+.overlayDark .rule { background: linear-gradient(90deg, #ad9678 0 52px, transparent 52px); }
+.overlayDark .description { color: #e0d5c5; }
+.overlayDark .note { border-inline-start-color: rgba(203, 175, 137, 0.42); color: #c5ae91; }
+.overlayDark .selector { border-top-color: rgba(210, 182, 143, 0.2); }
+.overlayDark .selector::before { background: linear-gradient(180deg, rgba(40, 35, 31, 0), rgba(40, 35, 31, 0.48) 52%, rgba(40, 35, 31, 0.9)); }
+.overlayDark .selectorLabel,
+.overlayDark .footer { color: #b8a58d; }
+.overlayDark .workButton { color: #dfd1be; }
+.overlayDark .workButton:hover,
+.overlayDark .workButton:focus-visible { background: rgba(238, 223, 200, 0.08); box-shadow: 0 0 0 1px rgba(220, 194, 157, 0.2), 0 9px 18px -16px rgba(0, 0, 0, 0.9); }
+.overlayDark .workButtonSelected { background: rgba(238, 223, 200, 0.12); box-shadow: 0 0 0 1px rgba(220, 194, 157, 0.34), 0 9px 20px -15px rgba(0, 0, 0, 0.95), inset 0 1px rgba(255, 245, 224, 0.12); }
+.overlayDark .footerLine::before { background: rgba(210, 182, 143, 0.26); }
+
 .sheet::before {
   background-image: url('/beige-paper.png');
   background-repeat: repeat;
@@ -454,7 +517,7 @@
   font-variant-numeric: tabular-nums;
   gap: 10px;
   letter-spacing: 0.012em;
-  margin: 13px 0 0;
+  margin: 8px 0 0;
   white-space: nowrap;
 }
 
@@ -467,7 +530,7 @@
 .rule {
   background: linear-gradient(90deg, #6f5d4d 0 52px, transparent 52px);
   height: 1px;
-  margin: 25px 0 24px;
+  margin: 17px 0 16px;
   opacity: 0.62;
 }
 
@@ -486,7 +549,7 @@
   font-size: clamp(1.05rem, 1.4vw, 1.25rem);
   font-style: italic;
   line-height: 1.45;
-  margin: 28px 0 0;
+  margin: 18px 0 0;
   max-width: 46ch;
   padding-inline-start: 20px;
   text-wrap: pretty;

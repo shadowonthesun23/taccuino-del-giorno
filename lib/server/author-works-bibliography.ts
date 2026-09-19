@@ -35,6 +35,7 @@ type GoogleBooksVolume = {
     industryIdentifiers?: Array<{ type?: string; identifier?: string }>;
     imageLinks?: Record<string, string>;
     language?: string;
+    categories?: string[];
   };
 };
 
@@ -59,6 +60,17 @@ function bibliographyUserAgent() {
   return contact
     ? `Day Atlas/1.0 (bibliographic curation; ${contact})`
     : 'Day Atlas/1.0 (bibliographic curation)';
+}
+
+function inferWorkType(categories: string[] | undefined) {
+  const text = categories?.join(' ').toLocaleLowerCase('it') ?? '';
+  if (/poetry|poesia|poems/u.test(text)) return 'poesia';
+  if (/diar|journal|memoir|autobiograph/u.test(text)) return text.includes('memoir') ? 'memoir' : 'diario';
+  if (/essay|sagg|criticism/u.test(text)) return 'saggio';
+  if (/drama|theater|theatre|teatro|play/u.test(text)) return 'teatro';
+  if (/short stor|racconti/u.test(text)) return 'raccolta di racconti';
+  if (/fiction|novel|romanzo/u.test(text)) return 'romanzo';
+  return undefined;
 }
 
 async function fetchJson<T>(url: URL, headers?: HeadersInit): Promise<T> {
@@ -117,6 +129,7 @@ function normalizeGoogleBook(volume: GoogleBooksVolume): BibliographicWorkCandid
     originalTitle: isItalian ? undefined : title,
     localizedTitle: isItalian ? title : undefined,
     year: info?.publishedDate?.match(/^\d{4}/)?.[0],
+    type: inferWorkType(info?.categories),
     cover: secureGoogleCover(info?.imageLinks),
     sourceDescription: info?.description,
     isbn10: identifiers.find((identifier) => identifier.type === 'ISBN_10')?.identifier,
