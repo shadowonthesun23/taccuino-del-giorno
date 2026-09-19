@@ -5,14 +5,14 @@ import { execFile } from 'node:child_process';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 
 const execFileAsync = promisify(execFile);
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.TACCUINO_ARTWORK_BRIDGE_PORT ?? 43127);
-const MAX_BODY_BYTES = 16 * 1024;
+const MAX_BODY_BYTES = 750_000;
 const MAX_DATA_URL_LENGTH = 700_000;
 const WORKER_TIMEOUT_MS = 5 * 60 * 1_000;
 const WORK_DIR = process.env.TACCUINO_WORK_DIR ?? path.join(
@@ -81,22 +81,43 @@ async function readRequestBody(request) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-async function runWorker(date) {
-  const { stderr } = await execFileAsync(
-    process.execPath,
-    [WORKER_PATH],
-    {
-      env: {
-        ...process.env,
-        TACCUINO_TARGET_DATE: date,
-        TACCUINO_WORK_DIR: WORK_DIR,
-      },
-      timeout: WORKER_TIMEOUT_MS,
-      maxBuffer: 2 * 1024 * 1024,
-    },
-  );
+function normalizeSource(value) {
+  if (typeof value !== 'string') return '';
+  const source = value.trim();
+  if (/^https:\/\/\S+$/i.test(source)) return source;
+  if (/^data:image\/(?:avif|gif|jpe?g|png|webp);base64,[a-z0-9+/=]+$/i.test(source)) {
+    return source.length <= 700_000 ? source : '';
+  }
+  return '';
+}
 
-  if (stderr.trim()) console.warn(stderr.trim());
+async function runWorker(date, authorName, sourceUrl) {
+  const requestRoot = path.join(WORK_DIR, 'bridge-requests');
+  await mkdir(requestRoot, { recursive: true });
+  const requestDir = await mkdtemp(path.join(requestRoot, `${date}-`));
+  const requestPath = path.join(requestDir, 'request.json');
+
+  try {
+    await writeFile(requestPath, JSON.stringify({ data: date, authorName, sourceUrl }), { encoding: 'utf8', flag: 'wx' });
+    const { stderr } = await execFileAsync(
+      process.execPath,
+      [WORKER_PATH],
+      {
+        env: {
+          ...process.env,
+          TACCUINO_ARTWORK_REQUEST_PATH: requestPath,
+          TACCUINO_TARGET_DATE: date,
+          TACCUINO_WORK_DIR: WORK_DIR,
+        },
+        timeout: WORKER_TIMEOUT_MS,
+        maxBuffer: 2 * 1024 * 1024,
+      },
+    );
+
+    if (stderr.trim()) console.warn(stderr.trim());
+  } finally {
+    await rm(requestDir, { recursive: true, force: true });
+  }
 }
 
 async function readGeneratedArtwork(date) {
@@ -152,11 +173,18 @@ async function handleGenerate(request, response, origin) {
     return;
   }
 
+  const authorName = typeof payload?.authorName === 'string' ? payload.authorName.trim() : '';
+  const sourceUrl = normalizeSource(payload?.sourceUrl);
+  if (!authorName || authorName.length > 300 || !sourceUrl) {
+    sendJson(response, 400, { error: 'Autore o foto sorgente non validi.' }, origin);
+    return;
+  }
+
   activeRun = true;
   console.log(`[artwork-bridge] generazione richiesta per ${date}`);
 
   try {
-    await runWorker(date);
+    await runWorker(date, authorName, sourceUrl);
     const artwork = await readGeneratedArtwork(date);
     sendJson(response, 200, { ok: true, data: date, ...artwork }, origin);
     console.log(`[artwork-bridge] generazione completata per ${date}: ${artwork.bytes} byte WebP`);

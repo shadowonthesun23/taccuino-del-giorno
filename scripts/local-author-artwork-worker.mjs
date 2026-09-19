@@ -35,6 +35,7 @@ const shortcutName = process.env.TACCUINO_SHORTCUT_NAME ?? DEFAULT_SHORTCUT_NAME
 const shortcutsBinary = process.env.TACCUINO_SHORTCUT_BIN ?? '/usr/bin/shortcuts';
 const workDir = process.env.TACCUINO_WORK_DIR ?? DEFAULT_WORK_DIR;
 const requestedDate = process.env.TACCUINO_TARGET_DATE ?? getRomeDate();
+const artworkRequestPath = process.env.TACCUINO_ARTWORK_REQUEST_PATH ?? '';
 
 function getRomeDate() {
   const formatter = new Intl.DateTimeFormat('en-CA', {
@@ -72,6 +73,11 @@ function extensionFor(contentType, sourceUrl) {
   if (normalizedType === 'image/webp') return 'webp';
   if (normalizedType === 'image/avif') return 'avif';
   if (normalizedType === 'image/gif') return 'gif';
+
+  if (sourceUrl.startsWith('data:image/')) {
+    const dataType = sourceUrl.slice(11, sourceUrl.indexOf(';')).toLowerCase();
+    return dataType === 'jpeg' ? 'jpg' : (/^[a-z0-9]{2,5}$/.test(dataType) ? dataType : 'img');
+  }
 
   const extension = path.extname(new URL(sourceUrl).pathname).replace('.', '').toLowerCase();
   return /^[a-z0-9]{2,5}$/.test(extension) ? extension : 'img';
@@ -117,30 +123,71 @@ async function fetchDailyData(date) {
   }
 
   const authorName = typeof payload.autore_giorno === 'string' ? payload.autore_giorno.trim() : '';
-  const sourceUrl = typeof payload.foto_autore_url === 'string' ? payload.foto_autore_url.trim() : '';
+  const manualSource = payload.editorial_media && typeof payload.editorial_media === 'object'
+    && typeof payload.editorial_media.autore_source === 'string'
+    ? payload.editorial_media.autore_source.trim()
+    : '';
+  const legacyOverride = !manualSource && payload.editorial_media && typeof payload.editorial_media === 'object'
+    && typeof payload.editorial_media.autore === 'string'
+    && !/^data:image\/webp;base64,/i.test(payload.editorial_media.autore.trim())
+    ? payload.editorial_media.autore.trim()
+    : '';
+  const sourceUrl = manualSource || legacyOverride
+    || (typeof payload.foto_autore_url === 'string' ? payload.foto_autore_url.trim() : '');
 
   if (!authorName) {
     throw new Error(`Nessun autore del giorno disponibile per ${date}.`);
   }
 
-  if (!/^https:\/\//i.test(sourceUrl)) {
-    throw new Error(`La foto dell’autore non è un URL HTTPS valido: ${sourceUrl || '(vuoto)'}`);
+  if (!isValidSource(sourceUrl)) {
+    throw new Error(`La foto dell’autore non è una sorgente valida: ${sourceUrl ? '(formato non consentito)' : '(vuoto)'}`);
   }
 
   return { authorName, sourceUrl, payload };
 }
 
-async function downloadSource(sourceUrl, targetPath) {
-  const response = await fetch(sourceUrl, {
-    headers: { accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8' },
-    signal: AbortSignal.timeout(API_TIMEOUT_MS),
-  });
+function isValidSource(value) {
+  return /^https:\/\/\S+$/i.test(value)
+    || (/^data:image\/(?:avif|gif|jpe?g|png|webp);base64,[a-z0-9+/=]+$/i.test(value) && value.length <= 700_000);
+}
 
-  if (!response.ok) {
-    throw new Error(`Foto dell’autore non scaricabile (${response.status}): ${sourceUrl}`);
+async function readArtworkRequest(date, fallback) {
+  if (!artworkRequestPath) return fallback;
+
+  const request = await readJson(artworkRequestPath);
+  const authorName = typeof request?.authorName === 'string' ? request.authorName.trim() : '';
+  const sourceUrl = typeof request?.sourceUrl === 'string' ? request.sourceUrl.trim() : '';
+  if (
+    request?.data !== date
+    || authorName !== fallback.authorName
+    || !isValidSource(sourceUrl)
+  ) {
+    throw new Error('La richiesta del bridge non corrisponde alla data, all’autore o alla foto correnti.');
   }
 
-  const sourceBuffer = Buffer.from(await response.arrayBuffer());
+  return { ...fallback, sourceUrl };
+}
+
+async function downloadSource(sourceUrl, targetPath) {
+  let sourceBuffer;
+  let contentType;
+  if (sourceUrl.startsWith('data:image/')) {
+    const match = /^data:(image\/(?:avif|gif|jpe?g|png|webp));base64,([a-z0-9+/=]+)$/i.exec(sourceUrl);
+    if (!match) throw new Error('File autore incorporato non valido.');
+    contentType = match[1].toLowerCase();
+    sourceBuffer = Buffer.from(match[2], 'base64');
+  } else {
+    const response = await fetch(sourceUrl, {
+      headers: { accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8' },
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Foto dell’autore non scaricabile (${response.status}): ${sourceUrl}`);
+    }
+    contentType = response.headers.get('content-type') ?? 'application/octet-stream';
+    sourceBuffer = Buffer.from(await response.arrayBuffer());
+  }
 
   if (sourceBuffer.length < 1_024 || sourceBuffer.length > MAX_SOURCE_BYTES) {
     throw new Error(`Dimensione della foto sorgente non plausibile: ${sourceBuffer.length} byte.`);
@@ -155,7 +202,7 @@ async function downloadSource(sourceUrl, targetPath) {
 
   return {
     bytes: sourceBuffer.length,
-    contentType: response.headers.get('content-type') ?? 'application/octet-stream',
+    contentType,
     dimensions: `${metadata.width}x${metadata.height}`,
     sha256: hashBuffer(sourceBuffer),
   };
@@ -251,7 +298,7 @@ async function readJson(filePath) {
 async function main() {
   assertDate(requestedDate);
 
-  const authorData = await fetchDailyData(requestedDate);
+  const authorData = await readArtworkRequest(requestedDate, await fetchDailyData(requestedDate));
   const authorSlug = slugify(authorData.authorName);
   const dateDir = path.join(workDir, requestedDate);
   const sourceDir = path.join(dateDir, 'source');

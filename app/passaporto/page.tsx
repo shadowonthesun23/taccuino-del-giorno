@@ -14,7 +14,7 @@ import { sanitizeAuthorDescription } from '@/lib/author-description';
 import { getRomeDateIso } from '@/lib/date-utils';
 import { janeAust } from '@/lib/fonts';
 import type { EditorialMediaCrop, EditorialMediaOverrides } from '@/lib/editorial-media';
-import { getEditorialMediaCropImageStyle, getRenderableImageUrl, sanitizeEditorialMediaCrops, sanitizeEditorialMediaOverrides } from '@/lib/editorial-media';
+import { getEditorialAuthorImage, getEditorialMediaCropImageStyle, getRenderableImageUrl, sanitizeEditorialMediaCrops, sanitizeEditorialMediaOverrides } from '@/lib/editorial-media';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -253,7 +253,7 @@ async function getPassportData(dataIso: string): Promise<PassportPayload> {
     : localizedArtwork;
 
   return {
-    data: { ...dataWithContent, foto_autore_url: editorialMedia.autore || fotoUrl },
+    data: { ...dataWithContent, foto_autore_url: getEditorialAuthorImage(editorialMedia, fotoUrl) },
     opera,
     albumCover: editorialMedia.musica || albumCover,
     authorCrop: editorialMediaCrops.autore ?? null,

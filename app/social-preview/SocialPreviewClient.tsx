@@ -13,6 +13,7 @@ import type { SaintArtwork } from '@/lib/saint-artwork';
 import type { SeasonalArtwork } from '@/lib/seasonal-artwork';
 import type { EditorialMediaCrops, EditorialMediaOverrides } from '@/lib/editorial-media';
 import {
+  getEditorialAuthorImage,
   getEditorialMediaDocument,
   sanitizeEditorialMediaCrops,
   sanitizeEditorialMediaOverrides,
@@ -112,9 +113,8 @@ export default function SocialPreviewClient() {
         if (!rawData) throw new Error('Nessun contenuto per questa data.');
 
         const editorial = resolveEditorialMedia(dataIso, rawData);
-        const data = editorial.overrides.autore
-          ? { ...rawData, foto_autore_url: editorial.overrides.autore }
-          : rawData;
+        const authorImage = getEditorialAuthorImage(editorial.overrides, rawData.foto_autore_url);
+        const data = authorImage ? { ...rawData, foto_autore_url: authorImage } : rawData;
         const resolvedOpera = opera && editorial.overrides.opera
           ? { ...opera, immagine_url: editorial.overrides.opera, immagine_url_hd: editorial.overrides.opera }
           : opera;

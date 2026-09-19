@@ -2,6 +2,7 @@ import { IM_Fell_Double_Pica, Caveat } from 'next/font/google';
 import localFont from 'next/font/local';
 
 export const garamond = IM_Fell_Double_Pica({
+  variable: '--font-im-fell-double-pica',
   subsets: ['latin'],
   weight: ['400'],
   style: ['normal', 'italic'],

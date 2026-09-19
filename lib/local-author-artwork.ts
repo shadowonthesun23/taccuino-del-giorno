@@ -84,6 +84,10 @@ export function validateLocalArtworkResult(payload: LocalArtworkBridgePayload, e
     throw new Error('Il ponte locale non ha restituito un WebP valido.');
   }
 
+  if (artworkDataUrl === normalizeEditorialMediaValue(expected.sourceUrl)) {
+    throw new Error('Il ponte locale ha restituito la foto sorgente invece del WebP generato.');
+  }
+
   if (
     normalizeAuthorName(payload.data) !== expected.dataIso
     || normalizeAuthorName(payload.authorName) !== expected.authorName
@@ -160,7 +164,11 @@ export async function resolveLocalAuthorArtwork(
   const generated = await requestLocalArtwork(
     '/generate',
     {
-      body: JSON.stringify({ data: expected.dataIso }),
+      body: JSON.stringify({
+        data: expected.dataIso,
+        authorName: expected.authorName,
+        sourceUrl: expected.sourceUrl,
+      }),
       headers: { 'Content-Type': 'application/json' },
       method: 'POST',
     },

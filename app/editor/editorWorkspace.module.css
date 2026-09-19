@@ -1,17 +1,17 @@
 .root {
-  --editor-bg: #f3f1ec;
-  --editor-surface: #fffefa;
-  --editor-surface-muted: #f8f6f1;
-  --editor-line: rgba(54, 48, 42, 0.14);
-  --editor-line-strong: rgba(54, 48, 42, 0.24);
-  --editor-text: #292623;
-  --editor-muted: #716a62;
-  --editor-accent: #8d3a35;
-  --editor-accent-soft: #f2e4df;
+  --editor-bg: #f1ede5;
+  --editor-surface: #fcf8f0;
+  --editor-surface-muted: #f5efe5;
+  --editor-line: rgba(73, 58, 45, 0.16);
+  --editor-line-strong: rgba(73, 58, 45, 0.28);
+  --editor-text: #2d2823;
+  --editor-muted: #74695f;
+  --editor-accent: #8b4038;
+  --editor-accent-soft: #f0dfd7;
   min-height: 100vh;
   background: var(--editor-bg);
   color: var(--editor-text);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  font-family: var(--font-instrument-sans), var(--font-geist-sans), -apple-system, BlinkMacSystemFont, Arial, sans-serif;
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -50,6 +50,15 @@
   line-height: 1.15;
   letter-spacing: -0.02em;
   text-wrap: balance;
+  font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-weight: 400;
+}
+
+.brandTitle {
+  display: inline-block;
+  margin-inline-end: 2px;
+  font-size: 25px;
+  letter-spacing: 0.01em;
 }
 
 .date,
@@ -186,6 +195,8 @@
   font-size: 20px;
   line-height: 1.2;
   letter-spacing: -0.015em;
+  font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-weight: 400;
 }
 
 .panelHeader p {
@@ -231,6 +242,12 @@
 .daySummary strong,
 .systemRow strong {
   font-size: 14px;
+}
+
+.daySummary strong {
+  font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-size: 16px;
+  font-weight: 400;
 }
 
 .summaryLabel,
@@ -443,6 +460,14 @@
   font-family: inherit;
 }
 
+.root :global(.editor-grid-section-heading h3),
+.root :global(.editor-media-heading h2),
+.root :global(.editor-media-field legend),
+.root :global(.editor-author-crop-title) {
+  font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-weight: 400;
+}
+
 @media (max-width: 760px) {
   .header {
     position: static;
@@ -522,9 +547,9 @@
 
 :global(.dark) .root,
 :global([data-theme="dark"]) .root {
-  --editor-bg: #201e1b;
-  --editor-surface: #2a2723;
-  --editor-surface-muted: #312d28;
+  --editor-bg: #211d19;
+  --editor-surface: #2b2520;
+  --editor-surface-muted: #342c25;
   --editor-line: rgba(255, 249, 238, 0.12);
   --editor-line-strong: rgba(255, 249, 238, 0.22);
   --editor-text: #f4efe7;

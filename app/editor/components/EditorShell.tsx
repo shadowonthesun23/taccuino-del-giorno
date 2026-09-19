@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { CalendarDays, Eye, FileText, Image, Settings } from 'lucide-react';
 import ThemeModeControl from '@/app/components/ThemeModeControl';
 import type { GenerationMode } from '@/lib/generation-control';
+import { garamond, janeAust } from '@/lib/fonts';
 import styles from '../editorWorkspace.module.css';
 
 export type EditorArea = 'day' | 'content' | 'media' | 'preview' | 'system';
@@ -41,10 +42,10 @@ export function EditorShell({
   children: ReactNode;
 }) {
   return (
-    <main className={styles.root}>
+    <main className={`${styles.root} ${garamond.variable}`}>
       <header className={styles.header}>
         <div className={styles.titleGroup}>
-          <h1>Day Atlas · Editor</h1>
+          <h1><span className={`${styles.brandTitle} ${janeAust.className}`}>Day Atlas</span><span> · Editor</span></h1>
           <span className={styles.date}>{date || 'Data non selezionata'}</span>
           <span className={`${styles.badge} ${generationMode === 'manual' && dayExists ? styles.manualBadge : ''}`}>
             {dayLabel(dayExists, generationMode)}
