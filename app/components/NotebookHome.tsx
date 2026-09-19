@@ -37,7 +37,7 @@ import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, uniqueImageCan
 import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveEntryMark } from '@/lib/archive-utils';
 import { extractTranslatableText, rebuildTranslatedData } from '@/lib/daily-translation';
 import { sanitizeAuthorDescription } from '@/lib/author-description';
-import { getAuthorWorksCollection } from '@/lib/author-works';
+import { sanitizeAuthorWorksCollection } from '@/lib/author-works';
 import { garamond, caveat, janeAust, masterSignature } from '@/lib/fonts';
 import { getLocalizedSeasonalArtwork, getSeasonalArtwork } from '@/lib/seasonal-artwork';
 import { truncateTitleAtWords } from '@/lib/text-utils';
@@ -1346,7 +1346,10 @@ function NotebookHomeContent({
 
   if (!data) return null;
 
-  const authorWorksCollection = getAuthorWorksCollection(data.autore_giorno);
+  const authorWorksCollection = sanitizeAuthorWorksCollection(
+    data.author_works_collection,
+    data.autore_giorno,
+  );
 
   const authorDescription = sanitizeAuthorDescription(data.breve_descrizione);
   const bibleReference = getBibleReferenceParts(data.bibbia.fonte);

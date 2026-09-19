@@ -1,0 +1,370 @@
+.panel {
+  display: grid;
+  gap: 12px;
+  margin-top: 2px;
+  padding: 14px;
+  border: 1px solid var(--editor-line);
+  border-radius: 9px;
+  background: var(--editor-surface-muted);
+}
+
+.heading,
+.editorHeader,
+.workHeading,
+.editorActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 3px;
+  color: var(--editor-muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.kicker svg,
+.headingActions svg,
+.iconButton svg,
+.orderActions svg {
+  width: 15px;
+  height: 15px;
+}
+
+.heading h4 {
+  margin: 0;
+  color: var(--editor-text);
+  font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-size: 17px;
+  font-weight: 400;
+}
+
+.headingActions,
+.orderActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.headingActions button,
+.iconButton,
+.orderActions button,
+.noCoverButton,
+.removeButton,
+.saveButton {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--editor-line-strong);
+  border-radius: 7px;
+  background: var(--editor-surface);
+  color: var(--editor-text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.headingActions button:focus-visible,
+.iconButton:focus-visible,
+.orderActions button:focus-visible,
+.noCoverButton:focus-visible,
+.removeButton:focus-visible,
+.saveButton:focus-visible,
+.suggestion:focus-within {
+  outline: 2px solid color-mix(in srgb, var(--editor-accent) 52%, white);
+  outline-offset: 2px;
+}
+
+.headingActions button:disabled,
+.orderActions button:disabled,
+.removeButton:disabled,
+.saveButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+.summaryList {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 3px;
+}
+
+.summaryItem {
+  display: grid;
+  grid-template-columns: 28px minmax(90px, 1fr);
+  min-width: 158px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px;
+  border: 1px solid var(--editor-line);
+  border-radius: 7px;
+  background: var(--editor-surface);
+}
+
+.summaryItem span {
+  font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-size: 13px;
+  line-height: 1.15;
+}
+
+.summaryItem small {
+  grid-column: 2;
+  color: var(--editor-muted);
+  font-size: 11px;
+}
+
+.compactCover,
+.cover {
+  display: block;
+  aspect-ratio: 0.67;
+  object-fit: cover;
+  border-radius: 2px;
+  background: #ded7c7;
+  box-shadow: 0 2px 7px rgba(38, 30, 24, 0.16);
+}
+
+.compactCover {
+  width: 28px;
+}
+
+.cover {
+  width: 52px;
+}
+
+.compactFallback,
+.coverFallback {
+  display: grid;
+  aspect-ratio: 0.67;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #ddd4c1;
+  color: #746a5e;
+  font-size: 8px;
+  line-height: 1;
+  text-align: center;
+}
+
+.compactFallback { width: 28px; }
+.coverFallback { width: 52px; padding: 4px; }
+
+.editor {
+  display: grid;
+  gap: 14px;
+  padding-top: 13px;
+  border-top: 1px solid var(--editor-line);
+}
+
+.editorHeader strong {
+  font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.editorHeader p,
+.empty,
+.warning,
+.success,
+.error {
+  margin: 2px 0 0;
+  color: var(--editor-muted);
+  font-size: 12px;
+}
+
+.iconButton,
+.orderActions button {
+  width: 34px;
+  padding: 0;
+}
+
+.suggestions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.suggestion {
+  display: grid;
+  grid-template-columns: 18px 28px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--editor-line);
+  border-radius: 7px;
+  background: var(--editor-surface);
+  cursor: pointer;
+}
+
+.suggestion input {
+  accent-color: var(--editor-accent);
+}
+
+.suggestion > span:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.suggestion strong {
+  overflow: hidden;
+  font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-size: 14px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggestion small,
+.suggestion em,
+.workHeading small {
+  color: var(--editor-muted);
+  font-size: 10px;
+  font-style: normal;
+}
+
+.suggestion em {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.selectedWorks {
+  display: grid;
+  gap: 10px;
+}
+
+.workEditor {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--editor-line);
+  border-radius: 8px;
+  background: var(--editor-surface);
+}
+
+.workHeading {
+  justify-content: start;
+}
+
+.workHeading > div:nth-child(2) {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+
+.workHeading strong {
+  font-size: 13px;
+}
+
+.fields {
+  display: grid;
+  gap: 10px;
+}
+
+.fields label {
+  display: grid;
+  gap: 5px;
+}
+
+.fields label > span {
+  color: var(--editor-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.fields input,
+.fields textarea {
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 9px;
+  border: 1px solid var(--editor-line-strong);
+  border-radius: 7px;
+  background: var(--editor-surface);
+  color: var(--editor-text);
+  font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-size: 14px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.fields input:focus,
+.fields textarea:focus {
+  border-color: color-mix(in srgb, var(--editor-accent) 64%, transparent);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--editor-accent) 14%, transparent);
+}
+
+.twoColumns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.noCoverButton {
+  justify-self: start;
+}
+
+.sourceDescription {
+  color: var(--editor-muted);
+  font-size: 12px;
+}
+
+.sourceDescription summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.sourceDescription p {
+  margin: 8px 0 0;
+  line-height: 1.5;
+}
+
+.saveButton {
+  border-color: var(--editor-accent);
+  background: var(--editor-accent);
+  color: #fff;
+}
+
+.removeButton {
+  color: var(--editor-accent);
+}
+
+.warning { color: #8b6a2d; }
+.success { color: #42633e; }
+.error { color: var(--editor-accent); }
+
+@media (max-width: 700px) {
+  .heading,
+  .editorActions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .headingActions button,
+  .saveButton,
+  .removeButton {
+    flex: 1;
+  }
+
+  .suggestions,
+  .twoColumns {
+    grid-template-columns: 1fr;
+  }
+
+  .fields input,
+  .fields textarea {
+    font-size: 16px;
+  }
+}

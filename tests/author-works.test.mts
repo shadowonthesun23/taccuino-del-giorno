@@ -1,26 +1,35 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-  PAVESE_WORKS_COLLECTION,
-  getAuthorWorksCollection,
+  sanitizeAuthorWorksCollection,
 } from '../lib/author-works.ts';
 import {
   bibliographicAuthorsMatch,
   deduplicateBibliographicWorks,
   isLikelyPrimaryWork,
+  isPlausiblePublicationYear,
   selectBestBibliographicMatch,
   type BibliographicWorkCandidate,
 } from '../lib/author-works-bibliography.ts';
 
-test('resolves author works only for an explicitly curated author', () => {
-  assert.equal(getAuthorWorksCollection('Cesare Pavese'), PAVESE_WORKS_COLLECTION);
-  assert.equal(getAuthorWorksCollection('  CÉSARE   PAVESE '), PAVESE_WORKS_COLLECTION);
-  assert.equal(getAuthorWorksCollection('Italo Calvino'), undefined);
+const migration = readFileSync(
+  new URL('../supabase/migrations/20260919145756_add_author_works_collections.sql', import.meta.url),
+  'utf8',
+);
+const paveseSeedMatch = migration.match(/\$collection\$\s*([\s\S]*?)\s*\$collection\$/);
+const paveseSeed = paveseSeedMatch ? JSON.parse(paveseSeedMatch[1]) : null;
+
+test('accepts a collection only for its explicitly linked author', () => {
+  assert.ok(sanitizeAuthorWorksCollection(paveseSeed, '  CÉSARE   PAVESE '));
+  assert.equal(sanitizeAuthorWorksCollection(paveseSeed, 'Italo Calvino'), null);
 });
 
-test('Pavese collection keeps six original work years and real cover fallbacks', () => {
+test('persisted Pavese seed keeps six original work years and real cover fallbacks', () => {
+  const collection = sanitizeAuthorWorksCollection(paveseSeed, 'Cesare Pavese');
+  assert.ok(collection);
   assert.deepEqual(
-    PAVESE_WORKS_COLLECTION.works.map((work) => [work.title, work.year]),
+    collection.works.map((work) => [work.title, work.year]),
     [
       ['Dialoghi con Leucò', '1947'],
       ['Il mestiere di vivere', '1952'],
@@ -30,8 +39,25 @@ test('Pavese collection keeps six original work years and real cover fallbacks',
       ['Verrà la morte e avrà i tuoi occhi', '1951'],
     ],
   );
-  assert.equal(PAVESE_WORKS_COLLECTION.works.filter((work) => work.cover).length, 4);
-  assert.ok(PAVESE_WORKS_COLLECTION.works.every((work) => work.openLibraryWorkId));
+  assert.equal(collection.works.filter((work) => work.cover).length, 4);
+  assert.ok(collection.works.every((work) => work.openLibraryWorkId));
+});
+
+test('sanitizer preserves provenance but rejects unsafe cover URLs', () => {
+  const collection = sanitizeAuthorWorksCollection({
+    authorName: 'Test Author',
+    works: [{
+      id: 'work',
+      title: 'Work',
+      cover: 'http://example.com/unsafe.jpg',
+      source: 'openlibrary',
+      openLibraryWorkId: 'OL1W',
+    }],
+  }, 'Test Author');
+  assert.ok(collection);
+  assert.equal(collection.works[0].cover, undefined);
+  assert.equal(collection.works[0].openLibraryWorkId, 'OL1W');
+  assert.equal(collection.works[0].source, 'openlibrary');
 });
 
 test('author matching accepts catalogue surname-first form but rejects other authors', () => {
@@ -84,4 +110,38 @@ test('deduplication prefers the earliest work record over a covered modern repri
   assert.equal(work.id, 'original');
   assert.equal(work.year, '1948');
   assert.equal(work.cover, 'https://example.test/cover.jpg');
+});
+
+test('deduplication collapses translated catalogue entries for the same Open Library work', () => {
+  const candidates: BibliographicWorkCandidate[] = [
+    {
+      id: 'original',
+      title: 'Lord of the Flies',
+      year: '1954',
+      openLibraryWorkId: 'OL455327W',
+      authorNames: ['William Golding'],
+      source: 'openlibrary',
+    },
+    {
+      id: 'translation',
+      title: 'Il signore delle mosche',
+      year: '2024',
+      cover: 'https://example.test/cover.jpg',
+      openLibraryWorkId: 'OL455327W',
+      authorNames: ['William Golding'],
+      source: 'openlibrary',
+    },
+  ];
+
+  const works = deduplicateBibliographicWorks(candidates);
+  assert.equal(works.length, 1);
+  assert.equal(works[0].title, 'Lord of the Flies');
+  assert.equal(works[0].year, '1954');
+  assert.equal(works[0].cover, 'https://example.test/cover.jpg');
+});
+
+test('rejects catalogue years that predate an author while keeping credible first publication years', () => {
+  assert.equal(isPlausiblePublicationYear('1874', '19 September 1911'), false);
+  assert.equal(isPlausiblePublicationYear('1954', '19 September 1911'), true);
+  assert.equal(isPlausiblePublicationYear(undefined, '19 September 1911'), true);
 });

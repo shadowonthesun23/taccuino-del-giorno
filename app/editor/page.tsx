@@ -1410,6 +1410,9 @@ export default function EditorPage() {
           message={generationMode === 'manual'
             ? manualSaveMessage ? { tone: manualSaveStatus === 'error' ? 'error' : 'success', text: manualSaveMessage } : null
             : contentMessage ? { tone: contentStatus === 'error' ? 'error' : 'success', text: contentMessage } : null}
+          onAuthorWorksSaved={(collection) => {
+            setPreviewData((current) => current ? { ...current, author_works_collection: collection } : current);
+          }}
         />
       ) : null}
 

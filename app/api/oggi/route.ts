@@ -4,6 +4,7 @@ import { applyEditorialContentOverrides, sanitizeEditorialContentOverrides } fro
 import { sanitizeEditorialMediaCrops, sanitizeEditorialMediaOverrides } from '@/lib/editorial-media';
 import { getAuthorMetadata } from '@/lib/author-metadata';
 import { getFallbackContent } from '@/lib/fallback-content';
+import { normalizeAuthorWorksName, sanitizeAuthorWorksCollection } from '@/lib/author-works';
 
 function getRomeDateIso(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -51,6 +52,7 @@ export async function GET(request: Request) {
     const [
       { data: editorialMediaRow, error: editorialMediaError },
       { data: editorialContentRow, error: editorialContentError },
+      { data: authorWorksRow, error: authorWorksError },
       authorMetadata,
     ] = await Promise.all([
       supabase
@@ -63,6 +65,11 @@ export async function GET(request: Request) {
         .select('overrides')
         .eq('data', dataIso)
         .maybeSingle(),
+      supabase
+        .from('author_works_collections')
+        .select('collection')
+        .eq('author_key', normalizeAuthorWorksName(baseData.autore_giorno))
+        .maybeSingle(),
       getAuthorMetadata(baseData.autore_giorno),
     ]);
 
@@ -71,6 +78,9 @@ export async function GET(request: Request) {
     }
     if (editorialContentError) {
       console.error('Errore lettura contenuti editoriali:', editorialContentError);
+    }
+    if (authorWorksError) {
+      console.error('Errore lettura opere autore:', authorWorksError);
     }
 
     const editorialContent = sanitizeEditorialContentOverrides(editorialContentRow?.overrides);
@@ -90,6 +100,10 @@ export async function GET(request: Request) {
         editorial_media: editorialMedia,
         editorial_media_crops: sanitizeEditorialMediaCrops(editorialMediaRow?.crops),
         editorial_content: isManualDay ? {} : editorialContent,
+        author_works_collection: sanitizeAuthorWorksCollection(
+          authorWorksRow?.collection,
+          baseData.autore_giorno,
+        ),
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );

@@ -2,6 +2,7 @@ import 'server-only';
 
 import {
   deduplicateBibliographicWorks,
+  isPlausiblePublicationYear,
   normalizeBibliographicText,
   selectBestBibliographicMatch,
   type BibliographicWorkCandidate,
@@ -236,7 +237,14 @@ export async function suggestAuthorWorks(
   try {
     authors = await searchOpenLibraryAuthors(authorName);
     if (authors.length === 0) warnings.push('Nessun autore Open Library verificabile trovato.');
-    else openLibraryWorks = await fetchOpenLibraryWorks(authorName, authors.map((author) => author.key));
+    else {
+      const fetchedWorks = await fetchOpenLibraryWorks(authorName, authors.map((author) => author.key));
+      const birthDates = authors.map((author) => author.birthDate).filter(Boolean);
+      openLibraryWorks = fetchedWorks.filter((work) => (
+        birthDates.length === 0
+        || birthDates.some((birthDate) => isPlausiblePublicationYear(work.year, birthDate))
+      ));
+    }
   } catch (error) {
     warnings.push(error instanceof Error ? error.message : 'Open Library non disponibile.');
   }

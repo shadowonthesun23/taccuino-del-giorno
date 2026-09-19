@@ -6,6 +6,8 @@ import type { GenerationMode } from '@/lib/generation-control';
 import type { ManualDayContent } from '@/lib/manual-day';
 import styles from '../editorContentPanel.module.css';
 import { EditorPanelHeader } from './EditorShell';
+import { AuthorWorksEditor } from './AuthorWorksEditor';
+import type { AuthorWorksCollection } from '@/lib/author-works';
 
 export type EditorContentChange =
   | { section: 'root'; field: 'autore_giorno' | 'breve_descrizione' | 'keyword_arte_en'; value: string }
@@ -62,6 +64,7 @@ export function EditorContentPanel({
   saving,
   unsaved,
   message,
+  onAuthorWorksSaved,
 }: {
   mode: GenerationMode;
   value: ManualDayContent;
@@ -71,6 +74,7 @@ export function EditorContentPanel({
   saving: boolean;
   unsaved: boolean;
   message?: { tone: 'success' | 'error'; text: string } | null;
+  onAuthorWorksSaved?: (collection: AuthorWorksCollection | null) => void;
 }) {
   const [openSection, setOpenSection] = useState<SectionId>('author');
   const manual = mode === 'manual';
@@ -100,6 +104,11 @@ export function EditorContentPanel({
               <textarea rows={5} value={value.breve_descrizione} onChange={(event) => emitRoot('breve_descrizione', event.target.value)} />
             </Field>
             {!manual ? <p className={styles.hint}>Il nome dell’autore resta legato alla generazione; la descrizione continua a usare l’override editoriale esistente.</p> : null}
+            <AuthorWorksEditor
+              key={value.autore_giorno}
+              authorName={value.autore_giorno}
+              onSaved={onAuthorWorksSaved}
+            />
           </div>
         );
       case 'quote':

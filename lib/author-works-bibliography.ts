@@ -60,6 +60,14 @@ export function isLikelyPrimaryWork(title: string) {
   return !NON_PRIMARY_WORK_TERMS.some((term) => normalizedTitle.includes(term));
 }
 
+export function isPlausiblePublicationYear(year: string | undefined, birthDate: string | undefined) {
+  if (!year || !birthDate) return true;
+  const publicationYear = Number.parseInt(year, 10);
+  const birthYear = Number.parseInt(birthDate.match(/\d{4}/)?.[0] ?? '', 10);
+  if (!Number.isFinite(publicationYear) || !Number.isFinite(birthYear)) return true;
+  return publicationYear >= birthYear + 10 && publicationYear <= new Date().getFullYear() + 1;
+}
+
 function publicationYear(candidate: BibliographicWorkCandidate) {
   const parsed = Number.parseInt(candidate.year ?? '', 10);
   return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
@@ -87,13 +95,15 @@ function enrichCandidate(
 }
 
 export function deduplicateBibliographicWorks(candidates: BibliographicWorkCandidate[]) {
-  const byTitle = new Map<string, BibliographicWorkCandidate>();
+  const byWork = new Map<string, BibliographicWorkCandidate>();
 
   for (const candidate of candidates) {
-    const titleKey = normalizeBibliographicText(candidate.title);
-    const previous = byTitle.get(titleKey);
+    const workKey = candidate.openLibraryWorkId
+      ? `openlibrary:${candidate.openLibraryWorkId.toLocaleLowerCase('en')}`
+      : `title:${normalizeBibliographicText(candidate.title)}`;
+    const previous = byWork.get(workKey);
     if (!previous) {
-      byTitle.set(titleKey, candidate);
+      byWork.set(workKey, candidate);
       continue;
     }
 
@@ -103,13 +113,13 @@ export function deduplicateBibliographicWorks(candidates: BibliographicWorkCandi
       candidateYear < previousYear
       || (candidateYear === previousYear && candidateQuality(candidate) > candidateQuality(previous))
     ) {
-      byTitle.set(titleKey, enrichCandidate(candidate, previous));
+      byWork.set(workKey, enrichCandidate(candidate, previous));
     } else {
-      byTitle.set(titleKey, enrichCandidate(previous, candidate));
+      byWork.set(workKey, enrichCandidate(previous, candidate));
     }
   }
 
-  return [...byTitle.values()];
+  return [...byWork.values()];
 }
 
 export function selectBestBibliographicMatch(

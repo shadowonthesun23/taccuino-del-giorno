@@ -1,5 +1,6 @@
 import type { Artwork } from './artwork';
 import type { SaintArtwork } from './saint-artwork';
+import type { AuthorWorksCollection } from './author-works';
 
 export type LanguageCode = 'IT' | 'EN' | 'FR' | 'DE' | 'ES' | 'PT';
 export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -55,6 +56,7 @@ export interface DatiTaccuino {
   foto_autore_url?: string | null;
   autore_data_nascita?: string | null;
   autore_data_decesso?: string | null;
+  author_works_collection?: AuthorWorksCollection | null;
 }
 
 export interface ArchivioItem {
