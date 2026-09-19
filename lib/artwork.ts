@@ -96,6 +96,81 @@ function normalizeTitle(value: string): string {
     .trim();
 }
 
+const ARTIC_QUERY_STOP_WORDS = new Set([
+  'a',
+  'an',
+  'and',
+  'art',
+  'chicago',
+  'institute',
+  'museum',
+  'of',
+  'the',
+]);
+
+function stripParenthetical(value: string): string {
+  return value.replace(/\([^)]*\)/g, ' ');
+}
+
+function relevantWordTokens(value: string): string[] {
+  return normalizeTitle(value)
+    .split(' ')
+    .filter((token) => (
+      token
+      && !ARTIC_QUERY_STOP_WORDS.has(token)
+      && !/^\d{4}$/.test(token)
+    ));
+}
+
+function extractYears(value: string): Set<string> {
+  return new Set(value.match(/\b(?:1\d{3}|20\d{2})\b/g) ?? []);
+}
+
+function articRelevanceScore(keyword: string, artwork: Artwork): number {
+  const queryNormalized = normalizeTitle(keyword);
+  const queryTokens = new Set(relevantWordTokens(keyword));
+  const titleTokens = relevantWordTokens(artwork.titolo);
+  const artistName = stripParenthetical(artwork.artista);
+  const artistTokens = relevantWordTokens(artistName);
+
+  const titleMatches = titleTokens.filter((token) => queryTokens.has(token)).length;
+  const artistMatches = artistTokens.filter((token) => queryTokens.has(token)).length;
+
+  let score = (titleMatches * 120) + (artistMatches * 100);
+
+  if (titleTokens.length >= 2 && titleTokens.every((token) => queryTokens.has(token))) {
+    score += 600;
+  }
+  if (artistTokens.length > 0 && artistTokens.every((token) => queryTokens.has(token))) {
+    score += 500;
+  }
+
+  const normalizedTitle = normalizeTitle(artwork.titolo);
+  const normalizedArtist = normalizeTitle(artistName);
+  if (normalizedTitle && queryNormalized.includes(normalizedTitle)) score += 700;
+  if (normalizedArtist && queryNormalized.includes(normalizedArtist)) score += 600;
+
+  const queryYears = extractYears(keyword);
+  const artworkYears = extractYears(artwork.anno);
+  if ([...artworkYears].some((year) => queryYears.has(year))) score += 120;
+
+  return score;
+}
+
+export function rankArticResults(keyword: string, artworks: Artwork[]): Artwork[] {
+  return artworks
+    .map((artwork, index) => ({
+      artwork,
+      index,
+      score: articRelevanceScore(keyword, artwork),
+    }))
+    .sort((left, right) => (
+      right.score - left.score
+      || left.index - right.index
+    ))
+    .map(({ artwork }) => artwork);
+}
+
 export function artworkKey(artwork: Partial<Artwork>): string {
   if (artwork.source && artwork.source_id) {
     return `${artwork.source}:${artwork.source_id}`;
@@ -304,7 +379,7 @@ export async function searchArtic(keyword: string, _seed: string): Promise<Artwo
     }];
   });
 
-  return artworks;
+  return rankArticResults(keyword, artworks);
 }
 
 async function searchCleveland(keyword: string, seed: string): Promise<Artwork[]> {
