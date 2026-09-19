@@ -41,6 +41,7 @@ export async function POST(request: Request) {
   const content = Object.fromEntries(
     Object.entries(payload.contenuto).filter(([key]) => (
       key !== 'data'
+      && key !== 'generation_mode'
       && key !== 'foto_autore_url'
       && key !== 'editorial_media'
       && key !== 'editorial_media_crops'
