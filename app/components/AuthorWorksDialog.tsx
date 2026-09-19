@@ -166,7 +166,7 @@ export default function AuthorWorksDialog({
           <X className={styles.closeIcon} strokeWidth={1.35} aria-hidden="true" />
         </button>
 
-          <div ref={scrollAreaRef} className={styles.scrollArea}>
+          <div ref={scrollAreaRef} className={`${styles.scrollArea} ${hasMoreScroll ? styles.scrollAreaHasMore : ''}`}>
           <header className={styles.header}>
             <p className={styles.breadcrumb}>
               Autori <span aria-hidden="true">/</span> {collection.authorName}
@@ -227,9 +227,6 @@ export default function AuthorWorksDialog({
             <p className={`${styles.footerSignature} ${janeAust.className}`}>Day Atlas</p>
           </footer>
           </div>
-          <div className={`${styles.scrollHint} ${hasMoreScroll ? styles.scrollHintVisible : ''}`} aria-hidden="true">
-            <span className={styles.scrollHintChevron} />
-          </div>
         </section>
     </div>,
     document.body,
@@ -240,7 +237,7 @@ export default function AuthorWorksDialog({
       <button
         ref={triggerRef}
         type="button"
-        className={`${styles.trigger} ${isDark ? styles.triggerDark : ''}`}
+        className={`${styles.trigger} ${styles.triggerCompact} notebook-action notebook-action-secondary ${isDark ? 'is-dark' : ''}`}
         onClick={() => setIsOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={isOpen}

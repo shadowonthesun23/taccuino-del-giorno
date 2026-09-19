@@ -5,60 +5,17 @@
 .trigger {
   align-items: center;
   appearance: none;
-  background: transparent;
-  border: 0;
-  color: #8f4038;
-  cursor: pointer;
   display: inline-flex;
   font: inherit;
-  font-size: 1rem;
-  font-style: italic;
   gap: 9px;
-  min-height: 44px;
-  padding: 0 2px;
   position: relative;
   text-decoration: none;
-  text-underline-position: from-font;
-  transition: color 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.trigger::after {
-  background: currentColor;
-  bottom: 7px;
-  content: "";
-  height: 1px;
-  inset-inline: 28px 2px;
-  opacity: 0.42;
-  position: absolute;
-  transform: scaleX(0.28);
-  transform-origin: left center;
-  transition: opacity 180ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.trigger:hover,
-.trigger:focus-visible {
-  color: #b04e43;
-  outline: none;
-  transform: translateY(-1px);
-}
-
-.trigger:hover::after,
-.trigger:focus-visible::after {
-  opacity: 0.7;
-  transform: scaleX(1);
-}
-
-.trigger:focus-visible {
-  box-shadow: 0 0 0 3px rgba(176, 78, 67, 0.16);
-  border-radius: 3px;
-}
-
-.trigger:active {
-  transform: scale(0.96);
-}
-
-.triggerDark {
-  color: #d5b188;
+.triggerCompact {
+  min-height: 36px !important;
+  padding: 0 13px !important;
+  font-size: 0.88rem !important;
 }
 
 .triggerIcon {
@@ -149,14 +106,6 @@
   scrollbar-color: rgba(218, 193, 157, 0.3) transparent;
 }
 
-.overlayDark .scrollHint {
-  background: linear-gradient(180deg, rgba(40, 35, 31, 0.08), #28231f 78%);
-}
-
-.overlayDark .scrollHintChevron {
-  border-color: rgba(231, 216, 193, 0.58);
-}
-
 .overlayDark .close {
   background: rgba(59, 51, 44, 0.78);
   box-shadow: 0 0 0 1px rgba(223, 202, 171, 0.3);
@@ -172,8 +121,8 @@
 
 .overlayDark .breadcrumb { color: #b7a58e; }
 .overlayDark .breadcrumb span { color: #796e61; }
-.overlayDark .title,
-.overlayDark .workTitle { color: #f1e7d7; }
+.overlayDark .title { color: #f1e7d7; }
+.overlayDark .workTitle { color: #ded4c5; }
 .overlayDark .subtitle { color: #c8b29a; }
 .overlayDark .metadata { color: #c0b09d; }
 .overlayDark .metadata span + span::before { color: #827567; }
@@ -236,28 +185,9 @@
   z-index: 1;
 }
 
-.scrollHint {
-  align-items: center;
-  background: linear-gradient(180deg, rgba(241, 234, 219, 0.08), #f1eadb 78%);
-  display: flex;
-  flex: 0 0 28px;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity 180ms ease;
-  visibility: hidden;
-}
-
-.scrollHintVisible {
-  opacity: 1;
-  visibility: visible;
-}
-
-.scrollHintChevron {
-  border-bottom: 1px solid rgba(104, 78, 52, 0.48);
-  border-inline-end: 1px solid rgba(104, 78, 52, 0.48);
-  height: 7px;
-  transform: translateY(-2px) rotate(45deg);
-  width: 7px;
+.scrollAreaHasMore {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 30px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 30px), transparent 100%);
 }
 
 .close {
@@ -518,11 +448,11 @@
 }
 
 .workTitle {
-  color: #211b17;
-  font-size: clamp(2.15rem, 3.35vw, 3.6rem);
+  color: #44382f;
+  font-size: clamp(1.9rem, 2.9vw, 3.15rem);
   font-weight: 400;
   letter-spacing: -0.02em;
-  line-height: 1.04;
+  line-height: 1.02;
   margin: 0;
   max-width: 16ch;
   text-wrap: balance;
@@ -791,7 +721,7 @@
   }
 
   .workTitle {
-    font-size: clamp(2rem, 10vw, 2.75rem);
+    font-size: clamp(1.8rem, 8.5vw, 2.45rem);
     max-width: none;
   }
 
@@ -852,7 +782,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .trigger,
-  .trigger::after,
   .overlay,
   .overlayOpen,
   .sheet,
