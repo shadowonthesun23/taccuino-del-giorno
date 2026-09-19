@@ -261,7 +261,7 @@ async function searchMet(keyword: string, seed: string): Promise<Artwork[]> {
   });
 }
 
-async function searchArtic(keyword: string, seed: string): Promise<Artwork[]> {
+export async function searchArtic(keyword: string, _seed: string): Promise<Artwork[]> {
   const searchUrl = new URL('https://api.artic.edu/api/v1/artworks/search');
   searchUrl.searchParams.set('q', keyword);
   searchUrl.searchParams.set('limit', '50');
@@ -304,7 +304,7 @@ async function searchArtic(keyword: string, seed: string): Promise<Artwork[]> {
     }];
   });
 
-  return seededOrder(artworks, `${seed}:artic`);
+  return artworks;
 }
 
 async function searchCleveland(keyword: string, seed: string): Promise<Artwork[]> {
