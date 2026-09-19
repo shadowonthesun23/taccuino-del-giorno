@@ -219,6 +219,7 @@
   color: #211b17;
   font-size: clamp(2.25rem, 4vw, 4.35rem);
   font-weight: 400;
+  font-style: italic;
   letter-spacing: -0.025em;
   line-height: 1.02;
   margin: 0;

@@ -21,6 +21,11 @@ type CollectionResponse = {
   collection?: unknown;
 };
 
+type DescriptionResponse = {
+  descriptions?: Array<{ id?: string; description?: string }>;
+  warnings?: string[];
+};
+
 const pendingCollectionRequests = new Map<string, Promise<CollectionResponse>>();
 const pendingSuggestionRequests = new Map<string, Promise<SearchResponse>>();
 
@@ -63,6 +68,17 @@ function requestSuggestions(authorName: string) {
   });
 }
 
+function requestDescriptions(works: AuthorWork[]) {
+  return fetch('/api/editor/author-works/descriptions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ works: works.map(({ id, title, originalTitle, year, type, sourceDescription }) => ({ id, title, originalTitle, year, type, sourceDescription })) }),
+  }).then(async (response) => {
+    if (!response.ok) throw new Error(await response.text() || 'Preparazione non riuscita.');
+    return response.json() as Promise<DescriptionResponse>;
+  });
+}
+
 function sameWork(left: AuthorWork, right: AuthorWork) {
   if (left.openLibraryWorkId && left.openLibraryWorkId === right.openLibraryWorkId) return true;
   if (left.googleBooksId && left.googleBooksId === right.googleBooksId) return true;
@@ -101,6 +117,7 @@ export function AuthorWorksEditor({
   const [loading, setLoading] = useState(Boolean(authorName.trim()));
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [preparingDescriptions, setPreparingDescriptions] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const activeAuthorRef = useRef('');
 
@@ -164,6 +181,29 @@ export function AuthorWorksEditor({
     const targetAuthor = authorName.trim();
     if (!targetAuthor) return;
     await loadSuggestions(targetAuthor);
+  }
+
+  async function prepareDescriptions() {
+    const targets = draftWorks.filter((work) => !work.description?.trim() && work.sourceDescription?.trim());
+    if (!targets.length) {
+      setMessage({ tone: 'error', text: 'Seleziona opere con una descrizione sorgente disponibile.' });
+      return;
+    }
+    setPreparingDescriptions(true);
+    setMessage(null);
+    try {
+      const result = await requestDescriptions(targets);
+      const prepared = new Map((result.descriptions ?? []).filter((item) => item.id && item.description).map((item) => [item.id as string, item.description as string]));
+      setDraftWorks((current) => current.map((work) => (
+        prepared.has(work.id) && !work.description?.trim() ? { ...work, description: prepared.get(work.id) } : work
+      )));
+      const warning = result.warnings?.[0];
+      setMessage({ tone: prepared.size ? 'success' : 'error', text: warning ?? (prepared.size ? `${prepared.size} descrizion${prepared.size === 1 ? 'e preparata' : 'i preparate'}. Controllale prima di salvare.` : 'Nessuna descrizione preparata.') });
+    } catch (error) {
+      setMessage({ tone: 'error', text: error instanceof Error ? error.message : 'Preparazione non riuscita.' });
+    } finally {
+      setPreparingDescriptions(false);
+    }
   }
 
   function toggleSuggestion(suggestion: BibliographicWorkCandidate) {
@@ -374,6 +414,9 @@ export function AuthorWorksEditor({
 
           <div className={styles.editorActions}>
             {collection ? <button type="button" className={styles.removeButton} disabled={saving} onClick={() => void removeCollection()}>Rimuovi selezione</button> : <span />}
+            <button type="button" className={styles.noCoverButton} disabled={saving || preparingDescriptions || !draftWorks.some((work) => !work.description?.trim() && work.sourceDescription?.trim())} onClick={() => void prepareDescriptions()}>
+              {preparingDescriptions ? 'Preparo descrizioni…' : 'Prepara descrizioni'}
+            </button>
             <button type="button" className={styles.saveButton} disabled={saving || draftWorks.length === 0} onClick={() => void saveCollection()}>
               {saving ? 'Salvataggio…' : 'Salva raccolta'}
             </button>
