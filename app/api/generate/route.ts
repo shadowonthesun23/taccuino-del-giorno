@@ -23,6 +23,12 @@ import {
 } from '@/lib/editorial-quote-candidates';
 import { finalizeGeneratedBible } from '@/lib/finalize-generated-bible';
 import { finalizeGeneratedPoem } from '@/lib/finalize-generated-poem';
+import {
+  evaluateGenerationGuard,
+  isExplicitGenerationAutomationEnabled,
+  isGenerationMode,
+  type GenerationMode,
+} from '@/lib/generation-control';
 import { isValidGeneratedSaintPayload, isValidResolvedSaintList, resolveGeneratedSaints } from '@/lib/editorial-saint-guards';
 import { formatRecentPoemExclusions, isRecentPoemRepeat } from '@/lib/poem-history';
 import { parsePoemRepairPayload } from '@/lib/poem-repair-parser';
@@ -895,18 +901,53 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
     }
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    const apiKey = process.env.GEMINI_API_KEY as string;
-    if (!apiKey) {
-      throw new Error('GEMINI_API_KEY mancante.');
-    }
-    const genAI = new GoogleGenerativeAI(apiKey);
-
     const dataParam = requestUrl.searchParams.get('data')?.trim();
     const forcedAuthor = isManualCall ? requestUrl.searchParams.get('autore')?.trim() ?? '' : '';
     const editorialNotes = isManualCall ? requestUrl.searchParams.get('note')?.trim() ?? '' : '';
     const { dataIso, dataDiOggiStr } = dataParam && /^\d{4}-\d{2}-\d{2}$/.test(dataParam)
       ? getDatePartsFromIso(dataParam)
       : getRomeDateParts();
+
+    const readGenerationMode = async (): Promise<GenerationMode> => {
+      const { data, error } = await supabase
+        .from('contenuti_giornalieri')
+        .select('generation_mode')
+        .eq('data', dataIso)
+        .maybeSingle();
+      if (error) throw error;
+      return isGenerationMode(data?.generation_mode) ? data.generation_mode : 'automatic';
+    };
+
+    const generationGuard = await evaluateGenerationGuard(
+      isVercelCron ? 'cron' : 'editor',
+      dataIso,
+      {
+        readAutomationEnabled: async () => {
+          const { data, error } = await supabase
+            .from('site_settings')
+            .select('generation_automation_enabled')
+            .eq('id', 'global')
+            .maybeSingle();
+          if (error) throw error;
+          return isExplicitGenerationAutomationEnabled(data?.generation_automation_enabled);
+        },
+        readGenerationMode,
+      },
+    );
+
+    if (generationGuard.action === 'skip') {
+      console.info(generationGuard.message);
+      return Response.json({ ok: true, skipped: true, reason: generationGuard.reason });
+    }
+    if (generationGuard.action === 'conflict') {
+      return new Response(generationGuard.message, { status: 409 });
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY as string;
+    if (!apiKey) {
+      throw new Error('GEMINI_API_KEY mancante.');
+    }
+    const genAI = new GoogleGenerativeAI(apiKey);
 
     console.info(`Avvio /api/generate per ${dataIso}; ${getGenerationTiming(generationStartedAt)}.`);
 
@@ -1238,8 +1279,19 @@ Restituisci questo JSON:
       data_odierna: dataDiOggiStr,
     };
 
+    const finalGenerationMode = await readGenerationMode();
+    if (finalGenerationMode === 'manual') {
+      const message = isVercelCron
+        ? `Giornata ${dataIso} in modalità manuale; cron ignorato.`
+        : 'Giornata manuale protetta. Rendila nuovamente automatica prima di rigenerarla.';
+      console.info(message);
+      return isVercelCron
+        ? Response.json({ ok: true, skipped: true, reason: 'manual-day' })
+        : new Response(message, { status: 409 });
+    }
+
     const { error } = await supabase.from('contenuti_giornalieri').upsert(
-      { ...data, data: dataIso },
+      { ...data, data: dataIso, generation_mode: 'automatic' },
       { onConflict: 'data' }
     );
 

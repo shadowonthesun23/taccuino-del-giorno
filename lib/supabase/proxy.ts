@@ -40,14 +40,26 @@ export async function updateSession(request: NextRequest) {
 
   const { data } = await supabase.auth.getClaims();
   const userId = typeof data?.claims?.sub === 'string' ? data.claims.sub : null;
+  const protectedEditorPath = isProtectedEditorPath(request.nextUrl.pathname);
+  const authorizedEditor = isConfiguredEditorUser(userId);
 
-  if (isProtectedEditorPath(request.nextUrl.pathname) && !isConfiguredEditorUser(userId)) {
+  if (protectedEditorPath && !authorizedEditor) {
     const loginUrl = new URL('/login', request.url);
     loginUrl.searchParams.set(
       'next',
       `${request.nextUrl.pathname}${request.nextUrl.search}`,
     );
-    return NextResponse.redirect(loginUrl);
+
+    const redirectResponse = NextResponse.redirect(loginUrl);
+    supabaseResponse.cookies.getAll().forEach((cookie) => {
+      redirectResponse.cookies.set(cookie);
+    });
+    for (const header of ['cache-control', 'expires', 'pragma']) {
+      const value = supabaseResponse.headers.get(header);
+      if (value) redirectResponse.headers.set(header, value);
+    }
+
+    return redirectResponse;
   }
 
   return supabaseResponse;

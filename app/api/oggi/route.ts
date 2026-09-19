@@ -75,8 +75,11 @@ export async function GET(request: Request) {
 
     const editorialContent = sanitizeEditorialContentOverrides(editorialContentRow?.overrides);
     const editorialMedia = sanitizeEditorialMediaOverrides(editorialMediaRow?.overrides);
+    const isManualDay = baseData.generation_mode === 'manual';
 
-    const dataWithContent = applyEditorialContentOverrides(baseData, editorialContent);
+    const dataWithContent = isManualDay
+      ? baseData
+      : applyEditorialContentOverrides(baseData, editorialContent);
 
     return NextResponse.json(
       {
@@ -86,7 +89,7 @@ export async function GET(request: Request) {
         autore_data_decesso: authorMetadata.deathDate ?? dataWithContent.autore_data_decesso ?? null,
         editorial_media: editorialMedia,
         editorial_media_crops: sanitizeEditorialMediaCrops(editorialMediaRow?.crops),
-        editorial_content: editorialContent,
+        editorial_content: isManualDay ? {} : editorialContent,
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );
