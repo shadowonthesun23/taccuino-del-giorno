@@ -12,6 +12,9 @@ const TRUSTED_IMAGE_HOST_SUFFIXES = [
   'ytimg.com',
   'mzstatic.com',
   'dzcdn.net',
+  'openlibrary.org',
+  'books.google.com',
+  'googleusercontent.com',
 ];
 
 export const MAX_REMOTE_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -29,6 +32,36 @@ export function trustedImageUrl(value: string): URL | null {
     }
 
     return url;
+  } catch {
+    return null;
+  }
+}
+
+export function trustedImageRedirectUrl(currentUrl: URL, location: string | null) {
+  if (!location) return null;
+
+  try {
+    const redirectUrl = new URL(location, currentUrl);
+    const ordinarilyTrusted = trustedImageUrl(redirectUrl.toString());
+    if (ordinarilyTrusted) return ordinarilyTrusted;
+
+    const isOpenLibraryCover = currentUrl.hostname === 'covers.openlibrary.org';
+    const isOpenLibraryArchiveAsset = redirectUrl.protocol === 'https:'
+      && !redirectUrl.username
+      && !redirectUrl.password
+      && redirectUrl.hostname === 'archive.org'
+      && redirectUrl.pathname.startsWith('/download/');
+    const isArchiveDeliveryAsset = currentUrl.hostname === 'archive.org'
+      && currentUrl.pathname.startsWith('/download/')
+      && redirectUrl.protocol === 'https:'
+      && !redirectUrl.username
+      && !redirectUrl.password
+      && redirectUrl.hostname.endsWith('.us.archive.org')
+      && redirectUrl.pathname === '/view_archive.php';
+
+    return (isOpenLibraryCover && isOpenLibraryArchiveAsset) || isArchiveDeliveryAsset
+      ? redirectUrl
+      : null;
   } catch {
     return null;
   }

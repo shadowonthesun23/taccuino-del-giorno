@@ -19,6 +19,7 @@ import LoadingNotebook from './LoadingNotebook';
 import NotebookQuickNav from './NotebookQuickNav';
 import MobileReadingThread from './MobileReadingThread';
 import GuestbookModal from './GuestbookModal';
+import AuthorWorksDialog from './AuthorWorksDialog';
 import { TypewriterText, DecorativeInitialText, EditorialQuoteText } from '@/components/ui/Typography';
 import { DoodleArrow } from '@/components/ui/Doodles';
 import { XIcon, InstagramIcon, CoffeeIcon, SpotifyIcon, YouTubeIcon } from '@/components/ui/Icons';
@@ -36,6 +37,7 @@ import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, uniqueImageCan
 import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveEntryMark } from '@/lib/archive-utils';
 import { extractTranslatableText, rebuildTranslatedData } from '@/lib/daily-translation';
 import { sanitizeAuthorDescription } from '@/lib/author-description';
+import { getAuthorWorksCollection } from '@/lib/author-works';
 import { garamond, caveat, janeAust, masterSignature } from '@/lib/fonts';
 import { getLocalizedSeasonalArtwork, getSeasonalArtwork } from '@/lib/seasonal-artwork';
 import { truncateTitleAtWords } from '@/lib/text-utils';
@@ -1344,6 +1346,8 @@ function NotebookHomeContent({
 
   if (!data) return null;
 
+  const authorWorksCollection = getAuthorWorksCollection(data.autore_giorno);
+
   const authorDescription = sanitizeAuthorDescription(data.breve_descrizione);
   const bibleReference = getBibleReferenceParts(data.bibbia.fonte);
   const musicTitleLengthClass = getMusicTitleLengthClass(data.musica.brano);
@@ -1821,6 +1825,12 @@ function NotebookHomeContent({
           >
             {authorDescription}
           </p>
+          {authorWorksCollection ? (
+            <AuthorWorksDialog
+              collection={authorWorksCollection}
+              isDark={isDark}
+            />
+          ) : null}
         </div>
       </div>
     </div> {/* chiude mx-auto flex */}

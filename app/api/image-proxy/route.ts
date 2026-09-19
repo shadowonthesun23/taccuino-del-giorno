@@ -1,4 +1,9 @@
-import { MAX_REMOTE_IMAGE_BYTES, isImageContentType, trustedImageUrl } from '@/lib/remote-images';
+import {
+  MAX_REMOTE_IMAGE_BYTES,
+  isImageContentType,
+  trustedImageRedirectUrl,
+  trustedImageUrl,
+} from '@/lib/remote-images';
 import { rateLimit } from '@/lib/request-guard';
 
 export const maxDuration = 30;
@@ -19,24 +24,32 @@ export async function GET(request: Request) {
     return new Response('Unsupported image source', { status: 400 });
   }
 
-  let upstream: Response;
+  let upstream: Response | null = null;
   try {
-    upstream = await fetch(imageUrl, {
-      headers: {
-        'User-Agent': 'TaccuinoDelGiorno/1.0',
-      },
-      // Let the CDN cache the streamed response. The Next.js Data Cache rejects
-      // source images over 2 MB, which otherwise produces a noisy runtime error.
-      cache: 'no-store',
-      redirect: 'error',
-      signal: AbortSignal.timeout(10_000),
-    });
+    let currentUrl = imageUrl;
+    for (let redirectCount = 0; redirectCount <= 2; redirectCount += 1) {
+      upstream = await fetch(currentUrl, {
+        headers: {
+          'User-Agent': 'TaccuinoDelGiorno/1.0',
+        },
+        // Let the CDN cache the streamed response. The Next.js Data Cache rejects
+        // source images over 2 MB, which otherwise produces a noisy runtime error.
+        cache: 'no-store',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(10_000),
+      });
+
+      if (upstream.status < 300 || upstream.status >= 400) break;
+      const redirectUrl = trustedImageRedirectUrl(currentUrl, upstream.headers.get('location'));
+      if (!redirectUrl || redirectCount === 2) throw new Error('Unsupported image redirect');
+      currentUrl = redirectUrl;
+    }
   } catch {
     return new Response('Image unavailable', { status: 502 });
   }
 
-  if (!upstream.ok || !upstream.body) {
-    return new Response('Image unavailable', { status: upstream.status || 502 });
+  if (!upstream?.ok || !upstream.body) {
+    return new Response('Image unavailable', { status: upstream?.status || 502 });
   }
 
   const contentType = upstream.headers.get('content-type') || 'image/jpeg';
