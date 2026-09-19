@@ -1,14 +1,17 @@
 'use client';
 
 import { Fragment, type ChangeEvent, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent, useEffect, useRef, useState } from 'react';
-import { IM_Fell_Double_Pica } from 'next/font/google';
 import { ExternalLink, ImagePlus, RotateCcw, Save, Sparkles, Upload } from 'lucide-react';
 import type { DatiTaccuino } from '@/lib/types';
 import type { EditorialContentOverrides } from '@/lib/editorial-content';
-import { sanitizeEditorialContentOverrides } from '@/lib/editorial-content';
+import { applyEditorialContentOverrides, sanitizeEditorialContentOverrides } from '@/lib/editorial-content';
 import { createClient as createSupabaseBrowserClient } from '@/lib/supabase/client';
-import ThemeModeControl from '@/app/components/ThemeModeControl';
 import { resolveLocalAuthorArtwork } from '@/lib/local-author-artwork';
+import type { GenerationMode } from '@/lib/generation-control';
+import { sanitizeManualDayContent, type ManualDayContent } from '@/lib/manual-day';
+import { EditorContentPanel, type EditorContentChange } from './components/EditorContentPanel';
+import { EditorPanelHeader, EditorShell, type EditorArea } from './components/EditorShell';
+import workspaceStyles from './editorWorkspace.module.css';
 import {
   clearEditorialMediaOverrides,
   DEFAULT_EDITORIAL_MEDIA_CROP,
@@ -24,13 +27,6 @@ import {
   type EditorialMediaOverrides,
   type EditorialMediaSectionId,
 } from '@/lib/editorial-media';
-
-const garamond = IM_Fell_Double_Pica({
-  subsets: ['latin'],
-  weight: ['400'],
-  style: ['normal', 'italic'],
-  display: 'swap',
-});
 
 function todayInRome() {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -289,6 +285,17 @@ export default function EditorPage() {
   const [maintenanceEnabled, setMaintenanceEnabled] = useState<boolean | null>(null);
   const [maintenanceStatus, setMaintenanceStatus] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
   const [maintenanceMessage, setMaintenanceMessage] = useState('');
+  const [activeArea, setActiveArea] = useState<EditorArea>('day');
+  const [dayExists, setDayExists] = useState(false);
+  const [generationMode, setGenerationMode] = useState<GenerationMode>('automatic');
+  const [generationAutomationEnabled, setGenerationAutomationEnabled] = useState<boolean | null>(null);
+  const [generationControlStatus, setGenerationControlStatus] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
+  const [generationControlMessage, setGenerationControlMessage] = useState('');
+  const [manualDraft, setManualDraft] = useState<ManualDayContent>(() => sanitizeManualDayContent({}));
+  const [manualSavedSignature, setManualSavedSignature] = useState(() => JSON.stringify(sanitizeManualDayContent({})));
+  const [manualSaveStatus, setManualSaveStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [manualSaveMessage, setManualSaveMessage] = useState('');
+  const [automaticContentDirty, setAutomaticContentDirty] = useState(false);
   const previewSaintName = previewData?.santi?.[0]?.nome?.trim() ?? '';
   const previewPoetName = previewData?.poesia?.autore?.trim() ?? '';
 
@@ -296,6 +303,65 @@ export default function EditorPage() {
     // Remove the legacy secret that older editor versions stored in localStorage.
     window.localStorage.removeItem('taccuino-editor-secret');
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const dataIso = date.trim();
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dataIso)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- selected date controls remote editor state
+      setDayExists(false);
+      setGenerationMode('automatic');
+      setGenerationControlStatus('error');
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    setGenerationControlStatus('loading');
+    setGenerationControlMessage('');
+    setAutomaticContentDirty(false);
+
+    fetch(`/api/editor/generation-control?data=${encodeURIComponent(dataIso)}`, { cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(await response.text() || 'Impossibile leggere lo stato della giornata.');
+        return response.json() as Promise<{
+          generation_automation_enabled?: unknown;
+          day_exists?: unknown;
+          generation_mode?: unknown;
+        }>;
+      })
+      .then(async (control) => {
+        if (cancelled) return;
+        const exists = control.day_exists === true;
+        const mode: GenerationMode = control.generation_mode === 'manual' ? 'manual' : 'automatic';
+        setDayExists(exists);
+        setGenerationMode(mode);
+        setGenerationAutomationEnabled(control.generation_automation_enabled !== false);
+
+        if (exists && mode === 'manual') {
+          const response = await fetch(`/api/editor/manual-day?data=${encodeURIComponent(dataIso)}`, { cache: 'no-store' });
+          if (!response.ok) throw new Error(await response.text() || 'Impossibile leggere la giornata manuale.');
+          const result = await response.json() as { content?: unknown };
+          if (cancelled) return;
+          const content = sanitizeManualDayContent(result.content);
+          setManualDraft(content);
+          setManualSavedSignature(JSON.stringify(content));
+        }
+
+        if (!cancelled) setGenerationControlStatus('ready');
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setGenerationControlStatus('error');
+          setGenerationControlMessage(error instanceof Error ? error.message : 'Impossibile leggere lo stato della giornata.');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [date]);
 
   useEffect(() => {
     let cancelled = false;
@@ -456,9 +522,6 @@ export default function EditorPage() {
 
     try {
       if (!date.trim()) throw new Error('Inserisci una data.');
-      if (!author.trim() && !notes.trim()) {
-        throw new Error('Inserisci almeno un autore o una nota curatoriale.');
-      }
 
       const currentDay = await fetchCurrentDay();
       if (currentDay) {
@@ -484,6 +547,10 @@ export default function EditorPage() {
 
       setStatus('success');
       setMessage(`Giorno ${date} rigenerato. Ora puoi aprire la home con ?data=${date}.`);
+      setDayExists(true);
+      setGenerationMode('automatic');
+      const refreshedPreview = await refreshEditorPreview();
+      if (refreshedPreview) setPreviewData(refreshedPreview);
     } catch (error) {
       setStatus('error');
       setMessage(error instanceof Error ? error.message : 'Rigenerazione non riuscita.');
@@ -557,6 +624,7 @@ export default function EditorPage() {
     setContentOverrides((current) => ({ ...current, breve_descrizione: value }));
     setContentStatus('idle');
     setContentMessage('');
+    setAutomaticContentDirty(true);
   }
 
   function updateContentOverride(section: Exclude<keyof EditorialContentOverrides, 'avvenimenti' | 'breve_descrizione'>, field: string, value: string) {
@@ -569,40 +637,7 @@ export default function EditorPage() {
     });
     setContentStatus('idle');
     setContentMessage('');
-  }
-
-  function updateSaintOverride(index: number, field: 'nome' | 'ruolo' | 'anni' | 'biografia', value: string) {
-    setContentOverrides((current) => {
-      const automaticSaints = previewData?.santi ?? [];
-      const saints = Array.from({ length: Math.max(index + 1, current.santi?.length ?? 0) }, (_, saintIndex) => ({
-        nome: current.santi?.[saintIndex]?.nome ?? automaticSaints[saintIndex]?.nome ?? '',
-        ruolo: current.santi?.[saintIndex]?.ruolo ?? automaticSaints[saintIndex]?.ruolo ?? '',
-        anni: current.santi?.[saintIndex]?.anni ?? automaticSaints[saintIndex]?.anni ?? '',
-        biografia: current.santi?.[saintIndex]?.biografia ?? automaticSaints[saintIndex]?.biografia ?? '',
-      }));
-      saints[index] = { ...saints[index], [field]: value };
-      return { ...current, santi: saints.slice(0, 4) };
-    });
-    setContentStatus('idle');
-    setContentMessage('');
-  }
-
-  function addSaintOverride() {
-    const count = Math.max(contentOverrides.santi?.length ?? 0, previewData?.santi?.length ?? 0);
-    if (count >= 4) return;
-    updateSaintOverride(count, 'nome', '');
-  }
-
-  function removeSaintOverride(index: number) {
-    setContentOverrides((current) => ({ ...current, santi: (current.santi ?? previewData?.santi ?? []).filter((_, saintIndex) => saintIndex !== index) }));
-    setContentStatus('idle');
-    setContentMessage('');
-  }
-
-  function updateEvents(value: string) {
-    setContentOverrides((current) => ({ ...current, avvenimenti: value.split('\n') }));
-    setContentStatus('idle');
-    setContentMessage('');
+    setAutomaticContentDirty(true);
   }
 
   async function handleMediaFileChange(section: EditorialMediaSectionId, event: ChangeEvent<HTMLInputElement>) {
@@ -835,6 +870,7 @@ export default function EditorPage() {
       if (refreshedPreview) setPreviewData(refreshedPreview);
       setContentStatus('success');
       setContentMessage('Contenuto pubblicato in Supabase: ora vale per tutti i visitatori.');
+      setAutomaticContentDirty(false);
     } catch (error) {
       setContentStatus('error');
       setContentMessage(error instanceof Error ? error.message : 'Pubblicazione del contenuto non riuscita.');
@@ -865,6 +901,7 @@ export default function EditorPage() {
       if (refreshedPreview) setPreviewData(refreshedPreview);
       setContentStatus('success');
       setContentMessage('Contenuto automatico ripristinato per questa data.');
+      setAutomaticContentDirty(false);
     } catch (error) {
       setContentStatus('error');
       setContentMessage(error instanceof Error ? error.message : 'Ripristino del contenuto non riuscito.');
@@ -903,186 +940,239 @@ export default function EditorPage() {
     }
   }
 
+  async function handleCreateManualDay() {
+    setGenerationControlStatus('saving');
+    setGenerationControlMessage('Proteggo la giornata dal cron…');
+
+    try {
+      const response = await fetch('/api/editor/manual-day', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: date.trim() }),
+      });
+      if (!response.ok) throw new Error(await response.text() || 'Impossibile creare la giornata manuale.');
+      const result = await response.json() as { content?: unknown };
+      const content = sanitizeManualDayContent(dayExists && previewData ? previewData : result.content);
+      setManualDraft(content);
+      setManualSavedSignature(JSON.stringify(content));
+      setDayExists(true);
+      setGenerationMode('manual');
+      setGenerationControlStatus('ready');
+      setGenerationControlMessage('Giornata manuale protetta dal cron.');
+      setActiveArea('content');
+      const refreshedPreview = await refreshEditorPreview();
+      if (refreshedPreview) setPreviewData(refreshedPreview);
+    } catch (error) {
+      setGenerationControlStatus('error');
+      setGenerationControlMessage(error instanceof Error ? error.message : 'Impossibile creare la giornata manuale.');
+    }
+  }
+
+  async function handleMakeAutomatic() {
+    if (JSON.stringify(manualDraft) !== manualSavedSignature && !window.confirm('Ci sono modifiche non salvate. Rendere comunque automatica la giornata?')) return;
+    setGenerationControlStatus('saving');
+    setGenerationControlMessage('Rendo la giornata nuovamente automatica…');
+
+    try {
+      const response = await fetch('/api/editor/generation-control', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'day-mode', data: date.trim(), mode: 'automatic' }),
+      });
+      if (!response.ok) throw new Error(await response.text() || 'Impossibile aggiornare la modalità.');
+      setGenerationMode('automatic');
+      setGenerationControlStatus('ready');
+      setGenerationControlMessage('La giornata può essere gestita nuovamente dal cron.');
+    } catch (error) {
+      setGenerationControlStatus('error');
+      setGenerationControlMessage(error instanceof Error ? error.message : 'Impossibile aggiornare la modalità.');
+    }
+  }
+
+  async function handleGenerationAutomationChange() {
+    if (generationAutomationEnabled === null || generationControlStatus === 'saving') return;
+    const nextEnabled = !generationAutomationEnabled;
+    setGenerationControlStatus('saving');
+    setGenerationControlMessage('');
+
+    try {
+      const response = await fetch('/api/editor/generation-control', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'automation', enabled: nextEnabled }),
+      });
+      if (!response.ok) throw new Error(await response.text() || 'Impossibile aggiornare la generazione automatica.');
+      const result = await response.json() as { generation_automation_enabled?: unknown };
+      setGenerationAutomationEnabled(result.generation_automation_enabled !== false);
+      setGenerationControlStatus('ready');
+    } catch (error) {
+      setGenerationControlStatus('error');
+      setGenerationControlMessage(error instanceof Error ? error.message : 'Impossibile aggiornare la generazione automatica.');
+    }
+  }
+
+  function handleEditorContentChange(change: EditorContentChange) {
+    if (generationMode === 'manual') {
+      setManualDraft((current) => {
+        if (change.section === 'root') return { ...current, [change.field]: change.value };
+        if (change.section === 'avvenimenti' || change.section === 'santi') {
+          return { ...current, [change.section]: change.value };
+        }
+        return {
+          ...current,
+          [change.section]: {
+            ...current[change.section],
+            [change.field]: change.value,
+          },
+        };
+      });
+      setManualSaveStatus('idle');
+      setManualSaveMessage('');
+      return;
+    }
+
+    if (change.section === 'root' && change.field === 'breve_descrizione') {
+      updateAuthorDescription(change.value);
+      return;
+    }
+    if (change.section === 'avvenimenti') {
+      setContentOverrides((current) => ({ ...current, avvenimenti: change.value }));
+      setAutomaticContentDirty(true);
+      return;
+    }
+    if (change.section === 'santi') {
+      setContentOverrides((current) => ({ ...current, santi: change.value }));
+      setAutomaticContentDirty(true);
+      return;
+    }
+    if (change.section === 'citazione' || change.section === 'parola_giorno' || change.section === 'bibbia' || change.section === 'poesia') {
+      updateContentOverride(change.section, change.field, change.value);
+    }
+  }
+
+  async function handleSaveManualDay() {
+    setManualSaveStatus('loading');
+    setManualSaveMessage('Salvataggio in corso…');
+
+    try {
+      const response = await fetch('/api/editor/manual-day', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: date.trim(), content: manualDraft }),
+      });
+      if (!response.ok) throw new Error(await response.text() || 'Impossibile salvare la giornata manuale.');
+      const result = await response.json() as { content?: unknown };
+      const content = sanitizeManualDayContent(result.content);
+      setManualDraft(content);
+      setManualSavedSignature(JSON.stringify(content));
+      setManualSaveStatus('success');
+      setManualSaveMessage('Giornata manuale salvata.');
+      const refreshedPreview = await refreshEditorPreview();
+      if (refreshedPreview) setPreviewData(refreshedPreview);
+    } catch (error) {
+      setManualSaveStatus('error');
+      setManualSaveMessage(error instanceof Error ? error.message : 'Impossibile salvare la giornata manuale.');
+    }
+  }
+
+  const automaticContentValue = sanitizeManualDayContent(
+    previewData ? applyEditorialContentOverrides(previewData, contentOverrides) : {},
+  );
+  const editorContentValue = generationMode === 'manual' ? manualDraft : automaticContentValue;
+  const contentUnsaved = generationMode === 'manual'
+    ? JSON.stringify(manualDraft) !== manualSavedSignature
+    : automaticContentDirty;
+
   return (
-    <main className={`${garamond.className} editor-page min-h-screen bg-[#f8f6f0] px-5 py-10 text-[#2a2522]`}>
-      <section className="editor-card mx-auto max-w-5xl rounded-[18px] border border-[#b5956a]/25 bg-[#fffdf6]/82 p-6 shadow-[0_24px_70px_-52px_rgba(42,37,34,0.42)] md:p-9">
-        <div className="mb-3 flex items-center justify-between gap-4">
-          <p className="text-xs font-bold uppercase tracking-[0.28em] text-[#9e2a2b]">Editor</p>
-          <div className="flex items-center gap-3">
-            <ThemeModeControl />
-            <button
-              className="editor-logout text-xs font-bold uppercase tracking-[0.14em] text-[#6f614d] underline decoration-[#b5956a]/60 underline-offset-4"
-              type="button"
-              onClick={() => void handleLogout()}
-            >
-              Esci
-            </button>
-          </div>
-        </div>
-        <h1 className="text-4xl font-bold leading-tight md:text-5xl">Direzione curatoriale del giorno</h1>
-        <p className="editor-intro mt-4 max-w-2xl text-lg italic leading-relaxed text-[#5f5548]">
-          Scegli prima la data, poi intervieni solo sul livello necessario: rigenera la giornata, sostituisci un’immagine oppure correggi singoli testi.
-        </p>
-
-        <nav className="editor-section-nav" aria-label="Sezioni dell’editor">
-          <a href="#editor-section-day">
-            <span className="editor-section-nav-index">01</span>
-            <span>
-              <strong>Giornata</strong>
-              <small>Data e rigenerazione</small>
-            </span>
-          </a>
-          <a href="#editor-section-media">
-            <span className="editor-section-nav-index">02</span>
-            <span>
-              <strong>Immagini</strong>
-              <small>Media e inquadrature</small>
-            </span>
-          </a>
-          <a href="#editor-section-content">
-            <span className="editor-section-nav-index">03</span>
-            <span>
-              <strong>Testi</strong>
-              <small>Correzioni e override</small>
-            </span>
-          </a>
-          <a href="#editor-section-site-status">
-            <span className="editor-section-nav-index">04</span>
-            <span>
-              <strong>Stato del sito</strong>
-              <small>Online e manutenzione</small>
-            </span>
-          </a>
-        </nav>
-
-        <section id="editor-section-site-status" className="editor-section editor-site-status" aria-labelledby="editor-site-status-title">
-          <div className="editor-section-heading">
-            <div className="editor-section-title-group">
-              <span className="editor-section-number" aria-hidden="true">04</span>
+    <EditorShell
+      activeArea={activeArea}
+      onAreaChange={setActiveArea}
+      date={date}
+      dayExists={dayExists}
+      generationMode={generationMode}
+      automationEnabled={generationAutomationEnabled}
+      onLogout={() => void handleLogout()}
+    >
+      {activeArea === 'day' ? (
+        <div>
+          <EditorPanelHeader
+            title="Giornata"
+            description="Scegli una data, controllane lo stato e avvia soltanto l’azione necessaria."
+            aside={generationMode === 'manual' && dayExists ? <span className={workspaceStyles.manualNotice}>MANUALE · protetta dal cron</span> : null}
+          />
+          <form className={workspaceStyles.dayForm} onSubmit={handleSubmit}>
+            <div className={workspaceStyles.daySummary}>
+              <label className={workspaceStyles.field}>
+                <span>Data</span>
+                <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+              </label>
               <div>
-                <p className="editor-section-kicker">Controllo globale</p>
-                <h2 id="editor-site-status-title">Stato del sito</h2>
-                <p className="editor-section-description">Un solo stato per tutte le lingue pubbliche. Editor, Studio, Login e API restano disponibili.</p>
+                <span className={workspaceStyles.summaryLabel}>Stato giornata</span>
+                <strong>{generationControlStatus === 'loading' ? 'Verifica…' : !dayExists ? 'Non creata' : generationMode === 'manual' ? 'Manuale' : 'Automatica'}</strong>
+              </div>
+              <div>
+                <span className={workspaceStyles.summaryLabel}>Autore corrente</span>
+                <strong>{previewData?.autore_giorno?.trim() || '—'}</strong>
               </div>
             </div>
-            <span className="editor-section-meta">Aggiornamento immediato</span>
-          </div>
-          <div className="editor-site-status-control">
-            <div>
-              <span className="editor-site-status-label">Stato attuale</span>
-              <strong className={maintenanceEnabled === true ? 'is-maintenance' : maintenanceEnabled === false ? 'is-online' : 'is-unavailable'}>
-                {maintenanceEnabled === true ? 'MANUTENZIONE' : maintenanceEnabled === false ? 'ONLINE' : maintenanceStatus === 'loading' ? 'VERIFICA…' : 'NON DISPONIBILE'}
-              </strong>
-            </div>
-            <button
-              type="button"
-              className={maintenanceEnabled ? 'editor-media-clear' : 'editor-media-save'}
-              disabled={maintenanceStatus === 'loading' || maintenanceStatus === 'saving' || maintenanceEnabled === null}
-              onClick={() => void handleMaintenanceChange()}
-            >
-              <span>{maintenanceStatus === 'saving' ? 'Aggiornamento…' : maintenanceEnabled ? 'Rimetti online' : 'Attiva manutenzione'}</span>
-            </button>
-          </div>
-          {maintenanceMessage ? <p className="editor-media-message is-error" role="status">{maintenanceMessage}</p> : null}
-        </section>
 
-        <section id="editor-section-day" className="editor-section editor-section-day" aria-labelledby="editor-section-day-title">
-          <div className="editor-section-heading">
-            <div className="editor-section-title-group">
-              <span className="editor-section-number" aria-hidden="true">01</span>
-              <div>
-                <p className="editor-section-kicker">Scelta editoriale</p>
-                <h2 id="editor-section-day-title">Giornata e selezione</h2>
-                <p className="editor-section-description">Decidi la data, orienta la scelta dell’autore e rigenera l’intero contenuto quando serve.</p>
+            {generationMode !== 'manual' ? (
+              <details className={workspaceStyles.generationDetails}>
+                <summary>Direzione per la generazione automatica</summary>
+                <div className={workspaceStyles.generationFields}>
+                  <label className={workspaceStyles.field}>
+                    <span>Autore da forzare</span>
+                    <input value={author} onChange={(event) => setAuthor(event.target.value)} placeholder="Facoltativo" />
+                  </label>
+                  <label className={workspaceStyles.field}>
+                    <span>Nota curatoriale</span>
+                    <textarea rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Facoltativa" />
+                  </label>
+                </div>
+              </details>
+            ) : <p className={workspaceStyles.protectionNote}>Questa data non verrà modificata dalla generazione automatica.</p>}
+
+            <div className={workspaceStyles.dayActions}>
+              <div className={workspaceStyles.primaryActions}>
+                {generationMode === 'manual' && dayExists ? (
+                  <>
+                    <button type="button" className={workspaceStyles.primaryButton} disabled={manualSaveStatus === 'loading' || JSON.stringify(manualDraft) === manualSavedSignature} onClick={() => void handleSaveManualDay()}>
+                      Salva
+                    </button>
+                    <button type="button" className={workspaceStyles.secondaryButton} disabled={generationControlStatus === 'saving'} onClick={() => void handleMakeAutomatic()}>
+                      Rendi automatica
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" className={workspaceStyles.secondaryButton} disabled={generationControlStatus === 'saving'} onClick={() => void handleCreateManualDay()}>
+                      Crea manualmente
+                    </button>
+                    <button type="submit" className={workspaceStyles.primaryButton} disabled={status === 'loading'}>
+                      {status === 'loading' ? 'Generazione…' : dayExists ? 'Rigenera' : 'Genera automaticamente'}
+                    </button>
+                  </>
+                )}
               </div>
-            </div>
-            <span className="editor-section-meta">Intervento globale</span>
-          </div>
-
-          <form className="mt-7 space-y-5" onSubmit={handleSubmit}>
-          <div className="grid gap-5 md:grid-cols-[180px_1fr]">
-            <label className="block">
-              <span className="editor-top-label mb-2 block text-sm font-bold uppercase tracking-[0.16em] text-[#6f614d]">Data</span>
-              <input
-                className="editor-top-input w-full rounded-xl border border-[#b5956a]/35 bg-[#f8f1df] px-4 py-3 text-lg outline-none transition focus:border-[#9e2a2b]"
-                type="date"
-                value={date}
-                onChange={(event) => setDate(event.target.value)}
-              />
-            </label>
-
-            <label className="block">
-              <span className="editor-top-label mb-2 block text-sm font-bold uppercase tracking-[0.16em] text-[#6f614d]">Autore da forzare</span>
-              <input
-                className="editor-top-input w-full rounded-xl border border-[#b5956a]/35 bg-[#f8f1df] px-4 py-3 text-lg outline-none transition focus:border-[#9e2a2b]"
-                value={author}
-                onChange={(event) => setAuthor(event.target.value)}
-                placeholder="Es. Simone Weil, Italo Calvino, Cristina Campo…"
-              />
-            </label>
-          </div>
-
-          <label className="block">
-            <span className="editor-top-label mb-2 block text-sm font-bold uppercase tracking-[0.16em] text-[#6f614d]">Note curatoriale</span>
-            <textarea
-              className="editor-top-textarea min-h-36 w-full rounded-xl border border-[#b5956a]/35 bg-[#f8f1df] px-4 py-3 text-lg leading-relaxed outline-none transition focus:border-[#9e2a2b]"
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              placeholder="Es. Voglio un taglio più filosofico e meno biografico; collega l’autore al tema della memoria e della responsabilità."
-            />
-          </label>
-
-          <div className="flex flex-col gap-3 border-t border-[#b5956a]/20 pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <p className="editor-snapshot-note text-sm italic text-[#756957]">
-              Prima della rigenerazione salvo una copia locale nel browser, così puoi ripristinarla.
-            </p>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <button
-                className="editor-secondary-action rounded-xl border border-[#756957]/35 bg-transparent px-5 py-3 text-sm font-bold uppercase tracking-[0.16em] text-[#5f5548] transition hover:border-[#9e2a2b]/45 disabled:cursor-not-allowed disabled:opacity-45"
-                disabled={status === 'loading' || !hasSnapshot}
-                type="button"
-                onClick={handleRestore}
-              >
-                Ripristina copia
-              </button>
-              <button
-                className="editor-primary-action rounded-xl border border-[#9e2a2b]/55 bg-[#9e2a2b] px-6 py-3 text-sm font-bold uppercase tracking-[0.16em] text-[#fffdf6] transition hover:bg-[#7f2223] disabled:cursor-wait disabled:opacity-55"
-                disabled={status === 'loading'}
-                type="submit"
-              >
-                {status === 'loading' ? 'Lavoro…' : 'Rigenera giorno'}
+              <button type="button" className={workspaceStyles.quietButton} disabled={status === 'loading' || !hasSnapshot} onClick={handleRestore}>
+                Ripristina snapshot
               </button>
             </div>
-          </div>
           </form>
+          {contentUnsaved && generationMode === 'manual' ? <p className={workspaceStyles.unsaved} role="status">Modifiche non salvate</p> : null}
+          {generationControlMessage ? <p className={generationControlStatus === 'error' ? workspaceStyles.error : workspaceStyles.message} role="status">{generationControlMessage}</p> : null}
+          {manualSaveMessage ? <p className={manualSaveStatus === 'error' ? workspaceStyles.error : workspaceStyles.message} role="status">{manualSaveMessage}</p> : null}
+          {message ? <p className={status === 'error' ? workspaceStyles.error : workspaceStyles.message} role="status">{message}</p> : null}
+        </div>
+      ) : null}
 
-          {message ? (
-            <div
-              className={`editor-status-message mt-6 rounded-xl border px-4 py-3 text-base ${status === 'error' ? 'is-error' : ''} ${
-                status === 'error'
-                  ? 'border-[#9e2a2b]/30 bg-[#9e2a2b]/8 text-[#7f2223]'
-                  : 'border-[#b5956a]/25 bg-[#f4eddb] text-[#5f5548]'
-              }`}
-            >
-              {message}
-            </div>
-          ) : null}
-        </section>
-
+      {activeArea === 'media' ? (
         <section id="editor-section-media" className="editor-media-panel editor-section" aria-labelledby="editor-media-title">
-          <div className="editor-media-heading editor-section-heading">
-            <div className="editor-section-title-group">
-              <span className="editor-section-number" aria-hidden="true">02</span>
-              <div>
-                <p className="editor-media-kicker"><ImagePlus aria-hidden="true" /> Immagini e inquadrature</p>
-                <h2 id="editor-media-title">Materiali della tavola</h2>
-                <p className="editor-section-description">Sostituisci le immagini automatiche, prepara il ritratto dell’autore e regola le inquadrature senza toccare i testi.</p>
-              </div>
-            </div>
-            <span className="editor-media-date-note">
-              {previewLoading ? 'Leggo il giorno…' : previewData ? `Contenuto del ${date}` : 'Inserimento libero'}
-            </span>
-          </div>
+          <EditorPanelHeader
+            title="Media"
+            description="Foto autore, disegno, santo, opera, musica, APOD, upload, override e crop della data selezionata."
+            aside={<span className="editor-media-date-note">{previewLoading ? 'Lettura…' : previewData ? date : 'Nessun contenuto'}</span>}
+          />
           <p className="editor-media-intro">
             Le immagini pubblicate qui valgono per la data scelta e per tutti i visitatori. Il disegno dell’autore viene preparato automaticamente sul Mac e resta parcheggiato finché non scegli di attivarlo.
           </p>
@@ -1276,247 +1366,77 @@ export default function EditorPage() {
           ) : null}
         </section>
 
-        <section id="editor-section-content" className="editor-content-panel editor-section" aria-labelledby="editor-content-title">
-          <div className="editor-media-heading editor-section-heading">
-            <div className="editor-section-title-group">
-              <span className="editor-section-number" aria-hidden="true">03</span>
+        ) : null}
+
+      {activeArea === 'content' ? (
+        <EditorContentPanel
+          mode={generationMode}
+          value={editorContentValue}
+          onChange={handleEditorContentChange}
+          onSave={() => void (generationMode === 'manual' ? handleSaveManualDay() : handleSaveContent())}
+          onResetAutomatic={generationMode === 'automatic' ? () => void handleClearContent() : undefined}
+          saving={generationMode === 'manual' ? manualSaveStatus === 'loading' : contentStatus === 'loading'}
+          unsaved={contentUnsaved}
+          message={generationMode === 'manual'
+            ? manualSaveMessage ? { tone: manualSaveStatus === 'error' ? 'error' : 'success', text: manualSaveMessage } : null
+            : contentMessage ? { tone: contentStatus === 'error' ? 'error' : 'success', text: contentMessage } : null}
+        />
+      ) : null}
+
+      {activeArea === 'preview' ? (
+        <div>
+          <EditorPanelHeader
+            title="Anteprima"
+            description="Vista reale della giornata selezionata, isolata dall’interfaccia amministrativa."
+            aside={<a className={workspaceStyles.secondaryButton} href={`/?data=${encodeURIComponent(date)}`} target="_blank" rel="noopener noreferrer">Apri in una nuova scheda</a>}
+          />
+          {dayExists ? (
+            <iframe className={workspaceStyles.previewFrame} title={`Anteprima Day Atlas del ${date}`} src={`/?data=${encodeURIComponent(date)}`} />
+          ) : <p className={workspaceStyles.emptyState}>La giornata non è ancora stata creata.</p>}
+        </div>
+      ) : null}
+
+      {activeArea === 'system' ? (
+        <div>
+          <EditorPanelHeader title="Sistema" description="Controlli globali indipendenti dai contenuti della data selezionata." />
+          <div className={workspaceStyles.systemList}>
+            <div className={workspaceStyles.systemRow}>
               <div>
-                <p className="editor-media-kicker"><Save aria-hidden="true" /> Testi e contenuti</p>
-                <h2 id="editor-content-title">Correzioni puntuali</h2>
-                <p className="editor-section-description">Modifica solo il testo che vuoi sostituire: tutto ciò che lasci invariato continua a seguire la generazione automatica.</p>
+                <strong>Generazione automatica</strong>
+                <p>{generationAutomationEnabled === false ? 'Le generazioni pianificate sono sospese. Le giornate esistenti non vengono modificate.' : 'Il cron può generare le giornate automatiche pianificate.'}</p>
               </div>
-            </div>
-            <span className="editor-media-date-note">Override condivisi per la data</span>
-          </div>
-          <p className="editor-media-intro">
-            Le modifiche pubblicate valgono per tutti i visitatori. Quando cambi testo o autore della citazione, la vecchia fonte viene rimossa se non ne inserisci una nuova.
-          </p>
-
-          <div className="editor-content-grid">
-            <div className="editor-grid-section-heading">
-              <p className="editor-grid-section-kicker">Voce del giorno</p>
-              <h3>Autore e citazione</h3>
-              <p>Correggi la descrizione biografica o la citazione senza rigenerare l’intera giornata.</p>
-            </div>
-            <fieldset className="editor-content-field editor-content-field-wide">
-              <legend>Autore del giorno</legend>
-              <label>
-                <span>Breve descrizione</span>
-                <textarea
-                  className="editor-content-input editor-content-textarea"
-                  value={contentOverrides.breve_descrizione ?? previewData?.breve_descrizione ?? ''}
-                  onChange={(event) => updateAuthorDescription(event.target.value)}
-                />
-              </label>
-              <p className="editor-content-hint">Puoi correggere o completare il testo biografico mostrato nella tavola.</p>
-            </fieldset>
-
-            <fieldset className="editor-content-field editor-content-field-wide">
-              <legend>Citazione</legend>
-              <label>
-                <span>Testo</span>
-                <textarea
-                  className="editor-content-input editor-content-textarea"
-                  value={contentOverrides.citazione?.testo ?? previewData?.citazione?.testo ?? ''}
-                  onChange={(event) => updateContentOverride('citazione', 'testo', event.target.value)}
-                />
-              </label>
-              <div className="editor-content-two-columns">
-                <label>
-                  <span>Autore</span>
-                  <input
-                    className="editor-content-input"
-                    value={contentOverrides.citazione?.autore ?? previewData?.citazione?.autore ?? ''}
-                    onChange={(event) => updateContentOverride('citazione', 'autore', event.target.value)}
-                  />
-                </label>
-                <label>
-                  <span>Fonte</span>
-                  <input
-                    className="editor-content-input"
-                    value={contentOverrides.citazione?.fonte ?? previewData?.citazione?.fonte ?? ''}
-                    onChange={(event) => updateContentOverride('citazione', 'fonte', event.target.value)}
-                    placeholder="Lascia vuoto per rimuovere la fonte"
-                  />
-                </label>
-              </div>
-            </fieldset>
-
-            <div className="editor-grid-section-heading">
-              <p className="editor-grid-section-kicker">Segni del calendario</p>
-              <h3>Parola ed eventi</h3>
-              <p>Intervieni sulla parola del giorno o sulle righe di “Accadde oggi”.</p>
-            </div>
-            <fieldset className="editor-content-field">
-              <legend>Parola del giorno</legend>
-              <label>
-                <span>Parola</span>
-                <input
-                  className="editor-content-input"
-                  value={contentOverrides.parola_giorno?.parola ?? previewData?.parola_giorno?.parola ?? ''}
-                  onChange={(event) => updateContentOverride('parola_giorno', 'parola', event.target.value)}
-                />
-              </label>
-              <label>
-                <span>Etimologia</span>
-                <input
-                  className="editor-content-input"
-                  value={contentOverrides.parola_giorno?.etimologia ?? previewData?.parola_giorno?.etimologia ?? ''}
-                  onChange={(event) => updateContentOverride('parola_giorno', 'etimologia', event.target.value)}
-                />
-              </label>
-              <label>
-                <span>Definizione</span>
-                <textarea
-                  className="editor-content-input editor-content-textarea"
-                  value={contentOverrides.parola_giorno?.definizione ?? previewData?.parola_giorno?.definizione ?? ''}
-                  onChange={(event) => updateContentOverride('parola_giorno', 'definizione', event.target.value)}
-                />
-              </label>
-              <label>
-                <span>Esempio</span>
-                <textarea
-                  className="editor-content-input editor-content-textarea editor-content-textarea-compact"
-                  value={contentOverrides.parola_giorno?.esempio ?? previewData?.parola_giorno?.esempio ?? ''}
-                  onChange={(event) => updateContentOverride('parola_giorno', 'esempio', event.target.value)}
-                />
-              </label>
-              <label>
-                <span>Nota</span>
-                <textarea
-                  className="editor-content-input editor-content-textarea editor-content-textarea-compact"
-                  value={contentOverrides.parola_giorno?.nota ?? previewData?.parola_giorno?.nota ?? ''}
-                  onChange={(event) => updateContentOverride('parola_giorno', 'nota', event.target.value)}
-                />
-              </label>
-            </fieldset>
-
-            <fieldset className="editor-content-field">
-              <legend>Accadde oggi</legend>
-              <label>
-                <span>Un evento per riga</span>
-                <textarea
-                  className="editor-content-input editor-content-textarea editor-content-events"
-                  value={contentOverrides.avvenimenti?.join('\n') ?? previewData?.avvenimenti?.join('\n') ?? ''}
-                  onChange={(event) => updateEvents(event.target.value)}
-                />
-              </label>
-              <p className="editor-content-hint">Le righe vuote vengono ignorate quando pubblichi.</p>
-            </fieldset>
-
-            <div className="editor-grid-section-heading">
-              <p className="editor-grid-section-kicker">Letture</p>
-              <h3>Poesia e passaggio biblico</h3>
-              <p>Rivedi i testi letterari e spirituali mantenendo separati testo, fonte e nota curatoriale.</p>
-            </div>
-            <fieldset className="editor-content-field editor-content-field-wide">
-              <legend>Santo del giorno</legend>
-              {(contentOverrides.santi ?? previewData?.santi ?? []).slice(0, 4).map((saint, index) => (
-                <div className="editor-content-saint" key={`saint-${index}`}>
-                  <div className="editor-content-two-columns">
-                    <label><span>Nome</span><input className="editor-content-input" value={saint.nome} onChange={(event) => updateSaintOverride(index, 'nome', event.target.value)} /></label>
-                    <label><span>Ruolo</span><input className="editor-content-input" value={saint.ruolo} onChange={(event) => updateSaintOverride(index, 'ruolo', event.target.value)} /></label>
-                  </div>
-                  <label><span>Anni</span><input className="editor-content-input" value={saint.anni} onChange={(event) => updateSaintOverride(index, 'anni', event.target.value)} /></label>
-                  <label><span>Biografia</span><textarea className="editor-content-input editor-content-textarea editor-content-textarea-compact" value={saint.biografia} onChange={(event) => updateSaintOverride(index, 'biografia', event.target.value)} /></label>
-                  <button type="button" className="editor-media-clear" onClick={() => removeSaintOverride(index)}>Rimuovi</button>
-                </div>
-              ))}
-              <button type="button" className="editor-media-save" disabled={(contentOverrides.santi?.length ?? previewData?.santi?.length ?? 0) >= 4} onClick={addSaintOverride}>Aggiungi santo</button>
-              <p className="editor-content-hint">Massimo 4 santi. Gli elementi completamente vuoti vengono ignorati al salvataggio.</p>
-            </fieldset>
-            <fieldset className="editor-content-field editor-content-field-wide">
-              <legend>Poesia</legend>
-              <label>
-                <span>Testo</span>
-                <textarea
-                  className="editor-content-input editor-content-textarea editor-content-poem"
-                  value={contentOverrides.poesia?.testo ?? previewData?.poesia?.testo ?? ''}
-                  onChange={(event) => updateContentOverride('poesia', 'testo', event.target.value)}
-                />
-              </label>
-              <div className="editor-content-two-columns">
-                <label>
-                  <span>Autore</span>
-                  <input
-                    className="editor-content-input"
-                    value={contentOverrides.poesia?.autore ?? previewData?.poesia?.autore ?? ''}
-                    onChange={(event) => updateContentOverride('poesia', 'autore', event.target.value)}
-                  />
-                </label>
-                <label>
-                  <span>Fonte</span>
-                  <input
-                    className="editor-content-input"
-                    value={contentOverrides.poesia?.fonte ?? previewData?.poesia?.fonte ?? ''}
-                    onChange={(event) => updateContentOverride('poesia', 'fonte', event.target.value)}
-                  />
-                </label>
-              </div>
-              <label>
-                <span>Nota curatoriale</span>
-                <textarea
-                  className="editor-content-input editor-content-textarea editor-content-textarea-compact"
-                  value={contentOverrides.poesia?.nota ?? previewData?.poesia?.nota ?? ''}
-                  onChange={(event) => updateContentOverride('poesia', 'nota', event.target.value)}
-                />
-              </label>
-            </fieldset>
-
-            <fieldset className="editor-content-field editor-content-field-wide">
-              <legend>Passaggio biblico</legend>
-              <label>
-                <span>Testo</span>
-                <textarea
-                  className="editor-content-input editor-content-textarea editor-content-poem"
-                  value={contentOverrides.bibbia?.testo ?? previewData?.bibbia?.testo ?? ''}
-                  onChange={(event) => updateContentOverride('bibbia', 'testo', event.target.value)}
-                />
-              </label>
-              <div className="editor-content-two-columns">
-                <label>
-                  <span>Fonte</span>
-                  <input
-                    className="editor-content-input"
-                    value={contentOverrides.bibbia?.fonte ?? previewData?.bibbia?.fonte ?? ''}
-                    onChange={(event) => updateContentOverride('bibbia', 'fonte', event.target.value)}
-                  />
-                </label>
-                <label>
-                  <span>Nota</span>
-                  <input
-                    className="editor-content-input"
-                    value={contentOverrides.bibbia?.nota ?? previewData?.bibbia?.nota ?? ''}
-                    onChange={(event) => updateContentOverride('bibbia', 'nota', event.target.value)}
-                  />
-                </label>
-              </div>
-            </fieldset>
-          </div>
-
-          <p className="editor-content-note">
-            Cielo ed effemeridi restano calcolati automaticamente dalla data e dalla posizione scelta dal visitatore.
-          </p>
-          <div className="editor-media-actions">
-            <p>Puoi tornare al testo generato in qualsiasi momento, rimuovendo gli override della data.</p>
-            <div>
-              <button type="button" className="editor-media-clear" onClick={() => void handleClearContent()} disabled={contentStatus === 'loading'}>
-                <RotateCcw aria-hidden="true" />
-                <span>Ripristina automatico</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={generationAutomationEnabled === true}
+                className={generationAutomationEnabled ? workspaceStyles.toggleOn : workspaceStyles.toggleOff}
+                disabled={generationAutomationEnabled === null || generationControlStatus === 'saving'}
+                onClick={() => void handleGenerationAutomationChange()}
+              >
+                <span aria-hidden="true" /> {generationAutomationEnabled ? 'ON' : 'OFF'}
               </button>
-              <button type="button" className="editor-media-save" onClick={() => void handleSaveContent()} disabled={contentStatus === 'loading'}>
-                <Save aria-hidden="true" />
-                <span>{contentStatus === 'loading' ? 'Pubblico…' : 'Pubblica contenuti'}</span>
+            </div>
+            <div className={workspaceStyles.systemRow}>
+              <div>
+                <strong>Modalità manutenzione</strong>
+                <p>Oscura le home pubbliche senza bloccare Editor, Login e API.</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={maintenanceEnabled === true}
+                className={maintenanceEnabled ? workspaceStyles.toggleOn : workspaceStyles.toggleOff}
+                disabled={maintenanceEnabled === null || maintenanceStatus === 'saving'}
+                onClick={() => void handleMaintenanceChange()}
+              >
+                <span aria-hidden="true" /> {maintenanceEnabled ? 'ON' : 'OFF'}
               </button>
             </div>
           </div>
-          {contentMessage ? (
-            <p className={`editor-media-message ${contentStatus === 'error' ? 'is-error' : 'is-success'}`} role="status">
-              {contentMessage}
-            </p>
-          ) : null}
-        </section>
-      </section>
-    </main>
+          {generationControlMessage ? <p className={generationControlStatus === 'error' ? workspaceStyles.error : workspaceStyles.message} role="status">{generationControlMessage}</p> : null}
+          {maintenanceMessage ? <p className={workspaceStyles.error} role="status">{maintenanceMessage}</p> : null}
+        </div>
+      ) : null}
+    </EditorShell>
   );
 }

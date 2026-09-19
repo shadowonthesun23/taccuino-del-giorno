@@ -70,6 +70,7 @@ export function getAuthorAnniversary(dataIso: string, metadata: AuthorMetadata):
 
 export async function getAuthorMetadata(nomeAutore: string): Promise<AuthorMetadata> {
   const emptyMetadata: AuthorMetadata = { imageUrl: null, birthDate: null, deathDate: null };
+  if (!nomeAutore.trim()) return emptyMetadata;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), AUTHOR_METADATA_TIMEOUT_MS);
 
