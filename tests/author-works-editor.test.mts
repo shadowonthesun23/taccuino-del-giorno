@@ -15,6 +15,10 @@ const editor = readFileSync(
   new URL('../app/editor/components/AuthorWorksEditor.tsx', import.meta.url),
   'utf8',
 );
+const editorPanel = readFileSync(
+  new URL('../app/editor/components/EditorContentPanel.tsx', import.meta.url),
+  'utf8',
+);
 const migration = readFileSync(
   new URL('../supabase/migrations/20260919145756_add_author_works_collections.sql', import.meta.url),
   'utf8',
@@ -45,4 +49,44 @@ test('editor supports selection, ordering, manual cover fallback and persisted s
   assert.match(editor, /moveWork\(index, -1\)/);
   assert.match(editor, /Nessuna copertina \/ fallback Day Atlas/);
   assert.match(editor, /method: 'PUT'/);
+});
+
+test('saved author works are loaded before deciding whether to preload suggestions', () => {
+  const collectionRead = editor.indexOf('requestSavedCollection(targetAuthor)');
+  const conditionalPreload = editor.indexOf('if (!savedCollection) await loadSuggestions(targetAuthor)');
+
+  assert.ok(collectionRead >= 0);
+  assert.ok(conditionalPreload > collectionRead);
+  assert.match(editor, /setDraftWorks\(savedCollection\?\.works \?\? \[\]\)/);
+});
+
+test('an author without a collection preloads suggestions without persisting them', () => {
+  const preloadEffect = editor.slice(
+    editor.indexOf('useEffect(() =>'),
+    editor.indexOf('async function searchWorks()'),
+  );
+
+  assert.match(preloadEffect, /if \(!savedCollection\) await loadSuggestions\(targetAuthor\)/);
+  assert.match(editor, /setSuggestions\(Array\.isArray\(result\.works\)/);
+  assert.match(editor, /Cerco le opere di \{authorName\}…/);
+  assert.doesNotMatch(preloadEffect, /method: 'PUT'|saveCollection\(/);
+});
+
+test('preload errors leave the manual search command available', () => {
+  assert.match(editor, /text: error instanceof Error \? error\.message : 'Ricerca non riuscita\.'/);
+  assert.match(editor, /'Aggiorna suggerimenti' : 'Cerca opere'/);
+  assert.match(editor, /disabled=\{loading \|\| searching \|\| saving\}/);
+});
+
+test('changing author remounts clean state and ignores stale responses', () => {
+  assert.match(editorPanel, /<AuthorWorksEditor\s+key=\{value\.autore_giorno\}/);
+  assert.match(editor, /activeAuthorRef\.current !== targetAuthor/);
+  assert.match(editor, /window\.clearTimeout\(preloadTimer\)/);
+});
+
+test('strict mode and concurrent actions share in-flight requests per author', () => {
+  assert.match(editor, /pendingCollectionRequests = new Map/);
+  assert.match(editor, /pendingSuggestionRequests = new Map/);
+  assert.match(editor, /const pending = requests\.get\(key\);\s+if \(pending\) return pending/);
+  assert.match(editor, /if \(requests\.get\(key\) === next\) requests\.delete\(key\)/);
 });

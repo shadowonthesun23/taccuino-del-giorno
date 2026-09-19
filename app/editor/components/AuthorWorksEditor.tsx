@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpen, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import {
   normalizeAuthorWorksName,
@@ -16,6 +16,52 @@ type SearchResponse = {
   works?: BibliographicWorkCandidate[];
   warnings?: string[];
 };
+
+type CollectionResponse = {
+  collection?: unknown;
+};
+
+const pendingCollectionRequests = new Map<string, Promise<CollectionResponse>>();
+const pendingSuggestionRequests = new Map<string, Promise<SearchResponse>>();
+
+function sharePendingRequest<T>(
+  requests: Map<string, Promise<T>>,
+  key: string,
+  request: () => Promise<T>,
+) {
+  const pending = requests.get(key);
+  if (pending) return pending;
+
+  const next = request().finally(() => {
+    if (requests.get(key) === next) requests.delete(key);
+  });
+  requests.set(key, next);
+  return next;
+}
+
+function requestSavedCollection(authorName: string) {
+  const authorKey = normalizeAuthorWorksName(authorName);
+  return sharePendingRequest(pendingCollectionRequests, authorKey, async () => {
+    const response = await fetch(`/api/editor/author-works?author=${encodeURIComponent(authorName)}`, {
+      cache: 'no-store',
+    });
+    if (!response.ok) throw new Error(await response.text() || 'Impossibile leggere le opere.');
+    return response.json() as Promise<CollectionResponse>;
+  });
+}
+
+function requestSuggestions(authorName: string) {
+  const authorKey = normalizeAuthorWorksName(authorName);
+  return sharePendingRequest(pendingSuggestionRequests, authorKey, async () => {
+    const response = await fetch('/api/editor/author-works/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ authorName }),
+    });
+    if (!response.ok) throw new Error(await response.text() || 'Ricerca non riuscita.');
+    return response.json() as Promise<SearchResponse>;
+  });
+}
 
 function sameWork(left: AuthorWork, right: AuthorWork) {
   if (left.openLibraryWorkId && left.openLibraryWorkId === right.openLibraryWorkId) return true;
@@ -56,62 +102,68 @@ export function AuthorWorksEditor({
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const activeAuthorRef = useRef('');
 
-  useEffect(() => {
-    if (!authorName.trim()) return;
-    let cancelled = false;
-
-    fetch(`/api/editor/author-works?author=${encodeURIComponent(authorName)}`, { cache: 'no-store' })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(await response.text() || 'Impossibile leggere le opere.');
-        return response.json() as Promise<{ collection?: unknown }>;
-      })
-      .then((result) => {
-        if (cancelled) return;
-        const savedCollection = sanitizeAuthorWorksCollection(result.collection, authorName);
-        setCollection(savedCollection);
-        setDraftWorks(savedCollection?.works ?? []);
-      })
-      .catch((error) => {
-        if (!cancelled) setMessage({
-          tone: 'error',
-          text: error instanceof Error ? error.message : 'Impossibile leggere le opere.',
-        });
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authorName]);
-
-  async function searchWorks() {
-    if (!authorName.trim()) return;
+  const loadSuggestions = useCallback(async (targetAuthor: string) => {
     setEditorOpen(true);
     setSearching(true);
     setMessage(null);
 
     try {
-      const response = await fetch('/api/editor/author-works/search', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ authorName }),
-      });
-      if (!response.ok) throw new Error(await response.text() || 'Ricerca non riuscita.');
-      const result = await response.json() as SearchResponse;
+      const result = await requestSuggestions(targetAuthor);
+      if (activeAuthorRef.current !== targetAuthor) return;
       setSuggestions(Array.isArray(result.works) ? result.works : []);
       setWarnings(Array.isArray(result.warnings) ? result.warnings : []);
       if (!result.works?.length) setMessage({ tone: 'error', text: 'Nessuna opera affidabile trovata.' });
     } catch (error) {
+      if (activeAuthorRef.current !== targetAuthor) return;
       setMessage({
         tone: 'error',
         text: error instanceof Error ? error.message : 'Ricerca non riuscita.',
       });
     } finally {
-      setSearching(false);
+      if (activeAuthorRef.current === targetAuthor) setSearching(false);
     }
+  }, []);
+
+  useEffect(() => {
+    const targetAuthor = authorName.trim();
+    activeAuthorRef.current = targetAuthor;
+    if (!targetAuthor) return;
+
+    let cancelled = false;
+    const preloadTimer = window.setTimeout(() => {
+      void requestSavedCollection(targetAuthor)
+        .then(async (result) => {
+          if (cancelled || activeAuthorRef.current !== targetAuthor) return;
+          const savedCollection = sanitizeAuthorWorksCollection(result.collection, targetAuthor);
+          setCollection(savedCollection);
+          setDraftWorks(savedCollection?.works ?? []);
+          setLoading(false);
+
+          if (!savedCollection) await loadSuggestions(targetAuthor);
+        })
+        .catch((error) => {
+          if (cancelled || activeAuthorRef.current !== targetAuthor) return;
+          setMessage({
+            tone: 'error',
+            text: error instanceof Error ? error.message : 'Impossibile leggere le opere.',
+          });
+          setLoading(false);
+        });
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      if (activeAuthorRef.current === targetAuthor) activeAuthorRef.current = '';
+      window.clearTimeout(preloadTimer);
+    };
+  }, [authorName, loadSuggestions]);
+
+  async function searchWorks() {
+    const targetAuthor = authorName.trim();
+    if (!targetAuthor) return;
+    await loadSuggestions(targetAuthor);
   }
 
   function toggleSuggestion(suggestion: BibliographicWorkCandidate) {
@@ -224,8 +276,8 @@ export function AuthorWorksEditor({
             <button type="button" onClick={() => setEditorOpen(true)} disabled={loading || saving}>Modifica selezione</button>
           ) : null}
           <button type="button" onClick={() => void searchWorks()} disabled={loading || searching || saving}>
-            {collection ? <RefreshCw aria-hidden="true" /> : <Search aria-hidden="true" />}
-            {searching ? 'Ricerca…' : collection ? 'Aggiorna suggerimenti' : 'Cerca opere'}
+            {collection || suggestions.length > 0 ? <RefreshCw aria-hidden="true" /> : <Search aria-hidden="true" />}
+            {searching ? 'Ricerca…' : collection || suggestions.length > 0 ? 'Aggiorna suggerimenti' : 'Cerca opere'}
           </button>
         </div>
       </div>
@@ -254,7 +306,7 @@ export function AuthorWorksEditor({
             </button>
           </div>
 
-          {searching ? <p className={styles.empty}>Cerco opere attribuite a {authorName}…</p> : null}
+          {searching ? <p className={styles.empty}>Cerco le opere di {authorName}…</p> : null}
           {!searching && suggestions.length > 0 ? (
             <div className={styles.suggestions}>
               {suggestions.map((suggestion) => {
