@@ -149,6 +149,14 @@
   scrollbar-color: rgba(218, 193, 157, 0.3) transparent;
 }
 
+.overlayDark .scrollHint {
+  background: linear-gradient(180deg, rgba(40, 35, 31, 0.08), #28231f 78%);
+}
+
+.overlayDark .scrollHintChevron {
+  border-color: rgba(231, 216, 193, 0.58);
+}
+
 .overlayDark .close {
   background: rgba(59, 51, 44, 0.78);
   box-shadow: 0 0 0 1px rgba(223, 202, 171, 0.3);
@@ -173,7 +181,6 @@
 .overlayDark .description { color: #e0d5c5; }
 .overlayDark .note { border-inline-start-color: rgba(203, 175, 137, 0.42); color: #c5ae91; }
 .overlayDark .selector { border-top-color: rgba(210, 182, 143, 0.2); }
-.overlayDark .scrollArea::after { background: linear-gradient(180deg, rgba(40, 35, 31, 0), rgba(40, 35, 31, 0.34) 70%, rgba(40, 35, 31, 0.72) 100%); }
 .overlayDark .selectorLabel,
 .overlayDark .footer { color: #b8a58d; }
 .overlayDark .workButton { color: #dfd1be; }
@@ -217,37 +224,40 @@
 }
 
 .scrollArea {
+  flex: 1 1 auto;
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: clamp(30px, 3.5vw, 48px) clamp(28px, 5.5vw, 76px) clamp(22px, 2.8vw, 36px);
+  padding: clamp(30px, 3.5vw, 48px) clamp(28px, 5.5vw, 76px) 30px;
   position: relative;
   scrollbar-color: rgba(106, 79, 53, 0.32) transparent;
   scrollbar-width: thin;
   z-index: 1;
 }
 
-.scrollArea::after {
-  background: linear-gradient(180deg, rgba(241, 234, 219, 0), rgba(241, 234, 219, 0.34) 70%, rgba(241, 234, 219, 0.68) 100%);
-  bottom: 0;
-  content: "";
-  display: block;
-  height: 30px;
-  inset-inline: 0;
-  margin-top: -30px;
-  pointer-events: none;
-  position: sticky;
-  z-index: 4;
-}
-
-.scrollArea::after {
+.scrollHint {
+  align-items: center;
+  background: linear-gradient(180deg, rgba(241, 234, 219, 0.08), #f1eadb 78%);
+  display: flex;
+  flex: 0 0 28px;
+  justify-content: center;
   opacity: 0;
   transition: opacity 180ms ease;
+  visibility: hidden;
 }
 
-.scrollAreaHasMore::after {
+.scrollHintVisible {
   opacity: 1;
+  visibility: visible;
+}
+
+.scrollHintChevron {
+  border-bottom: 1px solid rgba(104, 78, 52, 0.48);
+  border-inline-end: 1px solid rgba(104, 78, 52, 0.48);
+  height: 7px;
+  transform: translateY(-2px) rotate(45deg);
+  width: 7px;
 }
 
 .close {

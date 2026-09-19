@@ -166,7 +166,7 @@ export default function AuthorWorksDialog({
           <X className={styles.closeIcon} strokeWidth={1.35} aria-hidden="true" />
         </button>
 
-          <div ref={scrollAreaRef} className={`${styles.scrollArea} ${hasMoreScroll ? styles.scrollAreaHasMore : ''}`}>
+          <div ref={scrollAreaRef} className={styles.scrollArea}>
           <header className={styles.header}>
             <p className={styles.breadcrumb}>
               Autori <span aria-hidden="true">/</span> {collection.authorName}
@@ -226,8 +226,11 @@ export default function AuthorWorksDialog({
             <p className={styles.footerLine}>{collection.quote ?? 'Letture che restano.'}</p>
             <p className={`${styles.footerSignature} ${janeAust.className}`}>Day Atlas</p>
           </footer>
-        </div>
-      </section>
+          </div>
+          <div className={`${styles.scrollHint} ${hasMoreScroll ? styles.scrollHintVisible : ''}`} aria-hidden="true">
+            <span className={styles.scrollHintChevron} />
+          </div>
+        </section>
     </div>,
     document.body,
   ) : null;
