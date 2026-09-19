@@ -18,7 +18,11 @@ function parseJson(text: string): unknown {
 
 function validDescription(value: unknown) {
   if (typeof value !== 'string') return '';
-  const text = value.replace(/\s+/gu, ' ').trim();
+  const text = value
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .replace(/^(?:[^,.:]{1,120},?\s+un\s+(?:romanzo|racconto|saggio|libro|testo)\s+di\s+[^.]{1,120}|[^.]{1,120}\s+è\s+un\s+(?:romanzo|racconto|saggio|libro|testo)|nel\s+(?:romanzo|racconto|saggio|libro)\s+[^.]{1,120}|[^.]{1,120}\s+racconta\s+|(?:scritto\s+da|pubblicato\s+nel)\s+[^.]{1,120})[,:]?\s*/iu, '')
+    .trim();
   const sentences = text.split(/[.!?]+(?=\s|$)/u).filter(Boolean);
   return text.length >= 220 && text.length <= 520 && sentences.length >= 2 && sentences.length <= 4 ? text : '';
 }
@@ -59,7 +63,7 @@ export async function POST(request: Request) {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return NextResponse.json({ descriptions: [], warnings: ['Descrizioni automatiche non disponibili: manca GEMINI_API_KEY.'] });
 
-  const prompt = `Sei un redattore di Day Atlas. Prepara una breve descrizione in italiano per ogni opera usando ESCLUSIVAMENTE il testo sorgente fornito. Non inventare personaggi, eventi, luoghi o interpretazioni e non aggiungere spoiler importanti. Scrivi 2-4 frasi, circa 250-450 caratteri, tono editoriale chiaro e non promozionale. Se il testo non è sufficiente, restituisci null. Rispondi solo con JSON nel formato {"descriptions":[{"id":"...","description":"..."}]}.
+  const prompt = `Sei un redattore di Day Atlas. Prepara una breve descrizione in italiano per ogni opera usando ESCLUSIVAMENTE il testo sorgente fornito. Non inventare personaggi, eventi, luoghi o interpretazioni e non aggiungere spoiler importanti. Scrivi 2-4 frasi, circa 250-450 caratteri, tono editoriale chiaro e non promozionale. Inizia direttamente dalla situazione narrativa, dall'ambientazione, da un personaggio, da un conflitto o dal tema centrale: titolo, autore, anno e tipologia sono già mostrati separatamente e non devono essere ripetuti. Non iniziare con formule come "un romanzo di", "è un romanzo", "nel romanzo", "racconta [titolo]", "pubblicato nel" o "scritto da". Se il testo non è sufficiente, restituisci null. Rispondi solo con JSON nel formato {"descriptions":[{"id":"...","description":"..."}]}.
 
 Opere:
 ${JSON.stringify(sourceWorks)}`;

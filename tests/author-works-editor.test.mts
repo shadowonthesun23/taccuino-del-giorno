@@ -64,6 +64,13 @@ test('description preparation enriches missing source text server-side and keeps
   assert.match(editor, /!work\.description\?\.trim\(\)/);
 });
 
+test('generated descriptions start with editorial content instead of title and author repetition', () => {
+  assert.match(descriptionsRoute, /inizia direttamente dalla situazione narrativa/iu);
+  assert.match(descriptionsRoute, /non devono essere ripetuti/iu);
+  assert.match(descriptionsRoute, /un romanzo di/iu);
+  assert.match(descriptionsRoute, /replace\(\/\^\(\?:\[\^,\.:\]/u);
+});
+
 test('saved author works are loaded before deciding whether to preload suggestions', () => {
   const collectionRead = editor.indexOf('requestSavedCollection(targetAuthor)');
   const conditionalPreload = editor.indexOf('if (!savedCollection) await loadSuggestions(targetAuthor)');
