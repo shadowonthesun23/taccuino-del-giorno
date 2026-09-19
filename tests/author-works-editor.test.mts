@@ -10,6 +10,10 @@ const searchRoute = readFileSync(
   new URL('../app/api/editor/author-works/search/route.ts', import.meta.url),
   'utf8',
 );
+const descriptionsRoute = readFileSync(
+  new URL('../app/api/editor/author-works/descriptions/route.ts', import.meta.url),
+  'utf8',
+);
 const publicDayRoute = readFileSync(new URL('../app/api/oggi/route.ts', import.meta.url), 'utf8');
 const editor = readFileSync(
   new URL('../app/editor/components/AuthorWorksEditor.tsx', import.meta.url),
@@ -49,6 +53,15 @@ test('editor supports selection, ordering, manual cover fallback and persisted s
   assert.match(editor, /moveWork\(index, -1\)/);
   assert.match(editor, /Nessuna copertina \/ fallback Day Atlas/);
   assert.match(editor, /method: 'PUT'/);
+  assert.match(editor, /openLibraryWorkId/);
+});
+
+test('description preparation enriches missing source text server-side and keeps public text separate', () => {
+  assert.match(descriptionsRoute, /fetchOpenLibraryWorkDescriptions/);
+  assert.match(descriptionsRoute, /sourceDescription/);
+  assert.match(descriptionsRoute, /description/);
+  assert.match(editor, /requestDescriptions\(targets\)/);
+  assert.match(editor, /!work\.description\?\.trim\(\)/);
 });
 
 test('saved author works are loaded before deciding whether to preload suggestions', () => {

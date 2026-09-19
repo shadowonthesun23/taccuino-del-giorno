@@ -209,6 +209,21 @@ export async function searchGoogleBooksByAuthor(authorName: string) {
     .filter((work): work is BibliographicWorkCandidate => Boolean(work));
 }
 
+export async function fetchOpenLibraryWorkDescriptions(workIds: string[]) {
+  const uniqueIds = [...new Set(workIds.map((id) => id.trim()).filter(Boolean))].slice(0, 12);
+  const entries = await Promise.all(uniqueIds.map(async (workId) => {
+    try {
+      const url = new URL(`/works/${encodeURIComponent(workId)}.json`, OPEN_LIBRARY_API);
+      const work = await fetchJson<{ description?: string | { value?: string } }>(url, openLibraryHeaders());
+      const description = typeof work.description === 'string' ? work.description : work.description?.value;
+      return description?.trim() ? [workId, description.trim()] as const : null;
+    } catch {
+      return null;
+    }
+  }));
+  return new Map(entries.filter((entry): entry is readonly [string, string] => Boolean(entry)));
+}
+
 export async function suggestAuthorWorks(
   authorName: string,
   selectedTitles: string[] = [],

@@ -72,7 +72,7 @@ function requestDescriptions(works: AuthorWork[]) {
   return fetch('/api/editor/author-works/descriptions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ works: works.map(({ id, title, originalTitle, year, type, sourceDescription }) => ({ id, title, originalTitle, year, type, sourceDescription })) }),
+    body: JSON.stringify({ works: works.map(({ id, title, originalTitle, year, type, sourceDescription, openLibraryWorkId }) => ({ id, title, originalTitle, year, type, sourceDescription, openLibraryWorkId })) }),
   }).then(async (response) => {
     if (!response.ok) throw new Error(await response.text() || 'Preparazione non riuscita.');
     return response.json() as Promise<DescriptionResponse>;
@@ -184,9 +184,9 @@ export function AuthorWorksEditor({
   }
 
   async function prepareDescriptions() {
-    const targets = draftWorks.filter((work) => !work.description?.trim() && work.sourceDescription?.trim());
+    const targets = draftWorks.filter((work) => !work.description?.trim() && (work.sourceDescription?.trim() || work.openLibraryWorkId));
     if (!targets.length) {
-      setMessage({ tone: 'error', text: 'Seleziona opere con una descrizione sorgente disponibile.' });
+      setMessage({ tone: 'error', text: 'Fonte insufficiente per preparare le descrizioni.' });
       return;
     }
     setPreparingDescriptions(true);
@@ -414,7 +414,7 @@ export function AuthorWorksEditor({
 
           <div className={styles.editorActions}>
             {collection ? <button type="button" className={styles.removeButton} disabled={saving} onClick={() => void removeCollection()}>Rimuovi selezione</button> : <span />}
-            <button type="button" className={styles.noCoverButton} disabled={saving || preparingDescriptions || !draftWorks.some((work) => !work.description?.trim() && work.sourceDescription?.trim())} onClick={() => void prepareDescriptions()}>
+            <button type="button" className={styles.noCoverButton} disabled={saving || preparingDescriptions || !draftWorks.some((work) => !work.description?.trim() && (work.sourceDescription?.trim() || work.openLibraryWorkId))} onClick={() => void prepareDescriptions()}>
               {preparingDescriptions ? 'Preparo descrizioni…' : 'Prepara descrizioni'}
             </button>
             <button type="button" className={styles.saveButton} disabled={saving || draftWorks.length === 0} onClick={() => void saveCollection()}>

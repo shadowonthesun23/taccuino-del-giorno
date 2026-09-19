@@ -1,10 +1,11 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { NextResponse } from 'next/server';
 import { getEditorAuthorization } from '@/lib/editor-auth';
+import { fetchOpenLibraryWorkDescriptions } from '@/lib/server/author-works-bibliography';
 
 export const maxDuration = 45;
 
-type DescriptionWork = { id: string; title: string; originalTitle?: string; year?: string; type?: string; sourceDescription: string };
+type DescriptionWork = { id: string; title: string; originalTitle?: string; year?: string; type?: string; sourceDescription?: string; openLibraryWorkId?: string };
 
 function cleanText(value: unknown, max = 8000) {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
@@ -33,24 +34,35 @@ export async function POST(request: Request) {
     const id = cleanText(candidate.id, 160);
     const title = cleanText(candidate.title, 240);
     const sourceDescription = cleanText(candidate.sourceDescription);
-    return id && title && sourceDescription ? {
+    const openLibraryWorkId = cleanText(candidate.openLibraryWorkId, 100);
+    return id && title ? {
       id,
       title,
       originalTitle: cleanText(candidate.originalTitle, 240) || undefined,
       year: cleanText(candidate.year, 20) || undefined,
       type: cleanText(candidate.type, 80) || undefined,
-      sourceDescription,
+      sourceDescription: sourceDescription || undefined,
+      openLibraryWorkId: openLibraryWorkId || undefined,
     } : null;
   }).filter((work): work is DescriptionWork => Boolean(work)).slice(0, 12) : [];
 
-  if (!works.length) return NextResponse.json({ descriptions: [], warnings: ['Nessuna fonte sufficiente per preparare le descrizioni.'] });
+  if (!works.length) return NextResponse.json({ descriptions: [], warnings: ['Nessuna opera selezionata.'] });
+  const missingSourceIds = works.filter((work) => !work.sourceDescription && work.openLibraryWorkId).map((work) => work.openLibraryWorkId as string);
+  if (missingSourceIds.length) {
+    const fetched = await fetchOpenLibraryWorkDescriptions(missingSourceIds);
+    for (const work of works) {
+      if (!work.sourceDescription && work.openLibraryWorkId) work.sourceDescription = fetched.get(work.openLibraryWorkId);
+    }
+  }
+  const sourceWorks = works.filter((work) => work.sourceDescription);
+  if (!sourceWorks.length) return NextResponse.json({ descriptions: [], warnings: ['Fonte insufficiente per preparare le descrizioni.'] });
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return NextResponse.json({ descriptions: [], warnings: ['Descrizioni automatiche non disponibili: manca GEMINI_API_KEY.'] });
 
   const prompt = `Sei un redattore di Day Atlas. Prepara una breve descrizione in italiano per ogni opera usando ESCLUSIVAMENTE il testo sorgente fornito. Non inventare personaggi, eventi, luoghi o interpretazioni e non aggiungere spoiler importanti. Scrivi 2-4 frasi, circa 250-450 caratteri, tono editoriale chiaro e non promozionale. Se il testo non è sufficiente, restituisci null. Rispondi solo con JSON nel formato {"descriptions":[{"id":"...","description":"..."}]}.
 
 Opere:
-${JSON.stringify(works)}`;
+${JSON.stringify(sourceWorks)}`;
 
   try {
     const model = new GoogleGenerativeAI(apiKey).getGenerativeModel({
