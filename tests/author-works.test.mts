@@ -75,6 +75,17 @@ test('sanitizer preserves provenance but rejects unsafe cover URLs', () => {
   assert.equal(collection.works[0].source, 'openlibrary');
 });
 
+test('sanitizer preserves a curated manual cover data URL', () => {
+  const cover = 'data:image/jpeg;base64,' + 'a'.repeat(64);
+  const collection = sanitizeAuthorWorksCollection({
+    authorName: 'Test Author',
+    works: [{ id: 'work', title: 'Work', cover, source: 'manual' }],
+  }, 'Test Author');
+  assert.ok(collection);
+  assert.equal(collection.works[0].cover, cover);
+  assert.equal(collection.works[0].source, 'manual');
+});
+
 test('author matching accepts catalogue surname-first form but rejects other authors', () => {
   assert.equal(bibliographicAuthorsMatch('Cesare Pavese', 'Pavese, Cesare.'), true);
   assert.equal(bibliographicAuthorsMatch('Cesare Pavese', 'Natalia Ginzburg'), false);

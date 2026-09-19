@@ -159,6 +159,29 @@
 .compactFallback { width: 28px; }
 .coverFallback { width: 52px; padding: 4px; }
 
+.coverActions {
+  display: flex;
+  gap: 8px;
+}
+
+.uploadButton {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--editor-line-strong);
+  border-radius: 7px;
+  background: var(--editor-surface);
+  color: var(--editor-text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.uploadButton svg { width: 14px; height: 14px; }
+.uploadButton input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
 .editor {
   display: grid;
   gap: 14px;

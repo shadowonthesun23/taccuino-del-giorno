@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, BookOpen, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react';
 import {
   normalizeAuthorWorksName,
   sanitizeAuthorWorksCollection,
@@ -11,6 +11,10 @@ import {
 import type { BibliographicWorkCandidate } from '@/lib/author-works-bibliography';
 import { getRenderableImageUrl } from '@/lib/editorial-media';
 import styles from './AuthorWorksEditor.module.css';
+
+const COVER_UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const COVER_UPLOAD_MAX_BYTES = 8 * 1024 * 1024;
+const COVER_DATA_URL_MAX_LENGTH = 700_000;
 
 type SearchResponse = {
   works?: BibliographicWorkCandidate[];
@@ -118,6 +122,7 @@ export function AuthorWorksEditor({
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [preparingDescriptions, setPreparingDescriptions] = useState(false);
+  const [uploadingCoverIndex, setUploadingCoverIndex] = useState<number | null>(null);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const activeAuthorRef = useRef('');
 
@@ -221,6 +226,58 @@ export function AuthorWorksEditor({
       workIndex === index ? { ...work, ...change } : work
     )));
     setMessage(null);
+  }
+
+  async function uploadCover(index: number, file: File) {
+    if (!COVER_UPLOAD_TYPES.includes(file.type)) {
+      setMessage({ tone: 'error', text: 'Sono ammessi JPG, PNG e WebP.' });
+      return;
+    }
+    if (file.size > COVER_UPLOAD_MAX_BYTES) {
+      setMessage({ tone: 'error', text: 'L’immagine deve essere inferiore a 8 MB.' });
+      return;
+    }
+
+    setUploadingCoverIndex(index);
+    setMessage(null);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Impossibile leggere l’immagine.'));
+        reader.onload = () => {
+          const image = new Image();
+          image.onerror = () => reject(new Error('Impossibile preparare l’anteprima.'));
+          image.onload = () => {
+            const maxSide = 1400;
+            const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+            canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+            const context = canvas.getContext('2d');
+            if (!context) {
+              reject(new Error('Il browser non permette di preparare questa immagine.'));
+              return;
+            }
+            context.fillStyle = '#f8f6f0';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            const result = canvas.toDataURL('image/jpeg', 0.82);
+            if (result.length > COVER_DATA_URL_MAX_LENGTH) {
+              reject(new Error('L’immagine preparata è troppo grande. Scegline una più leggera.'));
+              return;
+            }
+            resolve(result);
+          };
+          image.src = String(reader.result);
+        };
+        reader.readAsDataURL(file);
+      });
+      updateWork(index, { cover: dataUrl, source: 'manual' });
+    } catch (error) {
+      setMessage({ tone: 'error', text: error instanceof Error ? error.message : 'Upload non riuscito.' });
+    } finally {
+      setUploadingCoverIndex(null);
+    }
   }
 
   function moveWork(index: number, direction: -1 | 1) {
@@ -398,7 +455,14 @@ export function AuthorWorksEditor({
                     </div>
                     <label><span>Descrizione Day Atlas</span><textarea rows={4} value={work.description ?? ''} onChange={(event) => updateWork(index, { description: event.target.value })} /></label>
                     <label><span>Nota</span><textarea rows={2} value={work.note ?? ''} onChange={(event) => updateWork(index, { note: event.target.value })} /></label>
-                    <label><span>Copertina</span><input type="url" value={work.cover ?? ''} placeholder="https://… oppure vuoto per il fallback" onChange={(event) => updateWork(index, { cover: event.target.value || undefined })} /></label>
+                    <label><span>Copertina</span><input type="url" value={work.cover?.startsWith('data:') ? '' : work.cover ?? ''} placeholder="https://… oppure vuoto per il fallback" onChange={(event) => updateWork(index, { cover: event.target.value || undefined, source: event.target.value ? work.source : undefined })} /></label>
+                    <div className={styles.coverActions}>
+                      <label className={styles.uploadButton}>
+                        <Upload aria-hidden="true" />
+                        <span>{uploadingCoverIndex === index ? 'Caricamento…' : 'Carica immagine'}</span>
+                        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploadingCoverIndex !== null || saving} onChange={(event) => { const file = event.target.files?.[0]; event.currentTarget.value = ''; if (file) void uploadCover(index, file); }} />
+                      </label>
+                    </div>
                     {work.cover ? <button type="button" className={styles.noCoverButton} onClick={() => updateWork(index, { cover: undefined })}>Nessuna copertina / fallback Day Atlas</button> : null}
                     {work.sourceDescription ? (
                       <details className={styles.sourceDescription}>

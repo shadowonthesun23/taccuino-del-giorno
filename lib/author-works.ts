@@ -40,8 +40,11 @@ function optionalText(value: unknown, maxLength: number) {
 }
 
 function coverUrl(value: unknown) {
-  const cover = text(value, 2_000);
+  const rawCover = typeof value === 'string' ? value.trim() : '';
+  const cover = rawCover.startsWith('data:image/') ? rawCover : rawCover.slice(0, 2_000);
   if (!cover) return undefined;
+  if (/^data:image\/jpe?g;base64,[a-z0-9+/=]+$/i.test(cover) && cover.length <= 700_000) return cover;
+  if (/^data:image\/(?:png|webp);base64,[a-z0-9+/=]+$/i.test(cover) && cover.length <= 700_000) return cover;
   try {
     const url = new URL(cover);
     return url.protocol === 'https:' ? url.toString() : undefined;
