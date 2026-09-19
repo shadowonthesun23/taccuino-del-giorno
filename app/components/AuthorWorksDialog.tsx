@@ -63,9 +63,11 @@ export default function AuthorWorksDialog({
   const initialWorkId = collection.featuredWorkId ?? collection.works[0]?.id ?? '';
   const [isMounted, setIsMounted] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [hasMoreScroll, setHasMoreScroll] = useState(false);
   const [selectedWorkId, setSelectedWorkId] = useState(initialWorkId);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   const selectedWork = useMemo(
@@ -80,6 +82,14 @@ export default function AuthorWorksDialog({
 
   useEffect(() => {
     if (!isOpen) return;
+
+    const scrollArea = scrollAreaRef.current;
+    const updateScrollHint = () => {
+      if (!scrollArea) return;
+      setHasMoreScroll(scrollArea.scrollTop + scrollArea.clientHeight < scrollArea.scrollHeight - 2);
+    };
+    updateScrollHint();
+    scrollArea?.addEventListener('scroll', updateScrollHint, { passive: true });
 
     const previousOverflow = document.body.style.overflow;
     const previousPaddingRight = document.body.style.paddingRight;
@@ -117,6 +127,8 @@ export default function AuthorWorksDialog({
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.cancelAnimationFrame(focusFrame);
+      scrollArea?.removeEventListener('scroll', updateScrollHint);
+      setHasMoreScroll(false);
       window.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = previousOverflow;
       document.body.style.paddingRight = previousPaddingRight;
@@ -154,7 +166,7 @@ export default function AuthorWorksDialog({
           <X className={styles.closeIcon} strokeWidth={1.35} aria-hidden="true" />
         </button>
 
-        <div className={styles.scrollArea}>
+          <div ref={scrollAreaRef} className={`${styles.scrollArea} ${hasMoreScroll ? styles.scrollAreaHasMore : ''}`}>
           <header className={styles.header}>
             <p className={styles.breadcrumb}>
               Autori <span aria-hidden="true">/</span> {collection.authorName}
