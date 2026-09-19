@@ -165,8 +165,21 @@ export async function PUT(request: Request) {
     return new Response('Payload non valido.', { status: 400 });
   }
 
-  const update = buildManualDayUpdate(dataIso, payload.content);
-  const { data, error } = await createAdminClient()
+  const supabase = createAdminClient();
+  const current = await supabase
+    .from('contenuti_giornalieri')
+    .select('keyword_arte_en')
+    .eq('data', dataIso)
+    .eq('generation_mode', 'manual')
+    .maybeSingle();
+
+  if (current.error) return new Response('Impossibile leggere la keyword dell’opera.', { status: 500 });
+  if (!current.data) {
+    return new Response('Giornata non manuale. Proteggila prima di salvare.', { status: 409 });
+  }
+
+  const update = buildManualDayUpdate(dataIso, payload.content, current.data.keyword_arte_en);
+  const { data, error } = await supabase
     .from('contenuti_giornalieri')
     .update(update)
     .eq('data', dataIso)

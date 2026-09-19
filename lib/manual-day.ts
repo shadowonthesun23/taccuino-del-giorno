@@ -165,10 +165,17 @@ export function createManualDaySkeleton(dataIso: string) {
   };
 }
 
-export function buildManualDayUpdate(dataIso: string, value: unknown) {
-  return {
+export function buildManualDayUpdate(dataIso: string, value: unknown, currentKeyword?: unknown) {
+  const content = sanitizeManualDayContent(value);
+  const update = {
     data_odierna: formatManualDayDate(dataIso),
     generation_mode: 'manual' as const,
-    ...sanitizeManualDayContent(value),
+    ...content,
   };
+
+  if (currentKeyword !== undefined && content.keyword_arte_en !== text(currentKeyword, MAX.keyword)) {
+    return { ...update, opera_giorno: null };
+  }
+
+  return update;
 }

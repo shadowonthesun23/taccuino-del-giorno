@@ -120,6 +120,20 @@ test('manual save updates only the explicit editorial fields and preserves media
   assert.equal('editorial_media' in update, false);
 });
 
+test('manual save clears the cached artwork when the keyword changes', () => {
+  const update = buildManualDayUpdate('2026-09-21', { keyword_arte_en: 'quiet light' }, 'old painting');
+
+  assert.equal(update.keyword_arte_en, 'quiet light');
+  assert.equal('opera_giorno' in update ? update.opera_giorno : undefined, null);
+});
+
+test('manual save preserves the cached artwork when the keyword is unchanged', () => {
+  const update = buildManualDayUpdate('2026-09-21', { keyword_arte_en: 'quiet light' }, '  quiet light  ');
+
+  assert.equal(update.keyword_arte_en, 'quiet light');
+  assert.equal('opera_giorno' in update, false);
+});
+
 test('manual payload sanitization trims, caps lists, removes unknown fields and rejects client dates', () => {
   const content = sanitizeManualDayContent({
     data_odierna: 'testo client non attendibile',
