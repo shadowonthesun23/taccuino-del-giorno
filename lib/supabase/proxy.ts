@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getSupabasePublicConfig } from './config';
-import { getConfiguredEditorUserId, isConfiguredEditorUser } from '../editor-access';
+import { isConfiguredEditorUser } from '../editor-access';
 
 function isProtectedEditorPath(pathname: string) {
   return (
@@ -42,15 +42,6 @@ export async function updateSession(request: NextRequest) {
   const userId = typeof data?.claims?.sub === 'string' ? data.claims.sub : null;
   const protectedEditorPath = isProtectedEditorPath(request.nextUrl.pathname);
   const authorizedEditor = isConfiguredEditorUser(userId);
-
-  if (protectedEditorPath && process.env.VERCEL_ENV === 'preview') {
-    console.info('[editor-auth]', {
-      path: request.nextUrl.pathname,
-      hasSessionUser: Boolean(userId),
-      hasConfiguredEditorUserId: Boolean(getConfiguredEditorUserId()),
-      authorizedEditor,
-    });
-  }
 
   if (protectedEditorPath && !authorizedEditor) {
     const loginUrl = new URL('/login', request.url);
