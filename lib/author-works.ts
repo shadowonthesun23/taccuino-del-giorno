@@ -2,6 +2,7 @@ export type AuthorWork = {
   id: string;
   title: string;
   originalTitle?: string;
+  localizedTitle?: string;
   year?: string;
   type?: string;
   cover?: string;
@@ -67,6 +68,7 @@ function sanitizeAuthorWork(value: unknown): AuthorWork | null {
     id,
     title,
     originalTitle: optionalText(value.originalTitle, 300),
+    localizedTitle: optionalText(value.localizedTitle, 300),
     year: optionalText(value.year, 24),
     type: optionalText(value.type, 120),
     cover: coverUrl(value.cover),

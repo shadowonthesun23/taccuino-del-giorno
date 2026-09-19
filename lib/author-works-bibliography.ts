@@ -5,18 +5,53 @@ export type BibliographicSource = 'openlibrary' | 'googlebooks';
 export type BibliographicWorkCandidate = AuthorWork & {
   authorNames: string[];
   source: BibliographicSource;
+  identityIsbns?: string[];
+  titleAliases?: string[];
+};
+
+export type OpenLibraryEditionEvidence = {
+  key?: string;
+  title?: string;
+  language?: string[];
+  cover_i?: number;
+  isbn?: string[];
+};
+
+export type OpenLibraryWorkEvidence = {
+  key?: string;
+  title?: string;
+  author_name?: string[];
+  author_key?: string[];
+  first_publish_year?: number;
+  publish_year?: number[];
+  publish_date?: string[];
+  cover_i?: number;
+  isbn?: string[];
+  editions?: { docs?: OpenLibraryEditionEvidence[] };
 };
 
 const NON_PRIMARY_WORK_TERMS = [
   'audiobook',
   'audio book',
   'critical essays',
+  'critical perspective',
+  'critical study',
   'critica',
   'guida alla lettura',
   'riassunto',
   'study guide',
   'summary',
+  'sparknotes',
 ];
+
+const TITLE_IDENTITY_STOPWORDS = new Set([
+  'a', 'an', 'the',
+  'il', 'lo', 'la', 'i', 'gli', 'le', 'un', 'uno', 'una',
+  'del', 'dello', 'della', 'dei', 'degli', 'delle', 'di',
+]);
+
+const ITALIAN_LANGUAGE_CODES = new Set(['it', 'ita']);
+const OPEN_LIBRARY_COVERS = 'https://covers.openlibrary.org';
 
 export function normalizeBibliographicText(value: string) {
   return value
@@ -57,15 +92,148 @@ export function bibliographicTitleScore(expected: string, actual: string) {
 
 export function isLikelyPrimaryWork(title: string) {
   const normalizedTitle = normalizeBibliographicText(title);
-  return !NON_PRIMARY_WORK_TERMS.some((term) => normalizedTitle.includes(term));
+  return !title.includes(';')
+    && !NON_PRIMARY_WORK_TERMS.some((term) => normalizedTitle.includes(term));
 }
 
 export function isPlausiblePublicationYear(year: string | undefined, birthDate: string | undefined) {
-  if (!year || !birthDate) return true;
+  if (!year) return true;
   const publicationYear = Number.parseInt(year, 10);
+  if (!Number.isFinite(publicationYear) || publicationYear > new Date().getFullYear()) return false;
+  if (!birthDate) return publicationYear > 0;
   const birthYear = Number.parseInt(birthDate.match(/\d{4}/)?.[0] ?? '', 10);
-  if (!Number.isFinite(publicationYear) || !Number.isFinite(birthYear)) return true;
-  return publicationYear >= birthYear + 10 && publicationYear <= new Date().getFullYear() + 1;
+  if (!Number.isFinite(birthYear)) return true;
+  return publicationYear >= birthYear + 10;
+}
+
+function yearFromUnknown(value: unknown) {
+  const match = String(value ?? '').match(/(?:^|\D)(\d{4})(?:\D|$)/);
+  if (!match) return undefined;
+  const year = Number.parseInt(match[1], 10);
+  return Number.isFinite(year) ? year : undefined;
+}
+
+export function resolveOriginalPublicationYear({
+  firstPublishYear,
+  publishYears = [],
+  publishDates = [],
+  birthDate,
+}: {
+  firstPublishYear?: number;
+  publishYears?: number[];
+  publishDates?: string[];
+  birthDate?: string;
+}) {
+  const plausible = (year: number | undefined): year is number => (
+    year !== undefined && isPlausiblePublicationYear(String(year), birthDate)
+  );
+  const dateYears = publishDates.map(yearFromUnknown).filter(plausible);
+  const aggregateYears = publishYears.map(yearFromUnknown).filter(plausible);
+  const indexedYear = plausible(firstPublishYear) ? firstPublishYear : undefined;
+  const allYears = [...dateYears, ...aggregateYears, ...(indexedYear ? [indexedYear] : [])];
+  if (allYears.length === 0) return undefined;
+
+  const earliest = Math.min(...allYears);
+  const earlyWindowEnd = earliest + 2;
+  const earlyDateCounts = new Map<number, number>();
+  for (const year of dateYears) {
+    if (year > earlyWindowEnd) continue;
+    earlyDateCounts.set(year, (earlyDateCounts.get(year) ?? 0) + 1);
+  }
+
+  if (earlyDateCounts.size > 0) {
+    return String([...earlyDateCounts.entries()].sort((left, right) => (
+      right[1] - left[1] || left[0] - right[0]
+    ))[0][0]);
+  }
+  if (indexedYear !== undefined) return String(indexedYear);
+  return String(earliest);
+}
+
+function cleanOpenLibraryId(value: string | undefined) {
+  return value?.replace(/^\/(?:authors|works|books)\//, '');
+}
+
+function normalizeIsbn(value: string) {
+  return value.replace(/[^0-9X]/gi, '').toUpperCase();
+}
+
+function isbnPair(isbns: string[] = []) {
+  const normalized = isbns.map(normalizeIsbn);
+  return {
+    isbn10: normalized.find((isbn) => /^[0-9X]{10}$/.test(isbn)),
+    isbn13: normalized.find((isbn) => /^\d{13}$/.test(isbn)),
+  };
+}
+
+function slugify(value: string) {
+  return normalizeBibliographicText(value).replace(/\s+/g, '-');
+}
+
+function isItalianEdition(edition: OpenLibraryEditionEvidence) {
+  return edition.language?.some((language) => ITALIAN_LANGUAGE_CODES.has(language.toLocaleLowerCase('en')));
+}
+
+function titlesAreMinorCatalogueVariants(left: string, right: string) {
+  const normalizedLeft = normalizeBibliographicText(left);
+  const normalizedRight = normalizeBibliographicText(right);
+  return normalizedLeft === normalizedRight
+    || normalizedLeft === `${normalizedRight}s`
+    || normalizedRight === `${normalizedLeft}s`;
+}
+
+export function normalizeOpenLibraryWork(
+  document: OpenLibraryWorkEvidence,
+  birthDate?: string,
+): BibliographicWorkCandidate | null {
+  const catalogueTitle = document.title?.trim();
+  const workId = cleanOpenLibraryId(document.key);
+  const authorNames = document.author_name?.filter(Boolean) ?? [];
+  if (!catalogueTitle || !workId || authorNames.length === 0) return null;
+
+  const editions = document.editions?.docs ?? [];
+  const italianEdition = editions.find((edition) => edition.title?.trim() && isItalianEdition(edition));
+  const canonicalEditionTitle = editions.find((edition) => (
+    edition.title?.trim()
+    && !isItalianEdition(edition)
+    && titlesAreMinorCatalogueVariants(catalogueTitle, edition.title)
+  ))?.title?.trim();
+  const originalTitle = canonicalEditionTitle ?? catalogueTitle;
+  const localizedTitle = italianEdition?.title?.trim();
+  const coverId = Number.isFinite(italianEdition?.cover_i)
+    ? italianEdition?.cover_i
+    : Number.isFinite(document.cover_i) ? document.cover_i : undefined;
+  const identityIsbns = [...new Set([
+    ...(document.isbn ?? []),
+    ...editions.flatMap((edition) => edition.isbn ?? []),
+  ].map(normalizeIsbn).filter(Boolean))];
+  const preferredIsbns = [...(italianEdition?.isbn ?? []), ...(document.isbn ?? [])];
+
+  return {
+    id: `${slugify(originalTitle)}-${workId.toLocaleLowerCase('en')}`,
+    title: localizedTitle ?? originalTitle,
+    originalTitle,
+    localizedTitle,
+    year: resolveOriginalPublicationYear({
+      firstPublishYear: document.first_publish_year,
+      publishYears: document.publish_year,
+      publishDates: document.publish_date,
+      birthDate,
+    }),
+    cover: coverId
+      ? `${OPEN_LIBRARY_COVERS}/b/id/${coverId}-L.jpg?default=false`
+      : undefined,
+    openLibraryWorkId: workId,
+    openLibraryCoverId: coverId,
+    ...isbnPair(preferredIsbns),
+    authorNames,
+    identityIsbns,
+    titleAliases: [...new Set([
+      originalTitle,
+      ...editions.map((edition) => edition.title?.trim()).filter((title): title is string => Boolean(title)),
+    ])],
+    source: 'openlibrary',
+  };
 }
 
 function publicationYear(candidate: BibliographicWorkCandidate) {
@@ -83,43 +251,130 @@ function enrichCandidate(
   primary: BibliographicWorkCandidate,
   supplement: BibliographicWorkCandidate,
 ): BibliographicWorkCandidate {
+  const supplementIsExplicitLocalizedEdition = supplement.localizedTitle
+    && normalizeBibliographicText(supplement.localizedTitle) === normalizeBibliographicText(supplement.originalTitle ?? '');
+  const localizedTitle = supplementIsExplicitLocalizedEdition
+    ? supplement.localizedTitle
+    : primary.localizedTitle ?? supplement.localizedTitle;
+  const originalTitle = primary.originalTitle ?? supplement.originalTitle;
   return {
     ...primary,
+    title: localizedTitle ?? originalTitle ?? primary.title,
+    originalTitle,
+    localizedTitle,
     cover: primary.cover ?? supplement.cover,
     sourceDescription: primary.sourceDescription ?? supplement.sourceDescription,
     openLibraryCoverId: primary.openLibraryCoverId ?? supplement.openLibraryCoverId,
     isbn10: primary.isbn10 ?? supplement.isbn10,
     isbn13: primary.isbn13 ?? supplement.isbn13,
     googleBooksId: primary.googleBooksId ?? supplement.googleBooksId,
+    identityIsbns: [...new Set([
+      ...(primary.identityIsbns ?? []),
+      ...(supplement.identityIsbns ?? []),
+    ])],
+    titleAliases: [...new Set([
+      ...(primary.titleAliases ?? []),
+      ...(supplement.titleAliases ?? []),
+    ])],
   };
 }
 
-export function deduplicateBibliographicWorks(candidates: BibliographicWorkCandidate[]) {
-  const byWork = new Map<string, BibliographicWorkCandidate>();
+function identityTitle(value: string) {
+  return normalizeBibliographicText(value)
+    .split(' ')
+    .filter((token) => !TITLE_IDENTITY_STOPWORDS.has(token))
+    .join(' ');
+}
 
+function candidateTitles(candidate: BibliographicWorkCandidate) {
+  return [...new Set([
+    candidate.title,
+    candidate.originalTitle,
+    candidate.localizedTitle,
+    ...(candidate.titleAliases ?? []),
+  ].filter((title): title is string => Boolean(title)))];
+}
+
+function titlesRepresentSameWork(left: string, right: string) {
+  const normalizedLeft = normalizeBibliographicText(left);
+  const normalizedRight = normalizeBibliographicText(right);
+  if (!normalizedLeft || !normalizedRight) return false;
+  if (normalizedLeft === normalizedRight) return true;
+  if (
+    normalizedLeft.replaceAll(' ', '') === normalizedRight.replaceAll(' ', '')
+    && normalizedLeft.replaceAll(' ', '').length >= 8
+  ) return true;
+
+  const identityLeft = identityTitle(left);
+  const identityRight = identityTitle(right);
+  return identityLeft === identityRight && identityLeft.split(' ').length >= 2;
+}
+
+function candidatesShareAuthor(left: BibliographicWorkCandidate, right: BibliographicWorkCandidate) {
+  return left.authorNames.some((leftAuthor) => (
+    right.authorNames.some((rightAuthor) => bibliographicAuthorsMatch(leftAuthor, rightAuthor))
+  ));
+}
+
+function candidatesRepresentSameWork(
+  left: BibliographicWorkCandidate,
+  right: BibliographicWorkCandidate,
+) {
+  if (
+    left.openLibraryWorkId
+    && right.openLibraryWorkId
+    && left.openLibraryWorkId.toLocaleLowerCase('en') === right.openLibraryWorkId.toLocaleLowerCase('en')
+  ) return true;
+  if (left.googleBooksId && left.googleBooksId === right.googleBooksId) return true;
+  if (!candidatesShareAuthor(left, right)) return false;
+
+  const leftIsbns = new Set((left.identityIsbns ?? [left.isbn10, left.isbn13])
+    .filter((isbn): isbn is string => Boolean(isbn))
+    .map(normalizeIsbn));
+  const sharesIsbn = (right.identityIsbns ?? [right.isbn10, right.isbn13])
+    .filter((isbn): isbn is string => Boolean(isbn))
+    .map(normalizeIsbn)
+    .some((isbn) => leftIsbns.has(isbn));
+  if (sharesIsbn) return true;
+
+  return candidateTitles(left).some((leftTitle) => (
+    candidateTitles(right).some((rightTitle) => titlesRepresentSameWork(leftTitle, rightTitle))
+  ));
+}
+
+export function deduplicateBibliographicWorks(candidates: BibliographicWorkCandidate[]) {
+  const groups: BibliographicWorkCandidate[][] = [];
   for (const candidate of candidates) {
-    const workKey = candidate.openLibraryWorkId
-      ? `openlibrary:${candidate.openLibraryWorkId.toLocaleLowerCase('en')}`
-      : `title:${normalizeBibliographicText(candidate.title)}`;
-    const previous = byWork.get(workKey);
-    if (!previous) {
-      byWork.set(workKey, candidate);
+    const matchingGroups = groups.filter((group) => (
+      group.some((member) => candidatesRepresentSameWork(member, candidate))
+    ));
+    if (matchingGroups.length === 0) {
+      groups.push([candidate]);
       continue;
     }
 
-    const candidateYear = publicationYear(candidate);
-    const previousYear = publicationYear(previous);
-    if (
-      candidateYear < previousYear
-      || (candidateYear === previousYear && candidateQuality(candidate) > candidateQuality(previous))
-    ) {
-      byWork.set(workKey, enrichCandidate(candidate, previous));
-    } else {
-      byWork.set(workKey, enrichCandidate(previous, candidate));
+    const primaryGroup = matchingGroups[0];
+    primaryGroup.push(candidate);
+    for (const extraGroup of matchingGroups.slice(1)) {
+      primaryGroup.push(...extraGroup);
+      groups.splice(groups.indexOf(extraGroup), 1);
     }
   }
 
-  return [...byWork.values()];
+  return groups.map((group) => {
+    const [primary, ...supplements] = [...group].sort((left, right) => (
+      publicationYear(left) - publicationYear(right)
+      || candidateQuality(right) - candidateQuality(left)
+    ));
+    return supplements.reduce(
+      (enriched, supplement) => enrichCandidate(enriched, supplement),
+      primary,
+    );
+  });
+}
+
+function candidateTitleScore(expected: string, candidate: BibliographicWorkCandidate) {
+  return Math.max(...candidateTitles(candidate).map((title) => bibliographicTitleScore(expected, title)));
 }
 
 export function selectBestBibliographicMatch(
@@ -131,11 +386,11 @@ export function selectBestBibliographicMatch(
     .filter((candidate) => (
       isLikelyPrimaryWork(candidate.title)
       && candidate.authorNames.some((author) => bibliographicAuthorsMatch(targetAuthor, author))
-      && bibliographicTitleScore(targetTitle, candidate.title) >= 0.8
+      && candidateTitleScore(targetTitle, candidate) >= 0.8
     ))
     .sort((left, right) => {
-      const titleDifference = bibliographicTitleScore(targetTitle, right.title)
-        - bibliographicTitleScore(targetTitle, left.title);
+      const titleDifference = candidateTitleScore(targetTitle, right)
+        - candidateTitleScore(targetTitle, left);
       if (titleDifference !== 0) return titleDifference;
       const yearDifference = publicationYear(left) - publicationYear(right);
       if (yearDifference !== 0) return yearDifference;

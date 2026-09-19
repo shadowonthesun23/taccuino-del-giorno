@@ -9,8 +9,10 @@ import {
   deduplicateBibliographicWorks,
   isLikelyPrimaryWork,
   isPlausiblePublicationYear,
+  normalizeOpenLibraryWork,
   selectBestBibliographicMatch,
   type BibliographicWorkCandidate,
+  type OpenLibraryWorkEvidence,
 } from '../lib/author-works-bibliography.ts';
 
 const migration = readFileSync(
@@ -19,6 +21,13 @@ const migration = readFileSync(
 );
 const paveseSeedMatch = migration.match(/\$collection\$\s*([\s\S]*?)\s*\$collection\$/);
 const paveseSeed = paveseSeedMatch ? JSON.parse(paveseSeedMatch[1]) : null;
+const goldingFixture = JSON.parse(readFileSync(
+  new URL('./fixtures/openlibrary-william-golding.json', import.meta.url),
+  'utf8',
+)) as {
+  author: { name: string; birthDate: string };
+  docs: OpenLibraryWorkEvidence[];
+};
 
 test('accepts a collection only for its explicitly linked author', () => {
   assert.ok(sanitizeAuthorWorksCollection(paveseSeed, '  CÉSARE   PAVESE '));
@@ -49,6 +58,8 @@ test('sanitizer preserves provenance but rejects unsafe cover URLs', () => {
     works: [{
       id: 'work',
       title: 'Work',
+      originalTitle: 'Original Work',
+      localizedTitle: 'Opera',
       cover: 'http://example.com/unsafe.jpg',
       source: 'openlibrary',
       openLibraryWorkId: 'OL1W',
@@ -57,6 +68,8 @@ test('sanitizer preserves provenance but rejects unsafe cover URLs', () => {
   assert.ok(collection);
   assert.equal(collection.works[0].cover, undefined);
   assert.equal(collection.works[0].openLibraryWorkId, 'OL1W');
+  assert.equal(collection.works[0].originalTitle, 'Original Work');
+  assert.equal(collection.works[0].localizedTitle, 'Opera');
   assert.equal(collection.works[0].source, 'openlibrary');
 });
 
@@ -144,4 +157,37 @@ test('rejects catalogue years that predate an author while keeping credible firs
   assert.equal(isPlausiblePublicationYear('1874', '19 September 1911'), false);
   assert.equal(isPlausiblePublicationYear('1954', '19 September 1911'), true);
   assert.equal(isPlausiblePublicationYear(undefined, '19 September 1911'), true);
+});
+
+test('normalizes William Golding records into canonical works and original publication years', () => {
+  const candidates = goldingFixture.docs
+    .map((document) => normalizeOpenLibraryWork(document, goldingFixture.author.birthDate))
+    .filter((work): work is BibliographicWorkCandidate => Boolean(work));
+  const works = deduplicateBibliographicWorks(candidates);
+  const yearsByOriginalTitle = new Map(works.map((work) => [work.originalTitle, work.year]));
+
+  assert.equal(yearsByOriginalTitle.get('Lord of the Flies'), '1954');
+  assert.equal(yearsByOriginalTitle.get('The Inheritors'), '1955');
+  assert.equal(yearsByOriginalTitle.get('Pincher Martin'), '1956');
+  assert.equal(yearsByOriginalTitle.get('Free Fall'), '1959');
+  assert.equal(yearsByOriginalTitle.get('The Spire'), '1964');
+  assert.equal(yearsByOriginalTitle.get('The Pyramid'), '1967');
+  assert.equal(yearsByOriginalTitle.get('Rites of Passage'), '1980');
+});
+
+test('collapses Golding translations and keeps only a verified Italian public title', () => {
+  const candidates = goldingFixture.docs
+    .map((document) => normalizeOpenLibraryWork(document, goldingFixture.author.birthDate))
+    .filter((work): work is BibliographicWorkCandidate => Boolean(work));
+  const works = deduplicateBibliographicWorks(candidates);
+  const lordOfTheFlies = works.find((work) => work.originalTitle === 'Lord of the Flies');
+
+  assert.ok(lordOfTheFlies);
+  assert.equal(lordOfTheFlies.title, 'Il signore delle mosche');
+  assert.equal(lordOfTheFlies.localizedTitle, 'Il signore delle mosche');
+  assert.equal(works.some((work) => work.originalTitle === 'Sa Majesté-des-Mouches'), false);
+  assert.equal(works.filter((work) => (
+    work.title.toLocaleLowerCase('it').includes('signore')
+    || work.title.toLocaleLowerCase('fr').includes('majesté')
+  )).length, 1);
 });

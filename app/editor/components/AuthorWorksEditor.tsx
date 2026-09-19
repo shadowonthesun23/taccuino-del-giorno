@@ -317,7 +317,13 @@ export function AuthorWorksEditor({
                     <CoverPreview work={suggestion} compact />
                     <span>
                       <strong>{suggestion.title}</strong>
-                      <small>{[suggestion.year, suggestion.type].filter(Boolean).join(' · ') || 'Anno non disponibile'}</small>
+                      <small>{[
+                        suggestion.originalTitle && normalizeAuthorWorksName(suggestion.originalTitle) !== normalizeAuthorWorksName(suggestion.title)
+                          ? suggestion.originalTitle
+                          : undefined,
+                        suggestion.year,
+                        suggestion.type,
+                      ].filter(Boolean).join(' · ') || 'Anno non disponibile'}</small>
                       <em>{suggestion.source === 'openlibrary' ? 'Open Library' : 'Google Books'}</em>
                     </span>
                   </label>
