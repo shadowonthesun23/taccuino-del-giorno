@@ -36,6 +36,17 @@
       "language": ["fre"]
     },
     {
+      "key": "/works/OL39990001W",
+      "title": "Sineklerin Tanrisi",
+      "author_name": ["William Golding"],
+      "author_key": ["OL335424A"],
+      "first_publish_year": 2006,
+      "publish_year": [2006],
+      "publish_date": ["2006"],
+      "isbn": ["9782070374809"],
+      "language": ["tur"]
+    },
+    {
       "key": "/works/OL44697665W",
       "title": "Il signore delle mosche",
       "author_name": ["William Golding"],
@@ -106,6 +117,7 @@
       "author_name": ["William Golding"],
       "author_key": ["OL335424A"],
       "first_publish_year": 1980,
+      "language": ["eng"],
       "publish_year": [1980, 1982, 1983],
       "publish_date": ["1980", "1980-01-01", "1982"],
       "editions": {
@@ -117,6 +129,101 @@
           }
         ]
       }
+    },
+    {
+      "key": "/works/OL2430170W",
+      "title": "The Paper Man",
+      "author_name": ["William Golding"],
+      "author_key": ["OL335424A"],
+      "first_publish_year": 1969,
+      "publish_year": [1969, 1970],
+      "publish_date": ["1969", "1970"]
+    },
+    {
+      "key": "/works/OL39990002W",
+      "title": "The Paper Men",
+      "author_name": ["William Golding"],
+      "author_key": ["OL335424A"],
+      "first_publish_year": 1984,
+      "publish_year": [1984, 1985],
+      "publish_date": ["1984", "1984-01-01"]
+    },
+    {
+      "key": "/works/OL2430158W",
+      "title": "Scorpion God, the",
+      "author_name": ["William Golding"],
+      "author_key": ["OL335424A"],
+      "first_publish_year": 1971,
+      "language": ["eng"],
+      "publish_year": [1971, 1972],
+      "publish_date": ["1971", "1971-01-01"]
+    },
+    {
+      "key": "/works/OL2430136W",
+      "title": "Darkness visible",
+      "author_name": ["William Golding"],
+      "author_key": ["OL335424A"],
+      "first_publish_year": 1979,
+      "language": ["eng"],
+      "publish_year": [1979, 1981],
+      "publish_date": ["1979", "1979-01-01"]
+    },
+    {
+      "key": "/works/OL2430212W",
+      "title": "The brass butterfly",
+      "author_name": ["William Golding"],
+      "author_key": ["OL335424A"],
+      "first_publish_year": 1957,
+      "language": ["eng"],
+      "publish_year": [1957],
+      "publish_date": ["1957"]
+    },
+    {
+      "key": "/works/OL39990003W",
+      "title": "Double Tongue, the",
+      "author_name": ["William Golding"],
+      "author_key": ["OL335424A"],
+      "first_publish_year": 1996,
+      "language": ["eng"],
+      "publish_year": [1996],
+      "publish_date": ["1996"]
+    },
+    {
+      "key": "/works/OL39990004W",
+      "title": "The Double Tongue",
+      "author_name": ["William Golding"],
+      "author_key": ["OL335424A"],
+      "first_publish_year": 1995,
+      "language": ["eng"],
+      "publish_year": [1995, 1996],
+      "publish_date": ["1995", "1995-01-01"]
+    },
+    {
+      "key": "/works/OL2430208W",
+      "title": "To the Ends of the Earth",
+      "author_name": ["William Golding"],
+      "author_key": ["OL335424A"],
+      "first_publish_year": 1991,
+      "publish_year": [1991, 1992],
+      "publish_date": ["1991", "1991-01-01"]
+    },
+    {
+      "key": "/works/OL39990005W",
+      "title": "Close Quarters",
+      "author_name": ["William Golding"],
+      "author_key": ["OL335424A"],
+      "first_publish_year": 1987,
+      "publish_year": [1987],
+      "publish_date": ["1987"]
+    },
+    {
+      "key": "/works/OL2430144W",
+      "title": "Fire Down Below",
+      "author_name": ["William Golding"],
+      "author_key": ["OL335424A"],
+      "first_publish_year": 1989,
+      "publish_year": [1989],
+      "publish_date": ["1989"]
     }
   ]
 }

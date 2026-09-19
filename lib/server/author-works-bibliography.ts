@@ -6,6 +6,7 @@ import {
   isLikelyPrimaryWork,
   normalizeOpenLibraryWork,
   normalizeBibliographicText,
+  removeRedundantOmnibusWorks,
   selectBestBibliographicMatch,
   type BibliographicWorkCandidate,
   type OpenLibraryWorkEvidence,
@@ -183,14 +184,14 @@ export async function fetchOpenLibraryWorks(
   const response = await fetchJson<{ docs?: OpenLibraryWorkEvidence[] }>(url, openLibraryHeaders());
   const acceptedAuthorKeys = new Set(authorKeys);
 
-  return deduplicateBibliographicWorks(
+  return removeRedundantOmnibusWorks(deduplicateBibliographicWorks(
     (response.docs ?? [])
       .filter((document) => document.author_key?.some((key) => acceptedAuthorKeys.has(key)))
       .map((document) => normalizeOpenLibraryWork(document, birthDate))
       .filter((work): work is BibliographicWorkCandidate => (
         Boolean(work) && isLikelyPrimaryWork(work?.originalTitle ?? work?.title ?? '')
       )),
-  );
+  ));
 }
 
 export async function searchGoogleBooksByAuthor(authorName: string) {

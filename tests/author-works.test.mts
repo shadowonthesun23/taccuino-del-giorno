@@ -6,10 +6,12 @@ import {
 } from '../lib/author-works.ts';
 import {
   bibliographicAuthorsMatch,
+  canonicalizeBibliographicTitle,
   deduplicateBibliographicWorks,
   isLikelyPrimaryWork,
   isPlausiblePublicationYear,
   normalizeOpenLibraryWork,
+  removeRedundantOmnibusWorks,
   selectBestBibliographicMatch,
   type BibliographicWorkCandidate,
   type OpenLibraryWorkEvidence,
@@ -190,4 +192,33 @@ test('collapses Golding translations and keeps only a verified Italian public ti
     work.title.toLocaleLowerCase('it').includes('signore')
     || work.title.toLocaleLowerCase('fr').includes('majesté')
   )).length, 1);
+});
+
+test('canonicalizes safe catalogue title patterns without broad translation rewrites', () => {
+  assert.equal(canonicalizeBibliographicTitle('Scorpion God, the'), 'The Scorpion God');
+  assert.equal(canonicalizeBibliographicTitle('Double Tongue, the'), 'The Double Tongue');
+  assert.equal(canonicalizeBibliographicTitle('Rites of passage', ['eng']), 'Rites of Passage');
+  assert.equal(canonicalizeBibliographicTitle('Darkness visible', ['eng']), 'Darkness Visible');
+  assert.equal(canonicalizeBibliographicTitle('The brass butterfly', ['eng']), 'The Brass Butterfly');
+  assert.equal(canonicalizeBibliographicTitle('Il signore delle mosche', ['ita']), 'Il signore delle mosche');
+  assert.equal(canonicalizeBibliographicTitle('Sa Majesté-des-Mouches'), 'Sa Majesté-des-Mouches');
+});
+
+test('chooses canonical Golding variants and removes a redundant omnibus', () => {
+  const candidates = goldingFixture.docs
+    .map((document) => normalizeOpenLibraryWork(document, goldingFixture.author.birthDate))
+    .filter((work): work is BibliographicWorkCandidate => Boolean(work));
+  const works = removeRedundantOmnibusWorks(deduplicateBibliographicWorks(candidates));
+  const titles = new Set(works.map((work) => work.originalTitle));
+  const titleToYear = new Map(works.map((work) => [work.originalTitle, work.year]));
+
+  assert.equal(titleToYear.get('The Pyramid'), '1967');
+  assert.equal(titleToYear.get('The Double Tongue'), '1995');
+  assert.equal(titleToYear.get('The Paper Men'), '1984');
+  assert.equal(titleToYear.get('The Scorpion God'), '1971');
+  assert.equal(titleToYear.get('Rites of Passage'), '1980');
+  assert.equal(titleToYear.get('Darkness Visible'), '1979');
+  assert.equal(titles.has('The Paper Man'), false);
+  assert.equal(titles.has('To the Ends of the Earth'), false);
+  assert.equal(titles.has('Close Quarters'), true);
 });

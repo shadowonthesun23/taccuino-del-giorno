@@ -25,6 +25,7 @@ export type OpenLibraryWorkEvidence = {
   first_publish_year?: number;
   publish_year?: number[];
   publish_date?: string[];
+  language?: string[];
   cover_i?: number;
   isbn?: string[];
   editions?: { docs?: OpenLibraryEditionEvidence[] };
@@ -52,6 +53,29 @@ const TITLE_IDENTITY_STOPWORDS = new Set([
 
 const ITALIAN_LANGUAGE_CODES = new Set(['it', 'ita']);
 const OPEN_LIBRARY_COVERS = 'https://covers.openlibrary.org';
+
+function titleCaseCatalogueTitle(value: string) {
+  return value.split(/(\s+)/).map((word, index) => {
+    if (!word.trim()) return word;
+    const lower = word.toLocaleLowerCase('en');
+    if (index > 0 && ['a', 'an', 'the', 'of', 'and', 'in', 'to'].includes(lower)) return lower;
+    return `${word.charAt(0).toLocaleUpperCase('en')}${word.slice(1).toLocaleLowerCase('en')}`;
+  }).join('');
+}
+
+export function canonicalizeBibliographicTitle(value: string, languageCodes: string[] = []) {
+  const trimmed = value.trim();
+  const trailingArticle = trimmed.match(/^(.+),\s*(the|a|an)$/i);
+  if (trailingArticle) {
+    const article = trailingArticle[2].charAt(0).toLocaleUpperCase('en')
+      + trailingArticle[2].slice(1).toLocaleLowerCase('en');
+    return `${article} ${trailingArticle[1].trim()}`;
+  }
+  if (!languageCodes.includes('eng')) return trimmed;
+  const words = trimmed.split(/\s+/);
+  const hasUnexpectedUppercase = words.slice(1).some((word) => /[A-Z]/.test(word));
+  return !hasUnexpectedUppercase && words.length > 1 ? titleCaseCatalogueTitle(trimmed) : trimmed;
+}
 
 export function normalizeBibliographicText(value: string) {
   return value
@@ -198,7 +222,13 @@ export function normalizeOpenLibraryWork(
     && !isItalianEdition(edition)
     && titlesAreMinorCatalogueVariants(catalogueTitle, edition.title)
   ))?.title?.trim();
-  const originalTitle = canonicalEditionTitle ?? catalogueTitle;
+  const originalLanguage = document.language
+    ?? editions.find((edition) => edition.language?.length)?.language
+    ?? [];
+  const originalTitle = canonicalizeBibliographicTitle(
+    canonicalEditionTitle ?? catalogueTitle,
+    originalLanguage,
+  );
   const localizedTitle = italianEdition?.title?.trim();
   const coverId = Number.isFinite(italianEdition?.cover_i)
     ? italianEdition?.cover_i
@@ -283,6 +313,11 @@ function identityTitle(value: string) {
   return normalizeBibliographicText(value)
     .split(' ')
     .filter((token) => !TITLE_IDENTITY_STOPWORDS.has(token))
+    .map((token) => {
+      if (token.endsWith('men') && token.length >= 3) return `${token.slice(0, -3)}man`;
+      if (token.endsWith('s') && token.length > 4) return token.slice(0, -1);
+      return token;
+    })
     .join(' ');
 }
 
@@ -363,13 +398,38 @@ export function deduplicateBibliographicWorks(candidates: BibliographicWorkCandi
 
   return groups.map((group) => {
     const [primary, ...supplements] = [...group].sort((left, right) => (
-      publicationYear(left) - publicationYear(right)
+      irregularPluralPreference(right) - irregularPluralPreference(left)
+      || publicationYear(left) - publicationYear(right)
       || candidateQuality(right) - candidateQuality(left)
     ));
     return supplements.reduce(
       (enriched, supplement) => enrichCandidate(enriched, supplement),
       primary,
     );
+  });
+}
+
+function irregularPluralPreference(candidate: BibliographicWorkCandidate) {
+  return candidateTitles(candidate).some((title) => (
+    normalizeBibliographicText(title).split(' ').some((token) => token.endsWith('men'))
+  )) ? 1 : 0;
+}
+
+function hasRedundantOmnibusTitle(candidate: BibliographicWorkCandidate) {
+  return normalizeBibliographicText(candidate.originalTitle ?? candidate.title)
+    .includes('to the ends of the earth');
+}
+
+export function removeRedundantOmnibusWorks(candidates: BibliographicWorkCandidate[]) {
+  return candidates.filter((candidate) => {
+    if (!hasRedundantOmnibusTitle(candidate) || !candidate.year) return true;
+    const year = Number.parseInt(candidate.year, 10);
+    const earlierWorks = candidates.filter((other) => {
+      if (other === candidate || !other.year || !candidatesShareAuthor(candidate, other)) return false;
+      const otherYear = Number.parseInt(other.year, 10);
+      return Number.isFinite(otherYear) && otherYear < year && isLikelyPrimaryWork(other.title);
+    });
+    return earlierWorks.length < 3;
   });
 }
 
