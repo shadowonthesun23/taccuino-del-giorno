@@ -9,6 +9,29 @@ export type MoonPhaseId = 'new' | 'waxing-crescent' | 'first-quarter' | 'waxing-
 export type OperaGiorno = Artwork;
 export type SaintArtworkResult = SaintArtwork & { saintName: string };
 
+export interface DailyTrace {
+  enabled?: boolean;
+  title: string;
+  type?: string;
+  dateLabel?: string;
+  source?: string;
+  description?: string;
+  imageUrl?: string;
+  linkUrl?: string;
+  linkLabel?: string;
+  credit?: string;
+}
+
+export type DailyTraceProvider = 'gallica' | 'europeana';
+
+export interface DailyTraceCandidate extends DailyTrace {
+  id: string;
+  provider: DailyTraceProvider;
+  rights?: string;
+  relevanceReason?: string;
+  provenance?: string;
+}
+
 export type ReadingMediaSource = 'wikimedia' | 'wikipedia';
 
 export interface ReadingMedia {
@@ -52,6 +75,7 @@ export interface DatiTaccuino {
   poesia: { testo: string; autore: string; fonte: string; nota: string };
   musica: { brano: string; autore: string; genere: string; motivo: string; chiave_ricerca: string };
   keyword_arte_en?: string | null;
+  traccia_giorno?: DailyTrace | null;
   opera_giorno?: Artwork | null;
   foto_autore_url?: string | null;
   autore_data_nascita?: string | null;
@@ -64,7 +88,7 @@ export interface ArchivioItem {
   autore_giorno: string;
 }
 
-export type SavedSectionId = 'citazione' | 'parola' | 'santi' | 'opera' | 'avvenimenti' | 'poesia' | 'bibbia' | 'musica' | 'apod';
+export type SavedSectionId = 'citazione' | 'parola' | 'santi' | 'traccia' | 'opera' | 'avvenimenti' | 'poesia' | 'bibbia' | 'musica' | 'apod';
 
 export interface SavedCardItem {
   id: string;

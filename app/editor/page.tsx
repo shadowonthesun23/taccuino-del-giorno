@@ -2,13 +2,13 @@
 
 import { Fragment, type ChangeEvent, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent, useEffect, useRef, useState } from 'react';
 import { ExternalLink, ImagePlus, RotateCcw, Save, Sparkles, Upload } from 'lucide-react';
-import type { DatiTaccuino } from '@/lib/types';
+import type { DailyTraceCandidate, DatiTaccuino } from '@/lib/types';
 import type { EditorialContentOverrides } from '@/lib/editorial-content';
 import { applyEditorialContentOverrides, sanitizeEditorialContentOverrides } from '@/lib/editorial-content';
 import { createClient as createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { resolveLocalAuthorArtwork } from '@/lib/local-author-artwork';
 import type { GenerationMode } from '@/lib/generation-control';
-import { sanitizeManualDayContent, type ManualDayContent } from '@/lib/manual-day';
+import { sanitizeDailyTrace, sanitizeManualDayContent, type ManualDayContent } from '@/lib/manual-day';
 import { EditorContentPanel, type EditorContentChange } from './components/EditorContentPanel';
 import { EditorPanelHeader, EditorShell, type EditorArea } from './components/EditorShell';
 import workspaceStyles from './editorWorkspace.module.css';
@@ -297,6 +297,7 @@ export default function EditorPage() {
   const [generationControlStatus, setGenerationControlStatus] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
   const [generationControlMessage, setGenerationControlMessage] = useState('');
   const [manualDraft, setManualDraft] = useState<ManualDayContent>(() => sanitizeManualDayContent({}));
+  const [pendingDailyTrace, setPendingDailyTrace] = useState<ManualDayContent['traccia_giorno'] | null>(null);
   const [manualSavedSignature, setManualSavedSignature] = useState(() => JSON.stringify(sanitizeManualDayContent({})));
   const [manualSaveStatus, setManualSaveStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [manualSaveMessage, setManualSaveMessage] = useState('');
@@ -326,6 +327,7 @@ export default function EditorPage() {
     setGenerationControlStatus('loading');
     setGenerationControlMessage('');
     setAutomaticContentDirty(false);
+    setPendingDailyTrace(null);
 
     fetch(`/api/editor/generation-control?data=${encodeURIComponent(dataIso)}`, { cache: 'no-store' })
       .then(async (response) => {
@@ -981,8 +983,12 @@ export default function EditorPage() {
       if (!response.ok) throw new Error(await response.text() || 'Impossibile creare la giornata manuale.');
       const result = await response.json() as { content?: unknown };
       const content = sanitizeManualDayContent(dayExists && previewData ? previewData : result.content);
-      setManualDraft(content);
-      setManualSavedSignature(JSON.stringify(content));
+      const contentWithSelectedTrace = pendingDailyTrace
+        ? { ...content, traccia_giorno: pendingDailyTrace }
+        : content;
+      setManualDraft(contentWithSelectedTrace);
+      setManualSavedSignature(JSON.stringify(contentWithSelectedTrace));
+      setPendingDailyTrace(null);
       setDayExists(true);
       setGenerationMode('manual');
       setGenerationControlStatus('ready');
@@ -1009,6 +1015,7 @@ export default function EditorPage() {
       });
       if (!response.ok) throw new Error(await response.text() || 'Impossibile aggiornare la modalità.');
       setGenerationMode('automatic');
+      setPendingDailyTrace(null);
       setGenerationControlStatus('ready');
       setGenerationControlMessage('La giornata può essere gestita nuovamente dal cron.');
     } catch (error) {
@@ -1059,6 +1066,13 @@ export default function EditorPage() {
       return;
     }
 
+    if (change.section === 'traccia_giorno') {
+      const currentTrace = pendingDailyTrace ?? sanitizeDailyTrace(previewData?.traccia_giorno);
+      setPendingDailyTrace(sanitizeDailyTrace({ ...currentTrace, [change.field]: change.value }));
+      setGenerationControlMessage('Traccia caricata nel draft. Proteggi la giornata come manuale per modificarla e salvarla.');
+      return;
+    }
+
     if (change.section === 'root' && change.field === 'breve_descrizione') {
       updateAuthorDescription(change.value);
       return;
@@ -1078,6 +1092,30 @@ export default function EditorPage() {
     }
   }
 
+  function handleUseDailyTrace(candidate: DailyTraceCandidate) {
+    const trace = sanitizeDailyTrace(candidate);
+    if (generationMode === 'manual') {
+      setManualDraft((current) => ({ ...current, traccia_giorno: trace }));
+      setManualSaveStatus('idle');
+      setManualSaveMessage('');
+      return;
+    }
+    setPendingDailyTrace(trace);
+    setGenerationControlMessage('Traccia caricata nel draft. Proteggi la giornata come manuale per modificarla e salvarla.');
+  }
+
+  function handleInsertTraceManually() {
+    const trace = sanitizeDailyTrace({ enabled: false });
+    if (generationMode === 'manual') {
+      setManualDraft((current) => ({ ...current, traccia_giorno: trace }));
+      setManualSaveStatus('idle');
+      setManualSaveMessage('');
+      return;
+    }
+    setPendingDailyTrace(trace);
+    setGenerationControlMessage('Draft manuale pronto. Proteggi la giornata per compilare la Traccia del giorno.');
+  }
+
   async function handleSaveManualDay() {
     setManualSaveStatus('loading');
     setManualSaveMessage('Salvataggio in corso…');
@@ -1093,6 +1131,7 @@ export default function EditorPage() {
       const content = sanitizeManualDayContent(result.content);
       setManualDraft(content);
       setManualSavedSignature(JSON.stringify(content));
+      setPendingDailyTrace(null);
       setManualSaveStatus('success');
       setManualSaveMessage('Giornata manuale salvata.');
       const refreshedPreview = await refreshEditorPreview();
@@ -1106,7 +1145,11 @@ export default function EditorPage() {
   const automaticContentValue = sanitizeManualDayContent(
     previewData ? applyEditorialContentOverrides(previewData, contentOverrides) : {},
   );
-  const editorContentValue = generationMode === 'manual' ? manualDraft : automaticContentValue;
+  const editorContentValue = generationMode === 'manual'
+    ? manualDraft
+    : pendingDailyTrace
+      ? { ...automaticContentValue, traccia_giorno: pendingDailyTrace }
+      : automaticContentValue;
   const contentUnsaved = generationMode === 'manual'
     ? JSON.stringify(manualDraft) !== manualSavedSignature
     : automaticContentDirty;
@@ -1400,6 +1443,8 @@ export default function EditorPage() {
 
       {activeArea === 'content' ? (
         <EditorContentPanel
+          key={date}
+          date={date}
           mode={generationMode}
           value={editorContentValue}
           onChange={handleEditorContentChange}
@@ -1410,6 +1455,8 @@ export default function EditorPage() {
           message={generationMode === 'manual'
             ? manualSaveMessage ? { tone: manualSaveStatus === 'error' ? 'error' : 'success', text: manualSaveMessage } : null
             : contentMessage ? { tone: contentStatus === 'error' ? 'error' : 'success', text: contentMessage } : null}
+          onUseTrace={handleUseDailyTrace}
+          onInsertTraceManually={handleInsertTraceManually}
           onAuthorWorksSaved={(collection) => {
             setPreviewData((current) => current ? { ...current, author_works_collection: collection } : current);
           }}

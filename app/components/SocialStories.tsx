@@ -13,6 +13,7 @@ import {
   Images,
   Moon,
   Music,
+  FileText,
   Palette,
   Telescope,
   X,
@@ -28,13 +29,14 @@ import type {
   ApodData,
   DatiTaccuino,
   LanguageCode,
-  OperaGiorno,
+  DailyTrace,
   ReadingMediaResult,
   SaintArtworkResult,
 } from '@/lib/types';
 import type { SeasonalArtwork } from '@/lib/seasonal-artwork';
 import type { EditorialMediaCrops, EditorialMediaOverrides } from '@/lib/editorial-media';
 import { getEditorialAuthorImage } from '@/lib/editorial-media';
+import { getRenderableDailyTrace } from '@/lib/manual-day';
 import { getMoonPhase } from '@/lib/astronomy';
 import { formatExLibrisDate, getDayOfYearInfo, getInitials } from '@/lib/date-utils';
 import { getImageLoadingProps, proxiedImageUrl } from '@/lib/browser-utils';
@@ -49,7 +51,7 @@ export type SocialStoryVariant = 'all-in-one' | 'things' | 'carry';
 
 export interface SocialStoryProps {
   data: DatiTaccuino;
-  opera: OperaGiorno | null;
+  trace: DailyTrace | null;
   dataIso: string;
   lingua: LanguageCode;
   isDark: boolean;
@@ -171,11 +173,11 @@ function getSocialImageUrl(value: string | null | undefined) {
 }
 
 function getSocialMedia(props: SocialStoryProps) {
-  const { data, opera, apod, saintArtwork, readingMedia, musicCover, seasonalArtwork, editorialMedia } = props;
+  const { data, trace, apod, saintArtwork, readingMedia, musicCover, seasonalArtwork, editorialMedia } = props;
   const rawMusic = editorialMedia.musica || musicCover || '';
   return {
     saint: getSocialImageUrl(editorialMedia.santi || saintArtwork?.imageUrl),
-    artwork: getSocialImageUrl(editorialMedia.opera || opera?.immagine_url || opera?.immagine_url_hd),
+    artwork: getSocialImageUrl(trace?.imageUrl),
     music: getSocialImageUrl(rawMusic),
     musicFallback: '',
     apod: getSocialImageUrl(editorialMedia.apod || apod?.thumbnail_url || apod?.url),
@@ -305,14 +307,15 @@ function StoryWatermark() {
 }
 
 function ThingsStory(props: SocialStoryProps) {
-  const { data, opera, dataIso, lingua, isDark, sealColor, saintArtwork, apod } = props;
-  const media = getSocialMedia(props);
+  const { data, trace, dataIso, lingua, isDark, sealColor, saintArtwork, apod } = props;
+  const publishedTrace = getRenderableDailyTrace(trace);
+  const media = getSocialMedia({ ...props, trace: publishedTrace });
   const saint = data.santi[0] ?? null;
   const moon = getMoonPhase(dataIso);
   const moonLabel = moonLabels[moon.phase]?.[lingua] ?? moonLabels[moon.phase]?.EN ?? t('moon', lingua);
   const visiblePlanets = useVisiblePlanetsForStory(dataIso, lingua);
-  const artworkTitle = opera?.titolo || '—';
-  const artworkMeta = opera ? `${opera.artista}${opera.anno ? ` · ${opera.anno}` : ''}` : '—';
+  const artworkTitle = publishedTrace?.title || '';
+  const artworkMeta = publishedTrace ? [publishedTrace.type, publishedTrace.dateLabel, publishedTrace.source].filter(Boolean).join(' · ') : '';
   const saintName = saint?.nome || '—';
   const saintRole = saint ? getSocialExcerpt(saint.ruolo, 82) : '—';
   const apodTitle = lingua === 'IT' ? (apod?.title_it || apod?.title_en || '—') : (apod?.title_en || apod?.title_it || '—');
@@ -328,7 +331,7 @@ function ThingsStory(props: SocialStoryProps) {
     >
       <StoryHeader dataIso={dataIso} lingua={lingua} />
       <main className="social-story-things-main">
-        <div className="social-things-grid">
+        <div className={`social-things-grid${publishedTrace ? '' : ' is-without-trace'}`}>
           <section className="social-things-cell social-things-saint">
             <StorySectionLabel icon={Church}>{t('correspondenceSaint', lingua)}</StorySectionLabel>
             <StoryRule />
@@ -344,20 +347,22 @@ function ThingsStory(props: SocialStoryProps) {
             <StoryRule />
           </section>
 
-          <section className="social-things-cell social-things-artwork">
-            <StorySectionLabel icon={Palette}>{t('correspondenceArtwork', lingua)}</StorySectionLabel>
-            <StoryRule />
-            <StoryImage
-              src={media.artwork}
-              alt={artworkTitle}
-              className="social-things-media"
-              fallbackLabel={t('socialStoryImageUnavailable', lingua)}
-              fallbackIcon={Palette}
-            />
-            <h2 className={`social-things-title ${getTextLengthClass(artworkTitle, [18, 28, 42])}`}>{artworkTitle}</h2>
-            <p className="social-things-meta">{artworkMeta}</p>
-            <StoryRule />
-          </section>
+          {publishedTrace ? (
+            <section className="social-things-cell social-things-artwork">
+              <StorySectionLabel icon={FileText}>{t('correspondenceTrace', lingua)}</StorySectionLabel>
+              <StoryRule />
+              <StoryImage
+                src={media.artwork}
+                alt={artworkTitle}
+                className="social-things-media"
+                fallbackLabel={t('socialStoryImageUnavailable', lingua)}
+                fallbackIcon={FileText}
+              />
+              <h2 className={`social-things-title ${getTextLengthClass(artworkTitle, [18, 28, 42])}`}>{artworkTitle}</h2>
+              <p className="social-things-meta">{artworkMeta}</p>
+              <StoryRule />
+            </section>
+          ) : null}
 
           <section className="social-things-cell social-things-music">
             <StorySectionLabel icon={Music}>{t('socialStoryMusicAdvice', lingua)}</StorySectionLabel>

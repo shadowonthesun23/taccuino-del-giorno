@@ -12,7 +12,9 @@ import {
 import {
   buildManualDayUpdate,
   createManualDaySkeleton,
+  getRenderableDailyTrace,
   MANUAL_DAY_MUTABLE_FIELDS,
+  sanitizeDailyTrace,
   sanitizeManualDayContent,
 } from '../lib/manual-day.ts';
 import { isExplicitMaintenanceEnabled } from '../lib/maintenance.ts';
@@ -149,6 +151,34 @@ test('manual payload sanitization trims, caps lists, removes unknown fields and 
   assert.deepEqual(content.citazione, { testo: 'testo', autore: '', fonte: 'fonte' });
   assert.equal('data_odierna' in content, false);
   assert.equal('extra' in content.citazione, false);
+});
+
+test('daily trace sanitization fails closed for incomplete public values', () => {
+  const trace = sanitizeDailyTrace({
+    enabled: true,
+    title: '  Documento  ',
+    imageUrl: 'http://not-allowed.example/image.jpg',
+    linkUrl: 'javascript:alert(1)',
+    description: ` ${'a'.repeat(1_200)} `,
+  });
+
+  assert.deepEqual(trace, {
+    enabled: true,
+    title: 'Documento',
+    type: '',
+    dateLabel: '',
+    source: '',
+    description: 'a'.repeat(1_000),
+    imageUrl: '',
+    linkUrl: '',
+    linkLabel: '',
+    credit: '',
+  });
+  assert.equal(getRenderableDailyTrace({ enabled: true, title: 42 }), null);
+  assert.equal(getRenderableDailyTrace({ enabled: false, title: 'Documento' }), null);
+  assert.equal(sanitizeDailyTrace({ enabled: true, title: 'Documento', imageUrl: '//unsafe.example/image.jpg' }).imageUrl, '');
+  assert.equal(getRenderableDailyTrace({ enabled: true, title: 'Documento' }), null);
+  assert.equal(getRenderableDailyTrace({ enabled: true, title: 'Documento', imageUrl: 'https://example.com/document.jpg' })?.title, 'Documento');
 });
 
 test('generation_mode accepts only automatic or manual', () => {

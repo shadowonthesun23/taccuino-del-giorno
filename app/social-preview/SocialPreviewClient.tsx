@@ -5,7 +5,7 @@ import type {
   ApodData,
   DatiTaccuino,
   LanguageCode,
-  OperaGiorno,
+  DailyTrace,
   ReadingMediaResult,
   SaintArtworkResult,
 } from '@/lib/types';
@@ -19,6 +19,7 @@ import {
   sanitizeEditorialMediaOverrides,
 } from '@/lib/editorial-media';
 import { getDayOfYearInfo, getRomeDateIso, getSeason, isSeasonId } from '@/lib/date-utils';
+import { getRenderableDailyTrace } from '@/lib/manual-day';
 import { proxiedImageUrl } from '@/lib/browser-utils';
 import { getLocalizedSeasonalArtwork, getSeasonalArtwork } from '@/lib/seasonal-artwork';
 import { DAILY_SEAL_COLORS } from '@/lib/constants';
@@ -27,7 +28,7 @@ import { SocialStoryPreview, SocialStorySheet, type SocialStoryVariant } from '@
 
 interface PreviewPayload {
   data: DatiTaccuino;
-  opera: OperaGiorno | null;
+  trace: DailyTrace | null;
   apod: ApodData | null;
   saintArtwork: SaintArtworkResult | null;
   readingMedia: ReadingMediaResult;
@@ -106,18 +107,13 @@ export default function SocialPreviewClient() {
 
     async function load() {
       try {
-        const [rawData, opera] = await Promise.all([
-          fetchJson<DatiTaccuino & { editorial_media?: unknown; editorial_media_crops?: unknown }>(`/api/oggi?data=${encodeURIComponent(dataIso)}`),
-          fetchJson<OperaGiorno>(`/api/opera?data=${encodeURIComponent(dataIso)}`),
-        ]);
+        const rawData = await fetchJson<DatiTaccuino & { editorial_media?: unknown; editorial_media_crops?: unknown }>(`/api/oggi?data=${encodeURIComponent(dataIso)}`);
         if (!rawData) throw new Error('Nessun contenuto per questa data.');
 
         const editorial = resolveEditorialMedia(dataIso, rawData);
         const authorImage = getEditorialAuthorImage(editorial.overrides, rawData.foto_autore_url);
         const data = authorImage ? { ...rawData, foto_autore_url: authorImage } : rawData;
-        const resolvedOpera = opera && editorial.overrides.opera
-          ? { ...opera, immagine_url: editorial.overrides.opera, immagine_url_hd: editorial.overrides.opera }
-          : opera;
+        const trace = getRenderableDailyTrace(data.traccia_giorno);
         const saintName = data.santi[0]?.nome?.trim() ?? '';
 
         const [apod, fetchedSaint, readingMedia, musicCoverResponse] = await Promise.all([
@@ -141,7 +137,7 @@ export default function SocialPreviewClient() {
         const { day } = getDayOfYearInfo(dataIso);
         setPayload({
           data,
-          opera: resolvedOpera,
+          trace,
           apod,
           saintArtwork: fetchedSaint,
           readingMedia: readingMedia ?? { poesia: null, bibbia: null },

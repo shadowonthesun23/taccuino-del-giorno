@@ -130,6 +130,9 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
   correspondenceSaint: {
     IT: 'Santo del giorno', EN: 'Saint of the day', FR: 'Saint du jour', DE: 'Heiliger des Tages', ES: 'Santo del día', PT: 'Santo do dia'
   },
+  correspondenceTrace: {
+    IT: 'Traccia del giorno', EN: 'Trace of the day', FR: 'Trace du jour', DE: 'Spur des Tages', ES: 'Rastro del día', PT: 'Rasto do dia'
+  },
   visiblePlanetsInSky: {
     IT: 'Pianeti visibili nel cielo', EN: 'Visible planets in the sky', FR: 'Planètes visibles dans le ciel', DE: 'Sichtbare Planeten am Himmel', ES: 'Planetas visibles en el cielo', PT: 'Planetas visíveis no céu'
   },
@@ -360,6 +363,15 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
   artworkCard: {
     IT: 'Opera del giorno', EN: 'Artwork of the day', FR: 'Œuvre du jour', DE: 'Kunstwerk des Tages', ES: 'Obra del día', PT: 'Obra do dia'
   },
+  dailyTraceCard: {
+    IT: 'Traccia del giorno', EN: 'Trace of the day', FR: 'Trace du jour', DE: 'Spur des Tages', ES: 'Rastro del día', PT: 'Rasto do dia'
+  },
+  dailyTraceKicker: {
+    IT: 'Documento / materiale d’archivio', EN: 'Document / archival material', FR: 'Document / matériau d’archive', DE: 'Dokument / Archivmaterial', ES: 'Documento / material de archivo', PT: 'Documento / material de arquivo'
+  },
+  dailyTraceImageUnavailable: {
+    IT: 'Immagine non disponibile', EN: 'Image unavailable', FR: 'Image indisponible', DE: 'Bild nicht verfügbar', ES: 'Imagen no disponible', PT: 'Imagem indisponível'
+  },
   eventsCard: {
     IT: 'Accadde oggi', EN: 'This day in history', FR: "Ce jour-là dans l'histoire", DE: 'Historische Ereignisse', ES: 'Un día como hoy', PT: 'Aconteceu hoje'
   },
@@ -501,7 +513,7 @@ const SECTION_KEY_MAP: Record<string, keyof typeof UI_TRANSLATIONS> = {
   citazione: 'quote',
   parola: 'word',
   santi: 'saintsTitle',
-  opera: 'artworkTitle',
+  traccia: 'dailyTraceCard',
   avvenimenti: 'eventsTitle',
   poesia: 'poemTitle',
   bibbia: 'bibleTitle',

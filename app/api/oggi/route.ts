@@ -5,6 +5,7 @@ import { sanitizeEditorialMediaCrops, sanitizeEditorialMediaOverrides } from '@/
 import { getAuthorMetadata } from '@/lib/author-metadata';
 import { getFallbackContent } from '@/lib/fallback-content';
 import { normalizeAuthorWorksName, sanitizeAuthorWorksCollection } from '@/lib/author-works';
+import { sanitizeDailyTrace } from '@/lib/manual-day';
 
 function getRomeDateIso(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -90,13 +91,19 @@ export async function GET(request: Request) {
     const dataWithContent = isManualDay
       ? baseData
       : applyEditorialContentOverrides(baseData, editorialContent);
+    const dataWithTrace = {
+      ...dataWithContent,
+      traccia_giorno: dataWithContent.traccia_giorno == null
+        ? null
+        : sanitizeDailyTrace(dataWithContent.traccia_giorno),
+    };
 
     return NextResponse.json(
       {
-        ...dataWithContent,
-        foto_autore_url: authorMetadata.imageUrl ?? dataWithContent.foto_autore_url ?? null,
-        autore_data_nascita: authorMetadata.birthDate ?? dataWithContent.autore_data_nascita ?? null,
-        autore_data_decesso: authorMetadata.deathDate ?? dataWithContent.autore_data_decesso ?? null,
+        ...dataWithTrace,
+        foto_autore_url: authorMetadata.imageUrl ?? dataWithTrace.foto_autore_url ?? null,
+        autore_data_nascita: authorMetadata.birthDate ?? dataWithTrace.autore_data_nascita ?? null,
+        autore_data_decesso: authorMetadata.deathDate ?? dataWithTrace.autore_data_decesso ?? null,
         editorial_media: editorialMedia,
         editorial_media_crops: sanitizeEditorialMediaCrops(editorialMediaRow?.crops),
         editorial_content: isManualDay ? {} : editorialContent,

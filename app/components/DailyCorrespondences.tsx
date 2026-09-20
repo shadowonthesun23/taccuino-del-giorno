@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowDown, Binoculars, BookOpen, Church, Eye, Feather, Flower2, Images, Moon, Music, Palette, Telescope } from 'lucide-react';
-import type { ApodData, DatiTaccuino, LanguageCode, OperaGiorno, ReadingMediaResult, SaintArtworkResult } from '@/lib/types';
+import { ArrowDown, Binoculars, BookOpen, Church, Eye, Feather, FileText, Flower2, Images, Moon, Music, Palette, Telescope } from 'lucide-react';
+import type { ApodData, DailyTrace, DatiTaccuino, LanguageCode, ReadingMediaResult, SaintArtworkResult } from '@/lib/types';
 import type { SeasonalArtwork } from '@/lib/seasonal-artwork';
 import type { SkyRegion, VisiblePlanet } from '@/lib/visible-planets';
 import { getMoonPhase } from '@/lib/astronomy';
@@ -10,8 +10,8 @@ import { formatExLibrisDate, getDayOfYearInfo, getInitials } from '@/lib/date-ut
 import { getImageLoadingProps } from '@/lib/browser-utils';
 import { OPEN_EPHEMERIS_EVENT, SITE_WATERMARK, SKY_REGION_STORAGE_KEY } from '@/lib/constants';
 import { getAuthorTeaser, sanitizeAuthorDescription } from '@/lib/author-description';
+import { hasDailyTrace } from '@/lib/manual-day';
 import { t } from '@/lib/translation';
-import { truncateTitleAtWords } from '@/lib/text-utils';
 import { janeAust } from '@/lib/fonts';
 import { MoonPhaseGlyph } from '@/components/ui/Doodles';
 import { TypewriterPhrase } from '@/components/ui/Typography';
@@ -71,11 +71,6 @@ function getExportSaintRole(text: string, lingua: LanguageCode) {
   return text.replace(/,\s*martire\b/iu, '').trim();
 }
 
-function getExportArtworkCredit(artist: string, lingua: LanguageCode) {
-  if (lingua !== 'IT') return artist;
-  return artist.replace(/^Joos\b/iu, 'J.').trim();
-}
-
 function getExportPoemSource(text: string, author: string, lingua: LanguageCode) {
   if (lingua !== 'IT') return text;
 
@@ -107,7 +102,7 @@ const moonLabels: Record<string, Record<LanguageCode, string>> = {
 
 export default function DailyCorrespondences({
   data,
-  opera,
+  trace,
   dataIso,
   lingua,
   isDark,
@@ -124,7 +119,7 @@ export default function DailyCorrespondences({
   onOpenStories,
 }: {
   data: DatiTaccuino;
-  opera: OperaGiorno | null;
+  trace: DailyTrace | null;
   dataIso: string;
   lingua: LanguageCode;
   isDark: boolean;
@@ -147,9 +142,11 @@ export default function DailyCorrespondences({
   const moonLabel = moonLabels[moon.phase]?.[lingua] ?? moonLabels[moon.phase]?.EN ?? t('moon', lingua);
   const { day: dayOfYear, total: totalDays } = getDayOfYearInfo(dataIso);
   const authorImageUrl = getRenderableImageUrl(getEditorialAuthorImage(editorialMedia, data.foto_autore_url));
-  const artworkImageUrl = getRenderableImageUrl(editorialMedia.opera) || getRenderableImageUrl(opera?.immagine_url || opera?.immagine_url_hd);
+  const traceImageUrl = getRenderableImageUrl(trace?.imageUrl);
   const authorImageAvailable = Boolean(authorImageUrl) && !failedMedia.has(authorImageUrl);
-  const artworkImageAvailable = Boolean(artworkImageUrl) && !failedMedia.has(artworkImageUrl);
+  const traceImageAvailable = Boolean(traceImageUrl) && !failedMedia.has(traceImageUrl);
+  const traceCandidate = hasDailyTrace(trace) ? trace : null;
+  const renderableTrace = traceCandidate && traceImageAvailable ? traceCandidate : null;
   const musicCoverUrl = getRenderableImageUrl(editorialMedia.musica || musicCover) || null;
   const availableMusicCover = musicCoverUrl && !failedMedia.has(musicCoverUrl)
     ? musicCoverUrl
@@ -174,8 +171,6 @@ export default function DailyCorrespondences({
   const exportAuthorDescription = getExportAuthorDescription(authorDescriptionText, data.autore_giorno, lingua);
   const exportWordEtymology = getExportWordEtymology(data.parola_giorno.etimologia, lingua);
   const exportSaintRole = saintOfTheDay ? getExportSaintRole(saintOfTheDay.ruolo, lingua) : '';
-  const exportArtworkCredit = opera ? getExportArtworkCredit(opera.artista, lingua) : '';
-  const displayArtworkTitle = opera ? truncateTitleAtWords(opera.titolo) : '';
   const exportPoemSource = getExportPoemSource(data.poesia.fonte || getFirstSentence(data.poesia.testo), data.poesia.autore, lingua);
   const wordLength = data.parola_giorno.parola.trim().length;
   const wordTypographyClass = wordLength > 24
@@ -265,7 +260,7 @@ export default function DailyCorrespondences({
         </div>
 
         <div className="daily-correspondences-complete-body">
-          <div className="daily-correspondences-grid">
+          <div className="daily-correspondences-grid" data-has-trace={renderableTrace ? 'true' : 'false'}>
           <button type="button" className="correspondence-author" onClick={() => scrollTo('autore')}>
             <span className="correspondence-author-label"><Feather aria-hidden="true" />{t('correspondenceAuthor', lingua)}</span>
             {authorImageAvailable ? (
@@ -320,15 +315,13 @@ export default function DailyCorrespondences({
             </button>
           ) : null}
 
-          {opera ? (
-            <button type="button" className="correspondence-entry correspondence-artwork" onClick={() => scrollTo('opera')}>
-              <span className="correspondence-entry-label"><Palette aria-hidden="true" />{t('correspondenceArtwork', lingua)}</span>
+          {renderableTrace ? (
+            <button type="button" className="correspondence-entry correspondence-artwork" onClick={() => scrollTo('traccia')}>
+              <span className="correspondence-entry-label"><FileText aria-hidden="true" />{t('correspondenceTrace', lingua)}</span>
               <span className="correspondence-entry-content">
-                {artworkImageAvailable ? (
-                  /* eslint-disable-next-line @next/next/no-img-element -- dynamic proxied media must remain usable by the DOM export */
-                  <img draggable={false} src={artworkImageUrl} alt={`${opera.titolo}, ${opera.artista}`} onError={() => markMediaUnavailable(artworkImageUrl)} {...eagerImageProps} />
-                ) : <span className="correspondence-missing-media" title={t('correspondenceArtworkUnavailable', lingua)}><Palette aria-hidden="true" /></span>}
-                <span><strong aria-label={opera.titolo} title={opera.titolo}>{displayArtworkTitle}</strong><em className="correspondence-entry-full-copy">{opera.artista}{opera.anno ? ` · ${opera.anno}` : ''}</em><em className="correspondence-entry-export-copy">{exportArtworkCredit}{opera.anno ? ` · ${opera.anno}` : ''}</em></span>
+                {/* eslint-disable-next-line @next/next/no-img-element -- dynamic proxied media must remain usable by the DOM export */}
+                <img draggable={false} src={traceImageUrl} alt={renderableTrace.title} onError={() => markMediaUnavailable(traceImageUrl)} {...eagerImageProps} />
+                <span><strong aria-label={renderableTrace.title} title={renderableTrace.title}>{renderableTrace.title}</strong><em className="correspondence-entry-full-copy">{[renderableTrace.type, renderableTrace.source].filter(Boolean).join(' · ')}</em><em className="correspondence-entry-export-copy">{renderableTrace.dateLabel || renderableTrace.type || renderableTrace.source || ''}</em></span>
               </span>
               <ContinueReadingHint />
             </button>

@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { Languages, CalendarDays, BookmarkCheck, Bookmark, Sun, Moon, Monitor, SlidersHorizontal, ChevronLeft, ChevronRight, X, Search, Feather, Quote, Type, Church, Palette, Music, Telescope, ExternalLink, FileDown, ChevronDown, Sparkles, BookOpen, Mail } from 'lucide-react';
+import { Languages, CalendarDays, BookmarkCheck, Bookmark, Sun, Moon, Monitor, SlidersHorizontal, ChevronLeft, ChevronRight, X, Search, Feather, Quote, Type, Church, Music, Telescope, ExternalLink, FileDown, ChevronDown, Sparkles, BookOpen, Mail } from 'lucide-react';
 
 // Custom components
 import AuthorExportCard from './AuthorExportCard';
@@ -14,6 +14,7 @@ import ParallaxBackground from '@/components/ui/ParallaxBackground';
 import SeasonalBookmark from './SeasonalBookmark';
 import DailyPostcard from './DailyPostcard';
 import DailyCorrespondences from './DailyCorrespondences';
+import DailyTraceCard from './DailyTraceCard';
 import { SocialStoriesModal } from './SocialStories';
 import LoadingNotebook from './LoadingNotebook';
 import NotebookQuickNav from './NotebookQuickNav';
@@ -29,18 +30,18 @@ import { AudioProvider } from './AudioProvider';
 
 // Library utilities & types
 import type { SaintArtwork } from '@/lib/saint-artwork';
-import type { LanguageCode, OperaGiorno, SaintArtworkResult, ApodData, DatiTaccuino, ArchivioItem, SavedSectionId, SavedCardItem, ReadingMedia, ReadingMediaResult } from '@/lib/types';
+import type { LanguageCode, SaintArtworkResult, ApodData, DatiTaccuino, DailyTrace, ArchivioItem, SavedSectionId, SavedCardItem, ReadingMedia, ReadingMediaResult } from '@/lib/types';
 import { DAILY_SEAL_COLORS, TICKET_DOWNLOAD_EVENT, VISITED_ARCHIVE_STORAGE_KEY, DEFAULT_DAILY_ACCENT, SEAL_COLOR_MAP, notebookNavItems } from '@/lib/constants';
 import { t } from '@/lib/translation';
 import { formatDataItaliana, getRomeDateIso, getSavedVisitedDates, getMonthNumber, getDisplayDate, getDayOfYearInfo, getInitials, getSeason, formatExLibrisDate, isSeasonId, getMarginalia, normalizeArchiveText } from '@/lib/date-utils';
-import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, uniqueImageCandidates, proxiedImageUrl, type ThemeMode } from '@/lib/browser-utils';
+import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, proxiedImageUrl, type ThemeMode } from '@/lib/browser-utils';
 import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveEntryMark } from '@/lib/archive-utils';
 import { extractTranslatableText, rebuildTranslatedData } from '@/lib/daily-translation';
 import { sanitizeAuthorDescription } from '@/lib/author-description';
 import { sanitizeAuthorWorksCollection } from '@/lib/author-works';
+import { getRenderableDailyTrace, hasDailyTrace } from '@/lib/manual-day';
 import { garamond, caveat, janeAust, masterSignature } from '@/lib/fonts';
 import { getLocalizedSeasonalArtwork, getSeasonalArtwork } from '@/lib/seasonal-artwork';
-import { truncateTitleAtWords } from '@/lib/text-utils';
 import { getWordSocialCardLayout } from '@/app/lib/wordCardDesign';
 import { normalizeBibleReference } from '@/app/lib/readingCardDesign';
 import { useTheme } from './ThemeProvider';
@@ -57,12 +58,28 @@ import {
 
 const eagerImageProps = getImageLoadingProps(true);
 const lazyImageProps = getImageLoadingProps();
-const lowPriorityImageProps = { decoding: 'async' as const, fetchPriority: 'low' as const };
 const PRELOAD_EXIT_DURATION = 820;
 const ARCHIVE_POPOVER_MAX_HEIGHT = 480;
 const ARCHIVE_POPOVER_VIEWPORT_MARGIN = 16;
 const ARCHIVE_POPOVER_GAP = 10;
 let latestDayRequestId = 0;
+
+const DAILY_TRACE_PREVIEW: DailyTrace = {
+  enabled: true,
+  title: 'La Breccia di Porta Pia',
+  type: 'Xilografia storica',
+  dateLabel: '20 settembre 1870',
+  source: 'L’Illustrazione popolare',
+  description: 'All’alba del 20 settembre 1870 l’artiglieria italiana aprì una breccia nelle Mura Aureliane presso Porta Pia. Poche ore dopo le truppe entrarono a Roma: uno degli ultimi atti del Risorgimento e la fine del potere temporale dello Stato Pontificio.',
+  imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/c/c9/La_Breccia_di_Porta_Pia_%E2%80%93_20_settembre_1870.jpg',
+  linkUrl: 'https://commons.wikimedia.org/wiki/File:La_Breccia_di_Porta_Pia_%E2%80%93_20_settembre_1870.jpg',
+  linkLabel: 'Apri il documento',
+  credit: 'Edoardo Matania, incisione di B. Console · Wikimedia Commons',
+};
+
+function getHomeDailyTrace(value: unknown, previewEnabled: boolean): DailyTrace | null {
+  return hasDailyTrace(value) ? getRenderableDailyTrace(value) : (previewEnabled ? DAILY_TRACE_PREVIEW : null);
+}
 
 interface ScrollRevealBadgeProps {
   className: string;
@@ -414,7 +431,6 @@ function NotebookHomeContent({
   const [data, setData] = useState<DatiTaccuino | null>(null);
   const [dataOriginale, setDataOriginale] = useState<DatiTaccuino | null>(null);
   const [translationsCache, setTranslationsCache] = useState<Record<string, DatiTaccuino>>({});
-  const [opera, setOpera] = useState<OperaGiorno | null>(null);
   const [apod, setApod] = useState<ApodData | null>(null);
   const [apodLoading, setApodLoading] = useState(false);
   const [isApodExpanded, setIsApodExpanded] = useState(false);
@@ -423,7 +439,6 @@ function NotebookHomeContent({
   const [musicCover, setMusicCover] = useState<string | null>(null);
   const [editorialMedia, setEditorialMedia] = useState<EditorialMediaOverrides>({});
   const [editorialMediaCrops, setEditorialMediaCrops] = useState<EditorialMediaCrops>({});
-  const [operaImageIndex, setOperaImageIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [isPreloadExiting, setIsPreloadExiting] = useState(false);
@@ -450,6 +465,9 @@ function NotebookHomeContent({
   const [pageTurnPhase, setPageTurnPhase] = useState<'idle' | 'covering' | 'revealing'>('idle');
   const [contentKey, setContentKey] = useState(0);
   const [isMounted, setIsMounted] = useState(false);
+  const tracePreviewEnabled = process.env.NODE_ENV === 'development'
+    && isMounted
+    && new URLSearchParams(window.location.search).get('previewTrace') === '1';
   const [activeSection, setActiveSection] = useState('autore');
   const [readingComplete, setReadingComplete] = useState(false);
   const [controlsHidden, setControlsHidden] = useState(false);
@@ -580,7 +598,7 @@ function NotebookHomeContent({
 
     const sectionIds = notebookNavItems.map(({ id }) => id)
       .filter((id) => {
-        if (id === 'opera') return Boolean(opera);
+        if (id === 'traccia') return Boolean(getHomeDailyTrace(data?.traccia_giorno, tracePreviewEnabled));
         if (id === 'apod') return Boolean(apod);
         return true;
       });
@@ -600,7 +618,7 @@ function NotebookHomeContent({
 
     sections.forEach((section) => observer.observe(section));
     return () => observer.disconnect();
-  }, [data, opera, apod]);
+  }, [data, apod, tracePreviewEnabled]);
 
   useEffect(() => {
     if (!data) return;
@@ -721,7 +739,7 @@ function NotebookHomeContent({
       setLoading(true);
       setIsPreloadExiting(false);
     }
-    setError(null); setPopoverOpen(false); setSavedDrawerOpen(false); setTranslationsCache({}); setErroreTraduzioni(null); setShowExportCard(false); setSocialStoriesOpen(false); setSaintArtwork(null); setReadingMedia({ poesia: null, bibbia: null }); setMusicCover(null); setEditorialMedia({}); setEditorialMediaCrops({}); setOperaImageIndex(0); setApod(null); setApodLoading(false); setIsApodExpanded(false);
+    setError(null); setPopoverOpen(false); setSavedDrawerOpen(false); setTranslationsCache({}); setErroreTraduzioni(null); setShowExportCard(false); setSocialStoriesOpen(false); setSaintArtwork(null); setReadingMedia({ poesia: null, bibbia: null }); setMusicCover(null); setEditorialMedia({}); setEditorialMediaCrops({}); setApod(null); setApodLoading(false); setIsApodExpanded(false);
     document.documentElement.style.setProperty('--reading-progress-scale', '0'); setReadingComplete(false);
     const url = dataIso ? `/api/oggi?data=${dataIso}` : '/api/oggi';
     const minimumTurnDelay = usePageTurn
@@ -729,13 +747,9 @@ function NotebookHomeContent({
       : Promise.resolve();
     Promise.all([
       fetch(url).then(res => { if (!res.ok) throw new Error('Nessun contenuto per questa data.'); return res.json(); }),
-      fetch(dataIso ? `/api/opera?data=${encodeURIComponent(dataIso)}` : '/api/opera').then(res => {
-        if (res.status === 204) return null;
-        return res.ok ? res.json() : null;
-      }).catch(() => null),
       minimumTurnDelay,
     ])
-      .then(([dati, operaData]) => {
+      .then(([dati]) => {
         if (requestId !== latestDayRequestId) return;
         const remoteEditorialMedia = sanitizeEditorialMediaOverrides(dati.editorial_media);
         const remoteEditorialMediaCrops = sanitizeEditorialMediaCrops(dati.editorial_media_crops);
@@ -751,10 +765,7 @@ function NotebookHomeContent({
         const nextData = editorialMediaForDay.autore
           ? { ...dati, foto_autore_url: editorialMediaForDay.autore }
           : dati;
-        const nextOpera = operaData && editorialMediaForDay.opera
-          ? { ...operaData, immagine_url: editorialMediaForDay.opera, immagine_url_hd: editorialMediaForDay.opera }
-          : operaData;
-        setData(nextData); setDataOriginale(nextData); setOpera(nextOpera); setEditorialMedia(editorialMediaForDay); setEditorialMediaCrops(editorialMediaCropsForDay); setDataSelezionata(dataIso); setLoading(false); setActiveSection(targetSection); setContentKey(k => k + 1);
+        setData(nextData); setDataOriginale(nextData); setEditorialMedia(editorialMediaForDay); setEditorialMediaCrops(editorialMediaCropsForDay); setDataSelezionata(dataIso); setLoading(false); setActiveSection(targetSection); setContentKey(k => k + 1);
         if (!usePageTurn) {
           setIsPreloadExiting(true);
           window.setTimeout(() => {
@@ -1059,23 +1070,9 @@ function NotebookHomeContent({
     : archivio;
   const groupedArchivio = groupByMonth(archivioFiltrato, lingua);
   const dataExLibris = dataSelezionata ?? oggi;
-  const operaSourceUrl = opera?.source_url || opera?.met_url || '';
-  const operaImageUrl = editorialMedia.opera || opera?.immagine_url || opera?.immagine_url_hd || '';
-  const operaImageHdUrl = editorialMedia.opera || opera?.immagine_url_hd || opera?.immagine_url || '';
-  const operaImageCandidates = uniqueImageCandidates(
-    proxiedImageUrl(operaImageUrl),
-    proxiedImageUrl(operaImageHdUrl),
-    operaImageUrl,
-    operaImageHdUrl,
-  );
-  const operaImageSrc = operaImageCandidates[operaImageIndex] ?? null;
+  const dailyTrace = getHomeDailyTrace(data?.traccia_giorno, tracePreviewEnabled);
   const authorImageCrop = editorialMediaCrops.autore ?? DEFAULT_EDITORIAL_MEDIA_CROP;
   const poemImageUrl = proxiedImageUrl(readingMedia.poesia?.imageUrl);
-  const operaMedium = lingua === 'IT' ? opera?.medium_it || opera?.medium : opera?.medium;
-  const operaDepartment = lingua === 'IT'
-    ? opera?.dipartimento_it || opera?.dipartimento
-    : opera?.dipartimento;
-  const displayArtworkTitle = opera ? truncateTitleAtWords(opera.titolo) : '';
   const inizialiExLibris = data ? getInitials(data.autore_giorno) : 'TDG';
   const { day: dayOfYear, total: totalDays } = getDayOfYearInfo(dataExLibris);
   const currentSealColor = DAILY_SEAL_COLORS[(dayOfYear - 1) % DAILY_SEAL_COLORS.length];
@@ -1392,7 +1389,7 @@ function NotebookHomeContent({
         <NotebookQuickNav
           isDark={isDark}
           lingua={lingua}
-          hasOpera={Boolean(opera)}
+          hasTrace={Boolean(dailyTrace)}
           hasApod={Boolean(apod) || apodLoading}
           activeSection={activeSection}
           readingComplete={readingComplete}
@@ -1401,7 +1398,7 @@ function NotebookHomeContent({
         <MobileReadingThread
           isDark={isDark}
           lingua={lingua}
-          hasOpera={Boolean(opera)}
+          hasTrace={Boolean(dailyTrace)}
           hasApod={Boolean(apod) || apodLoading}
           activeSection={activeSection}
           open={mobileNavOpen}
@@ -1735,7 +1732,7 @@ function NotebookHomeContent({
 
         <DailyCorrespondences
             data={data}
-            opera={opera}
+            trace={dailyTrace}
             dataIso={dataExLibris}
             lingua={lingua}
             isDark={isDark}
@@ -1912,7 +1909,7 @@ function NotebookHomeContent({
   </div> {/* chiude relative z-10 */}
 </section>
 
-          <div className="editorial-card-stack">
+          <div className="editorial-card-stack" data-has-trace={dailyTrace ? 'true' : 'false'}>
 
             <Card key={`${dataExLibris}:parola`} id="parola" title={t('wordCard', lingua)} icon={Type} isDark={isDark} className="scroll-mt-28"
               filename={`parola-${data.parola_giorno.parola.toLowerCase()}`}
@@ -2145,69 +2142,17 @@ function NotebookHomeContent({
               />
             </div>
 
-            {opera && (
-              <Card
-                key={`${dataExLibris}:opera`}
-                id="opera"
-                title={t('artworkCard', lingua)}
-                icon={Palette}
+            {dailyTrace ? (
+              <DailyTraceCard
+                key={`${dataExLibris}:traccia`}
+                trace={dailyTrace}
+                dateIso={dataExLibris}
+                lingua={lingua}
                 isDark={isDark}
-                className="scroll-mt-28 md:col-span-2"
-                filename={`opera-${dataExLibris}`}
-                exportDate={formatExLibrisDate(dataExLibris)}
-                isSaved={isCardSaved('opera')}
-                onToggleSaved={() => saveCard('opera', opera.titolo, [operaMedium, operaDepartment].filter(Boolean).join(' · '), opera.artista)}
-              >
-                <div className="opera-postcard grid grid-cols-1 md:grid-cols-[1.1fr_0.9fr] gap-8 items-center">
-                  <div className="opera-postcard-copy space-y-5 order-2 md:order-1">
-                    <div>
-                      <h4 aria-label={opera.titolo} title={opera.titolo} className="card-primary-title text-3xl md:text-4xl font-bold leading-tight mb-2">{displayArtworkTitle}</h4>
-                      <p className="card-byline text-xl font-medium">{{ IT: 'di', EN: 'by', FR: 'par', DE: 'von', ES: 'de', PT: 'de' }[lingua] || 'by'} <span className="font-bold">{opera.artista}</span>{opera.anno ? <span className={`${themeClasses.textMuted} italic`}> — {opera.anno}</span> : null}</p>
-                    </div>
-                    {(operaMedium || operaDepartment) && <p className={`card-secondary-meta ${themeClasses.textMuted} italic`}>{[operaMedium, operaDepartment].filter(Boolean).join(' · ')}</p>}
-                    {operaSourceUrl && (
-                      <div className="flex flex-wrap items-center gap-4 pt-1">
-                        <a href={operaSourceUrl} target="_blank" rel="noopener noreferrer" className={`editorial-link-button notebook-action notebook-action-secondary ${isDark ? 'is-dark' : ''}`}>
-                          <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
-                          <span>{{ IT: 'Vedi al museo', EN: 'View at the museum', FR: 'Voir au musée', DE: 'Im Museum ansehen', ES: 'Ver en el museo', PT: 'Ver no museu' }[lingua] || 'View at the museum'}</span>
-                        </a>
-                      </div>
-                    )}
-                  </div>
-                  <div className="opera-postcard-media order-1 md:order-2">
-                    <a href={operaSourceUrl || undefined} target={operaSourceUrl ? '_blank' : undefined} rel={operaSourceUrl ? 'noopener noreferrer' : undefined} className="opera-postcard-link block group">
-                      {operaImageSrc ? (
-                        <img
-                          draggable={false}
-                          src={operaImageSrc}
-                          alt={`${opera.titolo} by ${opera.artista}`}
-                          className={`opera-postcard-image w-full h-auto object-cover border ${themeClasses.border} transition-transform duration-500 group-hover:scale-[1.01]`}
-                          onError={() => {
-                            const nextIndex = operaImageIndex + 1;
-                            const fallback = operaImageCandidates[nextIndex];
-                            if (fallback) {
-                              setOperaImageIndex(nextIndex);
-                            } else {
-                              setOperaImageIndex(operaImageCandidates.length);
-                            }
-                          }}
-                          {...lowPriorityImageProps}
-                        />
-                      ) : (
-                        <span className="opera-postcard-missing-media" aria-label={lingua === 'IT' ? 'Immagine dell’opera non disponibile' : 'Artwork image unavailable'}>
-                          <Palette aria-hidden="true" strokeWidth={1.25} />
-                          <span>{lingua === 'IT' ? 'Immagine non disponibile' : 'Image unavailable'}</span>
-                        </span>
-                      )}
-                      <span className="opera-postcard-source-label">
-                        {{ IT: 'Fonte', EN: 'Source', FR: 'Source', DE: 'Quelle', ES: 'Fuente', PT: 'Fonte' }[lingua] || 'Source'}: {opera.museo}
-                        {opera.rights ? ` · ${opera.rights}` : ''}
-                      </span>
-                    </a>
-                  </div>
-                </div>
-              </Card>
-            )}
+                isSaved={isCardSaved('traccia')}
+                onToggleSaved={() => saveCard('traccia', dailyTrace.title, [dailyTrace.type, dailyTrace.source].filter(Boolean).join(' · '), dailyTrace.source)}
+              />
+            ) : null}
             {/* ── CONSIGLIO MUSICALE ── */}
             <Card
               key={`${dataExLibris}:musica`}
@@ -2509,7 +2454,7 @@ function NotebookHomeContent({
           isOpen={socialStoriesOpen}
           onClose={() => setSocialStoriesOpen(false)}
           data={data}
-          opera={opera}
+          trace={dailyTrace}
           dataIso={dataExLibris}
           lingua={lingua}
           isDark={isDark}

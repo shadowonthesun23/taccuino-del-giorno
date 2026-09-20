@@ -1,0 +1,94 @@
+'use client';
+
+import { useState } from 'react';
+import { ExternalLink, FileText } from 'lucide-react';
+import type { DailyTrace, LanguageCode } from '@/lib/types';
+import { getRenderableImageUrl } from '@/lib/editorial-media';
+import { formatExLibrisDate } from '@/lib/date-utils';
+import { t } from '@/lib/translation';
+import Card from './Card';
+
+const FALLBACK_LINK_LABEL: Record<LanguageCode, string> = {
+  IT: 'Apri il documento',
+  EN: 'Open the document',
+  FR: 'Ouvrir le document',
+  DE: 'Dokument öffnen',
+  ES: 'Abrir el documento',
+  PT: 'Abrir o documento',
+};
+
+export default function DailyTraceCard({
+  trace,
+  dateIso,
+  lingua,
+  isDark,
+  isSaved,
+  onToggleSaved,
+}: {
+  trace: DailyTrace;
+  dateIso: string;
+  lingua: LanguageCode;
+  isDark: boolean;
+  isSaved: boolean;
+  onToggleSaved: () => void;
+}) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const imageUrl = getRenderableImageUrl(trace.imageUrl);
+  const hasImage = Boolean(imageUrl) && !imageFailed;
+  const metadata = [trace.dateLabel].filter(Boolean);
+
+  if (!trace.enabled || !trace.title.trim() || !hasImage) return null;
+
+  return (
+    <Card
+      id="traccia"
+      title={t('dailyTraceCard', lingua)}
+      icon={FileText}
+      isDark={isDark}
+      className="daily-trace-card scroll-mt-28 md:col-span-2"
+      filename={`traccia-${dateIso}`}
+      exportDate={formatExLibrisDate(dateIso)}
+      isSaved={isSaved}
+      onToggleSaved={onToggleSaved}
+    >
+      <div className="daily-trace-layout">
+        <figure className="daily-trace-media">
+          <img
+            draggable={false}
+            src={imageUrl}
+            alt={trace.title}
+            onError={() => setImageFailed(true)}
+          />
+        </figure>
+
+        <div className="daily-trace-copy">
+          <div className="daily-trace-heading">
+            {trace.type || trace.dateLabel || trace.source ? (
+              <span className="daily-trace-eyebrow">{trace.type || trace.dateLabel || trace.source}</span>
+            ) : null}
+            <h3>{trace.title}</h3>
+          </div>
+          {metadata.length ? <p className="daily-trace-metadata">{metadata.join(' · ')}</p> : null}
+          {trace.description ? <p className="daily-trace-description">{trace.description}</p> : null}
+          {trace.linkUrl ? (
+            <a
+              href={trace.linkUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`editorial-link-button notebook-action notebook-action-secondary daily-trace-link ${isDark ? 'is-dark' : ''}`}
+            >
+              <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+              <span>{trace.linkLabel || FALLBACK_LINK_LABEL[lingua]}</span>
+            </a>
+          ) : null}
+          {trace.source || trace.credit ? (
+            <div className="daily-trace-attribution">
+              {trace.source ? <span>{trace.source}</span> : null}
+              {trace.credit ? <small className="daily-trace-credit">{trace.credit}</small> : null}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </Card>
+  );
+}

@@ -2180,12 +2180,224 @@ body {
 .card-section-parola { --card-tilt: 0.07deg; }
 .card-section-santi { --card-tilt: -0.05deg; }
 .card-section-opera { --card-tilt: 0.06deg; }
+.card-section-traccia { --card-tilt: 0.04deg; }
 .card-section-avvenimenti { --card-tilt: -0.04deg; }
 .card-section-poesia { --card-tilt: 0.05deg; }
 .card-section-bibbia { --card-tilt: -0.06deg; }
 
 .card-content {
   position: relative;
+}
+
+/* Traccia del giorno: an archival object deserves a full reading surface, not
+   the small image treatment used by the correspondence index. */
+.daily-trace-card > .card-paper-shadow > .card-content {
+  margin-inline: 0 !important;
+  max-width: none !important;
+}
+
+.daily-trace-layout {
+  align-items: start;
+  display: grid;
+  gap: clamp(1.5rem, 3vw, 2.8rem);
+  grid-template-columns: minmax(0, 1.45fr) minmax(19rem, 0.9fr);
+}
+
+.daily-trace-media {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  min-height: 0;
+  overflow: visible;
+  padding: clamp(0.2rem, 0.8vw, 0.7rem);
+  position: relative;
+}
+
+.daily-trace-media img {
+  display: block;
+  height: auto;
+  max-height: min(72vh, 48rem);
+  max-width: 100%;
+  object-fit: contain;
+  outline: 1px solid oklch(0 0 0 / 0.1);
+  box-shadow: 0 18px 34px -24px rgba(42, 37, 34, 0.62);
+  transform: rotate(-1.1deg);
+  width: min(100%, 39rem);
+}
+
+.daily-trace-media.is-empty {
+  min-height: clamp(13rem, 28vw, 22rem);
+}
+
+.daily-trace-missing {
+  align-items: center;
+  color: rgba(95,73,52,0.68);
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-geist-sans), ui-sans-serif, sans-serif;
+  font-size: 0.72rem;
+  gap: 0.7rem;
+  justify-content: center;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.daily-trace-missing svg {
+  height: 3rem;
+  width: 3rem;
+}
+
+.daily-trace-copy {
+  align-self: stretch;
+  border-inline-start: 1px solid rgba(117, 88, 57, 0.24);
+  display: grid;
+  gap: clamp(0.9rem, 1.7vw, 1.35rem);
+  grid-template-rows: auto auto 1fr auto auto;
+  max-width: none;
+  padding-inline-start: clamp(1.25rem, 2.6vw, 2.4rem);
+}
+
+.daily-trace-heading {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.daily-trace-eyebrow {
+  color: var(--editorial-accent, #a56747);
+  font-family: var(--font-geist-sans), ui-sans-serif, sans-serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.daily-trace-heading h3 {
+  color: var(--editorial-ink, #2a2522);
+  font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-size: clamp(1.95rem, 3.25vw, 3.25rem);
+  font-weight: 600;
+  line-height: 1.02;
+  margin: 0;
+  max-width: 15ch;
+  text-wrap: balance;
+}
+
+.daily-trace-metadata {
+  color: var(--editorial-muted, #756b66);
+  font-size: clamp(0.9rem, 1.15vw, 1.08rem);
+  font-style: italic;
+  line-height: 1.4;
+  margin: 0;
+}
+
+.daily-trace-description {
+  color: var(--editorial-ink, #2a2522);
+  font-size: clamp(1rem, 1.25vw, 1.16rem);
+  line-height: 1.55;
+  margin: 0;
+  max-width: 36ch;
+}
+
+.daily-trace-link {
+  justify-self: start;
+  margin-top: 0.2rem;
+}
+
+.daily-trace-attribution {
+  align-items: start;
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.5rem;
+}
+
+.daily-trace-attribution > span,
+.daily-trace-credit {
+  color: var(--editorial-muted, #756b66);
+  font-family: var(--font-geist-sans), ui-sans-serif, sans-serif;
+  font-size: 0.7rem;
+  letter-spacing: 0.03em;
+  line-height: 1.4;
+}
+
+.daily-trace-attribution > span {
+  font-style: italic;
+}
+
+.daily-trace-credit {
+  font-size: 0.64rem;
+}
+
+[data-theme="dark"] .daily-trace-media,
+.dark .daily-trace-media {
+  background: transparent;
+}
+
+[data-theme="dark"] .daily-trace-media img,
+.dark .daily-trace-media img {
+  outline-color: oklch(1 0 0 / 0.1);
+  box-shadow: 0 20px 38px -24px rgba(0, 0, 0, 0.9);
+}
+
+[data-theme="dark"] .daily-trace-heading h3,
+.dark .daily-trace-heading h3,
+[data-theme="dark"] .daily-trace-description,
+.dark .daily-trace-description { color: #eee5d4; }
+
+[data-theme="dark"] .daily-trace-metadata,
+.dark .daily-trace-metadata,
+[data-theme="dark"] .daily-trace-attribution > span,
+.dark .daily-trace-attribution > span,
+[data-theme="dark"] .daily-trace-credit,
+.dark .daily-trace-credit,
+[data-theme="dark"] .daily-trace-missing,
+.dark .daily-trace-missing { color: #b9ad9a; }
+
+@media (min-width: 900px) {
+  .daily-trace-copy {
+    justify-self: end;
+  }
+}
+
+@media (max-width: 767px) {
+  .daily-trace-layout {
+    gap: 1.8rem;
+    grid-template-columns: 1fr;
+  }
+
+  .daily-trace-media {
+    min-height: 0;
+    padding-inline: 0.15rem;
+  }
+
+  .daily-trace-media img {
+    max-height: none;
+    transform: rotate(-0.7deg);
+    width: min(100%, 27rem);
+  }
+
+  .daily-trace-copy {
+    align-self: auto;
+    border-inline-start: 0;
+    border-top: 1px solid rgba(117, 88, 57, 0.24);
+    grid-template-rows: none;
+    max-width: none;
+    padding-inline-start: 0;
+    padding-top: 1.35rem;
+  }
+
+  .daily-trace-heading h3 {
+    font-size: clamp(2rem, 10vw, 3rem);
+  }
+
+  .daily-trace-description {
+    font-size: 1.08rem;
+  }
+}
+
+[data-theme="dark"] .daily-trace-copy,
+.dark .daily-trace-copy {
+  border-color: rgba(224, 196, 161, 0.24);
 }
 
 .opera-postcard-media {
@@ -15395,6 +15607,29 @@ body.museum-room-open :is(
   row-gap: clamp(14px, 2.2vw, 22px);
 }
 
+/* Without the optional trace, let the right-hand column close up naturally:
+   APOD follows music instead of inheriting the trace's former grid row. */
+@media (min-width: 901px) {
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-grid[data-has-trace='false'] {
+    grid-template-areas:
+      'word author music'
+      'saint author apod'
+      'sky author .';
+  }
+}
+
+@media (max-width: 900px) {
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-grid[data-has-trace='false'] {
+    grid-template-areas:
+      'author'
+      'word'
+      'saint'
+      'music'
+      'sky'
+      'apod';
+  }
+}
+
 .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-entry {
   min-height: 0;
   padding-block: 9px 6px;
@@ -17830,6 +18065,17 @@ body.museum-room-open :is(
   grid-area: apod;
   padding: 34px 46px 32px;
   text-align: left;
+}
+
+.social-things-grid.is-without-trace {
+  grid-template-areas:
+    'saint music'
+    'sky sky'
+    'apod apod';
+}
+
+.social-things-grid.is-without-trace .social-things-music {
+  border-right: 0;
 }
 
 .social-things-apod > .social-story-section-label {

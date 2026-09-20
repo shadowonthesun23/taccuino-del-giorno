@@ -3,11 +3,14 @@
 import { useState } from 'react';
 import { ChevronDown, Plus, Save, Trash2 } from 'lucide-react';
 import type { GenerationMode } from '@/lib/generation-control';
-import type { ManualDayContent } from '@/lib/manual-day';
+import { getRenderableDailyTrace, type ManualDayContent } from '@/lib/manual-day';
+import type { DailyTrace } from '@/lib/types';
 import styles from '../editorContentPanel.module.css';
 import { EditorPanelHeader } from './EditorShell';
 import { AuthorWorksEditor } from './AuthorWorksEditor';
 import type { AuthorWorksCollection } from '@/lib/author-works';
+import { DailyTraceSuggestions } from './DailyTraceSuggestions';
+import type { DailyTraceCandidate } from '@/lib/types';
 
 export type EditorContentChange =
   | { section: 'root'; field: 'autore_giorno' | 'breve_descrizione' | 'keyword_arte_en'; value: string }
@@ -16,10 +19,11 @@ export type EditorContentChange =
   | { section: 'bibbia'; field: keyof ManualDayContent['bibbia']; value: string }
   | { section: 'poesia'; field: keyof ManualDayContent['poesia']; value: string }
   | { section: 'musica'; field: keyof ManualDayContent['musica']; value: string }
+  | { section: 'traccia_giorno'; field: keyof DailyTrace; value: string | boolean }
   | { section: 'avvenimenti'; value: string[] }
   | { section: 'santi'; value: ManualDayContent['santi'] };
 
-type SectionId = 'author' | 'quote' | 'events' | 'word' | 'saints' | 'bible' | 'poem' | 'music' | 'art';
+type SectionId = 'author' | 'quote' | 'events' | 'word' | 'saints' | 'bible' | 'poem' | 'music' | 'art' | 'trace';
 
 const SECTION_LABELS: Array<{ id: SectionId; label: string }> = [
   { id: 'author', label: 'Autore' },
@@ -31,6 +35,7 @@ const SECTION_LABELS: Array<{ id: SectionId; label: string }> = [
   { id: 'poem', label: 'Poesia' },
   { id: 'music', label: 'Musica' },
   { id: 'art', label: 'Arte' },
+  { id: 'trace', label: 'TRACCIA DEL GIORNO' },
 ];
 
 function hasText(...values: string[]) {
@@ -48,6 +53,7 @@ function isComplete(section: SectionId, value: ManualDayContent) {
     case 'poem': return hasText(value.poesia.testo, value.poesia.autore);
     case 'music': return hasText(value.musica.brano, value.musica.autore);
     case 'art': return Boolean(value.keyword_arte_en?.trim());
+    case 'trace': return value.traccia_giorno?.enabled === true && Boolean(value.traccia_giorno.title.trim());
   }
 }
 
@@ -56,6 +62,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export function EditorContentPanel({
+  date,
   mode,
   value,
   onChange,
@@ -65,7 +72,10 @@ export function EditorContentPanel({
   unsaved,
   message,
   onAuthorWorksSaved,
+  onUseTrace,
+  onInsertTraceManually,
 }: {
+  date: string;
   mode: GenerationMode;
   value: ManualDayContent;
   onChange: (change: EditorContentChange) => void;
@@ -75,13 +85,21 @@ export function EditorContentPanel({
   unsaved: boolean;
   message?: { tone: 'success' | 'error'; text: string } | null;
   onAuthorWorksSaved?: (collection: AuthorWorksCollection | null) => void;
+  onUseTrace: (candidate: DailyTraceCandidate) => void;
+  onInsertTraceManually: () => void;
 }) {
-  const [openSection, setOpenSection] = useState<SectionId>('author');
+  const [openSection, setOpenSection] = useState<SectionId>(() => (
+    getRenderableDailyTrace(value.traccia_giorno) ? 'author' : 'trace'
+  ));
   const manual = mode === 'manual';
   const events = value.avvenimenti.length ? value.avvenimenti : [''];
 
   function emitRoot(field: 'autore_giorno' | 'breve_descrizione' | 'keyword_arte_en', nextValue: string) {
     onChange({ section: 'root', field, value: nextValue });
+  }
+
+  function emitTrace(field: keyof DailyTrace, nextValue: string | boolean) {
+    onChange({ section: 'traccia_giorno', field, value: nextValue });
   }
 
   function emitGroup<Section extends 'citazione' | 'parola_giorno' | 'bibbia' | 'poesia' | 'musica'>(
@@ -233,6 +251,40 @@ export function EditorContentPanel({
             {!manual ? <p className={styles.hint}>La keyword resta legata alla generazione finché la giornata è automatica.</p> : null}
           </div>
         );
+      case 'trace': {
+        const trace = value.traccia_giorno ?? { enabled: false, title: '' };
+        return (
+          <div className={styles.grid}>
+            <label className={styles.checkboxField}>
+              <input type="checkbox" checked={trace.enabled === true} disabled={!manual} onChange={(event) => emitTrace('enabled', event.target.checked)} />
+              <span>Attiva Traccia del giorno</span>
+            </label>
+            <div className={styles.twoColumns}>
+              <Field label="Titolo"><input disabled={!manual} value={trace.title} onChange={(event) => emitTrace('title', event.target.value)} /></Field>
+              <Field label="Tipo"><input disabled={!manual} value={trace.type ?? ''} placeholder="Prima pagina, manoscritto…" onChange={(event) => emitTrace('type', event.target.value)} /></Field>
+            </div>
+            <div className={styles.twoColumns}>
+              <Field label="Data / etichetta data"><input disabled={!manual} value={trace.dateLabel ?? ''} placeholder="12 aprile 1945" onChange={(event) => emitTrace('dateLabel', event.target.value)} /></Field>
+              <Field label="Fonte / provenienza"><input disabled={!manual} value={trace.source ?? ''} onChange={(event) => emitTrace('source', event.target.value)} /></Field>
+            </div>
+            <Field label="Descrizione breve"><textarea disabled={!manual} rows={4} value={trace.description ?? ''} onChange={(event) => emitTrace('description', event.target.value)} /></Field>
+            <Field label="URL immagine"><input disabled={!manual} type="url" value={trace.imageUrl ?? ''} placeholder="https://…" onChange={(event) => emitTrace('imageUrl', event.target.value)} /></Field>
+            <div className={styles.twoColumns}>
+              <Field label="Link esterno (facoltativo)"><input disabled={!manual} type="url" value={trace.linkUrl ?? ''} placeholder="https://…" onChange={(event) => emitTrace('linkUrl', event.target.value)} /></Field>
+              <Field label="Etichetta link (facoltativa)"><input disabled={!manual} value={trace.linkLabel ?? ''} placeholder="Apri il documento" onChange={(event) => emitTrace('linkLabel', event.target.value)} /></Field>
+            </div>
+            <Field label="Credit (facoltativo)"><input disabled={!manual} value={trace.credit ?? ''} onChange={(event) => emitTrace('credit', event.target.value)} /></Field>
+            {!manual ? <p className={styles.hint}>La Traccia del giorno V1 è editoriale/manuale: crea o riapri la giornata manuale per modificarla.</p> : null}
+            <DailyTraceSuggestions
+              date={date}
+              trace={value.traccia_giorno}
+              manual={manual}
+              onUse={onUseTrace}
+              onInsertManually={onInsertTraceManually}
+            />
+          </div>
+        );
+      }
     }
   }
 

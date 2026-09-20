@@ -8,7 +8,7 @@ import { getSectionLabel } from '@/lib/translation';
 export default function MobileReadingThread({
   isDark,
   lingua,
-  hasOpera,
+  hasTrace,
   hasApod,
   activeSection,
   open,
@@ -18,7 +18,7 @@ export default function MobileReadingThread({
 }: {
   isDark: boolean;
   lingua: LanguageCode;
-  hasOpera: boolean;
+  hasTrace: boolean;
   hasApod: boolean;
   activeSection: string;
   open: boolean;
@@ -27,7 +27,7 @@ export default function MobileReadingThread({
   onNavigate: () => void;
 }) {
   const visibleItems = notebookNavItems.filter((item) => {
-    if (item.id === 'opera') return hasOpera;
+    if (item.id === 'traccia') return hasTrace;
     if (item.id === 'apod') return hasApod;
     return true;
   });

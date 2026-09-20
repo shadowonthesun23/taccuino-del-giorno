@@ -1,4 +1,4 @@
-import type { DatiTaccuino } from './types';
+import type { DailyTrace, DatiTaccuino } from './types';
 
 export type ManualDayContent = Pick<
   DatiTaccuino,
@@ -12,6 +12,7 @@ export type ManualDayContent = Pick<
   | 'poesia'
   | 'musica'
   | 'keyword_arte_en'
+  | 'traccia_giorno'
 >;
 
 export const MANUAL_DAY_SELECT_FIELDS = [
@@ -28,6 +29,7 @@ export const MANUAL_DAY_SELECT_FIELDS = [
   'poesia',
   'musica',
   'keyword_arte_en',
+  'traccia_giorno',
 ].join(', ');
 
 export const MANUAL_DAY_MUTABLE_FIELDS = [
@@ -42,6 +44,7 @@ export const MANUAL_DAY_MUTABLE_FIELDS = [
   'poesia',
   'musica',
   'keyword_arte_en',
+  'traccia_giorno',
 ] as const;
 
 const MAX = {
@@ -52,6 +55,13 @@ const MAX = {
   keyword: 120,
   events: 12,
   saints: 4,
+  traceTitle: 240,
+  traceType: 120,
+  traceDate: 120,
+  traceSource: 240,
+  traceDescription: 1_000,
+  traceUrl: 2_000,
+  traceCredit: 240,
 } as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -60,6 +70,44 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function text(value: unknown, maxLength: number): string {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
+}
+
+function safeUrl(value: unknown): string {
+  const candidate = text(value, MAX.traceUrl);
+  if (!candidate) return '';
+  if (candidate.startsWith('/') && !candidate.startsWith('//')) return candidate;
+
+  try {
+    const url = new URL(candidate);
+    return url.protocol === 'https:' ? url.toString() : '';
+  } catch {
+    return '';
+  }
+}
+
+export function sanitizeDailyTrace(value: unknown): DailyTrace {
+  const trace = isRecord(value) ? value : {};
+  return {
+    enabled: trace.enabled === true,
+    title: text(trace.title, MAX.traceTitle),
+    type: text(trace.type, MAX.traceType),
+    dateLabel: text(trace.dateLabel, MAX.traceDate),
+    source: text(trace.source, MAX.traceSource),
+    description: text(trace.description, MAX.traceDescription),
+    imageUrl: safeUrl(trace.imageUrl),
+    linkUrl: safeUrl(trace.linkUrl),
+    linkLabel: text(trace.linkLabel, MAX.traceType),
+    credit: text(trace.credit, MAX.traceCredit),
+  };
+}
+
+export function getRenderableDailyTrace(value: unknown): DailyTrace | null {
+  const trace = sanitizeDailyTrace(value);
+  return trace.enabled && trace.title && trace.imageUrl ? trace : null;
+}
+
+export function hasDailyTrace(value: unknown): boolean {
+  return getRenderableDailyTrace(value) !== null;
 }
 
 function group(value: unknown, fields: Record<string, number>) {
@@ -124,7 +172,6 @@ export function sanitizeManualDayContent(value: unknown): ManualDayContent {
     motivo: MAX.long,
     chiave_ricerca: MAX.medium,
   });
-
   return {
     autore_giorno: text(record.autore_giorno, MAX.short),
     breve_descrizione: text(record.breve_descrizione, MAX.long),
@@ -153,6 +200,7 @@ export function sanitizeManualDayContent(value: unknown): ManualDayContent {
       chiave_ricerca: music.chiave_ricerca,
     },
     keyword_arte_en: text(record.keyword_arte_en, MAX.keyword),
+    traccia_giorno: sanitizeDailyTrace(record.traccia_giorno),
   };
 }
 

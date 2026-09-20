@@ -9,7 +9,7 @@ import { garamond } from '@/lib/fonts';
 export default function NotebookQuickNav({
   isDark,
   lingua,
-  hasOpera,
+  hasTrace,
   hasApod,
   activeSection,
   readingComplete,
@@ -17,14 +17,14 @@ export default function NotebookQuickNav({
 }: {
   isDark: boolean;
   lingua: LanguageCode;
-  hasOpera: boolean;
+  hasTrace: boolean;
   hasApod: boolean;
   activeSection: string;
   readingComplete: boolean;
   isMounted: boolean;
 }) {
   const visibleItems = notebookNavItems.filter((item) => {
-    if (item.id === 'opera') return hasOpera;
+    if (item.id === 'traccia') return hasTrace;
     if (item.id === 'apod') return hasApod;
     return true;
   });

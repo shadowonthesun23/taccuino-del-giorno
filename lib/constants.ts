@@ -1,5 +1,5 @@
 import type { SkyRegion } from './visible-planets';
-import { Feather, Quote, Type, Church, Palette, CalendarDays, BookOpen, Telescope, Music } from 'lucide-react';
+import { Feather, Quote, Type, Church, FileText, CalendarDays, BookOpen, Telescope, Music } from 'lucide-react';
 
 export const SKY_REGION_OPTIONS: { id: SkyRegion; IT: string; EN: string; cityIT: string; cityEN: string }[] = [
   { id: 'north', IT: 'Nord', EN: 'North', cityIT: 'Milano', cityEN: 'Milan' },
@@ -48,7 +48,7 @@ export const notebookNavItems = [
   { id: 'avvenimenti', icon: CalendarDays, labelIT: 'Accadde oggi', labelEN: 'This day in history' },
   { id: 'poesia', icon: Feather, labelIT: 'Poesia', labelEN: 'Poem' },
   { id: 'bibbia', icon: BookOpen, labelIT: 'Passaggio biblico', labelEN: 'Biblical passage' },
-  { id: 'opera', icon: Palette, labelIT: 'Opera del giorno', labelEN: 'Artwork of the day', optional: true },
+  { id: 'traccia', icon: FileText, labelIT: 'Traccia del giorno', labelEN: 'Trace of the day', optional: true },
   { id: 'musica', icon: Music, labelIT: 'Musica', labelEN: 'Music' },
   { id: 'apod', icon: Telescope, labelIT: 'Foto astronomica', labelEN: 'Astronomy picture', optional: true },
 ];
