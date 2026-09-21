@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   getSeasonalArtwork,
   getSeasonalArtworkCollection,
+  getSeasonalArtworkPostcardPosition,
   sanitizeSeasonalArtworkConfig,
 } from '../lib/seasonal-artwork.ts';
 
@@ -117,3 +118,28 @@ test('uploaded artwork entries join the existing catalogue and stay out of rotat
   assert.equal(assignedCollection.periods[0]?.artworks[0]?.imageUrl.includes('/storage/v1/object/public/seasonal-artwork/'), true);
   assert.equal(getSeasonalArtwork('autumn', '2026-09-23', assignedConfig)?.id, artworkId);
 });
+
+test('postcard framing is independent and falls back to the table framing for legacy artwork', () => {
+  const config = sanitizeSeasonalArtworkConfig({
+    artworks: {
+      'goya-vendimia-otono': {
+        revealPosition: '70% 20%',
+        postcardPosition: '25% 75%',
+      },
+    },
+  });
+  const artwork = getSeasonalArtworkByIdForTest('goya-vendimia-otono', config);
+
+  assert.equal(artwork?.revealPosition, '70% 20%');
+  assert.equal(artwork?.postcardPosition, '25% 75%');
+  assert.equal(getSeasonalArtworkPostcardPosition(artwork!), '25% 75%');
+
+  const legacyArtwork = getSeasonalArtworkByIdForTest('goya-vendimia-otono', sanitizeSeasonalArtworkConfig({
+    artworks: { 'goya-vendimia-otono': { revealPosition: '32% 55%' } },
+  }));
+  assert.equal(getSeasonalArtworkPostcardPosition(legacyArtwork!), '32% 55%');
+});
+
+function getSeasonalArtworkByIdForTest(id: string, config: Parameters<typeof getSeasonalArtwork>[2]) {
+  return getSeasonalArtworkCollection('autumn', config).artworks.find((artwork) => artwork.id === id);
+}

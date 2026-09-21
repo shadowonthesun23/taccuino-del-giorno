@@ -1398,6 +1398,8 @@ function NotebookHomeContent({
   const editorSeasonalPreview = previewParams?.get('editorSeasonalPreview') === '1';
   const editorTavolaPreview = editorSeasonalPreview && previewParams?.get('editorTavolaPreview') === '1';
   const editorMuseumPreview = editorSeasonalPreview && previewParams?.get('editorMuseumPreview') === '1';
+  const editorPostcardPreview = editorSeasonalPreview && previewParams?.get('editorPostcardPreview') === '1';
+  const editorTicketPreview = editorSeasonalPreview && previewParams?.get('editorTicketPreview') === '1';
   const localSeasonPreview = (process.env.NODE_ENV === 'development' || editorSeasonalPreview)
     ? previewParams?.get('season') ?? null
     : null;
@@ -1410,10 +1412,41 @@ function NotebookHomeContent({
     lingua,
   ) ?? null;
 
+  if (editorPostcardPreview || editorTicketPreview) {
+    return (
+      <div className={garamond.className} data-editor-surface-preview={editorPostcardPreview ? 'postcard' : 'ticket'}>
+        {editorPostcardPreview ? (
+          <DailyPostcard
+            dataIso={dataExLibris}
+            lingua={lingua}
+            authorName={data.autore_giorno}
+            authorBirthDate={data.autore_data_nascita}
+            authorDeathDate={data.autore_data_decesso}
+            authorImageUrl={data.foto_autore_url}
+            authorImageCrop={authorImageCrop}
+            quote={data.citazione}
+            isActive
+            seasonalArtworkOverride={seasonalArtwork}
+            initiallyOpen
+          />
+        ) : (
+          <SeasonalBookmark
+            dataIso={dataExLibris}
+            lingua={lingua}
+            isDark={isDark}
+            isActive
+            seasonalArtworkOverride={seasonalArtwork}
+            initiallyOpen
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <>
       {loadingScreen}
-      <ParallaxBackground season={season} dataIso={dataExLibris} seasonalArtworkOverride={seasonalArtwork} showEspresso captionClassName={garamond.className} language={lingua} sealColor={currentSealColor} sceneDraft={sceneDraft} sceneViewport={sceneViewport} editorPreview={editorSeasonalPreview} editorHideContent={editorTavolaPreview && editorTavolaContentsHidden} museumPreview={editorMuseumPreview}>
+      <ParallaxBackground season={season} dataIso={dataExLibris} seasonalArtworkOverride={seasonalArtwork} showEspresso captionClassName={garamond.className} language={lingua} sealColor={currentSealColor} sceneDraft={sceneDraft} sceneViewport={sceneViewport} forceSeasonalArtwork={editorSeasonalPreview} editorHideContent={editorTavolaPreview && editorTavolaContentsHidden} museumPreview={editorMuseumPreview}>
       <div
         className={`journal-material journal-material-${season} min-h-screen overflow-x-clip bg-transparent ${themeClasses.text} ${garamond.className} pt-6 md:pt-7 pb-0 px-4 md:px-8 ${themeClasses.selection} relative transition-colors duration-300`}
         style={{

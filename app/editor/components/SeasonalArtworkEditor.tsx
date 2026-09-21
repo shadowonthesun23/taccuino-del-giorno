@@ -1,22 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { CalendarRange, Check, ChevronDown, ChevronUp, CircleOff, ExternalLink, Eye, GripVertical, Image as ImageIcon, Landmark, Link2, LoaderCircle, Plus, Save, Trash2, Upload, X } from 'lucide-react';
-import { PostcardFront } from '@/app/components/DailyPostcard';
-import { formatBookmarkDate, getDayOfYearInfo } from '@/lib/date-utils';
-import { garamond } from '@/lib/fonts';
 import {
   EMPTY_SEASONAL_ARTWORK_CONFIG,
   getSeasonalArtwork,
   getSeasonalArtworkById,
   getSeasonalArtworkCollection,
   getSeasonalArtworkPeriods,
+  getSeasonalArtworkPostcardPosition,
   sanitizeSeasonalArtworkConfig,
   type SeasonId,
   type SeasonalArtwork,
   type SeasonalArtworkConfig,
   type SeasonalArtworkMetadataOverride,
   type SeasonalArtworkPeriodOverride,
+  type SeasonalArtworkTone,
 } from '@/lib/seasonal-artwork';
 import type { SeasonalArtworkStorageAsset } from '@/lib/seasonal-artwork-storage';
 import { EditorPanelHeader } from './EditorShell';
@@ -215,6 +214,138 @@ function isHttpsUrl(value: string) {
   }
 }
 
+function clampPercent(value: number) {
+  return Math.min(100, Math.max(0, Math.round(value)));
+}
+
+function parseFocalToken(value: string | undefined, axis: 'x' | 'y') {
+  if (!value) return 50;
+  if (/^-?\d+(?:\.\d+)?%$/u.test(value)) return clampPercent(Number.parseFloat(value));
+
+  const normalized = value.toLowerCase();
+  if (axis === 'x') {
+    if (normalized === 'left') return 0;
+    if (normalized === 'right') return 100;
+  } else {
+    if (normalized === 'top') return 0;
+    if (normalized === 'bottom') return 100;
+  }
+  return 50;
+}
+
+function parseFocalPosition(value: string | undefined) {
+  const [x, y] = (value || CENTER_FOCAL_POSITION).trim().split(/\s+/u);
+  return { x: parseFocalToken(x, 'x'), y: parseFocalToken(y, 'y') };
+}
+
+function formatFocalPosition(x: number, y: number) {
+  return `${clampPercent(x)}% ${clampPercent(y)}%`;
+}
+
+function FocalPositionEditor({
+  label,
+  artwork,
+  position,
+  onChange,
+  onReset,
+  secondaryAction,
+}: {
+  label: string;
+  artwork: SeasonalArtwork;
+  position: string;
+  onChange: (position: string) => void;
+  onReset: () => void;
+  secondaryAction?: { label: string; onClick: () => void };
+}) {
+  const focal = parseFocalPosition(position);
+
+  const updateFromPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = ((event.clientX - rect.left) / rect.width) * 100;
+    const y = ((event.clientY - rect.top) / rect.height) * 100;
+    onChange(formatFocalPosition(x, y));
+  };
+
+  return (
+    <div className={styles.focalEditor}>
+      <div className={styles.focalEditorHeader}>
+        <span>{label}</span>
+        <code>{formatFocalPosition(focal.x, focal.y)}</code>
+      </div>
+      <div
+        className={styles.focalStage}
+        data-focal-editor="true"
+        role="group"
+        tabIndex={0}
+        aria-label={`${label}: trascina il punto focale sull’immagine`}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          updateFromPointer(event);
+        }}
+        onPointerMove={(event) => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) updateFromPointer(event);
+        }}
+        onPointerUp={(event) => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+        }}
+        onPointerCancel={(event) => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- curatoriale focal-point control uses the real artwork asset */}
+        <img src={artwork.imageUrl} alt="" draggable={false} style={{ objectPosition: position }} />
+        <span className={styles.focalPoint} style={{ left: `${focal.x}%`, top: `${focal.y}%` }} aria-hidden="true" />
+        <span className={styles.focalStageHint}>Trascina il punto</span>
+      </div>
+      <div className={styles.focalSliders}>
+        <label>
+          <span>X</span>
+          <input type="range" min="0" max="100" step="1" value={focal.x} aria-label={`${label} X`} onChange={(event) => onChange(formatFocalPosition(Number(event.target.value), focal.y))} />
+          <output>{focal.x}%</output>
+        </label>
+        <label>
+          <span>Y</span>
+          <input type="range" min="0" max="100" step="1" value={focal.y} aria-label={`${label} Y`} onChange={(event) => onChange(formatFocalPosition(focal.x, Number(event.target.value)))} />
+          <output>{focal.y}%</output>
+        </label>
+      </div>
+      <div className={styles.focalActions}>
+        <button type="button" className={styles.inlineAction} onClick={onReset}>Ripristina centro</button>
+        {secondaryAction ? <button type="button" className={styles.inlineAction} onClick={secondaryAction.onClick}>{secondaryAction.label}</button> : null}
+      </div>
+    </div>
+  );
+}
+
+function TicketAlignmentEditor({
+  value,
+  onChange,
+}: {
+  value: SeasonalArtwork['ticketAlignment'];
+  onChange: (value: SeasonalArtwork['ticketAlignment']) => void;
+}) {
+  return (
+    <div className={styles.ticketAlignmentEditor} role="radiogroup" aria-label="Posizione Biglietto">
+      {TICKET_ALIGNMENT_OPTIONS.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          className={value === option.value ? styles.ticketAlignmentActive : styles.ticketAlignmentButton}
+          aria-label={option.label}
+          aria-pressed={value === option.value}
+          title={`${option.label} · ${option.value}`}
+          onClick={() => onChange(option.value)}
+        >
+          <span aria-hidden="true">{option.shortLabel}</span>
+          <small>{option.label}</small>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 interface NewArtworkDraft {
   title: string;
   artist: string;
@@ -229,7 +360,33 @@ interface NewArtworkDraft {
   file: File | null;
 }
 
-type PreviewDialog = 'tavola' | 'museo' | 'cartolina';
+interface NewArtworkFileInfo {
+  width: number;
+  height: number;
+}
+
+type PreviewDialog = 'tavola' | 'museo' | 'cartolina' | 'biglietto';
+
+const CENTER_FOCAL_POSITION = '50% 50%';
+const DESKTOP_PREVIEW_WIDTH = 1280;
+const DESKTOP_PREVIEW_HEIGHT = 720;
+const TICKET_ALIGNMENT_OPTIONS: Array<{ value: SeasonalArtwork['ticketAlignment']; label: string; shortLabel: string }> = [
+  { value: 'xMinYMin', label: 'Alto sinistra', shortLabel: '↖' },
+  { value: 'xMidYMin', label: 'Alto centro', shortLabel: '↑' },
+  { value: 'xMaxYMin', label: 'Alto destra', shortLabel: '↗' },
+  { value: 'xMinYMid', label: 'Centro sinistra', shortLabel: '←' },
+  { value: 'xMidYMid', label: 'Centro', shortLabel: '•' },
+  { value: 'xMaxYMid', label: 'Centro destra', shortLabel: '→' },
+  { value: 'xMinYMax', label: 'Basso sinistra', shortLabel: '↙' },
+  { value: 'xMidYMax', label: 'Basso centro', shortLabel: '↓' },
+  { value: 'xMaxYMax', label: 'Basso destra', shortLabel: '↘' },
+];
+
+const TICKET_TONE_OPTIONS: Array<{ value: SeasonalArtworkTone; label: string }> = [
+  { value: 'bright', label: 'Leggero' },
+  { value: 'balanced', label: 'Bilanciato' },
+  { value: 'dense', label: 'Più coprente' },
+];
 
 function createNewArtworkDraft(season: SeasonId): NewArtworkDraft {
   return {
@@ -306,7 +463,7 @@ function ArtworkCard({
       onDragStart={(event) => {
         if (!canReorder) return;
         const target = event.target as HTMLElement;
-        if (target.closest('button, input, select, details, summary, a')) {
+        if (target.closest('button, input, select, details, summary, a, [data-focal-editor]')) {
           event.preventDefault();
           return;
         }
@@ -444,7 +601,7 @@ function ArtworkCard({
         ) : null}
 
         <details className={styles.editDetails}>
-          <summary>Modifica metadati</summary>
+          <summary>Modifica metadati e posizionamento</summary>
           <div className={styles.editGrid}>
             <label><span>Titolo</span><input value={artwork.title} onChange={(event) => onChange({ title: event.target.value })} /></label>
             <label><span>Autore</span><input value={artwork.artist} onChange={(event) => onChange({ artist: event.target.value })} /></label>
@@ -455,6 +612,45 @@ function ArtworkCard({
             <label><span>museumUrl</span><input type="url" value={artwork.museumUrl ?? ''} onChange={(event) => onChange({ museumUrl: event.target.value || null })} placeholder="https://…" /></label>
             <label className={styles.fullField}><span>imageSourceUrl</span><input type="url" value={imageSource} onChange={(event) => onChange({ imageSourceUrl: event.target.value || null })} placeholder="https://…" /></label>
           </div>
+          <section className={styles.positioningEditor} aria-label={`Posizionamento di ${artwork.title}`}>
+            <span className={styles.positioningEyebrow}>POSIZIONAMENTO</span>
+            <FocalPositionEditor
+              label="Posizione Tavola"
+              artwork={artwork}
+              position={artwork.revealPosition}
+              onChange={(position) => onChange({ revealPosition: position })}
+              onReset={() => onChange({ revealPosition: CENTER_FOCAL_POSITION })}
+              secondaryAction={{
+                label: 'Copia posizione dalla Cartolina',
+                onClick: () => onChange({ revealPosition: getSeasonalArtworkPostcardPosition(artwork) }),
+              }}
+            />
+            <FocalPositionEditor
+              label="Posizione Cartolina"
+              artwork={artwork}
+              position={getSeasonalArtworkPostcardPosition(artwork)}
+              onChange={(position) => onChange({ postcardPosition: position })}
+              onReset={() => onChange({ postcardPosition: CENTER_FOCAL_POSITION })}
+              secondaryAction={{
+                label: 'Copia posizione dalla Tavola',
+                onClick: () => onChange({ postcardPosition: artwork.revealPosition }),
+              }}
+            />
+            <div className={styles.ticketPositionBlock}>
+              <div className={styles.focalEditorHeader}>
+                <span>Posizione Biglietto</span>
+                <code>{artwork.ticketAlignment}</code>
+              </div>
+              <TicketAlignmentEditor value={artwork.ticketAlignment} onChange={(value) => onChange({ ticketAlignment: value })} />
+              <label className={styles.toneSelect}>
+                <span>Leggibilità Biglietto</span>
+                <select value={artwork.tone} onChange={(event) => onChange({ tone: event.target.value as SeasonalArtworkTone })}>
+                  {TICKET_TONE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+              </label>
+              <small>Il tono modifica solo la copertura del Biglietto; Tavola e Cartolina restano inalterate.</small>
+            </div>
+          </section>
         </details>
       </div>
     </article>
@@ -477,11 +673,14 @@ export default function SeasonalArtworkEditor() {
   const [newArtworkOpen, setNewArtworkOpen] = useState(false);
   const [newArtworkDraft, setNewArtworkDraft] = useState<NewArtworkDraft>(() => createNewArtworkDraft('autumn'));
   const [newArtworkPreviewUrl, setNewArtworkPreviewUrl] = useState('');
+  const [newArtworkFileInfo, setNewArtworkFileInfo] = useState<NewArtworkFileInfo | null>(null);
   const [uploadingArtworkId, setUploadingArtworkId] = useState<string | null>(null);
   const [storageVersionsArtworkId, setStorageVersionsArtworkId] = useState<string | null>(null);
   const [storageVersions, setStorageVersions] = useState<SeasonalArtworkStorageAsset[]>([]);
   const [storageVersionsLoading, setStorageVersionsLoading] = useState(false);
   const homePreviewFrameRef = useRef<HTMLIFrameElement>(null);
+  const previewFrameViewportRef = useRef<HTMLDivElement>(null);
+  const [previewFrameScale, setPreviewFrameScale] = useState(1);
 
   const collection = useMemo(() => getSeasonalArtworkCollection(season, config), [config, season]);
   const unassignedArtworks = useMemo(() => {
@@ -502,11 +701,25 @@ export default function SeasonalArtworkEditor() {
   useEffect(() => {
     if (!newArtworkDraft.file) {
       setNewArtworkPreviewUrl('');
+      setNewArtworkFileInfo(null);
       return undefined;
     }
+    setNewArtworkFileInfo(null);
     const url = URL.createObjectURL(newArtworkDraft.file);
     setNewArtworkPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
+    let cancelled = false;
+    const image = new Image();
+    image.onload = () => {
+      if (!cancelled) setNewArtworkFileInfo({ width: image.naturalWidth, height: image.naturalHeight });
+    };
+    image.onerror = () => {
+      if (!cancelled) setNewArtworkFileInfo(null);
+    };
+    image.src = url;
+    return () => {
+      cancelled = true;
+      URL.revokeObjectURL(url);
+    };
   }, [newArtworkDraft.file]);
 
   const uploadArtworkFile = async (file: File, artworkId?: string) => {
@@ -583,6 +796,10 @@ export default function SeasonalArtworkEditor() {
         sourceLicenseStatus: draft.sourceLicenseStatus.trim(),
         season: draft.season,
         active: draft.active,
+        revealPosition: CENTER_FOCAL_POSITION,
+        postcardPosition: CENTER_FOCAL_POSITION,
+        ticketAlignment: 'xMidYMid',
+        tone: 'balanced',
         storagePath: payload.storagePath,
         storageOriginalName: payload.originalName,
         storageByteSize: payload.byteSize,
@@ -667,20 +884,38 @@ export default function SeasonalArtworkEditor() {
     setMessageTone('info');
   };
 
-  const postHomePreviewArtwork = useCallback(() => {
-    if (previewDialog !== 'tavola' || !selectedArtwork || !homePreviewFrameRef.current?.contentWindow) return;
+  const postSelectedPreviewArtwork = useCallback(() => {
+    if (!previewDialog || !selectedArtwork || !homePreviewFrameRef.current?.contentWindow) return;
     homePreviewFrameRef.current.contentWindow.postMessage({
       type: 'day-atlas-seasonal-artwork-preview',
       artwork: selectedArtwork,
-      hideContent: tavolaContentsHidden,
+      hideContent: previewDialog === 'tavola' && tavolaContentsHidden,
     }, window.location.origin);
   }, [previewDialog, selectedArtwork, tavolaContentsHidden]);
 
   useEffect(() => {
-    if (previewDialog !== 'tavola' || !selectedArtwork) return undefined;
-    const timer = window.setTimeout(postHomePreviewArtwork, 50);
+    if (!previewDialog || !selectedArtwork) return undefined;
+    const timer = window.setTimeout(postSelectedPreviewArtwork, 50);
     return () => window.clearTimeout(timer);
-  }, [previewDialog, postHomePreviewArtwork]);
+  }, [previewDialog, postSelectedPreviewArtwork]);
+
+  useEffect(() => {
+    if (!previewDialog) {
+      setPreviewFrameScale(1);
+      return undefined;
+    }
+
+    const viewport = previewFrameViewportRef.current;
+    if (!viewport) return undefined;
+
+    const updateScale = () => {
+      setPreviewFrameScale(Math.min(1, viewport.clientWidth / DESKTOP_PREVIEW_WIDTH));
+    };
+    updateScale();
+    const observer = new ResizeObserver(updateScale);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [previewDialog]);
 
   useEffect(() => {
     let cancelled = false;
@@ -744,7 +979,12 @@ export default function SeasonalArtworkEditor() {
   const museumPreviewQuery = selectedArtwork
     ? `/?data=${encodeURIComponent(postcardDate)}&editorSeasonalPreview=1&editorMuseumPreview=1&season=${season}&seasonalArtwork=${encodeURIComponent(selectedArtwork.id)}`
     : '/';
-  const { day, total } = getDayOfYearInfo(postcardDate);
+  const postcardPreviewQuery = selectedArtwork
+    ? `/?data=${encodeURIComponent(postcardDate)}&editorSeasonalPreview=1&editorPostcardPreview=1&season=${season}&seasonalArtwork=${encodeURIComponent(selectedArtwork.id)}`
+    : '/';
+  const ticketPreviewQuery = selectedArtwork
+    ? `/?data=${encodeURIComponent(postcardDate)}&editorSeasonalPreview=1&editorTicketPreview=1&season=${season}&seasonalArtwork=${encodeURIComponent(selectedArtwork.id)}`
+    : '/';
   const openPreview = (mode: PreviewDialog) => {
     setTavolaContentsHidden(false);
     setPreviewDialog(mode);
@@ -951,6 +1191,9 @@ export default function SeasonalArtworkEditor() {
               <button type="button" className={styles.previewLaunchSecondary} disabled={!selectedArtwork} onClick={() => openPreview('cartolina')}>
                 <ImageIcon aria-hidden="true" /> Anteprima Cartolina
               </button>
+              <button type="button" className={styles.previewLaunchSecondary} disabled={!selectedArtwork} onClick={() => openPreview('biglietto')}>
+                <CalendarRange aria-hidden="true" /> Anteprima Biglietto
+              </button>
             </div>
           </div>
 
@@ -980,7 +1223,7 @@ export default function SeasonalArtworkEditor() {
             <header className={styles.modalHeader}>
               <div>
                 <span className={styles.eyebrow}>OPERA SELEZIONATA · PREVIEW</span>
-                <h3 id="seasonal-preview-title">{previewDialog === 'tavola' ? 'Anteprima Tavola' : previewDialog === 'museo' ? 'Anteprima Museo' : 'Anteprima Cartolina'}</h3>
+                <h3 id="seasonal-preview-title">{previewDialog === 'tavola' ? 'Anteprima Tavola' : previewDialog === 'museo' ? 'Anteprima Museo' : previewDialog === 'cartolina' ? 'Anteprima Cartolina' : 'Anteprima Biglietto'}</h3>
                 <p>{selectedArtwork.title} · {selectedArtwork.artist} · {selectedArtwork.year || 'anno non indicato'}</p>
               </div>
               <button type="button" className={styles.modalClose} aria-label="Chiudi anteprima" onClick={() => setPreviewDialog(null)}><X aria-hidden="true" /></button>
@@ -990,6 +1233,7 @@ export default function SeasonalArtworkEditor() {
               <button type="button" className={previewDialog === 'tavola' ? styles.previewModeActive : styles.previewMode} onClick={() => openPreview('tavola')}><Eye aria-hidden="true" /> Tavola</button>
               <button type="button" className={previewDialog === 'museo' ? styles.previewModeActive : styles.previewMode} onClick={() => openPreview('museo')}><Landmark aria-hidden="true" /> Museo</button>
               <button type="button" className={previewDialog === 'cartolina' ? styles.previewModeActive : styles.previewMode} onClick={() => openPreview('cartolina')}><ImageIcon aria-hidden="true" /> Cartolina</button>
+              <button type="button" className={previewDialog === 'biglietto' ? styles.previewModeActive : styles.previewMode} onClick={() => openPreview('biglietto')}><CalendarRange aria-hidden="true" /> Biglietto</button>
             </nav>
 
             {previewDialog === 'tavola' ? (
@@ -1001,39 +1245,61 @@ export default function SeasonalArtworkEditor() {
                   </button>
                   <span>opera selezionata forzata</span>
                 </div>
-                <iframe
-                  key={`tavola-${selectedArtwork.id}`}
-                  ref={homePreviewFrameRef}
-                  className={styles.desktopPreviewFrame}
-                  title={`Anteprima Tavola desktop di ${selectedArtwork.title}`}
-                  src={tavolaPreviewQuery}
-                  onLoad={postHomePreviewArtwork}
-                />
+                <div className={styles.previewFrameViewport} ref={previewFrameViewportRef} style={{ height: `${DESKTOP_PREVIEW_HEIGHT * previewFrameScale}px` }}>
+                  <iframe
+                    key={`tavola-${selectedArtwork.id}`}
+                    ref={homePreviewFrameRef}
+                    className={styles.desktopPreviewFrame}
+                    style={{ width: `${DESKTOP_PREVIEW_WIDTH}px`, height: `${DESKTOP_PREVIEW_HEIGHT}px`, transform: `scale(${previewFrameScale})` }}
+                    title={`Anteprima Tavola desktop di ${selectedArtwork.title}`}
+                    src={tavolaPreviewQuery}
+                    onLoad={postSelectedPreviewArtwork}
+                  />
+                </div>
               </div>
             ) : previewDialog === 'museo' ? (
               <div className={styles.tavolaPreviewStage}>
                 <div className={styles.previewViewportMeta}><span>Stanza Museale reale</span><span>quadro, luce e targhetta · opera selezionata forzata</span></div>
-                <iframe
-                  key={`museo-${selectedArtwork.id}`}
-                  ref={homePreviewFrameRef}
-                  className={styles.desktopPreviewFrame}
-                  title={`Anteprima Museo di ${selectedArtwork.title}`}
-                  src={museumPreviewQuery}
-                />
+                <div className={styles.previewFrameViewport} ref={previewFrameViewportRef} style={{ height: `${DESKTOP_PREVIEW_HEIGHT * previewFrameScale}px` }}>
+                  <iframe
+                    key={`museo-${selectedArtwork.id}`}
+                    ref={homePreviewFrameRef}
+                    className={styles.desktopPreviewFrame}
+                    style={{ width: `${DESKTOP_PREVIEW_WIDTH}px`, height: `${DESKTOP_PREVIEW_HEIGHT}px`, transform: `scale(${previewFrameScale})` }}
+                    title={`Anteprima Museo di ${selectedArtwork.title}`}
+                    src={museumPreviewQuery}
+                    onLoad={postSelectedPreviewArtwork}
+                  />
+                </div>
+              </div>
+            ) : previewDialog === 'cartolina' ? (
+              <div className={styles.tavolaPreviewStage}>
+                <div className={styles.previewViewportMeta}><span>Cartolina reale</span><span>opera selezionata forzata</span></div>
+                <div className={styles.previewFrameViewport} ref={previewFrameViewportRef} style={{ height: `${DESKTOP_PREVIEW_HEIGHT * previewFrameScale}px` }}>
+                  <iframe
+                    key={`cartolina-${selectedArtwork.id}`}
+                    ref={homePreviewFrameRef}
+                    className={styles.desktopPreviewFrame}
+                    style={{ width: `${DESKTOP_PREVIEW_WIDTH}px`, height: `${DESKTOP_PREVIEW_HEIGHT}px`, transform: `scale(${previewFrameScale})` }}
+                    title={`Anteprima Cartolina di ${selectedArtwork.title}`}
+                    src={postcardPreviewQuery}
+                    onLoad={postSelectedPreviewArtwork}
+                  />
+                </div>
               </div>
             ) : (
-              <div className={`${styles.postcardModalStage} ${garamond.className}`}>
-                <div className={`${styles.postcardPreviewStage} daily-postcard-stage`}>
-                  <div className="daily-postcard-card">
-                    <PostcardFront
-                      artwork={selectedArtwork}
-                      dateLabel={formatBookmarkDate(postcardDate, 'IT')}
-                      seasonLabel={SEASONS.find((item) => item.id === season)?.label ?? 'Stagione'}
-                      day={day}
-                      total={total}
-                      dayToKeep="Il giorno da custodire"
-                    />
-                  </div>
+              <div className={styles.tavolaPreviewStage}>
+                <div className={styles.previewViewportMeta}><span>Biglietto reale</span><span>opera selezionata forzata</span></div>
+                <div className={styles.previewFrameViewport} ref={previewFrameViewportRef} style={{ height: `${DESKTOP_PREVIEW_HEIGHT * previewFrameScale}px` }}>
+                  <iframe
+                    key={`biglietto-${selectedArtwork.id}`}
+                    ref={homePreviewFrameRef}
+                    className={styles.desktopPreviewFrame}
+                    style={{ width: `${DESKTOP_PREVIEW_WIDTH}px`, height: `${DESKTOP_PREVIEW_HEIGHT}px`, transform: `scale(${previewFrameScale})` }}
+                    title={`Anteprima Biglietto di ${selectedArtwork.title}`}
+                    src={ticketPreviewQuery}
+                    onLoad={postSelectedPreviewArtwork}
+                  />
                 </div>
               </div>
             )}
@@ -1041,7 +1307,7 @@ export default function SeasonalArtworkEditor() {
             <footer className={styles.previewModalFooter}>
               <p>L’anteprima mostra temporaneamente questa opera, indipendentemente dalla data e dal periodo della rotazione.</p>
               <div>
-                {previewDialog === 'tavola' ? <a className={styles.openPreviewLink} href={tavolaPreviewQuery} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" /> Apri in una scheda</a> : previewDialog === 'museo' ? <a className={styles.openPreviewLink} href={museumPreviewQuery} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" /> Apri in una scheda</a> : null}
+                {previewDialog === 'tavola' ? <a className={styles.openPreviewLink} href={tavolaPreviewQuery} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" /> Apri in una scheda</a> : previewDialog === 'museo' ? <a className={styles.openPreviewLink} href={museumPreviewQuery} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" /> Apri in una scheda</a> : previewDialog === 'cartolina' ? <a className={styles.openPreviewLink} href={postcardPreviewQuery} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" /> Apri in una scheda</a> : <a className={styles.openPreviewLink} href={ticketPreviewQuery} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" /> Apri in una scheda</a>}
                 <button type="button" className={styles.secondaryAction} onClick={() => setPreviewDialog(null)}>Chiudi</button>
               </div>
             </footer>
@@ -1074,9 +1340,14 @@ export default function SeasonalArtworkEditor() {
                 <label><span>Stagione di appartenenza</span><select value={newArtworkDraft.season} onChange={(event) => setNewArtworkDraft((current) => ({ ...current, season: event.target.value as SeasonId }))}>{SEASONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
                 <label className={styles.activeField}><input type="checkbox" checked={newArtworkDraft.active} onChange={(event) => setNewArtworkDraft((current) => ({ ...current, active: event.target.checked }))} /><span>Attiva nel catalogo</span></label>
                 <label className={`${styles.fileField} ${styles.fullField}`}>
-                  <span>File WebP * · massimo 4 MB</span>
+                  <span>File WebP *</span>
                   <input required type="file" accept="image/webp,.webp" onChange={(event) => setNewArtworkDraft((current) => ({ ...current, file: event.target.files?.[0] ?? null }))} />
-                  <small>{newArtworkDraft.file ? `${newArtworkDraft.file.name} · ${(newArtworkDraft.file.size / 1024 / 1024).toFixed(2)} MB` : 'Il server verificherà formato, integrità, dimensioni e animazione.'}</small>
+                  <small>WebP · Max 4 MB · larghezza consigliata: 3200–3840 px · ideale: 3840 px · minimo consigliato: 2400 px</small>
+                  <small aria-live="polite">
+                    {newArtworkDraft.file
+                      ? `${newArtworkFileInfo ? `${newArtworkFileInfo.width} × ${newArtworkFileInfo.height} px · ` : ''}${(newArtworkDraft.file.size / 1024 / 1024).toFixed(2)} MB${newArtworkFileInfo && newArtworkFileInfo.width < 2400 ? ' · Risoluzione inferiore a quella consigliata per Tavola desktop/Retina.' : ''}`
+                      : 'Il server verificherà formato, integrità, dimensioni e animazione.'}
+                  </small>
                 </label>
                 <div className={`${styles.newArtworkPreview} ${styles.fullField}`}>
                   <span>Preview locale</span>

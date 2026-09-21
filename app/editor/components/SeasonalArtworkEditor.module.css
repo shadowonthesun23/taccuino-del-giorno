@@ -840,6 +840,227 @@
   grid-column: 1 / -1;
 }
 
+.positioningEditor {
+  display: grid;
+  gap: 12px;
+  margin-block-start: 14px;
+  padding-block-start: 13px;
+  border-block-start: 1px solid var(--editor-line);
+}
+
+.positioningEyebrow {
+  color: var(--editor-accent);
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+}
+
+.focalEditor,
+.ticketPositionBlock {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--editor-line);
+  border-radius: 9px;
+  background: var(--editor-surface-muted);
+}
+
+.focalEditorHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--editor-text);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.focalEditorHeader code {
+  color: var(--editor-accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.focalStage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--editor-line-strong);
+  border-radius: 7px;
+  background: #342b23;
+  cursor: crosshair;
+  outline: none;
+  touch-action: none;
+}
+
+.focalStage:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--editor-accent) 18%, transparent);
+}
+
+.focalStage img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.focalPoint {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--editor-accent);
+  box-shadow: 0 0 0 2px rgba(30, 25, 21, 0.56), 0 3px 9px rgba(30, 25, 21, 0.32);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.focalPoint::after {
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  content: '';
+}
+
+.focalStageHint {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(26, 23, 21, 0.66);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 750;
+  pointer-events: none;
+}
+
+.focalSliders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.focalSliders label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  color: var(--editor-muted);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.focalSliders input {
+  width: 100%;
+  accent-color: var(--editor-accent);
+}
+
+.focalSliders output {
+  min-width: 32px;
+  color: var(--editor-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  text-align: right;
+}
+
+.focalActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.inlineAction {
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--editor-line-strong);
+  border-radius: 6px;
+  background: var(--editor-surface);
+  color: var(--editor-muted);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+}
+
+.inlineAction:hover {
+  border-color: var(--editor-accent);
+  background: var(--editor-accent-soft);
+  color: var(--editor-accent);
+}
+
+.ticketAlignmentEditor {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.ticketAlignmentButton,
+.ticketAlignmentActive {
+  display: grid;
+  min-height: 50px;
+  place-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--editor-line-strong);
+  border-radius: 6px;
+  background: var(--editor-surface);
+  color: var(--editor-muted);
+  font: inherit;
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+}
+
+.ticketAlignmentButton:hover,
+.ticketAlignmentActive {
+  border-color: var(--editor-accent);
+  background: var(--editor-accent-soft);
+  color: var(--editor-accent);
+}
+
+.ticketAlignmentButton > span,
+.ticketAlignmentActive > span {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.ticketAlignmentButton small,
+.ticketAlignmentActive small {
+  font-size: 9px;
+  line-height: 1.05;
+  text-align: center;
+}
+
+.toneSelect {
+  display: grid;
+  gap: 5px;
+  color: var(--editor-muted);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.toneSelect select {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid var(--editor-line-strong);
+  border-radius: 7px;
+  background: var(--editor-surface);
+  color: var(--editor-text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.ticketPositionBlock > small {
+  color: var(--editor-muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
 .emptyPeriod,
 .emptyPreview {
   display: grid;
@@ -921,7 +1142,7 @@
 
 .previewLaunchers {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -980,7 +1201,7 @@
 
 .previewModeTabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   padding-block: 12px 2px;
 }
@@ -1178,13 +1399,23 @@
 
 .desktopPreviewFrame {
   display: block;
-  width: 100%;
-  height: min(760px, calc(100vh - 220px));
-  min-height: 560px;
+  flex: none;
+  max-width: none;
+  min-height: 0;
   border: 1px solid var(--editor-line-strong);
   border-radius: 11px;
   background: #f8f6f0;
   box-shadow: 0 5px 18px rgba(35, 31, 28, 0.1);
+  transform-origin: top center;
+}
+
+.previewFrameViewport {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 11px;
+  background: #f8f6f0;
 }
 
 .postcardModalStage {

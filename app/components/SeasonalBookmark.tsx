@@ -25,12 +25,14 @@ export default function SeasonalBookmark({
   isDark,
   isActive,
   seasonalArtworkOverride,
+  initiallyOpen = false,
 }: {
   dataIso: string;
   lingua: LanguageCode;
   isDark: boolean;
   isActive: boolean;
   seasonalArtworkOverride?: SeasonalArtwork | null;
+  initiallyOpen?: boolean;
 }) {
   const { playEffect } = useAudio();
   const bookmarkRef = useRef<HTMLElement>(null);
@@ -44,7 +46,7 @@ export default function SeasonalBookmark({
   const [dayPermalink, setDayPermalink] = useState('');
   const [exportingTicket, setExportingTicket] = useState(false);
   const [desktopTicketEnabled, setDesktopTicketEnabled] = useState(false);
-  const [isTicketOpen, setIsTicketOpen] = useState(false);
+  const [isTicketOpen, setIsTicketOpen] = useState(initiallyOpen);
   const [isTicketClosing, setIsTicketClosing] = useState(false);
   const [preparedTicketDownload, setPreparedTicketDownload] = useState<{ url: string; filename: string } | null>(null);
   const preparedTicketUrlRef = useRef<string | null>(null);

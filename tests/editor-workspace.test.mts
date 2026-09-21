@@ -71,7 +71,8 @@ test('seasonal workspace keeps the catalogue, period controls and real preview s
   assert.match(seasonalSource, /Catalogo non assegnato/);
   assert.match(seasonalSource, /museumUrl/);
   assert.match(seasonalSource, /imageSourceUrl/);
-  assert.match(seasonalSource, /PostcardFront/);
+  assert.match(seasonalSource, /Anteprima Biglietto/);
+  assert.match(seasonalSource, /postcardPosition/);
   assert.match(seasonalSource, /editorSeasonalPreview=1/);
   assert.match(seasonalCss, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(seasonalCss, /@media \(max-width: 520px\)/);

@@ -8,7 +8,7 @@ import type { LanguageCode, SeasonId } from '@/lib/types';
 import { t } from '@/lib/translation';
 import { formatBookmarkDate, formatExLibrisDate, getDayOfYearInfo, getSeason } from '@/lib/date-utils';
 import { getImageLoadingProps } from '@/lib/browser-utils';
-import { getLocalizedSeasonalArtwork, getSeasonalArtwork, type SeasonalArtwork } from '@/lib/seasonal-artwork';
+import { getLocalizedSeasonalArtwork, getSeasonalArtwork, getSeasonalArtworkPostcardPosition, type SeasonalArtwork } from '@/lib/seasonal-artwork';
 import { getEditorialMediaCropImageStyle, DEFAULT_EDITORIAL_MEDIA_CROP, type EditorialMediaCrop } from '@/lib/editorial-media';
 import { caveat, garamond, janeAust } from '@/lib/fonts';
 import { SITE_WATERMARK } from '@/lib/constants';
@@ -249,7 +249,7 @@ export function PostcardFront({
           loading="eager"
           decoding="async"
           fetchPriority={eagerImageProps.fetchPriority}
-          style={{ objectPosition: artwork.revealPosition }}
+          style={{ objectPosition: getSeasonalArtworkPostcardPosition(artwork) }}
         />
       ) : null}
       <span className="daily-postcard-front-vignette" aria-hidden="true" />
@@ -431,6 +431,7 @@ export default function DailyPostcard({
   authorDeathDate,
   isActive,
   seasonalArtworkOverride,
+  initiallyOpen = false,
 }: {
   dataIso: string;
   lingua: LanguageCode;
@@ -442,10 +443,11 @@ export default function DailyPostcard({
   authorDeathDate?: string | null;
   isActive: boolean;
   seasonalArtworkOverride?: SeasonalArtwork | null;
+  initiallyOpen?: boolean;
 }) {
   const { playEffect } = useAudio();
   const [desktopEnabled, setDesktopEnabled] = useState(false);
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(initiallyOpen);
   const [isClosing, setIsClosing] = useState(false);
   const [isFlipped, setIsFlipped] = useState(false);
   const [dayPermalink, setDayPermalink] = useState('');

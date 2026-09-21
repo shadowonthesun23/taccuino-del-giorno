@@ -17,6 +17,7 @@ export interface SeasonalArtwork {
   sourceUrl: string;
   linkKind: SeasonalArtworkLinkKind;
   revealPosition: string;
+  postcardPosition?: string;
   ticketAlignment: 'xMinYMin' | 'xMidYMin' | 'xMaxYMin' | 'xMinYMid' | 'xMidYMid' | 'xMaxYMid' | 'xMinYMax' | 'xMidYMax' | 'xMaxYMax';
   tone: SeasonalArtworkTone;
   /** Optional explicit provenance fields for the curator overlay. */
@@ -50,6 +51,7 @@ export interface SeasonalArtworkMetadataOverride {
   season?: SeasonId;
   ticketTitle?: string;
   revealPosition?: string;
+  postcardPosition?: string;
   ticketAlignment?: SeasonalArtwork['ticketAlignment'];
   tone?: SeasonalArtworkTone;
 }
@@ -964,6 +966,12 @@ const SEASONAL_ARTWORK_TICKET_ALIGNMENTS = new Set<SeasonalArtwork['ticketAlignm
 const SEASONAL_ARTWORK_TONES = new Set<SeasonalArtworkTone>(['bright', 'balanced', 'dense']);
 const SEASON_IDS = new Set<SeasonId>(['spring', 'summer', 'autumn', 'winter']);
 
+export function getSeasonalArtworkPostcardPosition(
+  artwork: Pick<SeasonalArtwork, 'postcardPosition' | 'revealPosition'>,
+): string {
+  return artwork.postcardPosition ?? artwork.revealPosition ?? 'center center';
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
@@ -1061,6 +1069,8 @@ function sanitizeArtworkOverride(
   if (ticketTitle) override.ticketTitle = ticketTitle;
   const revealPosition = sanitizeText(rawOverride.revealPosition, 80);
   if (revealPosition) override.revealPosition = revealPosition;
+  const postcardPosition = sanitizeText(rawOverride.postcardPosition, 80);
+  if (postcardPosition) override.postcardPosition = postcardPosition;
   if (typeof rawOverride.ticketAlignment === 'string' && SEASONAL_ARTWORK_TICKET_ALIGNMENTS.has(rawOverride.ticketAlignment as SeasonalArtwork['ticketAlignment'])) {
     override.ticketAlignment = rawOverride.ticketAlignment as SeasonalArtwork['ticketAlignment'];
   }
@@ -1191,6 +1201,7 @@ export function resolveSeasonalArtwork(
     ),
     ...(typeof override?.ticketTitle === 'string' ? { ticketTitle: override.ticketTitle } : {}),
     ...(typeof override?.revealPosition === 'string' ? { revealPosition: override.revealPosition } : {}),
+    ...(typeof override?.postcardPosition === 'string' ? { postcardPosition: override.postcardPosition } : {}),
     ...(override?.ticketAlignment ? { ticketAlignment: override.ticketAlignment } : {}),
     ...(override?.tone ? { tone: override.tone } : {}),
     museumUrl: museumUrl || undefined,
@@ -1228,7 +1239,8 @@ function createUploadedSeasonalArtwork(
     imageUrl: getSeasonalArtworkStorageUrl(entry.storagePath),
     sourceUrl: museumUrl || imageSourceUrl,
     linkKind: museumUrl ? 'museum' : 'source',
-    revealPosition: entry.revealPosition ?? 'center center',
+    revealPosition: entry.revealPosition ?? '50% 50%',
+    postcardPosition: entry.postcardPosition ?? entry.revealPosition ?? '50% 50%',
     ticketAlignment: entry.ticketAlignment ?? 'xMidYMid',
     tone: entry.tone ?? 'balanced',
     museumUrl,
@@ -1276,6 +1288,7 @@ export function sanitizeSeasonalArtworkPreview(value: unknown): SeasonalArtwork 
     sourceUrl: value.sourceUrl as string,
     linkKind: value.linkKind as SeasonalArtworkLinkKind,
     revealPosition: value.revealPosition as string,
+    postcardPosition: typeof value.postcardPosition === 'string' ? value.postcardPosition : undefined,
     ticketAlignment: value.ticketAlignment as SeasonalArtwork['ticketAlignment'],
     tone: value.tone as SeasonalArtworkTone,
     museumUrl: typeof value.museumUrl === 'string' ? value.museumUrl : undefined,
