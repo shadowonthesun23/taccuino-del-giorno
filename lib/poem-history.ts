@@ -31,6 +31,21 @@ export function isRecentPoemRepeat(
   ));
 }
 
+export function isRecentPoemWorkRepeat(
+  author: unknown,
+  source: unknown,
+  records: PoemHistoryRecord[] | null,
+): boolean {
+  const authorKey = normalizePoemText(author);
+  const sourceKey = normalizePoemText(source);
+  if (!authorKey || !sourceKey) return false;
+
+  return (records ?? []).slice(0, 45).some((record) => (
+    normalizePoemText(record.poesia?.autore) === authorKey
+    && normalizePoemText(record.poesia?.fonte) === sourceKey
+  ));
+}
+
 export function formatRecentPoemExclusions(records: PoemHistoryRecord[] | null): string {
   const unique = new Map<string, string>();
 

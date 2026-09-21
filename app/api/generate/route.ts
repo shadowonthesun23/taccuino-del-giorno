@@ -30,8 +30,7 @@ import {
   type GenerationMode,
 } from '@/lib/generation-control';
 import { isValidGeneratedSaintPayload, isValidResolvedSaintList, resolveGeneratedSaints } from '@/lib/editorial-saint-guards';
-import { formatRecentPoemExclusions, isRecentPoemRepeat } from '@/lib/poem-history';
-import { parsePoemRepairPayload } from '@/lib/poem-repair-parser';
+import { formatRecentPoemExclusions } from '@/lib/poem-history';
 import { fetchVaticanSaints, type VaticanSaintCandidate } from '@/lib/vatican-saints';
 
 export const maxDuration = 180;
@@ -382,7 +381,7 @@ function parseGeneratedEditorialContent(
     && bible !== null && hasExactlyKeys(bible, ['testo', 'fonte', 'nota'])
     && bible.testo === '' && typeof bible.fonte === 'string' && typeof bible.nota === 'string'
     && poem !== null && hasExactlyKeys(poem, ['testo', 'autore', 'fonte', 'nota'])
-    && typeof poem.testo === 'string' && typeof poem.autore === 'string'
+    && poem.testo === '' && typeof poem.autore === 'string'
     && typeof poem.fonte === 'string' && typeof poem.nota === 'string'
     && music !== null && hasExactlyKeys(music, ['brano', 'autore', 'genere', 'motivo', 'chiave_ricerca'])
     && typeof music.brano === 'string' && typeof music.autore === 'string'
@@ -524,9 +523,6 @@ function validateEditorialQuality(
 
   const poet = typeof data?.poesia?.autore === 'string' ? data.poesia.autore.trim() : '';
   if (!poet) issues.push('l’autore della poesia è assente');
-  if (isRecentPoemRepeat(data.poesia?.testo, recentRows)) {
-    issues.push(`la stessa poesia di "${poet}" è già comparsa negli ultimi 45 giorni`);
-  }
   if (!isValidResolvedSaintList(data.santi, vaticanSourceAvailable)) {
     issues.push('almeno un santo del giorno è obbligatorio');
   }
@@ -738,31 +734,6 @@ function formatGeneratedContentContext(data: GeneratedDailyData): string {
 
 function formatVaticanSaints(candidates: VaticanSaintCandidate[]): string {
   return candidates.map((candidate) => `${candidate.id} — titolo autentico: ${candidate.title}\nSommario autentico: ${candidate.summary}\nURL: ${candidate.url}`).join('\n\n');
-}
-
-function buildPoemRepairPrompt(
-  candidate: GeneratedDailyData,
-  rejectedPoem: GeneratedDailyData['poesia'],
-  recentPoemExclusions: string,
-): string {
-  return `Ripara esclusivamente il campo poesia del contenuto editoriale seguente. La citazione autentica, il tema_guida e parola_giorno sono immutabili.
-
-CITAZIONE AUTENTICA: ${JSON.stringify(candidate.citazione)}
-TEMA_GUIDA: ${String(candidate.tema_guida ?? '')}
-PAROLA_GIORNO: ${JSON.stringify(candidate.parola_giorno)}
-POESIA RIFIUTATA: ${JSON.stringify(rejectedPoem)}
-POESIE RECENTI DA ESCLUDERE:\n${recentPoemExclusions || '- Nessuna'}
-
-Restituisci esclusivamente un oggetto JSON con esattamente testo, autore, fonte, nota. Proponi una poesia autentica italiana, preferibilmente presente su it.wikisource.org, in 5-10 versi contigui. Nessuna ricostruzione a memoria, parafrasi, completamento o troncamento dei versi. La poesia deve essere coerente con citazione e tema.`;
-}
-
-function parseGeneratedPoemRepair(responseText: string): NonNullable<GeneratedDailyData['poesia']> {
-  const parsed = parseGeneratedJson(responseText);
-  try {
-    return parsePoemRepairPayload(parsed);
-  } catch (error) {
-    throw new InvalidGeneratedJsonError(getSafeErrorMessage(error));
-  }
 }
 
 function buildDailyWordRepairPrompt(
@@ -1089,7 +1060,7 @@ REGOLE DI CURATELA:
 4. AVVENIMENTI: Max 5. Fatti storici, scoperte scientifiche, INVENZIONI e BREVETTI registrati oggi.
 5. BIBBIA: scegli soltanto fonte/riferimento e nota; "testo" deve essere "" perché il server recupererà la CEI 2008. Scegli un passaggio collegato al tema derivato dalla citazione, non per sola somiglianza lessicale con la parola, attingendo all'intero arco dei libri sapienziali e profetici, non soltanto ai Salmi: Giobbe, Proverbi, Qoelet, Cantico dei Cantici, Sapienza, Siracide, Isaia, Geremia, Baruc, Ezechiele, Daniele e i Dodici Profeti. Varia le fonti nel tempo. La nota deve essere impersonale o in terza persona.
 6. ${DAILY_WORD_EDITORIAL_RULES}
-7. POESIA: Solo in ITALIANO. Varia radicalmente il repertorio e non ripetere la stessa poesia comparsa negli ultimi 45 giorni. Lo stesso poeta può tornare con un testo diverso: il controllo riguarda il testo della poesia, non il solo nome dell'autore. Esplora anche autori italiani meno prevedibili e diverse epoche, correnti e forme; Montale, Leopardi, Ungaretti e Pascoli non sono scelte predefinite. Se l'autore è straniero, usa una traduzione d'autore ufficiale. Includi una "nota" che illustri il valore tematico e stilistico del testo in relazione al tema del giorno. Scrivi in forma impersonale o terza persona, senza mai usare la prima persona ("ho scelto", "mi sembra", ecc.).
+7. POESIA: scegli soltanto un poeta reale e una poesia/opera reale coerente con il tema. NON generare, citare o ricordare versi: il campo "testo" deve essere SEMPRE "". In "autore" inserisci soltanto il poeta; in "fonte" il titolo preciso della poesia/opera; in "nota" il collegamento editoriale al tema. Varia radicalmente il repertorio e non ripetere la stessa coppia autore + fonte comparsa negli ultimi 45 giorni. Lo stesso poeta può tornare con un'opera diversa. Esplora autori italiani meno prevedibili e diverse epoche, correnti e forme; Montale, Leopardi, Ungaretti e Pascoli non sono scelte predefinite. Se l'autore è straniero, indica una traduzione d'autore ufficiale se pertinente. Scrivi la nota in forma impersonale o terza persona, senza mai usare la prima persona ("ho scelto", "mi sembra", ecc.). Il server recupererà da Wikisource un estratto autentico di 5-10 versi consecutivi.
 8. MUSICA: Scegli un consiglio musicale non commerciale e non trap, legato al tema del giorno. NON privilegiare la classica: usala solo quando è davvero la scelta più forte. Varia tra jazz, folk, cantautorato non mainstream, elettronica ambient/minimal, post-rock, soul, blues, world music, colonne sonore d'autore, sperimentale accessibile, musica sacra non ovvia, indie non commerciale. Evita brani/artisti troppo ovvi, radiofonici o da classifica. Non ripetere brani o artisti già usati di recente. In "chiave_ricerca" inserisci soltanto artista e titolo esatti, senza genere o commenti aggiuntivi.
 9. KEYWORD_ARTE_EN: Una singola parola o breve frase in INGLESE (max 2 parole) che rappresenti il tema concettuale del giorno per una ricerca nel Metropolitan Museum of Art. Deve essere un concetto visivo evocativo (es. "solitude", "divine light", "triumph", "contemplation", "vanity"). NON usare nomi propri di persone.
 
@@ -1102,7 +1073,7 @@ ${recentPoemExclusions || '- Nessuno storico disponibile: scegli comunque un aut
 CONSIGLI MUSICALI RECENTI DA NON RIPETERE:
 ${recentMusicExclusions || '- Nessuno storico disponibile: varia comunque genere, epoca e area geografica.'}
 
-COERENZA EDITORIALE: parola_giorno deve illuminare una sfumatura concreta della citazione e del tema_guida; poesia deve dialogare con il loro nucleo concettuale in un estratto significativo di norma 5-10 versi (non un incipit casuale o 2-3 versi introduttivi) e la nota deve riferirsi a ciò che si legge; Bibbia, musica e keyword_arte_en devono seguire lo stesso asse citazione → tema. La scelta avviene prima per selected_quote_id, poi per tema, poi per parola/poesia/Bibbia/musica/arte.
+COERENZA EDITORIALE: parola_giorno deve illuminare una sfumatura concreta della citazione e del tema_guida; la poesia deve dialogare con il loro nucleo concettuale e la nota deve spiegare il collegamento; Bibbia, musica e keyword_arte_en devono seguire lo stesso asse citazione → tema. La scelta avviene prima per selected_quote_id, poi per tema, poi per parola/poesia/Bibbia/musica/arte.
 
 Restituisci esclusivamente un unico oggetto JSON valido. Non aggiungere testo prima o dopo il JSON.
 
@@ -1114,7 +1085,7 @@ Restituisci questo JSON:
   "parola_giorno": { "parola": "...", "definizione": "...", "etimologia": "...", "esempio": "...", "nota": "..." },
   ${saintsJsonSchema},
   "bibbia": { "testo": "", "fonte": "...", "nota": "..." },
-  "poesia": { "testo": "...", "autore": "...", "fonte": "...", "nota": "..." },
+  "poesia": { "testo": "", "autore": "...", "fonte": "...", "nota": "..." },
   "musica": { "brano": "...", "autore": "...", "genere": "...", "motivo": "...", "chiave_ricerca": "..." },
   "keyword_arte_en": "..."
 }`;
@@ -1124,8 +1095,6 @@ Restituisci questo JSON:
     let qualityFeedback = '';
     let fullGenerationAttempts = 0;
     let modelIndex = 0;
-    let acceptedEditorialModel: GenerativeModel | null = null;
-    let acceptedEditorialModelName = '';
 
     while (
       !generatedData
@@ -1171,8 +1140,6 @@ Restituisci questo JSON:
           console.warn(`Rifiuto editoriale: ${qualityIssues.join('; ')}; ${getGenerationTiming(generationStartedAt)}.`);
 
           if (isWordOnlyQualityIssue(qualityIssues)) {
-            acceptedEditorialModel = model;
-            acceptedEditorialModelName = modelName;
             try {
               generatedData = await regenerateDailyWord(
                 model,
@@ -1211,8 +1178,6 @@ Restituisci questo JSON:
         }
 
         generatedData = acceptedCandidate;
-        acceptedEditorialModel = model;
-        acceptedEditorialModelName = modelName;
         console.info(`Contenuto generato con ${modelName} al tentativo completo ${fullAttemptNumber}; ${getGenerationTiming(generationStartedAt)}.`);
       } catch (error) {
         lastGenerationError = error;
@@ -1249,19 +1214,14 @@ Restituisci questo JSON:
     try {
       generatedData = await finalizeGeneratedPoem(candidateForFinalization, {
         timeoutMs: 10_000,
-        repairPoem: acceptedEditorialModel
-          ? async (rejectedPoem) => {
-            const repairResult = await generateWithBudget(
-              acceptedEditorialModel!,
-              acceptedEditorialModelName,
-              buildPoemRepairPrompt(candidateForFinalization, rejectedPoem, recentPoemExclusions),
-              generationStartedAt,
-              'Repair unico poesia...',
-              { maxTimeoutMs: 20_000, reserveMs: GEMINI_FINALIZATION_RESERVE_MS },
-            );
-            return parseGeneratedPoemRepair(getGeneratedResponseText(repairResult));
-          }
-          : undefined,
+        recentRecords: recentRows,
+        discoverWorks: async (author) => {
+          const result = await fetchLeCitazioniCandidates(author, { fetch: leCitazioniFetch, timeoutMs: 8_000 });
+          if (!result.ok) return [];
+          return [...new Set(result.candidates
+            .map((candidate) => candidate.source?.trim() ?? '')
+            .filter(Boolean))].slice(0, 3);
+        },
       });
       finalizedData = await finalizeGeneratedBible(generatedData, { timeoutMs: 8_000 });
       const finalizedPoemText = typeof finalizedData.poesia?.testo === 'string' ? finalizedData.poesia.testo : '';
