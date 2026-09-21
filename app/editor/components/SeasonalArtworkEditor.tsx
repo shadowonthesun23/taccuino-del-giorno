@@ -6,6 +6,7 @@ import { PostcardFront } from '@/app/components/DailyPostcard';
 import { formatBookmarkDate, getDayOfYearInfo } from '@/lib/date-utils';
 import {
   EMPTY_SEASONAL_ARTWORK_CONFIG,
+  getSeasonalArtwork,
   getSeasonalArtworkById,
   getSeasonalArtworkCollection,
   getSeasonalArtworkPeriods,
@@ -159,6 +160,8 @@ interface NewArtworkDraft {
   active: boolean;
   file: File | null;
 }
+
+type PreviewDialog = 'tavola' | 'cartolina';
 
 function createNewArtworkDraft(season: SeasonId): NewArtworkDraft {
   return {
@@ -349,8 +352,8 @@ export default function SeasonalArtworkEditor() {
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<'success' | 'error' | 'info'>('info');
   const [selectedArtworkId, setSelectedArtworkId] = useState('');
-  const [previewMode, setPreviewMode] = useState<'home' | 'postcard'>('home');
-  const [previewDate, setPreviewDate] = useState(todayInRome);
+  const [previewDialog, setPreviewDialog] = useState<PreviewDialog | null>(null);
+  const [rotationTestDate, setRotationTestDate] = useState(todayInRome);
   const [newArtworkOpen, setNewArtworkOpen] = useState(false);
   const [newArtworkDraft, setNewArtworkDraft] = useState<NewArtworkDraft>(() => createNewArtworkDraft('autumn'));
   const [newArtworkPreviewUrl, setNewArtworkPreviewUrl] = useState('');
@@ -369,6 +372,11 @@ export default function SeasonalArtworkEditor() {
     () => getSeasonalArtworkById(selectedArtworkId, config) ?? collection.artworks[0],
     [collection.artworks, config, selectedArtworkId],
   );
+  const rotationArtwork = useMemo(
+    () => getSeasonalArtwork(season, rotationTestDate, config),
+    [config, rotationTestDate, season],
+  );
+  const postcardDate = useMemo(() => todayInRome(), []);
   const isDirty = JSON.stringify(config) !== savedSignature;
 
   useEffect(() => {
@@ -540,18 +548,18 @@ export default function SeasonalArtworkEditor() {
   };
 
   const postHomePreviewArtwork = useCallback(() => {
-    if (!selectedArtwork || !homePreviewFrameRef.current?.contentWindow) return;
+    if (previewDialog !== 'tavola' || !selectedArtwork || !homePreviewFrameRef.current?.contentWindow) return;
     homePreviewFrameRef.current.contentWindow.postMessage({
       type: 'day-atlas-seasonal-artwork-preview',
       artwork: selectedArtwork,
     }, window.location.origin);
-  }, [selectedArtwork]);
+  }, [previewDialog, selectedArtwork]);
 
   useEffect(() => {
-    if (previewMode !== 'home' || !selectedArtwork) return undefined;
+    if (previewDialog !== 'tavola' || !selectedArtwork) return undefined;
     const timer = window.setTimeout(postHomePreviewArtwork, 50);
     return () => window.clearTimeout(timer);
-  }, [previewMode, postHomePreviewArtwork]);
+  }, [previewDialog, postHomePreviewArtwork]);
 
   useEffect(() => {
     let cancelled = false;
@@ -609,10 +617,10 @@ export default function SeasonalArtworkEditor() {
     }
   };
 
-  const previewQuery = selectedArtwork
-    ? `/?data=${encodeURIComponent(previewDate)}&editorSeasonalPreview=1&season=${season}&seasonalArtwork=${encodeURIComponent(selectedArtwork.id)}`
+  const tavolaPreviewQuery = selectedArtwork
+    ? `/?data=${encodeURIComponent(postcardDate)}&editorSeasonalPreview=1&season=${season}&seasonalArtwork=${encodeURIComponent(selectedArtwork.id)}`
     : '/';
-  const { day, total } = getDayOfYearInfo(previewDate);
+  const { day, total } = getDayOfYearInfo(postcardDate);
 
   return (
     <div className={styles.root}>
@@ -762,34 +770,87 @@ export default function SeasonalArtworkEditor() {
           </div>
 
           <div className={styles.previewControls}>
-            <div className={styles.previewTabs} role="tablist" aria-label="Superficie di anteprima">
-              <button type="button" role="tab" aria-selected={previewMode === 'home'} className={previewMode === 'home' ? styles.previewTabActive : styles.previewTab} onClick={() => setPreviewMode('home')}>Tavola / home</button>
-              <button type="button" role="tab" aria-selected={previewMode === 'postcard'} className={previewMode === 'postcard' ? styles.previewTabActive : styles.previewTab} onClick={() => setPreviewMode('postcard')}>Cartolina</button>
+            <div className={styles.previewLaunchers}>
+              <button type="button" className={styles.previewLaunchPrimary} disabled={!selectedArtwork} onClick={() => setPreviewDialog('tavola')}>
+                <Eye aria-hidden="true" /> Anteprima Tavola
+              </button>
+              <button type="button" className={styles.previewLaunchSecondary} disabled={!selectedArtwork} onClick={() => setPreviewDialog('cartolina')}>
+                <ImageIcon aria-hidden="true" /> Anteprima Cartolina
+              </button>
             </div>
-            <label className={styles.previewDate}><span>Data di prova</span><input type="date" value={previewDate} onChange={(event) => setPreviewDate(event.target.value)} /></label>
           </div>
 
-          {previewMode === 'home' ? (
-            <div className={styles.homePreviewFrameWrap}>
-              <iframe ref={homePreviewFrameRef} className={styles.homePreviewFrame} title="Anteprima reale della Tavola" src={previewQuery} onLoad={postHomePreviewArtwork} />
-              <a className={styles.openPreviewLink} href={previewQuery} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" /> Apri la Tavola in una scheda</a>
-            </div>
-          ) : selectedArtwork ? (
-            <div className={`${styles.postcardPreviewStage} daily-postcard-stage`}>
-              <div className="daily-postcard-card">
-                <PostcardFront
-                  artwork={selectedArtwork}
-                  dateLabel={formatBookmarkDate(previewDate, 'IT')}
-                  seasonLabel={SEASONS.find((item) => item.id === season)?.label ?? 'Stagione'}
-                  day={day}
-                  total={total}
-                  dayToKeep="Il giorno da custodire"
-                />
+          <section className={styles.rotationTest} aria-labelledby="seasonal-rotation-test-title">
+            <div className={styles.rotationTestHeader}>
+              <div>
+                <span className={styles.eyebrow}>CONTROLLO SEPARATO</span>
+                <h4 id="seasonal-rotation-test-title">Test rotazione per data</h4>
               </div>
+              <label className={styles.rotationTestDate}>
+                <span>Data di prova</span>
+                <input type="date" value={rotationTestDate} onChange={(event) => setRotationTestDate(event.target.value)} />
+              </label>
             </div>
-          ) : <div className={styles.emptyPreview}>Nessuna opera da mostrare.</div>}
+            <div className={styles.rotationResult}>
+              <span>Scelta reale del sistema</span>
+              {rotationArtwork ? <><strong>{rotationArtwork.title}</strong><small>{rotationArtwork.artist}</small></> : <strong>Nessuna opera prevista</strong>}
+            </div>
+            <p>Questo controllo interroga la rotazione reale. Non cambia l’opera mostrata nelle anteprime selezionate.</p>
+          </section>
         </aside>
       </div>
+
+      {previewDialog && selectedArtwork ? (
+        <div className={`${styles.modalBackdrop} ${styles.previewModalBackdrop}`} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreviewDialog(null); }}>
+          <section className={`${styles.modal} ${styles.previewModal} ${previewDialog === 'cartolina' ? styles.postcardModal : ''}`} role="dialog" aria-modal="true" aria-labelledby="seasonal-preview-title">
+            <header className={styles.modalHeader}>
+              <div>
+                <span className={styles.eyebrow}>OPERA SELEZIONATA · PREVIEW</span>
+                <h3 id="seasonal-preview-title">{previewDialog === 'tavola' ? 'Anteprima Tavola' : 'Anteprima Cartolina'}</h3>
+                <p>{selectedArtwork.title} · {selectedArtwork.artist} · {selectedArtwork.year || 'anno non indicato'}</p>
+              </div>
+              <button type="button" className={styles.modalClose} aria-label="Chiudi anteprima" onClick={() => setPreviewDialog(null)}><X aria-hidden="true" /></button>
+            </header>
+
+            {previewDialog === 'tavola' ? (
+              <div className={styles.tavolaPreviewStage}>
+                <div className={styles.previewViewportMeta}><span>Viewport desktop reale</span><span>larghezza ampia · opera selezionata forzata</span></div>
+                <iframe
+                  key={selectedArtwork.id}
+                  ref={homePreviewFrameRef}
+                  className={styles.desktopPreviewFrame}
+                  title={`Anteprima Tavola desktop di ${selectedArtwork.title}`}
+                  src={tavolaPreviewQuery}
+                  onLoad={postHomePreviewArtwork}
+                />
+              </div>
+            ) : (
+              <div className={styles.postcardModalStage}>
+                <div className={`${styles.postcardPreviewStage} daily-postcard-stage`}>
+                  <div className="daily-postcard-card">
+                    <PostcardFront
+                      artwork={selectedArtwork}
+                      dateLabel={formatBookmarkDate(postcardDate, 'IT')}
+                      seasonLabel={SEASONS.find((item) => item.id === season)?.label ?? 'Stagione'}
+                      day={day}
+                      total={total}
+                      dayToKeep="Il giorno da custodire"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <footer className={styles.previewModalFooter}>
+              <p>L’anteprima mostra temporaneamente questa opera, indipendentemente dalla data e dal periodo della rotazione.</p>
+              <div>
+                {previewDialog === 'tavola' ? <a className={styles.openPreviewLink} href={tavolaPreviewQuery} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" /> Apri in una scheda</a> : null}
+                <button type="button" className={styles.secondaryAction} onClick={() => setPreviewDialog(null)}>Chiudi</button>
+              </div>
+            </footer>
+          </section>
+        </div>
+      ) : null}
 
       {newArtworkOpen ? (
         <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setNewArtworkOpen(false); }}>

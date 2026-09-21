@@ -77,7 +77,7 @@ export function EditorShell({
             </button>
           ))}
         </nav>
-        <section className={styles.mainPanel}>{children}</section>
+        <section className={`${styles.mainPanel} ${activeArea === 'seasons' ? styles.mainPanelSeasons : ''}`}>{children}</section>
       </div>
     </main>
   );
