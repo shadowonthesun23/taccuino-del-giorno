@@ -976,6 +976,7 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
         Number(dataIso.slice(8, 10)),
       );
       vaticanSourceAvailable = vaticanSaints.length > 0;
+      console.info(`Vatican News: ${vaticanSaints.length} santi autentici recuperati per ${dataIso}.`);
     } catch (error) {
       console.warn(
         `Vatican News non disponibile per ${dataIso}: ${getSafeErrorMessage(error)}; generazione prosegue senza santo.`,

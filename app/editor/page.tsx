@@ -9,6 +9,7 @@ import { createClient as createSupabaseBrowserClient } from '@/lib/supabase/clie
 import { resolveLocalAuthorArtwork } from '@/lib/local-author-artwork';
 import type { GenerationMode } from '@/lib/generation-control';
 import { sanitizeDailyTrace, sanitizeManualDayContent, type ManualDayContent } from '@/lib/manual-day';
+import type { EditorialSaintDraft } from '@/lib/editorial-saint-draft';
 import { EditorContentPanel, type EditorContentChange } from './components/EditorContentPanel';
 import { EditorPanelHeader, EditorShell, type EditorArea } from './components/EditorShell';
 import workspaceStyles from './editorWorkspace.module.css';
@@ -285,6 +286,7 @@ export default function EditorPage() {
   const [mediaMessage, setMediaMessage] = useState('');
   const [artworkLoading, setArtworkLoading] = useState(false);
   const [contentOverrides, setContentOverrides] = useState<EditorialContentOverrides>({});
+  const [automaticSaintDraft, setAutomaticSaintDraft] = useState<EditorialSaintDraft | null>(null);
   const [contentStatus, setContentStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [contentMessage, setContentMessage] = useState('');
   const [maintenanceEnabled, setMaintenanceEnabled] = useState<boolean | null>(null);
@@ -468,6 +470,7 @@ export default function EditorPage() {
     setMediaCrops(localDocument.crops);
     setArtworkLoading(false);
     setContentOverrides({});
+    setAutomaticSaintDraft(null);
     setMediaStatus('idle');
     setMediaMessage('');
     setContentStatus('idle');
@@ -501,6 +504,7 @@ export default function EditorPage() {
             setMediaOverrides(hasRemoteMedia ? remoteOverrides : localDocument.overrides);
             setMediaCrops(hasRemoteMedia ? remoteCrops : localDocument.crops);
             setContentOverrides(sanitizeEditorialContentOverrides(nextPreview.editorial_content));
+            setAutomaticSaintDraft(null);
           }
         }
       })
@@ -896,6 +900,7 @@ export default function EditorPage() {
       const result = await response.json() as { overrides?: unknown };
       const savedOverrides = sanitizeEditorialContentOverrides(result.overrides ?? overrides);
       setContentOverrides(savedOverrides);
+      setAutomaticSaintDraft(null);
       const refreshedPreview = await refreshEditorPreview();
       if (refreshedPreview) setPreviewData(refreshedPreview);
       setContentStatus('success');
@@ -1083,6 +1088,7 @@ export default function EditorPage() {
       return;
     }
     if (change.section === 'santi') {
+      setAutomaticSaintDraft(change.value);
       setContentOverrides((current) => ({ ...current, santi: change.value }));
       setAutomaticContentDirty(true);
       return;
@@ -1147,6 +1153,8 @@ export default function EditorPage() {
   );
   const editorContentValue = generationMode === 'manual'
     ? manualDraft
+    : automaticSaintDraft
+      ? { ...automaticContentValue, santi: automaticSaintDraft }
     : pendingDailyTrace
       ? { ...automaticContentValue, traccia_giorno: pendingDailyTrace }
       : automaticContentValue;

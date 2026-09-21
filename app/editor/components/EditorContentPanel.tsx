@@ -11,6 +11,7 @@ import { AuthorWorksEditor } from './AuthorWorksEditor';
 import type { AuthorWorksCollection } from '@/lib/author-works';
 import { DailyTraceSuggestions } from './DailyTraceSuggestions';
 import type { DailyTraceCandidate } from '@/lib/types';
+import { addEditorialSaint, removeEditorialSaint, updateEditorialSaint } from '@/lib/editorial-saint-draft';
 
 export type EditorContentChange =
   | { section: 'root'; field: 'autore_giorno' | 'breve_descrizione' | 'keyword_arte_en'; value: string }
@@ -184,28 +185,24 @@ export function EditorContentPanel({
               <div className={styles.listCard} key={`saint-${index}`}>
                 <div className={styles.twoColumns}>
                   <Field label="Nome"><input value={saint.nome} onChange={(event) => {
-                    const next = value.santi.map((item, saintIndex) => saintIndex === index ? { ...item, nome: event.target.value } : item);
-                    onChange({ section: 'santi', value: next });
+                    onChange({ section: 'santi', value: updateEditorialSaint(value.santi, index, 'nome', event.target.value) });
                   }} /></Field>
                   <Field label="Ruolo"><input value={saint.ruolo} onChange={(event) => {
-                    const next = value.santi.map((item, saintIndex) => saintIndex === index ? { ...item, ruolo: event.target.value } : item);
-                    onChange({ section: 'santi', value: next });
+                    onChange({ section: 'santi', value: updateEditorialSaint(value.santi, index, 'ruolo', event.target.value) });
                   }} /></Field>
                 </div>
                 <Field label="Anni"><input value={saint.anni} onChange={(event) => {
-                  const next = value.santi.map((item, saintIndex) => saintIndex === index ? { ...item, anni: event.target.value } : item);
-                  onChange({ section: 'santi', value: next });
+                  onChange({ section: 'santi', value: updateEditorialSaint(value.santi, index, 'anni', event.target.value) });
                 }} /></Field>
                 <Field label="Biografia"><textarea rows={4} value={saint.biografia} onChange={(event) => {
-                  const next = value.santi.map((item, saintIndex) => saintIndex === index ? { ...item, biografia: event.target.value } : item);
-                  onChange({ section: 'santi', value: next });
+                  onChange({ section: 'santi', value: updateEditorialSaint(value.santi, index, 'biografia', event.target.value) });
                 }} /></Field>
-                <button type="button" className={styles.secondaryButton} onClick={() => onChange({ section: 'santi', value: value.santi.filter((_, saintIndex) => saintIndex !== index) })}>
+                <button type="button" className={styles.secondaryButton} onClick={() => onChange({ section: 'santi', value: removeEditorialSaint(value.santi, index) })}>
                   <Trash2 aria-hidden="true" /> Rimuovi santo
                 </button>
               </div>
             ))}
-            <button type="button" className={styles.secondaryButton} disabled={value.santi.length >= 4} onClick={() => onChange({ section: 'santi', value: [...value.santi, { nome: '', ruolo: '', anni: '', biografia: '' }] })}>
+            <button type="button" className={styles.secondaryButton} disabled={value.santi.length >= 4} onClick={() => onChange({ section: 'santi', value: addEditorialSaint(value.santi) })}>
               <Plus aria-hidden="true" /> Aggiungi santo
             </button>
           </div>

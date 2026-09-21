@@ -107,7 +107,7 @@ function buildDatePhrases(dateIso: string) {
   return { italian, english };
 }
 
-function buildSearchIntents(context: DailyTraceSearchContext): SearchIntent[] {
+export function buildDailyTraceSearchIntents(context: DailyTraceSearchContext): SearchIntent[] {
   const intents: SearchIntent[] = [];
   const event = context.events
     .map(normalizeSearchPhrase)
@@ -266,14 +266,20 @@ async function fetchText(url: URL): Promise<string> {
   return response.text();
 }
 
-async function searchGallicaQuery(intent: SearchIntent): Promise<GallicaSearchResult> {
+export function buildGallicaQuery(intent: Pick<SearchIntent, 'phrase' | 'kind'>): string {
   const queryPhrase = quotePhrase(intent.phrase);
+  const fields = ['dc.title', 'dc.subject', 'dc.description'];
+  if (intent.kind === 'author') fields.push('dc.creator');
+  return fields.map((field) => `(${field} all "${queryPhrase}")`).join(' or ');
+}
+
+async function searchGallicaQuery(intent: SearchIntent): Promise<GallicaSearchResult> {
   const url = new URL(GALLICA_SEARCH_URL);
   url.searchParams.set('operation', 'searchRetrieve');
   url.searchParams.set('version', '1.2');
   url.searchParams.set('maximumRecords', String(MAX_RESULTS_PER_QUERY));
   url.searchParams.set('collapsing', 'false');
-  url.searchParams.set('query', `(dc.title all "${queryPhrase}") or (dc.subject all "${queryPhrase}") or (dc.description all "${queryPhrase}")`);
+  url.searchParams.set('query', buildGallicaQuery(intent));
   const parsed = parseGallicaRecords(await fetchText(url));
   return {
     candidates: parsed.records
@@ -427,14 +433,16 @@ function deduplicateCandidates(candidates: ScoredCandidate[]): DailyTraceCandida
 }
 
 export async function searchDailyTraceCandidates(context: DailyTraceSearchContext): Promise<DailyTraceSearchResult> {
-  const intents = buildSearchIntents(context);
+  const intents = buildDailyTraceSearchIntents(context);
   const providers: Record<DailyTraceProvider, DailyTraceProviderStatus> = {
     gallica: 'ok',
     europeana: process.env.EUROPEANA_API_KEY?.trim() ? 'ok' : 'not-configured',
   };
   const candidates: ScoredCandidate[] = [];
+  const attemptedMainIntents = new Set<SearchIntent['kind']>();
 
   for (const intent of intents) {
+    if (intent.kind === 'event' || intent.kind === 'author') attemptedMainIntents.add(intent.kind);
     const [gallica, europeana] = await Promise.allSettled([
       searchGallica(context, intent),
       searchEuropeana(context, intent),
@@ -443,8 +451,10 @@ export async function searchDailyTraceCandidates(context: DailyTraceSearchContex
     else providers.gallica = 'failed';
     if (europeana.status === 'fulfilled') candidates.push(...europeana.value);
     else if (providers.europeana !== 'not-configured') providers.europeana = 'failed';
-    if (candidates.length >= MAX_CANDIDATES) break;
+    if (candidates.length >= MAX_CANDIDATES && attemptedMainIntents.has('event') && attemptedMainIntents.has('author')) break;
   }
 
-  return { candidates: deduplicateCandidates(candidates), providers };
+  const result = { candidates: deduplicateCandidates(candidates), providers };
+  console.info(`Daily Trace: ${result.candidates.filter((candidate) => candidate.provider === 'gallica').length} candidati Gallica / ${result.candidates.filter((candidate) => candidate.provider === 'europeana').length} Europeana.`);
+  return result;
 }

@@ -6,6 +6,7 @@ import { isValidGeneratedSaintPayload, isValidResolvedSaintList, resolveGenerate
 
 const fixture = `<main><h1>Santo del giorno</h1><h2> Ss. Cornelio, papa e Cipriano, vescovo, martiri </h2><p>Papa Cornelio muore nel 253; Cipriano, vescovo cartaginese, nel 258.</p><h2>Sant'Eufemia, martire di Calcedonia</h2><p>Eufemia raggiunge la palma del martirio nel 303.</p><h2>Beato Vittore III, papa</h2><p>Vittore è abate a Montecassino.</p><h2>Quarta voce da ignorare</h2><p>Non deve comparire.</p></main>`;
 const realDomFixture = `<main><section class="page-content"><div class="page-title"><h1>Santo del giorno</h1></div><div class="saint-list"><h2>San Roberto Bellarmino, cardinale, vescovo e dottore della Chiesa</h2><p>Il padre lo voleva politico, il figlio entra fra i Gesuiti.</p><h2>Santa Colomba, vergine e martire di Cordova</h2><p>Attratta da una vita di dedizione totale al Signore.</p><h2>Santa Ildegarda di Bingen, vergine e dottore della Chiesa</h2><p>Una figura di santità e dottrina.</p></div><footer><h2>L'ATTIVITÀ DEL PAPA</h2><p>Menu footer.</p></footer></section></main>`;
+const september21Fixture = await readFile(new URL('./fixtures/vatican-09-21.html', import.meta.url), 'utf8');
 
 test('Vatican fixture keeps the original order and caps at three', async () => {
   const saints = await fetchVaticanSaints(9, 16, async () => new Response(fixture, { status: 200 }));
@@ -22,6 +23,26 @@ test('the real-DOM shape finds the saint list beyond the h1 parent', () => {
     'Santa Colomba, vergine e martire di Cordova',
     'Santa Ildegarda di Bingen, vergine e dottore della Chiesa',
   ]);
+});
+
+test('the verified September 21 structure uses saint blocks and individual URLs', () => {
+  const saints = parseVaticanSaints(september21Fixture, 'https://www.vaticannews.va/it/santo-del-giorno/09/21.html');
+  assert.equal(saints.length, 3);
+  assert.deepEqual(saints.map((saint) => saint.title), [
+    'San Matteo, apostolo ed evangelista',
+    'San Panfilo, martire',
+    'Santa Ifigenia',
+  ]);
+  assert.equal(saints[0]?.url, 'https://www.vaticannews.va/it/santo-del-giorno/09/21/san-matteo--apostolo-ed-evangelista.html');
+  assert.equal(saints[1]?.url, 'https://www.vaticannews.va/it/santo-del-giorno/09/21.html');
+  assert.match(saints[0]?.summary ?? '', /Da esattore/u);
+  assert.match(saints[2]?.summary ?? '', /cristianesimo/u);
+});
+
+test('Vatican parser deduplicates saint title and URL and ignores navigation/footer', () => {
+  const html = `<header><h2>San Menu</h2></header><main><h1>Santo del giorno</h1><div><article><h2>San Luca</h2><p>Biografia.</p><a href="/it/santo-del-giorno/09/21/san-luca.html">Leggi</a></article><article><h2>San Luca</h2><p>Duplicato.</p><a href="/it/santo-del-giorno/09/21/san-luca.html">Leggi</a></article><article><h2>Santa Marta</h2><p>Seconda.</p></article></div></main><footer><h2>LA NOSTRA FEDE</h2></footer>`;
+  const saints = parseVaticanSaints(html, 'https://www.vaticannews.va/it/santo-del-giorno/09/21.html');
+  assert.deepEqual(saints.map((saint) => saint.title), ['San Luca', 'Santa Marta']);
 });
 
 test('empty, malformed, and HTTP-error Vatican pages fail closed', async () => {
