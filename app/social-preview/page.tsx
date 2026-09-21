@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { getSeasonalArtworkConfig } from '@/lib/seasonal-artwork-server';
 import SocialPreviewClient from './SocialPreviewClient';
 
 export const metadata: Metadata = {
@@ -6,6 +7,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function SocialPreviewPage() {
-  return <SocialPreviewClient />;
+export default async function SocialPreviewPage() {
+  const seasonalArtworkConfig = await getSeasonalArtworkConfig();
+  return <SocialPreviewClient seasonalArtworkConfig={seasonalArtworkConfig} />;
 }

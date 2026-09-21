@@ -10,7 +10,7 @@ import type {
   SaintArtworkResult,
 } from '@/lib/types';
 import type { SaintArtwork } from '@/lib/saint-artwork';
-import type { SeasonalArtwork } from '@/lib/seasonal-artwork';
+import type { SeasonalArtwork, SeasonalArtworkConfig } from '@/lib/seasonal-artwork';
 import type { EditorialMediaCrops, EditorialMediaOverrides } from '@/lib/editorial-media';
 import {
   getEditorialAuthorImage,
@@ -84,7 +84,7 @@ function syntheticSaintArtwork(data: DatiTaccuino, imageUrl: string): SaintArtwo
   };
 }
 
-export default function SocialPreviewClient() {
+export default function SocialPreviewClient({ seasonalArtworkConfig }: { seasonalArtworkConfig: SeasonalArtworkConfig }) {
   const [payload, setPayload] = useState<PreviewPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -133,7 +133,7 @@ export default function SocialPreviewClient() {
 
         if (cancelled) return;
         const season = isSeasonId(seasonOverride) ? seasonOverride : getSeason(dataIso);
-        const seasonalArtwork = getLocalizedSeasonalArtwork(getSeasonalArtwork(season, dataIso), lingua) ?? null;
+        const seasonalArtwork = getLocalizedSeasonalArtwork(getSeasonalArtwork(season, dataIso, seasonalArtworkConfig), lingua) ?? null;
         const { day } = getDayOfYearInfo(dataIso);
         setPayload({
           data,

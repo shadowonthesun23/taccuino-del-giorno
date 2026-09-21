@@ -1,3 +1,5 @@
+import { getSeasonalArtworkStorageUrl, isSeasonalArtworkStoragePath } from './seasonal-artwork-storage.ts';
+
 export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
 
 export type SeasonalArtworkLinkKind = 'museum' | 'source';
@@ -20,6 +22,13 @@ export interface SeasonalArtwork {
   /** Optional explicit provenance fields for the curator overlay. */
   museumUrl?: string;
   imageSourceUrl?: string;
+  sourceLicenseStatus?: string;
+  storagePath?: string;
+  storageOriginalName?: string;
+  storageByteSize?: number;
+  storageWidth?: number;
+  storageHeight?: number;
+  season?: SeasonId;
   active?: boolean;
 }
 
@@ -32,12 +41,24 @@ export interface SeasonalArtworkMetadataOverride {
   medium?: string;
   museumUrl?: string | null;
   imageSourceUrl?: string | null;
+  sourceLicenseStatus?: string;
+  storagePath?: string | null;
+  storageOriginalName?: string;
+  storageByteSize?: number;
+  storageWidth?: number;
+  storageHeight?: number;
+  season?: SeasonId;
+  ticketTitle?: string;
+  revealPosition?: string;
+  ticketAlignment?: SeasonalArtwork['ticketAlignment'];
+  tone?: SeasonalArtworkTone;
 }
 
 export interface SeasonalArtworkPeriodOverride {
   id: string;
   start?: string | null;
   end?: string | null;
+  artworkIds?: string[];
 }
 
 export interface SeasonalArtworkConfig {
@@ -935,6 +956,13 @@ const SEASONAL_ARTWORK_IDS = new Set(
 
 const SEASONAL_TEXT_FIELDS = ['title', 'artist', 'year', 'collection', 'medium'] as const;
 const SEASONAL_URL_FIELDS = ['museumUrl', 'imageSourceUrl'] as const;
+const SEASONAL_ARTWORK_TICKET_ALIGNMENTS = new Set<SeasonalArtwork['ticketAlignment']>([
+  'xMinYMin', 'xMidYMin', 'xMaxYMin',
+  'xMinYMid', 'xMidYMid', 'xMaxYMid',
+  'xMinYMax', 'xMidYMax', 'xMaxYMax',
+]);
+const SEASONAL_ARTWORK_TONES = new Set<SeasonalArtworkTone>(['bright', 'balanced', 'dense']);
+const SEASON_IDS = new Set<SeasonId>(['spring', 'summer', 'autumn', 'winter']);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -976,28 +1004,92 @@ function sanitizeSeasonalUrl(value: unknown): string | null | undefined {
   }
 }
 
+function sanitizeStoragePath(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (!isSeasonalArtworkStoragePath(value)) return undefined;
+  return value;
+}
+
+function sanitizePositiveInteger(value: unknown, maximum: number): number | undefined {
+  if (!Number.isInteger(value) || Number(value) < 1 || Number(value) > maximum) return undefined;
+  return Number(value);
+}
+
+function sanitizeSeasonId(value: unknown): SeasonId | undefined {
+  return typeof value === 'string' && SEASON_IDS.has(value as SeasonId) ? value as SeasonId : undefined;
+}
+
+function sanitizeUploadedArtworkId(value: string): boolean {
+  return /^seasonal-[a-f0-9-]{20,100}$/u.test(value);
+}
+
+function sanitizeArtworkOverride(
+  id: string,
+  rawOverride: Record<string, unknown>,
+): SeasonalArtworkMetadataOverride | undefined {
+  const override: SeasonalArtworkMetadataOverride = {};
+  if (typeof rawOverride.active === 'boolean') override.active = rawOverride.active;
+  const textLimits = { title: 240, artist: 180, year: 80, collection: 240, medium: 180 } as const;
+  for (const field of SEASONAL_TEXT_FIELDS) {
+    const normalized = sanitizeText(rawOverride[field], textLimits[field]);
+    if (normalized) override[field] = normalized;
+  }
+  const sourceLicenseStatus = sanitizeText(rawOverride.sourceLicenseStatus, 180);
+  if (sourceLicenseStatus) override.sourceLicenseStatus = sourceLicenseStatus;
+  for (const field of SEASONAL_URL_FIELDS) {
+    if (!hasOwn(rawOverride, field)) continue;
+    const normalized = sanitizeSeasonalUrl(rawOverride[field]);
+    if (normalized !== undefined) override[field] = normalized;
+  }
+
+  if (hasOwn(rawOverride, 'storagePath')) {
+    const storagePath = sanitizeStoragePath(rawOverride.storagePath);
+    if (storagePath !== undefined) override.storagePath = storagePath;
+  }
+  const storageOriginalName = sanitizeText(rawOverride.storageOriginalName, 240);
+  if (storageOriginalName) override.storageOriginalName = storageOriginalName;
+  const storageByteSize = sanitizePositiveInteger(rawOverride.storageByteSize, 4 * 1024 * 1024);
+  if (storageByteSize !== undefined) override.storageByteSize = storageByteSize;
+  const storageWidth = sanitizePositiveInteger(rawOverride.storageWidth, 6_000);
+  if (storageWidth !== undefined) override.storageWidth = storageWidth;
+  const storageHeight = sanitizePositiveInteger(rawOverride.storageHeight, 6_000);
+  if (storageHeight !== undefined) override.storageHeight = storageHeight;
+
+  const season = sanitizeSeasonId(rawOverride.season);
+  if (season) override.season = season;
+  const ticketTitle = sanitizeText(rawOverride.ticketTitle, 240);
+  if (ticketTitle) override.ticketTitle = ticketTitle;
+  const revealPosition = sanitizeText(rawOverride.revealPosition, 80);
+  if (revealPosition) override.revealPosition = revealPosition;
+  if (typeof rawOverride.ticketAlignment === 'string' && SEASONAL_ARTWORK_TICKET_ALIGNMENTS.has(rawOverride.ticketAlignment as SeasonalArtwork['ticketAlignment'])) {
+    override.ticketAlignment = rawOverride.ticketAlignment as SeasonalArtwork['ticketAlignment'];
+  }
+  if (typeof rawOverride.tone === 'string' && SEASONAL_ARTWORK_TONES.has(rawOverride.tone as SeasonalArtworkTone)) {
+    override.tone = rawOverride.tone as SeasonalArtworkTone;
+  }
+
+  if (!SEASONAL_ARTWORK_IDS.has(id)) {
+    const isCompleteUploadedRecord = sanitizeUploadedArtworkId(id)
+      && Boolean(override.season)
+      && Boolean(override.storagePath)
+      && Boolean(override.title)
+      && Boolean(override.artist)
+      && override.imageSourceUrl;
+    if (!isCompleteUploadedRecord) return undefined;
+  }
+
+  return Object.keys(override).length > 0 ? override : undefined;
+}
+
 export function sanitizeSeasonalArtworkConfig(value: unknown): SeasonalArtworkConfig {
   if (!isRecord(value)) return { ...EMPTY_SEASONAL_ARTWORK_CONFIG };
 
   const artworks: Record<string, SeasonalArtworkMetadataOverride> = {};
   if (isRecord(value.artworks)) {
     for (const [id, rawOverride] of Object.entries(value.artworks)) {
-      if (!SEASONAL_ARTWORK_IDS.has(id) || !isRecord(rawOverride)) continue;
-
-      const override: SeasonalArtworkMetadataOverride = {};
-      if (typeof rawOverride.active === 'boolean') override.active = rawOverride.active;
-      const textLimits = { title: 240, artist: 180, year: 80, collection: 240, medium: 180 } as const;
-      for (const field of SEASONAL_TEXT_FIELDS) {
-        const normalized = sanitizeText(rawOverride[field], textLimits[field]);
-        if (normalized) override[field] = normalized;
-      }
-      for (const field of SEASONAL_URL_FIELDS) {
-        if (!hasOwn(rawOverride, field)) continue;
-        const normalized = sanitizeSeasonalUrl(rawOverride[field]);
-        if (normalized !== undefined) override[field] = normalized;
-      }
-
-      if (Object.keys(override).length > 0) artworks[id] = override;
+      if (!isRecord(rawOverride)) continue;
+      const override = sanitizeArtworkOverride(id, rawOverride);
+      if (override) artworks[id] = override;
     }
   }
 
@@ -1007,14 +1099,23 @@ export function sanitizeSeasonalArtworkConfig(value: unknown): SeasonalArtworkCo
       const rawPeriods = value.periods[season];
       if (!Array.isArray(rawPeriods)) continue;
 
-      const knownIds = new Set(DEFAULT_SEASONAL_PERIODS[season].map((period) => period.id));
+      const knownPeriodIds = new Set(DEFAULT_SEASONAL_PERIODS[season].map((period) => period.id));
+      const knownArtworkIds = new Set([
+        ...SEASONAL_ARTWORK_IDS,
+        ...Object.keys(artworks),
+      ]);
       const sanitizedPeriods = rawPeriods.flatMap((rawPeriod) => {
-        if (!isRecord(rawPeriod) || typeof rawPeriod.id !== 'string' || !knownIds.has(rawPeriod.id)) return [];
+        if (!isRecord(rawPeriod) || typeof rawPeriod.id !== 'string' || !knownPeriodIds.has(rawPeriod.id)) return [];
         const period: SeasonalArtworkPeriodOverride = { id: rawPeriod.id };
         for (const field of ['start', 'end'] as const) {
           if (!hasOwn(rawPeriod, field)) continue;
           const normalized = sanitizeMonthDay(rawPeriod[field]);
           if (normalized !== undefined) period[field] = normalized;
+        }
+        if (hasOwn(rawPeriod, 'artworkIds') && Array.isArray(rawPeriod.artworkIds)) {
+          period.artworkIds = [...new Set(rawPeriod.artworkIds.filter((id): id is string => (
+            typeof id === 'string' && knownArtworkIds.has(id)
+          )))];
         }
         return Object.keys(period).length > 1 ? [period] : [];
       });
@@ -1031,14 +1132,27 @@ export function getSeasonalArtworkPeriods(
   config: SeasonalArtworkConfig = EMPTY_SEASONAL_ARTWORK_CONFIG,
 ): SeasonalArtworkPeriod[] {
   const overrides = config.periods[season] ?? [];
-  return DEFAULT_SEASONAL_PERIODS[season].map((period) => {
+  const periods = DEFAULT_SEASONAL_PERIODS[season].map((period) => {
     const override = overrides.find((candidate) => candidate.id === period.id);
     return {
       ...period,
       start: override && hasOwn(override, 'start') ? override.start ?? null : period.start,
       end: override && hasOwn(override, 'end') ? override.end ?? null : period.end,
+      artworkIds: override && hasOwn(override, 'artworkIds')
+        ? override.artworkIds ?? []
+        : period.artworkIds,
     };
   });
+
+  const seenArtworkIds = new Set<string>();
+  return periods.map((period) => ({
+    ...period,
+    artworkIds: period.artworkIds.filter((id) => {
+      if (seenArtworkIds.has(id)) return false;
+      seenArtworkIds.add(id);
+      return true;
+    }),
+  }));
 }
 
 function resolveUrlField(
@@ -1063,6 +1177,11 @@ export function resolveSeasonalArtwork(
   const imageSourceUrl = resolveUrlField(artwork, override, 'imageSourceUrl');
   const hasExplicitUrlOverride = hasOwn(override, 'museumUrl') || hasOwn(override, 'imageSourceUrl');
 
+  const storagePath = hasOwn(override, 'storagePath')
+    ? override?.storagePath ?? undefined
+    : artwork.storagePath;
+  const storageUrl = storagePath ? getSeasonalArtworkStorageUrl(storagePath) : '';
+
   return {
     ...artwork,
     ...Object.fromEntries(
@@ -1070,11 +1189,105 @@ export function resolveSeasonalArtwork(
         typeof override?.[field] === 'string' ? [[field, override[field]]] : []
       )),
     ),
+    ...(typeof override?.ticketTitle === 'string' ? { ticketTitle: override.ticketTitle } : {}),
+    ...(typeof override?.revealPosition === 'string' ? { revealPosition: override.revealPosition } : {}),
+    ...(override?.ticketAlignment ? { ticketAlignment: override.ticketAlignment } : {}),
+    ...(override?.tone ? { tone: override.tone } : {}),
     museumUrl: museumUrl || undefined,
     imageSourceUrl: imageSourceUrl || undefined,
+    sourceLicenseStatus: override?.sourceLicenseStatus ?? artwork.sourceLicenseStatus,
+    storagePath,
+    storageOriginalName: override?.storageOriginalName ?? artwork.storageOriginalName,
+    storageByteSize: override?.storageByteSize ?? artwork.storageByteSize,
+    storageWidth: override?.storageWidth ?? artwork.storageWidth,
+    storageHeight: override?.storageHeight ?? artwork.storageHeight,
+    season: override?.season ?? artwork.season,
+    imageUrl: storageUrl || artwork.imageUrl,
     sourceUrl: museumUrl || imageSourceUrl || (hasExplicitUrlOverride ? '' : artwork.sourceUrl),
     linkKind: museumUrl ? 'museum' : 'source',
-    active: override?.active !== false,
+    active: override?.active ?? artwork.active ?? true,
+  };
+}
+
+function createUploadedSeasonalArtwork(
+  id: string,
+  entry: SeasonalArtworkMetadataOverride,
+): SeasonalArtwork | undefined {
+  if (!entry.season || !entry.storagePath || !entry.title || !entry.artist || !entry.imageSourceUrl) return undefined;
+  const museumUrl = entry.museumUrl ?? undefined;
+  const imageSourceUrl = entry.imageSourceUrl;
+  const title = entry.title;
+  return {
+    id,
+    title,
+    ticketTitle: entry.ticketTitle ?? title.toLocaleLowerCase('it-IT'),
+    year: entry.year ?? 'senza data',
+    artist: entry.artist,
+    collection: entry.collection ?? 'Collocazione non indicata',
+    medium: entry.medium ?? 'Tecnica non indicata',
+    imageUrl: getSeasonalArtworkStorageUrl(entry.storagePath),
+    sourceUrl: museumUrl || imageSourceUrl,
+    linkKind: museumUrl ? 'museum' : 'source',
+    revealPosition: entry.revealPosition ?? 'center center',
+    ticketAlignment: entry.ticketAlignment ?? 'xMidYMid',
+    tone: entry.tone ?? 'balanced',
+    museumUrl,
+    imageSourceUrl,
+    sourceLicenseStatus: entry.sourceLicenseStatus,
+    storagePath: entry.storagePath,
+    storageOriginalName: entry.storageOriginalName,
+    storageByteSize: entry.storageByteSize,
+    storageWidth: entry.storageWidth,
+    storageHeight: entry.storageHeight,
+    season: entry.season,
+    active: entry.active !== false,
+  };
+}
+
+function getUploadedSeasonalArtworks(
+  season: SeasonId | undefined,
+  config: SeasonalArtworkConfig,
+): SeasonalArtwork[] {
+  return Object.entries(config.artworks).flatMap(([id, entry]) => {
+    if (SEASONAL_ARTWORK_IDS.has(id) || (season && entry.season !== season)) return [];
+    const artwork = createUploadedSeasonalArtwork(id, entry);
+    return artwork ? [artwork] : [];
+  });
+}
+
+export function sanitizeSeasonalArtworkPreview(value: unknown): SeasonalArtwork | undefined {
+  if (!isRecord(value)) return undefined;
+  const requiredFields = ['id', 'title', 'ticketTitle', 'year', 'artist', 'collection', 'medium', 'imageUrl', 'sourceUrl', 'linkKind', 'revealPosition', 'ticketAlignment', 'tone'] as const;
+  if (requiredFields.some((field) => typeof value[field] !== 'string')) return undefined;
+  if (!(value.imageUrl as string).startsWith('/') && !(value.imageUrl as string).startsWith('https://')) return undefined;
+  if (value.linkKind !== 'museum' && value.linkKind !== 'source') return undefined;
+  if (!SEASONAL_ARTWORK_TICKET_ALIGNMENTS.has(value.ticketAlignment as SeasonalArtwork['ticketAlignment'])) return undefined;
+  if (!SEASONAL_ARTWORK_TONES.has(value.tone as SeasonalArtworkTone)) return undefined;
+
+  return {
+    id: value.id as string,
+    title: value.title as string,
+    ticketTitle: value.ticketTitle as string,
+    year: value.year as string,
+    artist: value.artist as string,
+    collection: value.collection as string,
+    medium: value.medium as string,
+    imageUrl: value.imageUrl as string,
+    sourceUrl: value.sourceUrl as string,
+    linkKind: value.linkKind as SeasonalArtworkLinkKind,
+    revealPosition: value.revealPosition as string,
+    ticketAlignment: value.ticketAlignment as SeasonalArtwork['ticketAlignment'],
+    tone: value.tone as SeasonalArtworkTone,
+    museumUrl: typeof value.museumUrl === 'string' ? value.museumUrl : undefined,
+    imageSourceUrl: typeof value.imageSourceUrl === 'string' ? value.imageSourceUrl : undefined,
+    sourceLicenseStatus: typeof value.sourceLicenseStatus === 'string' ? value.sourceLicenseStatus : undefined,
+    storagePath: typeof value.storagePath === 'string' && isSeasonalArtworkStoragePath(value.storagePath) ? value.storagePath : undefined,
+    storageOriginalName: typeof value.storageOriginalName === 'string' ? value.storageOriginalName : undefined,
+    storageByteSize: typeof value.storageByteSize === 'number' ? value.storageByteSize : undefined,
+    storageWidth: typeof value.storageWidth === 'number' ? value.storageWidth : undefined,
+    storageHeight: typeof value.storageHeight === 'number' ? value.storageHeight : undefined,
+    season: sanitizeSeasonId(value.season),
+    active: value.active !== false,
   };
 }
 
@@ -1086,14 +1299,18 @@ export function getSeasonalArtworkById(
     const artwork = artworks?.find((candidate) => candidate.id === id);
     if (artwork) return resolveSeasonalArtwork(artwork, config);
   }
-  return undefined;
+  const uploadedArtwork = getUploadedSeasonalArtworks(undefined, config).find((artwork) => artwork.id === id);
+  return uploadedArtwork ? resolveSeasonalArtwork(uploadedArtwork, config) : undefined;
 }
 
 export function getSeasonalArtworkCollection(
   season: SeasonId,
   config: SeasonalArtworkConfig = EMPTY_SEASONAL_ARTWORK_CONFIG,
 ): SeasonalArtworkCollection {
-  const artworks = (SEASONAL_ARTWORKS[season] ?? []).map((artwork) => resolveSeasonalArtwork(artwork, config));
+  const artworks = [
+    ...(SEASONAL_ARTWORKS[season] ?? []),
+    ...getUploadedSeasonalArtworks(season, config),
+  ].map((artwork) => resolveSeasonalArtwork(artwork, config));
   const artworkById = new Map(artworks.map((artwork) => [artwork.id, artwork]));
   const periods = getSeasonalArtworkPeriods(season, config).map((period) => {
     const periodArtworks = period.artworkIds
@@ -1164,8 +1381,10 @@ export function getSeasonalArtwork(
   dataIso = 'seasonal-default',
   config: SeasonalArtworkConfig = EMPTY_SEASONAL_ARTWORK_CONFIG,
 ): SeasonalArtwork | undefined {
-  const artworks = (SEASONAL_ARTWORKS[season] ?? [])
-    .map((artwork) => resolveSeasonalArtwork(artwork, config))
+  const collection = getSeasonalArtworkCollection(season, config);
+  const assignedIds = new Set(collection.periods.flatMap((period) => period.artworkIds));
+  const artworks = collection.artworks
+    .filter((artwork) => assignedIds.has(artwork.id))
     .filter((artwork) => artwork.active !== false);
   if (!artworks.length) return undefined;
   if (artworks.length === 1) return artworks[0];

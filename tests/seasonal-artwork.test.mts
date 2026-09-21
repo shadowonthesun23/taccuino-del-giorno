@@ -6,6 +6,8 @@ import {
   sanitizeSeasonalArtworkConfig,
 } from '../lib/seasonal-artwork.ts';
 
+process.env.NEXT_PUBLIC_SUPABASE_URL ??= 'https://test.supabase.co';
+
 test('seasonal collections expose the existing autumn catalogue as dated periods', () => {
   const collection = getSeasonalArtworkCollection('autumn');
 
@@ -67,4 +69,36 @@ test('seasonal configuration sanitizes unknown records without creating a parall
     museumUrl: 'https://www.museodelprado.es/curated',
   });
   assert.deepEqual(config.periods.autumn, [{ id: 'early-autumn', start: '09-24', end: '10-14' }]);
+});
+
+test('uploaded artwork entries join the existing catalogue and stay out of rotation until assigned', () => {
+  const artworkId = 'seasonal-0123456789abcdef0123';
+  const uploadedArtwork = {
+    title: 'Opera caricata',
+    artist: 'Autore di prova',
+    year: '1890',
+    collection: 'Museo di prova',
+    medium: 'Olio su tela',
+    imageSourceUrl: 'https://example.com/source',
+    season: 'autumn',
+    storagePath: `seasonal/${artworkId}/version-1.webp`,
+    active: true,
+    storageWidth: 1600,
+    storageHeight: 1200,
+    storageByteSize: 120000,
+  };
+  const unassignedConfig = sanitizeSeasonalArtworkConfig({ artworks: { [artworkId]: uploadedArtwork } });
+  const unassignedCollection = getSeasonalArtworkCollection('autumn', unassignedConfig);
+
+  assert.equal(unassignedCollection.artworks.some((artwork) => artwork.id === artworkId), true);
+  assert.equal(getSeasonalArtwork('autumn', '2026-09-23', unassignedConfig)?.id === artworkId, false);
+
+  const assignedConfig = sanitizeSeasonalArtworkConfig({
+    artworks: { [artworkId]: uploadedArtwork },
+    periods: { autumn: [{ id: 'early-autumn', artworkIds: [artworkId] }] },
+  });
+  const assignedCollection = getSeasonalArtworkCollection('autumn', assignedConfig);
+  assert.equal(assignedCollection.periods[0]?.artworks[0]?.id, artworkId);
+  assert.equal(assignedCollection.periods[0]?.artworks[0]?.imageUrl.includes('/storage/v1/object/public/seasonal-artwork/'), true);
+  assert.equal(getSeasonalArtwork('autumn', '2026-09-23', assignedConfig)?.id, artworkId);
 });

@@ -5,6 +5,7 @@ import {
   EMPTY_SEASONAL_ARTWORK_CONFIG,
   sanitizeSeasonalArtworkConfig,
 } from '@/lib/seasonal-artwork';
+import { SEASONAL_ARTWORK_BUCKET } from '@/lib/seasonal-artwork-storage';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 async function requireEditor(request: Request) {
@@ -32,9 +33,10 @@ export async function GET(request: Request) {
       });
     }
 
+    const { error: bucketError } = await createAdminClient().storage.getBucket(SEASONAL_ARTWORK_BUCKET);
     return NextResponse.json({
       config: sanitizeSeasonalArtworkConfig(data?.seasonal_artwork_config),
-      storage_ready: true,
+      storage_ready: !bucketError,
     });
   } catch (error) {
     console.error('[editor/seasonal-artwork] Errore inatteso nella lettura.', error);

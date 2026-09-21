@@ -46,6 +46,7 @@ import {
   getLocalizedSeasonalArtwork,
   getSeasonalArtwork,
   getSeasonalArtworkById,
+  sanitizeSeasonalArtworkPreview,
   type SeasonalArtworkConfig,
 } from '@/lib/seasonal-artwork';
 import { getWordSocialCardLayout } from '@/app/lib/wordCardDesign';
@@ -473,6 +474,7 @@ function NotebookHomeContent({
   const [pageTurnPhase, setPageTurnPhase] = useState<'idle' | 'covering' | 'revealing'>('idle');
   const [contentKey, setContentKey] = useState(0);
   const [isMounted, setIsMounted] = useState(false);
+  const [editorArtworkPreview, setEditorArtworkPreview] = useState<ReturnType<typeof sanitizeSeasonalArtworkPreview>>(undefined);
   const tracePreviewEnabled = process.env.NODE_ENV === 'development'
     && isMounted
     && new URLSearchParams(window.location.search).get('previewTrace') === '1';
@@ -501,6 +503,20 @@ function NotebookHomeContent({
   const saintExportCardRef = useRef<SaintExportCardHandle>(null);
   const poemExportCardRef = useRef<ReadingExportCardHandle>(null);
   const bibleExportCardRef = useRef<ReadingExportCardHandle>(null);
+
+  useEffect(() => {
+    if (!isMounted) return undefined;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('editorSeasonalPreview') !== '1') return undefined;
+
+    function handleEditorArtworkPreview(event: MessageEvent) {
+      if (event.origin !== window.location.origin || event.data?.type !== 'day-atlas-seasonal-artwork-preview') return;
+      setEditorArtworkPreview(sanitizeSeasonalArtworkPreview(event.data.artwork));
+    }
+
+    window.addEventListener('message', handleEditorArtworkPreview);
+    return () => window.removeEventListener('message', handleEditorArtworkPreview);
+  }, [isMounted]);
 
   const oggi = getRomeDateIso();
 
@@ -1386,7 +1402,7 @@ function NotebookHomeContent({
     ? getSeasonalArtworkById(previewParams?.get('seasonalArtwork') ?? '', seasonalArtworkConfig)
     : undefined;
   const seasonalArtwork = getLocalizedSeasonalArtwork(
-    selectedSeasonalArtwork ?? getSeasonalArtwork(season, dataExLibris, seasonalArtworkConfig),
+    editorArtworkPreview ?? selectedSeasonalArtwork ?? getSeasonalArtwork(season, dataExLibris, seasonalArtworkConfig),
     lingua,
   ) ?? null;
 

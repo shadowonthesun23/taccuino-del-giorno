@@ -8,6 +8,56 @@
   margin-block-end: 0;
 }
 
+.headerActions {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.newButton,
+.secondaryAction,
+.fileAction {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 13px;
+  border: 1px solid var(--editor-line-strong);
+  border-radius: 9px;
+  background: var(--editor-surface);
+  color: var(--editor-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.newButton:hover,
+.secondaryAction:hover,
+.fileAction:hover {
+  border-color: color-mix(in srgb, var(--editor-accent) 55%, var(--editor-line-strong));
+  background: var(--editor-accent-soft);
+  color: var(--editor-accent);
+}
+
+.newButton:active,
+.secondaryAction:active,
+.fileAction:active {
+  transform: scale(0.98);
+}
+
+.newButton svg,
+.secondaryAction svg,
+.fileAction svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
 .saveButton {
   display: inline-flex;
   min-height: 42px;
@@ -40,6 +90,12 @@
 }
 
 .saveButton:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.secondaryAction:disabled,
+.fileAction:has(input:disabled) {
   opacity: 0.48;
   cursor: not-allowed;
 }
@@ -436,6 +492,79 @@
   padding: 12px;
 }
 
+.cardActions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding-block-start: 2px;
+}
+
+.fileAction {
+  position: relative;
+  min-height: 34px;
+  padding-inline: 10px;
+  border-radius: 7px;
+  font-size: 11px;
+  overflow: hidden;
+}
+
+.fileAction input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.fileAction input:disabled {
+  cursor: not-allowed;
+}
+
+.secondaryAction {
+  min-height: 34px;
+  padding-inline: 10px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+
+.spinIcon {
+  animation: seasonalArtworkSpin 900ms linear infinite;
+}
+
+@keyframes seasonalArtworkSpin {
+  to { transform: rotate(360deg); }
+}
+
+.assignmentControl {
+  display: grid;
+  gap: 5px;
+  padding: 9px 10px;
+  border: 1px dashed var(--editor-line-strong);
+  border-radius: 8px;
+  background: var(--editor-surface-muted);
+}
+
+.assignmentControl > span {
+  color: var(--editor-muted);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.assignmentControl select,
+.newArtworkGrid select {
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 9px;
+  border: 1px solid var(--editor-line-strong);
+  border-radius: 7px;
+  background: var(--editor-surface);
+  color: var(--editor-text);
+  font: inherit;
+  font-size: 13px;
+}
+
 .artworkHeading {
   display: flex;
   align-items: start;
@@ -753,6 +882,302 @@
 
 .postcardPreviewStage :global(.daily-postcard-card) {
   cursor: default;
+}
+
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  overflow: auto;
+  background: rgba(30, 25, 21, 0.54);
+}
+
+.modal {
+  width: min(820px, 100%);
+  max-height: calc(100vh - 64px);
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--editor-line-strong);
+  border-radius: 15px;
+  background: var(--editor-surface);
+  color: var(--editor-text);
+  box-shadow: 0 20px 60px rgba(30, 25, 21, 0.24);
+}
+
+.storageModal {
+  width: min(760px, 100%);
+}
+
+.modalHeader {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 18px;
+  padding-block-end: 15px;
+  border-block-end: 1px solid var(--editor-line);
+}
+
+.modalHeader h3 {
+  margin: 4px 0 3px;
+  font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.05;
+}
+
+.modalHeader p {
+  max-width: 58ch;
+  margin: 0;
+  color: var(--editor-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.modalClose {
+  display: inline-grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--editor-line-strong);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--editor-muted);
+  cursor: pointer;
+}
+
+.modalClose:hover {
+  background: var(--editor-accent-soft);
+  color: var(--editor-accent);
+}
+
+.modalClose svg {
+  width: 16px;
+  height: 16px;
+}
+
+.modalForm {
+  display: grid;
+  gap: 16px;
+  padding-block-start: 16px;
+}
+
+.newArtworkGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.newArtworkGrid label,
+.newArtworkPreview {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.newArtworkGrid label > span,
+.newArtworkPreview > span {
+  color: var(--editor-muted);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.newArtworkGrid label:not(.activeField) input,
+.newArtworkGrid select {
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 9px;
+  border: 1px solid var(--editor-line-strong);
+  border-radius: 7px;
+  background: var(--editor-surface);
+  color: var(--editor-text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.newArtworkGrid label:not(.activeField) input:focus,
+.newArtworkGrid select:focus {
+  border-color: color-mix(in srgb, var(--editor-accent) 64%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--editor-accent) 14%, transparent);
+}
+
+.newArtworkGrid .fullField {
+  grid-column: 1 / -1;
+}
+
+.activeField {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 8px;
+  align-self: end;
+  color: var(--editor-muted);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.activeField input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--editor-accent);
+}
+
+.fileField {
+  padding: 10px;
+  border: 1px dashed var(--editor-line-strong);
+  border-radius: 8px;
+  background: var(--editor-surface-muted);
+}
+
+.fileField input[type="file"] {
+  min-height: 38px;
+  padding: 7px;
+  border: 1px solid var(--editor-line-strong);
+  border-radius: 7px;
+  background: var(--editor-surface);
+  color: var(--editor-text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.fileField small,
+.newArtworkPreview small,
+.storageVersionRow small,
+.modalNote {
+  color: var(--editor-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.newArtworkPreview {
+  min-height: 170px;
+  align-content: start;
+  padding: 10px;
+  border: 1px solid var(--editor-line);
+  border-radius: 8px;
+  background: var(--editor-surface-muted);
+}
+
+.newArtworkPreview img {
+  display: block;
+  width: 100%;
+  max-height: 230px;
+  object-fit: contain;
+  border-radius: 5px;
+  background: #342b23;
+}
+
+.modalNote {
+  margin: 0;
+  padding: 10px 12px;
+  border-inline-start: 3px solid var(--editor-accent);
+  background: var(--editor-surface-muted);
+}
+
+.modalNote strong {
+  color: var(--editor-text);
+}
+
+.modalActions {
+  display: flex;
+  justify-content: end;
+  gap: 8px;
+}
+
+.storageVersions {
+  display: grid;
+  gap: 8px;
+  padding-block: 16px;
+}
+
+.storageVersionRow {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  padding: 9px;
+  border: 1px solid var(--editor-line);
+  border-radius: 9px;
+  background: var(--editor-surface-muted);
+}
+
+.storageVersionRow.currentVersion {
+  border-color: color-mix(in srgb, #5d8d67 45%, var(--editor-line));
+}
+
+.storageVersionRow img {
+  display: block;
+  width: 76px;
+  height: 58px;
+  object-fit: cover;
+  border-radius: 5px;
+  background: #342b23;
+}
+
+.storageVersionRow > div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.storageVersionRow strong {
+  font-size: 12px;
+}
+
+.storageVersionRow code {
+  color: var(--editor-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.versionBadge {
+  padding: 5px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #5d8d67 13%, transparent);
+  color: #4f7758;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.dangerAction {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  border: 1px solid color-mix(in srgb, var(--editor-accent) 48%, var(--editor-line));
+  border-radius: 7px;
+  background: transparent;
+  color: var(--editor-accent);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.dangerAction:hover {
+  background: color-mix(in srgb, var(--editor-accent) 9%, transparent);
+}
+
+.dangerAction svg {
+  width: 13px;
+  height: 13px;
+}
+
+.versionEmpty {
+  display: grid;
+  min-height: 90px;
+  place-items: center;
+  gap: 7px;
+  padding-block: 16px;
+  color: var(--editor-muted);
+  font-size: 12px;
 }
 
 @media (max-width: 1060px) {
