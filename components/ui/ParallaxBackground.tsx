@@ -461,7 +461,7 @@ export default function ParallaxBackground({
     const caption = seasonalCaptionRef.current;
 
     if (editorPreview) {
-      reveal.style.opacity = editorHideContent ? '1' : '0.46';
+      reveal.style.opacity = editorHideContent ? '1' : '0.82';
       lineArt.style.opacity = editorHideContent ? '0' : '';
       return () => {
         reveal.style.opacity = '';
@@ -662,12 +662,12 @@ export default function ParallaxBackground({
           ].join(' ')}
           style={{
             backgroundImage: `url('${seasonalArtwork.imageUrl}')`,
-            backgroundPosition: editorPreview ? 'center' : seasonalArtwork.revealPosition,
-            backgroundSize: editorPreview ? 'contain' : undefined,
+            backgroundPosition: seasonalArtwork.revealPosition,
+            backgroundSize: editorPreview ? 'cover' : undefined,
             backgroundRepeat: editorPreview ? 'no-repeat' : undefined,
             WebkitMaskImage: editorPreview ? 'none' : undefined,
             maskImage: editorPreview ? 'none' : undefined,
-            opacity: editorPreview ? (editorHideContent ? 1 : 0.46) : isArtworkSolo ? 0 : undefined,
+            opacity: editorPreview ? (editorHideContent ? 1 : 0.82) : isArtworkSolo ? 0 : undefined,
             transition: 'opacity 400ms ease-in-out',
           }}
         />
@@ -685,60 +685,64 @@ export default function ParallaxBackground({
             zIndex: isArtworkSolo ? 5 : isExitingSolo ? 20 : 5,
           }}
           inert={!isArtworkSolo}
-          onClick={isArtworkSolo ? () => {
+          onClick={isArtworkSolo && !museumPreview ? () => {
             closeArtworkZoom();
             setIsArtworkSolo(false);
           } : undefined}
         >
-          <button
-            ref={roomExitRef}
-            data-export-ignore
-            type="button"
-            className="museum-room-exit"
-            onClick={(event) => {
-              event.stopPropagation();
-              closeArtworkZoom();
-              setIsArtworkSolo(false);
-            }}
-          >
-            {clickToShowText}
-          </button>
-
-          <div
-            className="museum-room-download"
-            data-export-ignore
-            onClick={(event) => event.stopPropagation()}
-          >
+          {!museumPreview ? (
             <button
+              ref={roomExitRef}
+              data-export-ignore
               type="button"
-              className="museum-room-download-trigger"
-              aria-expanded={isDownloadMenuOpen}
-              aria-haspopup="menu"
-              aria-label={isExportingRoom ? museumDownloadText.preparing : museumDownloadText.action}
-              disabled={isExportingRoom}
+              className="museum-room-exit"
               onClick={(event) => {
                 event.stopPropagation();
-                if (roomExportInFlightRef.current) return;
-                setMuseumExportError(null);
-                setIsDownloadMenuOpen((open) => !open);
+                closeArtworkZoom();
+                setIsArtworkSolo(false);
               }}
             >
-              <FileDown aria-hidden="true" size={15} strokeWidth={1.7} />
-              <span>{isExportingRoom ? museumDownloadText.preparing : museumDownloadText.action}</span>
+              {clickToShowText}
             </button>
-            {isDownloadMenuOpen && !isExportingRoom ? (
-              <div className="museum-room-download-menu" role="menu" aria-label={museumDownloadText.menu}>
-                <button type="button" role="menuitem" onClick={(event) => { event.stopPropagation(); void exportMuseumRoom('jpeg'); }}>
-                  {museumDownloadText.jpeg}
-                  <small>{museumDownloadText.recommended}</small>
-                </button>
-                <button type="button" role="menuitem" onClick={(event) => { event.stopPropagation(); void exportMuseumRoom('png'); }}>
-                  {museumDownloadText.png}
-                </button>
-              </div>
-            ) : null}
-            {museumExportError ? <p className="museum-room-download-error" role="alert">{museumExportError}</p> : null}
-          </div>
+          ) : null}
+
+          {!museumPreview ? (
+            <div
+              className="museum-room-download"
+              data-export-ignore
+              onClick={(event) => event.stopPropagation()}
+            >
+              <button
+                type="button"
+                className="museum-room-download-trigger"
+                aria-expanded={isDownloadMenuOpen}
+                aria-haspopup="menu"
+                aria-label={isExportingRoom ? museumDownloadText.preparing : museumDownloadText.action}
+                disabled={isExportingRoom}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (roomExportInFlightRef.current) return;
+                  setMuseumExportError(null);
+                  setIsDownloadMenuOpen((open) => !open);
+                }}
+              >
+                <FileDown aria-hidden="true" size={15} strokeWidth={1.7} />
+                <span>{isExportingRoom ? museumDownloadText.preparing : museumDownloadText.action}</span>
+              </button>
+              {isDownloadMenuOpen && !isExportingRoom ? (
+                <div className="museum-room-download-menu" role="menu" aria-label={museumDownloadText.menu}>
+                  <button type="button" role="menuitem" onClick={(event) => { event.stopPropagation(); void exportMuseumRoom('jpeg'); }}>
+                    {museumDownloadText.jpeg}
+                    <small>{museumDownloadText.recommended}</small>
+                  </button>
+                  <button type="button" role="menuitem" onClick={(event) => { event.stopPropagation(); void exportMuseumRoom('png'); }}>
+                    {museumDownloadText.png}
+                  </button>
+                </div>
+              ) : null}
+              {museumExportError ? <p className="museum-room-download-error" role="alert">{museumExportError}</p> : null}
+            </div>
+          ) : null}
 
           {/* The wall, floor, frame and label share exactly one camera transform. */}
           <div
@@ -847,7 +851,7 @@ export default function ParallaxBackground({
         </div>
       )}
 
-      {hasSeasonalReveal && seasonalArtwork ? (
+      {!museumPreview && hasSeasonalReveal && seasonalArtwork ? (
         <aside
           ref={seasonalCaptionRef}
           className={`seasonal-artwork-caption ${captionClassName} ${dark ? 'is-dark' : ''} ${isArtworkSolo ? 'is-visible is-solo-mode' : ''} ${isArtworkZoomed ? 'is-zoomed-hidden' : ''}`}
@@ -939,7 +943,7 @@ export default function ParallaxBackground({
           opacity: editorHideContent ? 0 : undefined,
         }}
       >
-        {children}
+        {museumPreview ? null : children}
       </div>
 
       {hasSeasonalReveal && seasonalArtwork ? (

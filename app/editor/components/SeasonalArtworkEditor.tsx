@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { CalendarRange, Check, ChevronDown, ChevronUp, CircleOff, ExternalLink, Eye, GripVertical, Image as ImageIcon, Landmark, Link2, LoaderCircle, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import { PostcardFront } from '@/app/components/DailyPostcard';
 import { formatBookmarkDate, getDayOfYearInfo } from '@/lib/date-utils';
+import { garamond } from '@/lib/fonts';
 import {
   EMPTY_SEASONAL_ARTWORK_CONFIG,
   getSeasonalArtwork,
@@ -1021,7 +1022,7 @@ export default function SeasonalArtworkEditor() {
                 />
               </div>
             ) : (
-              <div className={styles.postcardModalStage}>
+              <div className={`${styles.postcardModalStage} ${garamond.className}`}>
                 <div className={`${styles.postcardPreviewStage} daily-postcard-stage`}>
                   <div className="daily-postcard-card">
                     <PostcardFront
