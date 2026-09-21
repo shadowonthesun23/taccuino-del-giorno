@@ -1346,15 +1346,14 @@ function dayOffsetFromPeriodStart(dataIso: string, start: string): number {
   return Math.max(0, Math.floor((current - periodStart) / 86_400_000));
 }
 
-function getAutumnArtworkForDate(
+function getArtworkForDateFromPeriods(
   dataIso: string,
-  config: SeasonalArtworkConfig,
+  collection: SeasonalArtworkCollection,
 ): SeasonalArtwork | undefined {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dataIso);
   if (!match) return undefined;
 
   const monthDay = `${match[2]}-${match[3]}`;
-  const collection = getSeasonalArtworkCollection('autumn', config);
   const period = collection.periods.find((candidate) => (
     candidate.artworkIds.length > 0
     && isMonthDayWithinRange(monthDay, candidate.start, candidate.end)
@@ -1389,13 +1388,11 @@ export function getSeasonalArtwork(
   if (!artworks.length) return undefined;
   if (artworks.length === 1) return artworks[0];
 
-  if (season === 'autumn') {
-    const scheduledArtwork = getAutumnArtworkForDate(dataIso, config);
-    if (scheduledArtwork) return scheduledArtwork;
+  const scheduledArtwork = getArtworkForDateFromPeriods(dataIso, collection);
+  if (scheduledArtwork) return scheduledArtwork;
 
-    // Respect the curated seasonal windows exactly outside branch-only preview dates.
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dataIso)) return undefined;
-  }
+  // Respect the curated autumn windows exactly outside configured periods.
+  if (season === 'autumn' && /^\d{4}-\d{2}-\d{2}$/.test(dataIso)) return undefined;
 
   const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dataIso);
   if (!dateMatch) return artworks[hashDate(`${season}:${dataIso}`) % artworks.length];

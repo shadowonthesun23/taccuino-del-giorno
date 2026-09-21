@@ -45,6 +45,21 @@ test('seasonal rotation remains deterministic and respects active artwork overri
   assert.equal(getSeasonalArtwork('autumn', '2026-10-16', config)?.id, 'millais-autumn-leaves');
 });
 
+test('seasonal rotation follows the persisted pool order within each configured period', () => {
+  const config = sanitizeSeasonalArtworkConfig({
+    periods: {
+      autumn: [{
+        id: 'early-autumn',
+        artworkIds: ['goya-vendimia-otono', 'halle-vendanges-automne', 'poussin-automne'],
+      }],
+    },
+  });
+
+  assert.equal(getSeasonalArtwork('autumn', '2026-09-23', config)?.id, 'goya-vendimia-otono');
+  assert.equal(getSeasonalArtwork('autumn', '2026-09-24', config)?.id, 'halle-vendanges-automne');
+  assert.equal(getSeasonalArtwork('autumn', '2026-09-25', config)?.id, 'poussin-automne');
+});
+
 test('seasonal configuration sanitizes unknown records without creating a parallel catalogue', () => {
   const config = sanitizeSeasonalArtworkConfig({
     artworks: {

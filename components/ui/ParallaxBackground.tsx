@@ -87,6 +87,9 @@ export default function ParallaxBackground({
   seasonalArtworkOverride,
   sceneDraft,
   sceneViewport,
+  editorPreview = false,
+  editorHideContent = false,
+  museumPreview = false,
 }: {
   children: React.ReactNode;
   season?: SeasonId;
@@ -98,6 +101,9 @@ export default function ParallaxBackground({
   seasonalArtworkOverride?: SeasonalArtwork | null;
   sceneDraft?: SceneDraft;
   sceneViewport?: SceneViewport;
+  editorPreview?: boolean;
+  editorHideContent?: boolean;
+  museumPreview?: boolean;
 }) {
   const { setAmbience } = useAudio();
   const imageRef = useRef<HTMLDivElement>(null);
@@ -112,7 +118,7 @@ export default function ParallaxBackground({
   const roomExitRef = useRef<HTMLButtonElement>(null);
   const roomTriggerRef = useRef<HTMLElement | null>(null);
   const [dark, setDark] = useState(false);
-  const [isArtworkSolo, setIsArtworkSolo] = useState(false);
+  const [isArtworkSolo, setIsArtworkSolo] = useState(museumPreview);
   const [isExitingSolo, setIsExitingSolo] = useState(false);
   const [isArtworkZoomed, setIsArtworkZoomed] = useState(false);
   const [cameraPose, setCameraPose] = useState<MuseumCameraPose>(RESTING_MUSEUM_CAMERA);
@@ -140,6 +146,10 @@ export default function ParallaxBackground({
     cameraDragRef.current = null;
     setCameraPose(RESTING_MUSEUM_CAMERA);
   }, []);
+
+  useEffect(() => {
+    if (museumPreview) setIsArtworkSolo(true);
+  }, [museumPreview]);
 
   useEffect(() => {
     if (!isArtworkSolo && prevSoloForTransition.current) {
@@ -231,7 +241,7 @@ export default function ParallaxBackground({
   const imageFilter = dark
     ? 'brightness(0.52) saturate(0.42) contrast(0.72)'
     : 'saturate(0.72) brightness(1.04) contrast(0.94)';
-  const hasSeasonalReveal = season ? revealSeasons.includes(season) : false;
+  const hasSeasonalReveal = Boolean(season && (revealSeasons.includes(season) || editorPreview || museumPreview));
   const rawArtwork = seasonalArtworkOverride ?? (season ? getSeasonalArtwork(season, dataIso) : undefined);
   const seasonalArtwork = seasonalArtworkOverride ?? getLocalizedSeasonalArtwork(rawArtwork, language);
 
@@ -450,6 +460,15 @@ export default function ParallaxBackground({
     if (!reveal || !lineArt || !hasSeasonalReveal) return;
     const caption = seasonalCaptionRef.current;
 
+    if (editorPreview) {
+      reveal.style.opacity = editorHideContent ? '1' : '0.46';
+      lineArt.style.opacity = editorHideContent ? '0' : '';
+      return () => {
+        reveal.style.opacity = '';
+        lineArt.style.opacity = '';
+      };
+    }
+
     if (isArtworkSolo) {
       reveal.style.opacity = '1';
       caption?.classList.add('is-visible');
@@ -596,7 +615,7 @@ export default function ParallaxBackground({
       caption?.classList.remove('is-visible');
       reveal.style.opacity = '';
     };
-  }, [dark, hasSeasonalReveal, season, isArtworkSolo]);
+  }, [dark, editorHideContent, editorPreview, hasSeasonalReveal, season, isArtworkSolo]);
 
   useEffect(() => {
     if (!hasSeasonalReveal) return;
@@ -643,8 +662,12 @@ export default function ParallaxBackground({
           ].join(' ')}
           style={{
             backgroundImage: `url('${seasonalArtwork.imageUrl}')`,
-            backgroundPosition: seasonalArtwork.revealPosition,
-            opacity: isArtworkSolo ? 0 : undefined,
+            backgroundPosition: editorPreview ? 'center' : seasonalArtwork.revealPosition,
+            backgroundSize: editorPreview ? 'contain' : undefined,
+            backgroundRepeat: editorPreview ? 'no-repeat' : undefined,
+            WebkitMaskImage: editorPreview ? 'none' : undefined,
+            maskImage: editorPreview ? 'none' : undefined,
+            opacity: editorPreview ? (editorHideContent ? 1 : 0.46) : isArtworkSolo ? 0 : undefined,
             transition: 'opacity 400ms ease-in-out',
           }}
         />
@@ -859,10 +882,10 @@ export default function ParallaxBackground({
         className={`notebook-line-art safe-viewport-backdrop fixed z-0 pointer-events-none overflow-hidden ${
           hasSeasonalReveal ? 'seasonal-line-art' : ''
         }`}
-        style={{ 
-          filter: imageFilter, 
-          opacity: isArtworkSolo ? 0 : imageOpacity,
-          transition: 'opacity 700ms ease',
+          style={{
+            filter: imageFilter,
+            opacity: editorHideContent || isArtworkSolo ? 0 : imageOpacity,
+            transition: 'opacity 700ms ease',
         }}
       >
         <div
@@ -894,7 +917,7 @@ export default function ParallaxBackground({
           <div
             className="desk-still-life-layer"
             style={{
-              opacity: isArtworkSolo ? 0 : 1,
+              opacity: editorHideContent || isArtworkSolo ? 0 : 1,
               transform: isArtworkSolo ? 'translate3d(-18px, -14px, 0) scale(0.985)' : 'translate3d(0, 0, 0) scale(1)',
               transition: isArtworkSolo
                 ? 'opacity 300ms ease-out, transform 460ms cubic-bezier(0.22, 1, 0.36, 1)'
@@ -909,10 +932,11 @@ export default function ParallaxBackground({
 
       {/* Contenuto */}
       <div 
-        inert={isArtworkSolo}
+        inert={isArtworkSolo || editorHideContent}
         className={`relative z-10 ${hasSeasonalReveal ? 'seasonal-reveal-content' : ''} ${isArtworkSolo ? 'is-artwork-solo' : ''}`}
         style={{
-          pointerEvents: isArtworkSolo ? 'none' : 'auto',
+          pointerEvents: isArtworkSolo || editorHideContent ? 'none' : 'auto',
+          opacity: editorHideContent ? 0 : undefined,
         }}
       >
         {children}

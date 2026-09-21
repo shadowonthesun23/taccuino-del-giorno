@@ -475,6 +475,7 @@ function NotebookHomeContent({
   const [contentKey, setContentKey] = useState(0);
   const [isMounted, setIsMounted] = useState(false);
   const [editorArtworkPreview, setEditorArtworkPreview] = useState<ReturnType<typeof sanitizeSeasonalArtworkPreview>>(undefined);
+  const [editorTavolaContentsHidden, setEditorTavolaContentsHidden] = useState(false);
   const tracePreviewEnabled = process.env.NODE_ENV === 'development'
     && isMounted
     && new URLSearchParams(window.location.search).get('previewTrace') === '1';
@@ -512,6 +513,7 @@ function NotebookHomeContent({
     function handleEditorArtworkPreview(event: MessageEvent) {
       if (event.origin !== window.location.origin || event.data?.type !== 'day-atlas-seasonal-artwork-preview') return;
       setEditorArtworkPreview(sanitizeSeasonalArtworkPreview(event.data.artwork));
+      if (typeof event.data.hideContent === 'boolean') setEditorTavolaContentsHidden(event.data.hideContent);
     }
 
     window.addEventListener('message', handleEditorArtworkPreview);
@@ -1394,6 +1396,8 @@ function NotebookHomeContent({
   );
   const previewParams = isMounted ? new URLSearchParams(window.location.search) : null;
   const editorSeasonalPreview = previewParams?.get('editorSeasonalPreview') === '1';
+  const editorTavolaPreview = editorSeasonalPreview && previewParams?.get('editorTavolaPreview') === '1';
+  const editorMuseumPreview = editorSeasonalPreview && previewParams?.get('editorMuseumPreview') === '1';
   const localSeasonPreview = (process.env.NODE_ENV === 'development' || editorSeasonalPreview)
     ? previewParams?.get('season') ?? null
     : null;
@@ -1409,13 +1413,14 @@ function NotebookHomeContent({
   return (
     <>
       {loadingScreen}
-      <ParallaxBackground season={season} dataIso={dataExLibris} seasonalArtworkOverride={seasonalArtwork} showEspresso captionClassName={garamond.className} language={lingua} sealColor={currentSealColor} sceneDraft={sceneDraft} sceneViewport={sceneViewport}>
+      <ParallaxBackground season={season} dataIso={dataExLibris} seasonalArtworkOverride={seasonalArtwork} showEspresso captionClassName={garamond.className} language={lingua} sealColor={currentSealColor} sceneDraft={sceneDraft} sceneViewport={sceneViewport} editorPreview={editorSeasonalPreview} editorHideContent={editorTavolaPreview && editorTavolaContentsHidden} museumPreview={editorMuseumPreview}>
       <div
         className={`journal-material journal-material-${season} min-h-screen overflow-x-clip bg-transparent ${themeClasses.text} ${garamond.className} pt-6 md:pt-7 pb-0 px-4 md:px-8 ${themeClasses.selection} relative transition-colors duration-300`}
         style={{
           ...ambientLightStyle,
           '--daily-accent': dailyAccent.color,
           '--daily-accent-rgb': dailyAccent.rgb,
+          opacity: editorTavolaPreview && editorTavolaContentsHidden ? 0 : undefined,
         } as CSSProperties}
       >
         <NotebookQuickNav

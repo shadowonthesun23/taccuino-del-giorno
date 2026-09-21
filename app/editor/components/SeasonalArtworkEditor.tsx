@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { CalendarRange, Check, CircleOff, ExternalLink, Eye, Image as ImageIcon, Link2, LoaderCircle, Plus, Save, Trash2, Upload, X } from 'lucide-react';
+import { CalendarRange, Check, ChevronDown, ChevronUp, CircleOff, ExternalLink, Eye, GripVertical, Image as ImageIcon, Landmark, Link2, LoaderCircle, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import { PostcardFront } from '@/app/components/DailyPostcard';
 import { formatBookmarkDate, getDayOfYearInfo } from '@/lib/date-utils';
 import {
@@ -59,12 +59,15 @@ function rangeLabel(start: string | null, end: string | null) {
   return `${monthDayLabel(start)} → ${monthDayLabel(end)}`;
 }
 
-function dateInputValue(value: string | null) {
-  return value ? `2028-${value}` : '';
+function monthDayParts(value: string | null) {
+  if (!value) return { month: '', day: '' };
+  const [month, day] = value.split('-');
+  return { month: month ?? '', day: day ?? '' };
 }
 
-function monthDayFromDateInput(value: string) {
-  return value ? value.slice(5) : null;
+function daysInMonth(month: string) {
+  if (!month) return 31;
+  return new Date(Date.UTC(2028, Number(month), 0)).getUTCDate();
 }
 
 function imageSourceLabel(artwork: SeasonalArtwork) {
@@ -105,6 +108,27 @@ function updatePeriodConfig(
   };
 }
 
+function updatePeriodDatePart(
+  current: SeasonalArtworkConfig,
+  season: SeasonId,
+  id: string,
+  field: 'start' | 'end',
+  part: 'month' | 'day',
+  value: string,
+): SeasonalArtworkConfig {
+  const effectivePeriod = getSeasonalArtworkPeriods(season, current).find((period) => period.id === id);
+  const override = current.periods[season]?.find((period) => period.id === id);
+  const currentValue = override && Object.prototype.hasOwnProperty.call(override, field)
+    ? override[field] ?? null
+    : effectivePeriod?.[field] ?? null;
+  const currentParts = monthDayParts(currentValue);
+  const month = part === 'month' ? value : currentParts.month;
+  const day = part === 'day' ? value : currentParts.day;
+  const isValid = Boolean(month && day) && Number(day) <= daysInMonth(month);
+  const nextValue = isValid ? `${month}-${day}` : null;
+  return updatePeriodConfig(current, season, id, field, nextValue);
+}
+
 function assignArtworkToPeriod(
   current: SeasonalArtworkConfig,
   season: SeasonId,
@@ -134,6 +158,49 @@ function assignArtworkToPeriod(
   };
 }
 
+function updatePeriodArtworkOrder(
+  current: SeasonalArtworkConfig,
+  season: SeasonId,
+  periodId: string,
+  orderedArtworkIds: readonly string[],
+): SeasonalArtworkConfig {
+  const period = getSeasonalArtworkPeriods(season, current).find((candidate) => candidate.id === periodId);
+  if (!period) return current;
+
+  const knownIds = new Set(period.artworkIds);
+  const nextArtworkIds = [
+    ...orderedArtworkIds.filter((id) => knownIds.has(id)),
+    ...period.artworkIds.filter((id) => !orderedArtworkIds.includes(id)),
+  ];
+  const existingPeriods = current.periods[season] ?? [];
+  const nextPeriods = existingPeriods.some((candidate) => candidate.id === periodId)
+    ? existingPeriods.map((candidate) => candidate.id === periodId ? { ...candidate, artworkIds: nextArtworkIds } : candidate)
+    : [...existingPeriods, { id: periodId, artworkIds: nextArtworkIds }];
+
+  return {
+    ...current,
+    periods: { ...current.periods, [season]: nextPeriods },
+  };
+}
+
+function moveArtworkInPeriod(
+  current: SeasonalArtworkConfig,
+  season: SeasonId,
+  periodId: string,
+  artworkId: string,
+  offset: -1 | 1,
+): SeasonalArtworkConfig {
+  const period = getSeasonalArtworkPeriods(season, current).find((candidate) => candidate.id === periodId);
+  if (!period) return current;
+  const currentIndex = period.artworkIds.indexOf(artworkId);
+  const targetIndex = currentIndex + offset;
+  if (currentIndex < 0 || targetIndex < 0 || targetIndex >= period.artworkIds.length) return current;
+  const nextArtworkIds = [...period.artworkIds];
+  const [movedArtworkId] = nextArtworkIds.splice(currentIndex, 1);
+  nextArtworkIds.splice(targetIndex, 0, movedArtworkId);
+  return updatePeriodArtworkOrder(current, season, periodId, nextArtworkIds);
+}
+
 function isUploadedArtwork(artwork: SeasonalArtwork) {
   return artwork.id.startsWith('seasonal-');
 }
@@ -161,7 +228,7 @@ interface NewArtworkDraft {
   file: File | null;
 }
 
-type PreviewDialog = 'tavola' | 'cartolina';
+type PreviewDialog = 'tavola' | 'museo' | 'cartolina';
 
 function createNewArtworkDraft(season: SeasonId): NewArtworkDraft {
   return {
@@ -194,6 +261,11 @@ function ArtworkCard({
   artwork,
   selected,
   outsideRotation = false,
+  position,
+  periodId,
+  onMoveEarlier,
+  onMoveLater,
+  onReorder,
   periodOptions = [],
   replacing = false,
   onSelect,
@@ -207,6 +279,11 @@ function ArtworkCard({
   artwork: SeasonalArtwork;
   selected: boolean;
   outsideRotation?: boolean;
+  position?: number;
+  periodId?: string;
+  onMoveEarlier?: () => void;
+  onMoveLater?: () => void;
+  onReorder?: (draggedArtworkId: string, targetArtworkId: string) => void;
   periodOptions?: ReadonlyArray<{ id: string; label: string; start: string | null; end: string | null }>;
   replacing?: boolean;
   onSelect: () => void;
@@ -219,9 +296,34 @@ function ArtworkCard({
 }) {
   const imageSource = imageSourceLabel(artwork);
   const isExcluded = artwork.active === false;
+  const canReorder = Boolean(onReorder && periodId && position);
 
   return (
-    <article className={`${styles.artworkCard} ${isExcluded ? styles.excludedCard : ''} ${outsideRotation ? styles.outsideRotationCard : ''} ${selected ? styles.selectedCard : ''}`}>
+    <article
+      className={`${styles.artworkCard} ${isExcluded ? styles.excludedCard : ''} ${outsideRotation ? styles.outsideRotationCard : ''} ${selected ? styles.selectedCard : ''} ${canReorder ? styles.reorderableCard : ''}`}
+      draggable={canReorder}
+      onDragStart={(event) => {
+        if (!canReorder) return;
+        const target = event.target as HTMLElement;
+        if (target.closest('button, input, select, details, summary, a')) {
+          event.preventDefault();
+          return;
+        }
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', artwork.id);
+      }}
+      onDragOver={(event) => {
+        if (!canReorder) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+      }}
+      onDrop={(event) => {
+        if (!canReorder) return;
+        event.preventDefault();
+        const draggedArtworkId = event.dataTransfer.getData('text/plain');
+        if (draggedArtworkId && draggedArtworkId !== artwork.id) onReorder?.(draggedArtworkId, artwork.id);
+      }}
+    >
       <button
         type="button"
         className={styles.artworkImageButton}
@@ -245,6 +347,22 @@ function ArtworkCard({
           </div>
           <span className={styles.artworkYear}>{artwork.year || '—'}</span>
         </div>
+
+        {position ? (
+          <div className={styles.orderRow}>
+            <div className={styles.orderLabel}>
+              <span className={styles.orderNumber}>{position}</span>
+              <span><strong>Ordine rotazione</strong><small>Posizione nel pool</small></span>
+            </div>
+            {canReorder ? (
+              <div className={styles.orderActions}>
+                <span className={styles.dragHint}><GripVertical aria-hidden="true" /> Trascina</span>
+                <button type="button" aria-label={`Sposta ${artwork.title} prima`} disabled={!onMoveEarlier} onClick={onMoveEarlier}><ChevronUp aria-hidden="true" /></button>
+                <button type="button" aria-label={`Sposta ${artwork.title} dopo`} disabled={!onMoveLater} onClick={onMoveLater}><ChevronDown aria-hidden="true" /></button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
         <label className={styles.rotationToggle}>
           <input
@@ -353,6 +471,7 @@ export default function SeasonalArtworkEditor() {
   const [messageTone, setMessageTone] = useState<'success' | 'error' | 'info'>('info');
   const [selectedArtworkId, setSelectedArtworkId] = useState('');
   const [previewDialog, setPreviewDialog] = useState<PreviewDialog | null>(null);
+  const [tavolaContentsHidden, setTavolaContentsHidden] = useState(false);
   const [rotationTestDate, setRotationTestDate] = useState(todayInRome);
   const [newArtworkOpen, setNewArtworkOpen] = useState(false);
   const [newArtworkDraft, setNewArtworkDraft] = useState<NewArtworkDraft>(() => createNewArtworkDraft('autumn'));
@@ -552,8 +671,9 @@ export default function SeasonalArtworkEditor() {
     homePreviewFrameRef.current.contentWindow.postMessage({
       type: 'day-atlas-seasonal-artwork-preview',
       artwork: selectedArtwork,
+      hideContent: tavolaContentsHidden,
     }, window.location.origin);
-  }, [previewDialog, selectedArtwork]);
+  }, [previewDialog, selectedArtwork, tavolaContentsHidden]);
 
   useEffect(() => {
     if (previewDialog !== 'tavola' || !selectedArtwork) return undefined;
@@ -618,9 +738,16 @@ export default function SeasonalArtworkEditor() {
   };
 
   const tavolaPreviewQuery = selectedArtwork
-    ? `/?data=${encodeURIComponent(postcardDate)}&editorSeasonalPreview=1&season=${season}&seasonalArtwork=${encodeURIComponent(selectedArtwork.id)}`
+    ? `/?data=${encodeURIComponent(postcardDate)}&editorSeasonalPreview=1&editorTavolaPreview=1&season=${season}&seasonalArtwork=${encodeURIComponent(selectedArtwork.id)}`
+    : '/';
+  const museumPreviewQuery = selectedArtwork
+    ? `/?data=${encodeURIComponent(postcardDate)}&editorSeasonalPreview=1&editorMuseumPreview=1&season=${season}&seasonalArtwork=${encodeURIComponent(selectedArtwork.id)}`
     : '/';
   const { day, total } = getDayOfYearInfo(postcardDate);
+  const openPreview = (mode: PreviewDialog) => {
+    setTavolaContentsHidden(false);
+    setPreviewDialog(mode);
+  };
 
   return (
     <div className={styles.root}>
@@ -687,8 +814,38 @@ export default function SeasonalArtworkEditor() {
                 <details className={styles.periodEditor}>
                   <summary>Modifica intervallo</summary>
                   <div className={styles.periodFields}>
-                    <label><span>Dal</span><input type="date" value={dateInputValue(period.start)} onChange={(event) => setConfig((current) => updatePeriodConfig(current, season, period.id, 'start', monthDayFromDateInput(event.target.value)))} /></label>
-                    <label><span>Al</span><input type="date" value={dateInputValue(period.end)} onChange={(event) => setConfig((current) => updatePeriodConfig(current, season, period.id, 'end', monthDayFromDateInput(event.target.value)))} /></label>
+                    {(['start', 'end'] as const).map((field) => {
+                      const parts = monthDayParts(period[field]);
+                      return (
+                        <label key={field}>
+                          <span>{field === 'start' ? 'Dal' : 'Al'}</span>
+                          <div className={styles.periodDateParts}>
+                            <select
+                              aria-label={`${field === 'start' ? 'Mese di inizio' : 'Mese di fine'} ${period.label}`}
+                              value={parts.month}
+                              onChange={(event) => setConfig((current) => updatePeriodDatePart(current, season, period.id, field, 'month', event.target.value))}
+                            >
+                              <option value="">Mese</option>
+                              {MONTH_NAMES.map((month, index) => {
+                                const monthValue = String(index + 1).padStart(2, '0');
+                                return <option key={monthValue} value={monthValue}>{month}</option>;
+                              })}
+                            </select>
+                            <select
+                              aria-label={`${field === 'start' ? 'Giorno di inizio' : 'Giorno di fine'} ${period.label}`}
+                              value={parts.day}
+                              onChange={(event) => setConfig((current) => updatePeriodDatePart(current, season, period.id, field, 'day', event.target.value))}
+                            >
+                              <option value="">Giorno</option>
+                              {Array.from({ length: daysInMonth(parts.month) }, (_, index) => {
+                                const dayValue = String(index + 1).padStart(2, '0');
+                                return <option key={dayValue} value={dayValue}>{index + 1}</option>;
+                              })}
+                            </select>
+                          </div>
+                        </label>
+                      );
+                    })}
                   </div>
                   {period.id === 'late-autumn' ? <small>Questo sottoperiodo resta non configurato finché non vengono definite date e opere.</small> : null}
                 </details>
@@ -696,14 +853,27 @@ export default function SeasonalArtworkEditor() {
 
               {period.artworks.length ? (
                 <div className={styles.artworkGrid}>
-                  {period.artworks.map((artwork) => (
+                  {period.artworks.map((artwork, artworkIndex) => (
                     <ArtworkCard
                       key={artwork.id}
                       artwork={artwork}
+                      position={artworkIndex + 1}
+                      periodId={period.id}
                       selected={selectedArtwork?.id === artwork.id}
                       onSelect={() => setSelectedArtworkId(artwork.id)}
                       onToggle={() => setConfig((current) => updateArtworkConfig(current, artwork.id, { active: artwork.active === false }))}
                       onChange={(patch) => setConfig((current) => updateArtworkConfig(current, artwork.id, patch))}
+                      onMoveEarlier={artworkIndex > 0 ? () => setConfig((current) => moveArtworkInPeriod(current, season, period.id, artwork.id, -1)) : undefined}
+                      onMoveLater={artworkIndex < period.artworks.length - 1 ? () => setConfig((current) => moveArtworkInPeriod(current, season, period.id, artwork.id, 1)) : undefined}
+                      onReorder={(draggedArtworkId, targetArtworkId) => setConfig((current) => {
+                        const currentPeriod = getSeasonalArtworkPeriods(season, current).find((candidate) => candidate.id === period.id);
+                        if (!currentPeriod || draggedArtworkId === targetArtworkId) return current;
+                        const nextArtworkIds = currentPeriod.artworkIds.filter((id) => id !== draggedArtworkId);
+                        const targetIndex = nextArtworkIds.indexOf(targetArtworkId);
+                        if (targetIndex < 0) return current;
+                        nextArtworkIds.splice(targetIndex, 0, draggedArtworkId);
+                        return updatePeriodArtworkOrder(current, season, period.id, nextArtworkIds);
+                      })}
                       periodOptions={collection.periods}
                       replacing={uploadingArtworkId === artwork.id}
                       onReplace={(file) => void replaceArtworkImage(artwork, file)}
@@ -771,10 +941,13 @@ export default function SeasonalArtworkEditor() {
 
           <div className={styles.previewControls}>
             <div className={styles.previewLaunchers}>
-              <button type="button" className={styles.previewLaunchPrimary} disabled={!selectedArtwork} onClick={() => setPreviewDialog('tavola')}>
+              <button type="button" className={styles.previewLaunchPrimary} disabled={!selectedArtwork} onClick={() => openPreview('tavola')}>
                 <Eye aria-hidden="true" /> Anteprima Tavola
               </button>
-              <button type="button" className={styles.previewLaunchSecondary} disabled={!selectedArtwork} onClick={() => setPreviewDialog('cartolina')}>
+              <button type="button" className={styles.previewLaunchSecondary} disabled={!selectedArtwork} onClick={() => openPreview('museo')}>
+                <Landmark aria-hidden="true" /> Anteprima Museo
+              </button>
+              <button type="button" className={styles.previewLaunchSecondary} disabled={!selectedArtwork} onClick={() => openPreview('cartolina')}>
                 <ImageIcon aria-hidden="true" /> Anteprima Cartolina
               </button>
             </div>
@@ -806,22 +979,45 @@ export default function SeasonalArtworkEditor() {
             <header className={styles.modalHeader}>
               <div>
                 <span className={styles.eyebrow}>OPERA SELEZIONATA · PREVIEW</span>
-                <h3 id="seasonal-preview-title">{previewDialog === 'tavola' ? 'Anteprima Tavola' : 'Anteprima Cartolina'}</h3>
+                <h3 id="seasonal-preview-title">{previewDialog === 'tavola' ? 'Anteprima Tavola' : previewDialog === 'museo' ? 'Anteprima Museo' : 'Anteprima Cartolina'}</h3>
                 <p>{selectedArtwork.title} · {selectedArtwork.artist} · {selectedArtwork.year || 'anno non indicato'}</p>
               </div>
               <button type="button" className={styles.modalClose} aria-label="Chiudi anteprima" onClick={() => setPreviewDialog(null)}><X aria-hidden="true" /></button>
             </header>
 
+            <nav className={styles.previewModeTabs} aria-label="Modalità di anteprima">
+              <button type="button" className={previewDialog === 'tavola' ? styles.previewModeActive : styles.previewMode} onClick={() => openPreview('tavola')}><Eye aria-hidden="true" /> Tavola</button>
+              <button type="button" className={previewDialog === 'museo' ? styles.previewModeActive : styles.previewMode} onClick={() => openPreview('museo')}><Landmark aria-hidden="true" /> Museo</button>
+              <button type="button" className={previewDialog === 'cartolina' ? styles.previewModeActive : styles.previewMode} onClick={() => openPreview('cartolina')}><ImageIcon aria-hidden="true" /> Cartolina</button>
+            </nav>
+
             {previewDialog === 'tavola' ? (
               <div className={styles.tavolaPreviewStage}>
-                <div className={styles.previewViewportMeta}><span>Viewport desktop reale</span><span>larghezza ampia · opera selezionata forzata</span></div>
+                <div className={styles.previewViewportMeta}>
+                  <span>Viewport desktop reale</span>
+                  <button type="button" className={styles.previewContentsToggle} onClick={() => setTavolaContentsHidden((hidden) => !hidden)}>
+                    {tavolaContentsHidden ? 'Mostra contenuti' : 'Nascondi contenuti'}
+                  </button>
+                  <span>opera selezionata forzata</span>
+                </div>
                 <iframe
-                  key={selectedArtwork.id}
+                  key={`tavola-${selectedArtwork.id}`}
                   ref={homePreviewFrameRef}
                   className={styles.desktopPreviewFrame}
                   title={`Anteprima Tavola desktop di ${selectedArtwork.title}`}
                   src={tavolaPreviewQuery}
                   onLoad={postHomePreviewArtwork}
+                />
+              </div>
+            ) : previewDialog === 'museo' ? (
+              <div className={styles.tavolaPreviewStage}>
+                <div className={styles.previewViewportMeta}><span>Stanza Museale reale</span><span>quadro, luce e targhetta · opera selezionata forzata</span></div>
+                <iframe
+                  key={`museo-${selectedArtwork.id}`}
+                  ref={homePreviewFrameRef}
+                  className={styles.desktopPreviewFrame}
+                  title={`Anteprima Museo di ${selectedArtwork.title}`}
+                  src={museumPreviewQuery}
                 />
               </div>
             ) : (
@@ -844,7 +1040,7 @@ export default function SeasonalArtworkEditor() {
             <footer className={styles.previewModalFooter}>
               <p>L’anteprima mostra temporaneamente questa opera, indipendentemente dalla data e dal periodo della rotazione.</p>
               <div>
-                {previewDialog === 'tavola' ? <a className={styles.openPreviewLink} href={tavolaPreviewQuery} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" /> Apri in una scheda</a> : null}
+                {previewDialog === 'tavola' ? <a className={styles.openPreviewLink} href={tavolaPreviewQuery} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" /> Apri in una scheda</a> : previewDialog === 'museo' ? <a className={styles.openPreviewLink} href={museumPreviewQuery} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" /> Apri in una scheda</a> : null}
                 <button type="button" className={styles.secondaryAction} onClick={() => setPreviewDialog(null)}>Chiudi</button>
               </div>
             </footer>
