@@ -41,7 +41,13 @@ import { sanitizeAuthorDescription } from '@/lib/author-description';
 import { sanitizeAuthorWorksCollection } from '@/lib/author-works';
 import { getRenderableDailyTrace, hasDailyTrace } from '@/lib/manual-day';
 import { garamond, caveat, janeAust, masterSignature } from '@/lib/fonts';
-import { getLocalizedSeasonalArtwork, getSeasonalArtwork } from '@/lib/seasonal-artwork';
+import {
+  EMPTY_SEASONAL_ARTWORK_CONFIG,
+  getLocalizedSeasonalArtwork,
+  getSeasonalArtwork,
+  getSeasonalArtworkById,
+  type SeasonalArtworkConfig,
+} from '@/lib/seasonal-artwork';
 import { getWordSocialCardLayout } from '@/app/lib/wordCardDesign';
 import { normalizeBibleReference } from '@/app/lib/readingCardDesign';
 import { useTheme } from './ThemeProvider';
@@ -420,12 +426,14 @@ interface NotebookHomeProps {
   initialLang?: LanguageCode;
   sceneDraft?: SceneDraft;
   sceneViewport?: SceneViewport;
+  seasonalArtworkConfig?: SeasonalArtworkConfig;
 }
 
 function NotebookHomeContent({
   initialLang = 'IT',
   sceneDraft,
   sceneViewport,
+  seasonalArtworkConfig = EMPTY_SEASONAL_ARTWORK_CONFIG,
 }: NotebookHomeProps) {
   const { themeMode, isDark, setThemeMode } = useTheme();
   const [data, setData] = useState<DatiTaccuino | null>(null);
@@ -1368,16 +1376,24 @@ function NotebookHomeContent({
     data.parola_giorno.esempio,
     data.parola_giorno.nota,
   );
-  const localSeasonPreview = process.env.NODE_ENV === 'development' && isMounted
-    ? new URLSearchParams(window.location.search).get('season')
+  const previewParams = isMounted ? new URLSearchParams(window.location.search) : null;
+  const editorSeasonalPreview = previewParams?.get('editorSeasonalPreview') === '1';
+  const localSeasonPreview = (process.env.NODE_ENV === 'development' || editorSeasonalPreview)
+    ? previewParams?.get('season') ?? null
     : null;
   const season = isSeasonId(localSeasonPreview) ? localSeasonPreview : getSeason(dataExLibris);
-  const seasonalArtwork = getLocalizedSeasonalArtwork(getSeasonalArtwork(season, dataExLibris), lingua) ?? null;
+  const selectedSeasonalArtwork = editorSeasonalPreview
+    ? getSeasonalArtworkById(previewParams?.get('seasonalArtwork') ?? '', seasonalArtworkConfig)
+    : undefined;
+  const seasonalArtwork = getLocalizedSeasonalArtwork(
+    selectedSeasonalArtwork ?? getSeasonalArtwork(season, dataExLibris, seasonalArtworkConfig),
+    lingua,
+  ) ?? null;
 
   return (
     <>
       {loadingScreen}
-      <ParallaxBackground season={season} dataIso={dataExLibris} showEspresso captionClassName={garamond.className} language={lingua} sealColor={currentSealColor} sceneDraft={sceneDraft} sceneViewport={sceneViewport}>
+      <ParallaxBackground season={season} dataIso={dataExLibris} seasonalArtworkOverride={seasonalArtwork} showEspresso captionClassName={garamond.className} language={lingua} sealColor={currentSealColor} sceneDraft={sceneDraft} sceneViewport={sceneViewport}>
       <div
         className={`journal-material journal-material-${season} min-h-screen overflow-x-clip bg-transparent ${themeClasses.text} ${garamond.className} pt-6 md:pt-7 pb-0 px-4 md:px-8 ${themeClasses.selection} relative transition-colors duration-300`}
         style={{
@@ -2425,6 +2441,7 @@ function NotebookHomeContent({
               lingua={lingua}
               isDark={isDark}
               isActive={dailySurfaceMode === 'ticket'}
+              seasonalArtworkOverride={seasonalArtwork}
             />
             <DailyPostcard
               key={`${dataExLibris}:${lingua}`}
@@ -2437,6 +2454,7 @@ function NotebookHomeContent({
               authorImageCrop={authorImageCrop}
               quote={data.citazione}
               isActive={dailySurfaceMode === 'postcard'}
+              seasonalArtworkOverride={seasonalArtwork}
             />
           </div>,
           document.body

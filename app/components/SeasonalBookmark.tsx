@@ -13,7 +13,7 @@ import { t } from '@/lib/translation';
 import { getSeason, formatBookmarkDate, getBookmarkMonth, getDayOfYearInfo, formatUtcDate } from '@/lib/date-utils';
 import { getMoonPhase, getNextFullMoonDate } from '@/lib/astronomy';
 import { isMobileChromiumBrowser, blobToDataUrl } from '@/lib/browser-utils';
-import { getSeasonalArtwork, getLocalizedSeasonalArtwork } from '@/lib/seasonal-artwork';
+import { getSeasonalArtwork, getLocalizedSeasonalArtwork, type SeasonalArtwork } from '@/lib/seasonal-artwork';
 import { useAudio } from './AudioProvider';
 
 const clamp = (value: number, minimum: number, maximum: number) => Math.min(maximum, Math.max(minimum, value));
@@ -24,11 +24,13 @@ export default function SeasonalBookmark({
   lingua,
   isDark,
   isActive,
+  seasonalArtworkOverride,
 }: {
   dataIso: string;
   lingua: LanguageCode;
   isDark: boolean;
   isActive: boolean;
+  seasonalArtworkOverride?: SeasonalArtwork | null;
 }) {
   const { playEffect } = useAudio();
   const bookmarkRef = useRef<HTMLElement>(null);
@@ -79,8 +81,8 @@ export default function SeasonalBookmark({
   const planetsLabel = t('planets', lingua);
   const selectedRegion = SKY_REGION_OPTIONS.find((region) => region.id === skyRegion) ?? SKY_REGION_OPTIONS[1];
   const dayOfYear = getDayOfYearInfo(dataIso);
-  const rawSeasonalArtwork = getSeasonalArtwork(season, dataIso);
-  const seasonalArtwork = getLocalizedSeasonalArtwork(rawSeasonalArtwork, lingua);
+  const rawSeasonalArtwork = seasonalArtworkOverride ?? getSeasonalArtwork(season, dataIso);
+  const seasonalArtwork = seasonalArtworkOverride ?? getLocalizedSeasonalArtwork(rawSeasonalArtwork, lingua);
   const artworkSourceUrl = seasonalArtwork?.sourceUrl || dayPermalink;
   const ticketArtworkImageUrl = seasonalArtwork?.imageUrl || '';
   const planetResultKey = `${dataIso}:${skyRegion}:${lingua}`;

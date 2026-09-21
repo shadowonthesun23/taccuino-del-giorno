@@ -8,11 +8,11 @@ const contentSource = readFileSync(new URL('../app/editor/components/EditorConte
 const workspaceCss = readFileSync(new URL('../app/editor/editorWorkspace.module.css', import.meta.url), 'utf8');
 const contentCss = readFileSync(new URL('../app/editor/editorContentPanel.module.css', import.meta.url), 'utf8');
 
-test('editor exposes the five requested workspace areas with one active area at a time', () => {
-  for (const label of ['Giornata', 'Contenuti', 'Media', 'Anteprima', 'Sistema']) {
+test('editor exposes the six requested workspace areas with one active area at a time', () => {
+  for (const label of ['Giornata', 'Contenuti', 'Media', 'Stagioni', 'Anteprima', 'Sistema']) {
     assert.match(shellSource, new RegExp(`label: '${label}'`));
   }
-  for (const area of ['day', 'content', 'media', 'preview', 'system']) {
+  for (const area of ['day', 'content', 'media', 'seasons', 'preview', 'system']) {
     assert.match(editorSource, new RegExp(`activeArea === '${area}'`));
   }
   assert.match(shellSource, /aria-current=/);
@@ -61,6 +61,20 @@ test('media, snapshot, forced-author generation and preview remain reachable', (
   assert.match(editorSource, /Ripristina snapshot/);
   assert.match(editorSource, /Autore da forzare/);
   assert.match(editorSource, /previewFrame/);
+});
+
+test('seasonal workspace keeps the catalogue, period controls and real preview surfaces explicit', () => {
+  const seasonalSource = readFileSync(new URL('../app/editor/components/SeasonalArtworkEditor.tsx', import.meta.url), 'utf8');
+  const seasonalCss = readFileSync(new URL('../app/editor/components/SeasonalArtworkEditor.module.css', import.meta.url), 'utf8');
+  assert.match(seasonalSource, /period\.label/);
+  assert.match(seasonalSource, /late-autumn/);
+  assert.match(seasonalSource, /Catalogo non assegnato/);
+  assert.match(seasonalSource, /museumUrl/);
+  assert.match(seasonalSource, /imageSourceUrl/);
+  assert.match(seasonalSource, /PostcardFront/);
+  assert.match(seasonalSource, /editorSeasonalPreview=1/);
+  assert.match(seasonalCss, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(seasonalCss, /@media \(max-width: 520px\)/);
 });
 
 test('editor uses Day Atlas typography without Segoe UI and keeps compact sizing', () => {

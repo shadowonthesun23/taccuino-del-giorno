@@ -12,6 +12,7 @@ import { sanitizeDailyTrace, sanitizeManualDayContent, type ManualDayContent } f
 import type { EditorialSaintDraft } from '@/lib/editorial-saint-draft';
 import { EditorContentPanel, type EditorContentChange } from './components/EditorContentPanel';
 import { EditorPanelHeader, EditorShell, type EditorArea } from './components/EditorShell';
+import SeasonalArtworkEditor from './components/SeasonalArtworkEditor';
 import workspaceStyles from './editorWorkspace.module.css';
 import {
   clearEditorialMediaOverrides,
@@ -1470,6 +1471,8 @@ export default function EditorPage() {
           }}
         />
       ) : null}
+
+      {activeArea === 'seasons' ? <SeasonalArtworkEditor /> : null}
 
       {activeArea === 'preview' ? (
         <div>

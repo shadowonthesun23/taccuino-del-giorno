@@ -219,7 +219,7 @@ function formatAuthorDate(value: string | null | undefined, lingua: LanguageCode
   }).format(date).replaceAll('.', '');
 }
 
-function PostcardFront({
+export function PostcardFront({
   artwork,
   dateLabel,
   seasonLabel,
@@ -430,6 +430,7 @@ export default function DailyPostcard({
   authorBirthDate,
   authorDeathDate,
   isActive,
+  seasonalArtworkOverride,
 }: {
   dataIso: string;
   lingua: LanguageCode;
@@ -440,6 +441,7 @@ export default function DailyPostcard({
   authorBirthDate?: string | null;
   authorDeathDate?: string | null;
   isActive: boolean;
+  seasonalArtworkOverride?: SeasonalArtwork | null;
 }) {
   const { playEffect } = useAudio();
   const [desktopEnabled, setDesktopEnabled] = useState(false);
@@ -464,7 +466,7 @@ export default function DailyPostcard({
 
   const season = getSeason(dataIso);
   const seasonLabel = SEASON_LABELS[season][lingua];
-  const seasonalArtwork = getLocalizedSeasonalArtwork(getSeasonalArtwork(season, dataIso), lingua);
+  const seasonalArtwork = seasonalArtworkOverride ?? getLocalizedSeasonalArtwork(getSeasonalArtwork(season, dataIso), lingua);
   const dateLabel = formatBookmarkDate(dataIso, lingua);
   const { day, total } = getDayOfYearInfo(dataIso);
   const sourceUrl = dayPermalink || seasonalArtwork?.sourceUrl || '/';

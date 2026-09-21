@@ -17,7 +17,57 @@ export interface SeasonalArtwork {
   revealPosition: string;
   ticketAlignment: 'xMinYMin' | 'xMidYMin' | 'xMaxYMin' | 'xMinYMid' | 'xMidYMid' | 'xMaxYMid' | 'xMinYMax' | 'xMidYMax' | 'xMaxYMax';
   tone: SeasonalArtworkTone;
+  /** Optional explicit provenance fields for the curator overlay. */
+  museumUrl?: string;
+  imageSourceUrl?: string;
+  active?: boolean;
 }
+
+export interface SeasonalArtworkMetadataOverride {
+  active?: boolean;
+  title?: string;
+  artist?: string;
+  year?: string;
+  collection?: string;
+  medium?: string;
+  museumUrl?: string | null;
+  imageSourceUrl?: string | null;
+}
+
+export interface SeasonalArtworkPeriodOverride {
+  id: string;
+  start?: string | null;
+  end?: string | null;
+}
+
+export interface SeasonalArtworkConfig {
+  artworks: Record<string, SeasonalArtworkMetadataOverride>;
+  periods: Partial<Record<SeasonId, SeasonalArtworkPeriodOverride[]>>;
+}
+
+export interface SeasonalArtworkPeriod {
+  id: string;
+  label: string;
+  start: string | null;
+  end: string | null;
+  artworkIds: readonly string[];
+}
+
+export interface SeasonalArtworkCollectionPeriod extends SeasonalArtworkPeriod {
+  artworks: SeasonalArtwork[];
+  activeCount: number;
+}
+
+export interface SeasonalArtworkCollection {
+  season: SeasonId;
+  artworks: SeasonalArtwork[];
+  periods: SeasonalArtworkCollectionPeriod[];
+}
+
+export const EMPTY_SEASONAL_ARTWORK_CONFIG: SeasonalArtworkConfig = {
+  artworks: {},
+  periods: {},
+};
 
 export const SEASONAL_ARTWORKS: Partial<Record<SeasonId, readonly SeasonalArtwork[]>> = {
   spring: [
@@ -821,6 +871,7 @@ const EARLY_AUTUMN_ARTWORK_IDS = [
   "church-autumn",
   "homer-autumn-tree-tops",
   "millet-haystacks-autumn",
+  "chase-gathering-autumn-flowers",
   "boucher-autumn",
   "bastien-lepage-october"
 ] as const;
@@ -843,32 +894,260 @@ const FULL_AUTUMN_ARTWORK_IDS = [
   "richards-october"
 ] as const;
 
-function getAutumnArtworkForDate(dataIso: string): SeasonalArtwork | undefined {
+const DEFAULT_SEASONAL_PERIODS: Record<SeasonId, readonly SeasonalArtworkPeriod[]> = {
+  spring: [
+    {
+      id: 'spring',
+      label: 'Intera stagione',
+      start: '03-21',
+      end: '06-20',
+      artworkIds: (SEASONAL_ARTWORKS.spring ?? []).map((artwork) => artwork.id),
+    },
+  ],
+  summer: [
+    {
+      id: 'summer',
+      label: 'Intera stagione',
+      start: '06-21',
+      end: '09-22',
+      artworkIds: (SEASONAL_ARTWORKS.summer ?? []).map((artwork) => artwork.id),
+    },
+  ],
+  autumn: [
+    { id: 'early-autumn', label: 'Inizio autunno', start: '09-23', end: '10-15', artworkIds: EARLY_AUTUMN_ARTWORK_IDS },
+    { id: 'full-autumn', label: 'Pieno autunno', start: '10-16', end: '11-15', artworkIds: FULL_AUTUMN_ARTWORK_IDS },
+    { id: 'late-autumn', label: 'Tardo autunno', start: null, end: null, artworkIds: [] },
+  ],
+  winter: [
+    {
+      id: 'winter',
+      label: 'Intera stagione',
+      start: '12-21',
+      end: '03-20',
+      artworkIds: (SEASONAL_ARTWORKS.winter ?? []).map((artwork) => artwork.id),
+    },
+  ],
+};
+
+const SEASONAL_ARTWORK_IDS = new Set(
+  Object.values(SEASONAL_ARTWORKS).flatMap((artworks) => artworks?.map((artwork) => artwork.id) ?? []),
+);
+
+const SEASONAL_TEXT_FIELDS = ['title', 'artist', 'year', 'collection', 'medium'] as const;
+const SEASONAL_URL_FIELDS = ['museumUrl', 'imageSourceUrl'] as const;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function hasOwn(value: object | undefined, key: string): boolean {
+  return Boolean(value && Object.prototype.hasOwnProperty.call(value, key));
+}
+
+function sanitizeText(value: unknown, maximum: number): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const normalized = value.trim().slice(0, maximum);
+  return normalized || undefined;
+}
+
+function sanitizeMonthDay(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== 'string') return undefined;
+  const normalized = value.trim();
+  if (!/^\d{2}-\d{2}$/u.test(normalized)) return undefined;
+
+  const [month, day] = normalized.split('-').map(Number);
+  const date = new Date(Date.UTC(2028, month - 1, day));
+  if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return undefined;
+  return normalized;
+}
+
+function sanitizeSeasonalUrl(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== 'string') return undefined;
+  const normalized = value.trim().slice(0, 2_000);
+  if (!normalized) return null;
+
+  try {
+    const url = new URL(normalized);
+    return url.protocol === 'https:' ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function sanitizeSeasonalArtworkConfig(value: unknown): SeasonalArtworkConfig {
+  if (!isRecord(value)) return { ...EMPTY_SEASONAL_ARTWORK_CONFIG };
+
+  const artworks: Record<string, SeasonalArtworkMetadataOverride> = {};
+  if (isRecord(value.artworks)) {
+    for (const [id, rawOverride] of Object.entries(value.artworks)) {
+      if (!SEASONAL_ARTWORK_IDS.has(id) || !isRecord(rawOverride)) continue;
+
+      const override: SeasonalArtworkMetadataOverride = {};
+      if (typeof rawOverride.active === 'boolean') override.active = rawOverride.active;
+      const textLimits = { title: 240, artist: 180, year: 80, collection: 240, medium: 180 } as const;
+      for (const field of SEASONAL_TEXT_FIELDS) {
+        const normalized = sanitizeText(rawOverride[field], textLimits[field]);
+        if (normalized) override[field] = normalized;
+      }
+      for (const field of SEASONAL_URL_FIELDS) {
+        if (!hasOwn(rawOverride, field)) continue;
+        const normalized = sanitizeSeasonalUrl(rawOverride[field]);
+        if (normalized !== undefined) override[field] = normalized;
+      }
+
+      if (Object.keys(override).length > 0) artworks[id] = override;
+    }
+  }
+
+  const periods: Partial<Record<SeasonId, SeasonalArtworkPeriodOverride[]>> = {};
+  if (isRecord(value.periods)) {
+    for (const season of Object.keys(DEFAULT_SEASONAL_PERIODS) as SeasonId[]) {
+      const rawPeriods = value.periods[season];
+      if (!Array.isArray(rawPeriods)) continue;
+
+      const knownIds = new Set(DEFAULT_SEASONAL_PERIODS[season].map((period) => period.id));
+      const sanitizedPeriods = rawPeriods.flatMap((rawPeriod) => {
+        if (!isRecord(rawPeriod) || typeof rawPeriod.id !== 'string' || !knownIds.has(rawPeriod.id)) return [];
+        const period: SeasonalArtworkPeriodOverride = { id: rawPeriod.id };
+        for (const field of ['start', 'end'] as const) {
+          if (!hasOwn(rawPeriod, field)) continue;
+          const normalized = sanitizeMonthDay(rawPeriod[field]);
+          if (normalized !== undefined) period[field] = normalized;
+        }
+        return Object.keys(period).length > 1 ? [period] : [];
+      });
+
+      if (sanitizedPeriods.length > 0) periods[season] = sanitizedPeriods;
+    }
+  }
+
+  return { artworks, periods };
+}
+
+export function getSeasonalArtworkPeriods(
+  season: SeasonId,
+  config: SeasonalArtworkConfig = EMPTY_SEASONAL_ARTWORK_CONFIG,
+): SeasonalArtworkPeriod[] {
+  const overrides = config.periods[season] ?? [];
+  return DEFAULT_SEASONAL_PERIODS[season].map((period) => {
+    const override = overrides.find((candidate) => candidate.id === period.id);
+    return {
+      ...period,
+      start: override && hasOwn(override, 'start') ? override.start ?? null : period.start,
+      end: override && hasOwn(override, 'end') ? override.end ?? null : period.end,
+    };
+  });
+}
+
+function resolveUrlField(
+  artwork: SeasonalArtwork,
+  override: SeasonalArtworkMetadataOverride | undefined,
+  field: 'museumUrl' | 'imageSourceUrl',
+): string {
+  if (hasOwn(override, field)) return override?.[field] ?? '';
+
+  if (field === 'museumUrl') {
+    return artwork.museumUrl ?? (artwork.linkKind === 'museum' ? artwork.sourceUrl : '');
+  }
+  return artwork.imageSourceUrl ?? (artwork.linkKind === 'source' ? artwork.sourceUrl : '');
+}
+
+export function resolveSeasonalArtwork(
+  artwork: SeasonalArtwork,
+  config: SeasonalArtworkConfig = EMPTY_SEASONAL_ARTWORK_CONFIG,
+): SeasonalArtwork {
+  const override = config.artworks[artwork.id];
+  const museumUrl = resolveUrlField(artwork, override, 'museumUrl');
+  const imageSourceUrl = resolveUrlField(artwork, override, 'imageSourceUrl');
+  const hasExplicitUrlOverride = hasOwn(override, 'museumUrl') || hasOwn(override, 'imageSourceUrl');
+
+  return {
+    ...artwork,
+    ...Object.fromEntries(
+      SEASONAL_TEXT_FIELDS.flatMap((field) => (
+        typeof override?.[field] === 'string' ? [[field, override[field]]] : []
+      )),
+    ),
+    museumUrl: museumUrl || undefined,
+    imageSourceUrl: imageSourceUrl || undefined,
+    sourceUrl: museumUrl || imageSourceUrl || (hasExplicitUrlOverride ? '' : artwork.sourceUrl),
+    linkKind: museumUrl ? 'museum' : 'source',
+    active: override?.active !== false,
+  };
+}
+
+export function getSeasonalArtworkById(
+  id: string,
+  config: SeasonalArtworkConfig = EMPTY_SEASONAL_ARTWORK_CONFIG,
+): SeasonalArtwork | undefined {
+  for (const artworks of Object.values(SEASONAL_ARTWORKS)) {
+    const artwork = artworks?.find((candidate) => candidate.id === id);
+    if (artwork) return resolveSeasonalArtwork(artwork, config);
+  }
+  return undefined;
+}
+
+export function getSeasonalArtworkCollection(
+  season: SeasonId,
+  config: SeasonalArtworkConfig = EMPTY_SEASONAL_ARTWORK_CONFIG,
+): SeasonalArtworkCollection {
+  const artworks = (SEASONAL_ARTWORKS[season] ?? []).map((artwork) => resolveSeasonalArtwork(artwork, config));
+  const artworkById = new Map(artworks.map((artwork) => [artwork.id, artwork]));
+  const periods = getSeasonalArtworkPeriods(season, config).map((period) => {
+    const periodArtworks = period.artworkIds
+      .map((id) => artworkById.get(id))
+      .filter((artwork): artwork is SeasonalArtwork => Boolean(artwork));
+    return {
+      ...period,
+      artworks: periodArtworks,
+      activeCount: periodArtworks.filter((artwork) => artwork.active !== false).length,
+    };
+  });
+
+  return { season, artworks, periods };
+}
+
+function isMonthDayWithinRange(value: string, start: string | null, end: string | null): boolean {
+  if (!start || !end) return false;
+  return start <= end
+    ? value >= start && value <= end
+    : value >= start || value <= end;
+}
+
+function dayOffsetFromPeriodStart(dataIso: string, start: string): number {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(dataIso);
+  if (!match) return 0;
+  const [, yearValue, monthValue, dayValue] = match;
+  const year = Number(yearValue);
+  const current = Date.UTC(year, Number(monthValue) - 1, Number(dayValue));
+  const [startMonth, startDay] = start.split('-').map(Number);
+  let startYear = year;
+  if (`${monthValue}-${dayValue}` < start) startYear -= 1;
+  const periodStart = Date.UTC(startYear, startMonth - 1, startDay);
+  return Math.max(0, Math.floor((current - periodStart) / 86_400_000));
+}
+
+function getAutumnArtworkForDate(
+  dataIso: string,
+  config: SeasonalArtworkConfig,
+): SeasonalArtwork | undefined {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dataIso);
   if (!match) return undefined;
 
-  const [, year, month, day] = match;
-  const current = Date.UTC(Number(year), Number(month) - 1, Number(day));
-  const earlyStart = Date.UTC(Number(year), 8, 23);
-  const earlyEnd = Date.UTC(Number(year), 9, 15);
-  const fullStart = Date.UTC(Number(year), 9, 16);
-  const fullEnd = Date.UTC(Number(year), 10, 15);
+  const monthDay = `${match[2]}-${match[3]}`;
+  const collection = getSeasonalArtworkCollection('autumn', config);
+  const period = collection.periods.find((candidate) => (
+    candidate.artworkIds.length > 0
+    && isMonthDayWithinRange(monthDay, candidate.start, candidate.end)
+  ));
+  if (!period?.start) return undefined;
 
-  let ids: readonly string[] | undefined;
-  let start = 0;
-  if (current >= earlyStart && current <= earlyEnd) {
-    ids = EARLY_AUTUMN_ARTWORK_IDS;
-    start = earlyStart;
-  } else if (current >= fullStart && current <= fullEnd) {
-    ids = FULL_AUTUMN_ARTWORK_IDS;
-    start = fullStart;
-  } else {
-    return undefined;
-  }
-
-  const dayOffset = Math.floor((current - start) / 86_400_000);
-  const id = ids[dayOffset % ids.length];
-  return SEASONAL_ARTWORKS.autumn?.find((artwork) => artwork.id === id);
+  const activeArtworks = period.artworks.filter((artwork) => artwork.active !== false);
+  if (!activeArtworks.length) return undefined;
+  const dayOffset = dayOffsetFromPeriodStart(dataIso, period.start);
+  return activeArtworks[dayOffset % activeArtworks.length];
 }
 
 function hashDate(value: string): number {
@@ -883,13 +1162,16 @@ function hashDate(value: string): number {
 export function getSeasonalArtwork(
   season: SeasonId,
   dataIso = 'seasonal-default',
+  config: SeasonalArtworkConfig = EMPTY_SEASONAL_ARTWORK_CONFIG,
 ): SeasonalArtwork | undefined {
-  const artworks = SEASONAL_ARTWORKS[season];
-  if (!artworks?.length) return undefined;
+  const artworks = (SEASONAL_ARTWORKS[season] ?? [])
+    .map((artwork) => resolveSeasonalArtwork(artwork, config))
+    .filter((artwork) => artwork.active !== false);
+  if (!artworks.length) return undefined;
   if (artworks.length === 1) return artworks[0];
 
   if (season === 'autumn') {
-    const scheduledArtwork = getAutumnArtworkForDate(dataIso);
+    const scheduledArtwork = getAutumnArtworkForDate(dataIso, config);
     if (scheduledArtwork) return scheduledArtwork;
 
     // Respect the curated seasonal windows exactly outside branch-only preview dates.

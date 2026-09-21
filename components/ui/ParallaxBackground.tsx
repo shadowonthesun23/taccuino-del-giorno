@@ -5,7 +5,7 @@ import './MuseumRoom.css';
 import { clampMuseumCamera, getMuseumCameraPose, museumCameraTransform, RESTING_MUSEUM_CAMERA, type MuseumCameraPose } from '@/lib/museum-camera';
 import SceneRenderer from '@/components/scene/SceneRenderer';
 import type { SceneDraft, SceneViewport } from '@/lib/scene-draft';
-import { getSeasonalArtwork, getLocalizedSeasonalArtwork, type SeasonId } from '@/lib/seasonal-artwork';
+import { getSeasonalArtwork, getLocalizedSeasonalArtwork, type SeasonId, type SeasonalArtwork } from '@/lib/seasonal-artwork';
 import { useAudio } from '@/app/components/AudioProvider';
 import { SITE_WATERMARK } from '@/lib/constants';
 import { FileDown } from 'lucide-react';
@@ -84,6 +84,7 @@ export default function ParallaxBackground({
   showEspresso = false,
   captionClassName = '',
   language = 'IT',
+  seasonalArtworkOverride,
   sceneDraft,
   sceneViewport,
 }: {
@@ -94,6 +95,7 @@ export default function ParallaxBackground({
   captionClassName?: string;
   language?: string;
   sealColor?: string;
+  seasonalArtworkOverride?: SeasonalArtwork | null;
   sceneDraft?: SceneDraft;
   sceneViewport?: SceneViewport;
 }) {
@@ -230,8 +232,8 @@ export default function ParallaxBackground({
     ? 'brightness(0.52) saturate(0.42) contrast(0.72)'
     : 'saturate(0.72) brightness(1.04) contrast(0.94)';
   const hasSeasonalReveal = season ? revealSeasons.includes(season) : false;
-  const rawArtwork = season ? getSeasonalArtwork(season, dataIso) : undefined;
-  const seasonalArtwork = getLocalizedSeasonalArtwork(rawArtwork, language);
+  const rawArtwork = seasonalArtworkOverride ?? (season ? getSeasonalArtwork(season, dataIso) : undefined);
+  const seasonalArtwork = seasonalArtworkOverride ?? getLocalizedSeasonalArtwork(rawArtwork, language);
 
   const langKey = (language as 'IT' | 'EN' | 'FR' | 'DE' | 'ES' | 'PT') || 'EN';
   const seasonalCaptionLabel = CAPTION_TRANSLATIONS.accessibilityLabel[langKey] || CAPTION_TRANSLATIONS.accessibilityLabel.EN;
