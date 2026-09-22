@@ -46,6 +46,29 @@ test('seasonal rotation remains deterministic and respects active artwork overri
   assert.equal(getSeasonalArtwork('autumn', '2026-10-16', config)?.id, 'millais-autumn-leaves');
 });
 
+test('rotation test covers each public season window independently of the selected tab', () => {
+  const cases = [
+    ['spring', '2026-04-15'],
+    ['summer', '2026-07-15'],
+    ['autumn', '2026-09-23'],
+    ['winter', '2026-01-15'],
+  ] as const;
+  const config = sanitizeSeasonalArtworkConfig({});
+
+  for (const [expectedSeason, date] of cases) {
+    const artwork = getSeasonalArtwork(expectedSeason, date, config);
+    if (expectedSeason === 'winter') {
+      assert.equal(artwork, undefined);
+    } else {
+      assert.ok(artwork);
+    }
+  }
+
+  const autumnArtwork = getSeasonalArtwork('autumn', '2026-09-23', config);
+  assert.equal(autumnArtwork?.title, 'Les Vendanges ou l’Automne');
+  assert.equal(autumnArtwork?.artist, 'Noël Hallé');
+});
+
 test('seasonal rotation follows the persisted pool order within each configured period', () => {
   const config = sanitizeSeasonalArtworkConfig({
     periods: {

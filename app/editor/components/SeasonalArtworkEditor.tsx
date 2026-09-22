@@ -17,6 +17,7 @@ import {
   type SeasonalArtworkPeriodOverride,
   type SeasonalArtworkTone,
 } from '@/lib/seasonal-artwork';
+import { getSeason } from '@/lib/date-utils';
 import type { SeasonalArtworkStorageAsset } from '@/lib/seasonal-artwork-storage';
 import { EditorPanelHeader } from './EditorShell';
 import styles from './SeasonalArtworkEditor.module.css';
@@ -42,6 +43,17 @@ function todayInRome() {
   }).formatToParts(new Date());
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   return `${values.year}-${values.month}-${values.day}`;
+}
+
+function rotationDateLabel(value: string) {
+  const date = new Date(`${value}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('it-IT', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
 }
 
 function monthDayLabel(value: string | null) {
@@ -691,10 +703,12 @@ export default function SeasonalArtworkEditor() {
     () => getSeasonalArtworkById(selectedArtworkId, config) ?? collection.artworks[0],
     [collection.artworks, config, selectedArtworkId],
   );
+  const rotationSeason = useMemo(() => getSeason(rotationTestDate), [rotationTestDate]);
   const rotationArtwork = useMemo(
-    () => getSeasonalArtwork(season, rotationTestDate, config),
-    [config, rotationTestDate, season],
+    () => getSeasonalArtwork(rotationSeason, rotationTestDate, config),
+    [config, rotationSeason, rotationTestDate],
   );
+  const rotationSeasonLabel = SEASONS.find((item) => item.id === rotationSeason)?.label ?? rotationSeason;
   const postcardDate = useMemo(() => todayInRome(), []);
   const isDirty = JSON.stringify(config) !== savedSignature;
 
@@ -1210,6 +1224,7 @@ export default function SeasonalArtworkEditor() {
             </div>
             <div className={styles.rotationResult}>
               <span>Scelta reale del sistema</span>
+              <small>{rotationDateLabel(rotationTestDate)} · {rotationSeasonLabel}</small>
               {rotationArtwork ? <><strong>{rotationArtwork.title}</strong><small>{rotationArtwork.artist}</small></> : <strong>Nessuna opera prevista</strong>}
             </div>
             <p>Questo controllo interroga la rotazione reale. Non cambia l’opera mostrata nelle anteprime selezionate.</p>
