@@ -7153,10 +7153,19 @@ body.museum-room-open :is(
 }
 
 .daily-postcard-quote-body {
-  display: block;
+  align-items: start;
+  display: grid;
   flex: 1 1 auto;
+  gap: 16px;
+  grid-template-columns: 130px minmax(0, 1fr);
   margin-top: 14px;
   min-height: 0;
+}
+
+/* Keep normal and medium quotes aligned beside the portrait. Only genuinely
+   long quotes may flow underneath it, avoiding isolated last lines. */
+.daily-postcard-quote.is-long .daily-postcard-quote-body {
+  display: block;
 }
 
 .daily-postcard-quote-author-frame {
@@ -7166,12 +7175,15 @@ body.museum-room-open :is(
     inset 0 0 0 1px rgba(85, 60, 33, 0.18),
     inset 0 1px rgba(255, 255, 255, 0.62);
   height: 194px;
-  float: left;
   overflow: hidden;
   position: relative;
-  margin: 0 16px 8px 0;
   transform: rotate(-2deg);
   width: 130px;
+}
+
+.daily-postcard-quote.is-long .daily-postcard-quote-author-frame {
+  float: left;
+  margin: 0 16px 8px 0;
 }
 
 .daily-postcard-quote-author-image {
