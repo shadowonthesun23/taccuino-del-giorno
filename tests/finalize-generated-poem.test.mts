@@ -69,6 +69,40 @@ test('a failed title search falls back once to the author search', async () => {
   assert.equal(searches, 2);
 });
 
+test('strict poem retrieval still requires the proposed author', async () => {
+  const result = await retrievePoemFromWikisource(
+    { author: 'Poeta richiesto', source: 'Opera', theme: '', word: '', note: '' },
+    { fetch: fetchForPages([{ pageid: 1, title: 'Opera', html: poemHtml('Altro poeta') }]) },
+  );
+  assert.equal(result.status, 'unverified');
+});
+
+test('thematic Wikisource fallback accepts the authentic linked author', async () => {
+  const result = await retrievePoemFromWikisource(
+    { author: 'Poeta assente', source: 'Titolo assente', theme: 'memoria', word: 'soglia', note: 'legame editoriale' },
+    {
+      discoverWorks: async () => [],
+      fetch: async (input) => {
+        const url = new URL(String(input));
+        if (url.searchParams.get('action') === 'query') {
+          return response({ query: { pages: [{ pageid: 4, title: 'Poesia tematica' }] } });
+        }
+        return response({ parse: { pageid: 4, title: 'Poesia tematica', text: poemHtml('Autore autentico', ['Memoria prima.', 'Soglia seconda.']) } });
+      },
+    },
+  );
+  assert.equal(result.status, 'verified');
+  assert.equal(result.author, 'Autore autentico');
+});
+
+test('thematic Wikisource fallback rejects a page without an Autore link', async () => {
+  const result = await retrievePoemFromWikisource(
+    { author: '', source: '', theme: 'memoria', word: '', note: '' },
+    { fetch: fetchForPages([{ pageid: 5, title: 'Indice', html: '<div class="poem">Testo poetico ma nessun autore.</div>' }]) },
+  );
+  assert.equal(result.status, 'unverified');
+});
+
 test('le-citazioni discovery supplies only a work hint that Wikisource resolves', async () => {
   const result = await retrievePoemFromWikisource(
     { author: 'Poeta', source: 'Titolo assente', theme: '', word: '', note: '' },

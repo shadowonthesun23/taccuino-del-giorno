@@ -26,9 +26,8 @@ export function resolveGeneratedSaints(
 ) {
   if (!isValidGeneratedSaintPayload(value, sourceAvailable)) throw new Error('Payload santi non valido.');
   if (!sourceAvailable) return [];
-  return value.map((saint) => {
-    const candidate = candidates.find((item) => item.id === saint.source_saint_id);
-    if (!candidate) throw new Error(`ID santo sconosciuto: ${saint.source_saint_id}`);
-    return { nome: candidate.title, ruolo: saint.ruolo, anni: saint.anni, biografia: saint.biografia };
-  });
+  const primary = candidates[0];
+  const saint = value[0];
+  if (!primary || !saint) throw new Error('Santo principale Vatican non disponibile.');
+  return [{ nome: primary.title, ruolo: saint.ruolo, anni: saint.anni, biografia: saint.biografia }];
 }

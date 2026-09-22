@@ -64,9 +64,20 @@ test('resolved saint quality allows empty only when Vatican is unavailable', () 
   assert.equal(isValidResolvedSaintList([{ nome: 'Cornelio' }], true), true);
 });
 
-test('an unknown saint ID fails without an arbitrary fallback', () => {
-  const payload = [{ source_saint_id: 'S02', ruolo: '', anni: '', biografia: '' }];
-  assert.throws(() => resolveGeneratedSaints(payload, [{ id: 'S01', title: 'Cornelio', summary: '', url: '' }], true), /ID santo sconosciuto/u);
+test('Gemini S02 cannot replace the Vatican S01 primary saint', () => {
+  const payload = [{ source_saint_id: 'S02', ruolo: 'martire', anni: 'III secolo', biografia: 'Biografia.' }];
+  const resolved = resolveGeneratedSaints(payload, [
+    { id: 'S01', title: 'Ss. Maurizio e Compagni', summary: '', url: '' },
+    { id: 'S02', title: "Sant'Emerita", summary: '', url: '' },
+    { id: 'S03', title: 'Santa Basilla', summary: '', url: '' },
+  ], true);
+  assert.equal(resolved.length, 1);
+  assert.equal(resolved[0]?.nome, 'Ss. Maurizio e Compagni');
+});
+
+test('an unknown saint ID remains invalid', () => {
+  const payload = [{ source_saint_id: 'S99', ruolo: '', anni: '', biografia: '' }];
+  assert.throws(() => resolveGeneratedSaints(payload, [{ id: 'S01', title: 'Cornelio', summary: '', url: '' }], true), /Payload santi non valido/u);
 });
 
 test('unavailable Vatican resolves the only valid payload to an empty list', () => {

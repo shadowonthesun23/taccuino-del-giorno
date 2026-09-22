@@ -88,15 +88,14 @@ export async function retrievePoemFromWikisource(
   options: PoemRetrievalOptions = {},
 ): Promise<PoemRetrievalResult> {
   const author = input.author.trim();
-  if (!author) return emptyRetrieval('missing_author');
-
   const fetcher = options.fetch ?? fetch;
   const timeoutMs = options.timeoutMs ?? 10_000;
   const recentRecords = options.recentRecords ?? null;
   const triedSources = new Set<string>();
 
   try {
-    const direct = input.source.trim()
+    console.info(`Poetry retrieval: proposta Gemini — autore="${author}", fonte="${input.source.trim()}".`);
+    const direct = author && input.source.trim()
       ? await searchPoemPages(
         [`"${input.source.trim()}"`, `"${author}"`].join(' '),
         5,
@@ -109,23 +108,28 @@ export async function retrievePoemFromWikisource(
       )
       : null;
     if (direct) return direct;
+    if (author && input.source.trim()) console.info('Poetry retrieval: direct miss.');
 
-    const byAuthor = await searchPoemPages(
-      `"${author}"`,
-      6,
-      author,
-      input,
-      fetcher,
-      timeoutMs,
-      recentRecords,
-      triedSources,
-    );
-    if (byAuthor) return byAuthor;
+    if (author) {
+      const byAuthor = await searchPoemPages(
+        `"${author}"`,
+        6,
+        author,
+        input,
+        fetcher,
+        timeoutMs,
+        recentRecords,
+        triedSources,
+      );
+      if (byAuthor) return byAuthor;
+      console.info('Poetry retrieval: author fallback miss.');
+    }
 
-    if (options.discoverWorks) {
+    if (author && options.discoverWorks) {
       const discovered = [...new Set((await options.discoverWorks(author))
         .map((source) => source.trim())
         .filter(Boolean))].slice(0, 3);
+      console.info(`Poetry retrieval: le-citazioni discovery ${discovered.length} opere.`);
       for (const source of discovered) {
         const fallback = await searchPoemPages(
           [`"${source}"`, `"${author}"`].join(' '),
@@ -139,9 +143,27 @@ export async function retrievePoemFromWikisource(
         );
         if (fallback) return fallback;
       }
+      console.info('Poetry retrieval: le-citazioni discovery miss.');
     }
+
+    const thematic = await searchPoemPages(
+      buildThematicQuery(input),
+      8,
+      null,
+      input,
+      fetcher,
+      timeoutMs,
+      recentRecords,
+      new Set<string>(),
+    );
+    if (thematic) {
+      console.info(`Poetry retrieval: thematic fallback → trovato "${thematic.source}" di "${thematic.author}".`);
+      return thematic;
+    }
+    console.warn('Poetry retrieval: nessun candidato autentico dopo tutti i fallback.');
     return emptyRetrieval('not_found');
   } catch (error) {
+    console.warn(`Poetry retrieval: Wikisource non disponibile (${error instanceof Error ? error.message : 'errore sconosciuto'}).`);
     return emptyRetrieval(`http_or_api_error: ${error instanceof Error ? error.message : 'errore sconosciuto'}`, 'error');
   }
 }
@@ -149,7 +171,7 @@ export async function retrievePoemFromWikisource(
 async function searchPoemPages(
   query: string,
   limit: number,
-  author: string,
+  requestedAuthor: string | null,
   input: PoemRetrievalInput,
   fetcher: NonNullable<VerifierOptions['fetch']>,
   timeoutMs: number,
@@ -172,7 +194,7 @@ async function searchPoemPages(
       fetcher,
       timeoutMs,
     );
-    const pageData = parseStructuredPoemPage(parsed.parse?.text ?? '', parsed.parse?.title ?? page.title, pageUrl, author);
+    const pageData = parseStructuredPoemPage(parsed.parse?.text ?? '', parsed.parse?.title ?? page.title, pageUrl, requestedAuthor);
     if (!pageData || isRecentPoemWorkRepeat(pageData.author, pageData.source, recentRecords)) continue;
     return {
       status: 'verified',
@@ -186,12 +208,15 @@ async function searchPoemPages(
   return null;
 }
 
-function parseStructuredPoemPage(html: string, pageTitle: string, pageUrl: string, requestedAuthor: string): ParsedPoemPage | null {
+function parseStructuredPoemPage(html: string, pageTitle: string, pageUrl: string, requestedAuthor: string | null): ParsedPoemPage | null {
   const $ = load(html);
-  const author = $('a[href*="/wiki/Autore:"]')
-    .map((_, element) => normalizePersonName($(element).text()))
+  const authors = $('a[href*="/wiki/Autore:"]')
+    .map((_, element) => $(element).text().replace(/\s+/gu, ' ').trim())
     .get()
-    .find((name) => name === normalizePersonName(requestedAuthor));
+    .filter(Boolean);
+  const author = requestedAuthor
+    ? authors.find((value) => normalizePersonName(value) === normalizePersonName(requestedAuthor))
+    : authors[0];
   if (!author) return null;
 
   const body = $('.poem, .ws-poem, .poem-container').first().clone();
@@ -205,19 +230,21 @@ function parseStructuredPoemPage(html: string, pageTitle: string, pageUrl: strin
     .filter(Boolean);
   if (lines.length < 2 || lines.join(' ').length < 20) return null;
   return {
-    author: authorNameFromPage($, requestedAuthor),
+    author,
     source: pageTitle.replace(/^Pagina:/iu, '').trim(),
     sourceUrl: pageUrl,
     lines,
   };
 }
 
-function authorNameFromPage($: ReturnType<typeof load>, fallback: string): string {
-  return $('a[href*="/wiki/Autore:"]')
-    .map((_, element) => $(element).text().replace(/\s+/gu, ' ').trim())
-    .get()
-    .find((value) => normalizePersonName(value) === normalizePersonName(fallback))
-    ?? fallback;
+function buildThematicQuery(input: PoemRetrievalInput): string {
+  const terms = `${input.theme} ${input.word} ${input.note}`
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/gu, '')
+    .toLocaleLowerCase('it-IT')
+    .match(/[a-zà-ÿ]{4,}/gu)
+    ?.filter((term) => !POEM_STOP_WORDS.has(term)) ?? [];
+  return [...new Set(terms)].slice(0, 4).map((term) => `"${term}"`).join(' ');
 }
 
 function selectPoemExcerpt(lines: string[], input: PoemRetrievalInput): string {
