@@ -19268,7 +19268,11 @@ body.museum-room-open :is(
 
 /* ── Author social folio: 1080 × 1920 editorial composition ───────────── */
 .author-social-export-card {
-  background: #f4f0e6 !important;
+  --author-social-paper: #f4f0e6;
+  --author-text-halo-strong: color-mix(in srgb, var(--author-social-paper) 92%, transparent);
+  --author-text-halo-medium: color-mix(in srgb, var(--author-social-paper) 68%, transparent);
+  --author-text-halo-soft: color-mix(in srgb, var(--author-social-paper) 38%, transparent);
+  background: var(--author-social-paper) !important;
   border: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
@@ -19278,7 +19282,8 @@ body.museum-room-open :is(
 }
 
 .author-social-export-card.is-dark {
-  background: #2b261f !important;
+  --author-social-paper: #2b261f;
+  background: var(--author-social-paper) !important;
   border-color: transparent !important;
   color: #f0e5d4 !important;
 }
@@ -19527,6 +19532,12 @@ body.museum-room-open :is(
   -webkit-box-orient: vertical;
 }
 
+.author-social-export-card.social-export-card h2.author-social-name {
+  -webkit-text-stroke: 2px var(--author-social-paper);
+  paint-order: stroke fill;
+  text-shadow: 0 0 1px var(--author-social-paper) !important;
+}
+
 /* The home author section caps headings and paragraphs on narrow screens;
    the social folio remains a fixed 1080px canvas that is scaled as a whole. */
 .author-social-export-card .author-social-name,
@@ -19557,6 +19568,13 @@ body.museum-room-open :is(
   max-height: none !important;
   overflow: visible !important;
   -webkit-line-clamp: unset !important;
+}
+
+.author-social-export-card.social-export-card p.author-social-description {
+  opacity: 1;
+  -webkit-text-stroke: 4px var(--author-social-paper);
+  paint-order: stroke fill;
+  text-shadow: 0 0 2px var(--author-social-paper) !important;
 }
 
 .author-social-quote {
