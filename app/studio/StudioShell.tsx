@@ -317,6 +317,7 @@ export default function StudioShell() {
   const [assetPreviewUrl, setAssetPreviewUrl] = useState<string | null>(null);
   const [replacingAsset, setReplacingAsset] = useState(false);
   const replaceAssetInputRef = useRef<HTMLInputElement>(null);
+  const assetInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [windowSize, setWindowSize] = useState({ width: 1440, height: 900 });
   const [positions, setPositions] = useState<PanelPositions>(INITIAL_POSITIONS);
@@ -909,7 +910,11 @@ export default function StudioShell() {
               })}
             </ul>
             <label className={styles.fieldLabel} htmlFor="studio-asset-upload">Carica asset · PNG/WebP · max 1 MB</label>
-            <input className={styles.fileInput} id="studio-asset-upload" type="file" accept="image/png,image/webp" onChange={(event) => { const file = event.target.files?.[0] ?? null; setAssetFile(file); setAssetPreviewUrl(file ? URL.createObjectURL(file) : null); }} />
+            <input ref={assetInputRef} className={styles.hiddenFileInput} id="studio-asset-upload" type="file" accept="image/png,image/webp" aria-label="Seleziona asset da caricare" onChange={(event) => { const file = event.target.files?.[0] ?? null; setAssetFile(file); setAssetPreviewUrl(file ? URL.createObjectURL(file) : null); }} />
+            <div className={styles.filePickerRow}>
+              <button type="button" className={`${styles.secondaryButton} ${styles.filePickerButton}`} onClick={() => assetInputRef.current?.click()}>Scegli file</button>
+              <span className={styles.filePickerName} title={assetFile?.name}>{assetFile?.name ?? 'Nessun file selezionato'}</span>
+            </div>
             {assetPreviewUrl ? <img src={assetPreviewUrl} alt="Anteprima asset" style={{ display: 'block', maxWidth: '100%', maxHeight: 120, objectFit: 'contain' }} /> : null}
             <button type="button" className={styles.secondaryButton} disabled={!assetFile || uploading} onClick={uploadAsset}>{uploading ? 'Caricamento…' : 'Aggiungi alla scena'}</button>
           </FloatingPanel>

@@ -375,13 +375,26 @@
   flex: 0 0 auto;
 }
 
-.fileInput {
-  display: block;
-  font-size: 0.72rem;
-  max-width: 100%;
+.filePickerRow {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: auto minmax(0, 1fr);
+  width: 100%;
+}
+
+.filePickerButton {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.filePickerName {
+  color: #70604d;
+  font: 0.72rem/1.35 var(--font-instrument-sans), sans-serif;
   min-width: 0;
   overflow: hidden;
-  width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hiddenFileInput {
