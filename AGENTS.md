@@ -26,18 +26,18 @@ The product direction is not “generic dashboard”. It should feel like a refi
 
 - `app/page.tsx`: Main home entry page. Handles hydration, mount synchronization, active section states, and scroll navigation hooks. Keep it lightweight (~800 lines).
 - `lib/`: Contains utility modules extracted during refactoring:
-  - [types.ts](file:///Users/antonello/taccuino-del-giorno/lib/types.ts): Shared TypeScript interfaces.
-  - [constants.ts](file:///Users/antonello/taccuino-del-giorno/lib/constants.ts): Theme constants, navigation lists, and configuration arrays.
-  - [translation.ts](file:///Users/antonello/taccuino-del-giorno/lib/translation.ts): Comprehensive dictionaries and localized label lookup (`t()`).
-  - [browser-utils.ts](file:///Users/antonello/taccuino-del-giorno/lib/browser-utils.ts): Browser-specific settings, theme applier, and scroll metric helpers.
-  - [date-utils.ts](file:///Users/antonello/taccuino-del-giorno/lib/date-utils.ts), [astronomy.ts](file:///Users/antonello/taccuino-del-giorno/lib/astronomy.ts), [archive-utils.ts](file:///Users/antonello/taccuino-del-giorno/lib/archive-utils.ts): Specialized logic folders.
+  - [types.ts](lib/types.ts): Shared TypeScript interfaces.
+  - [constants.ts](lib/constants.ts): Theme constants, navigation lists, and configuration arrays.
+  - [translation.ts](lib/translation.ts): Comprehensive dictionaries and localized label lookup (`t()`).
+  - [browser-utils.ts](lib/browser-utils.ts): Browser-specific settings, theme applier, and scroll metric helpers.
+  - [date-utils.ts](lib/date-utils.ts), [astronomy.ts](lib/astronomy.ts), [archive-utils.ts](lib/archive-utils.ts): Specialized logic folders.
 - `app/components/`: Modularized home-page components:
-  - [SeasonalBookmark.tsx](file:///Users/antonello/taccuino-del-giorno/app/components/SeasonalBookmark.tsx): Ephemeris/almanac bookmark ticket.
-  - [DailyPassport.tsx](file:///Users/antonello/taccuino-del-giorno/app/components/DailyPassport.tsx): Interactive daily passport drawer.
-  - [LoadingNotebook.tsx](file:///Users/antonello/taccuino-del-giorno/app/components/LoadingNotebook.tsx): Initial loading screen paper animation.
-  - [NotebookQuickNav.tsx](file:///Users/antonello/taccuino-del-giorno/app/components/NotebookQuickNav.tsx) & [MobileReadingThread.tsx](file:///Users/antonello/taccuino-del-giorno/app/components/MobileReadingThread.tsx): Progress trackers.
+  - [SeasonalBookmark.tsx](app/components/SeasonalBookmark.tsx): Ephemeris/almanac bookmark ticket.
+  - [DailyPassport.tsx](app/components/DailyPassport.tsx): Interactive daily passport drawer.
+  - [LoadingNotebook.tsx](app/components/LoadingNotebook.tsx): Initial loading screen paper animation.
+  - [NotebookQuickNav.tsx](app/components/NotebookQuickNav.tsx) & [MobileReadingThread.tsx](app/components/MobileReadingThread.tsx): Progress trackers.
 - `components/ui/`: Extracted layout elements:
-  - [Typography.tsx](file:///Users/antonello/taccuino-del-giorno/components/ui/Typography.tsx), [Doodles.tsx](file:///Users/antonello/taccuino-del-giorno/components/ui/Doodles.tsx), [Icons.tsx](file:///Users/antonello/taccuino-del-giorno/components/ui/Icons.tsx).
+  - [Typography.tsx](components/ui/Typography.tsx), [Doodles.tsx](components/ui/Doodles.tsx), [Icons.tsx](components/ui/Icons.tsx).
 - `app/globals.css`: Visual styling, theme setups, seasonal backgrounds, dark mode overrides.
 - `app/components/Card.tsx`: Reusable content card wrapper and social/standard image export routine.
 - `app/passaporto/`: Zine display and print layouts.
