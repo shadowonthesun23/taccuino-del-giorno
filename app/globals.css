@@ -22028,7 +22028,7 @@ body.museum-room-open :is(
     grid-auto-flow: row;
     grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
     max-width: 70rem;
-    row-gap: clamp(2.8rem, 5vw, 5.25rem);
+    row-gap: clamp(2.7rem, 4.4vw, 4.6rem);
     width: min(100%, 70rem);
   }
 
@@ -22043,34 +22043,49 @@ body.museum-room-open :is(
     margin-left: 0;
   }
 
+  /* Narrative rhythm: Parola → Poesia → Bibbia reads as one reflection,
+     Santo → Accadde oggi as one memory chapter, then a slightly wider breath
+     opens the closing sequence with Traccia/Musica/Foto astronomica. */
   .editorial-card-stack > #poesia {
     grid-column: 3 / 12 !important;
+    margin-top: clamp(-0.35rem, -0.45vw, -0.12rem);
   }
 
   .editorial-card-stack > #bibbia {
     grid-column: 3 / 12 !important;
-    margin-top: clamp(-0.45rem, -0.55vw, -0.1rem);
+    margin-top: clamp(-0.65rem, -0.75vw, -0.25rem);
   }
 
   .editorial-card-stack > #santi {
     grid-column: 3 / 11 !important;
-    margin-top: clamp(-0.45rem, -0.55vw, -0.1rem);
+    margin-top: clamp(0.3rem, 0.55vw, 0.6rem);
   }
 
   .editorial-card-stack > #avvenimenti {
     grid-column: 2 / 12 !important;
+    margin-top: clamp(-0.65rem, -0.75vw, -0.25rem);
   }
 
   .editorial-card-stack > #traccia {
     grid-column: 3 / 12 !important;
   }
 
+  .editorial-card-stack[data-has-trace="true"] > #traccia {
+    margin-top: clamp(0.65rem, 1vw, 1rem);
+  }
+
   .editorial-card-stack > #musica {
     grid-column: 2 / 12 !important;
+    margin-top: clamp(-0.18rem, -0.22vw, -0.05rem);
+  }
+
+  .editorial-card-stack[data-has-trace="false"] > #musica {
+    margin-top: clamp(0.65rem, 1vw, 1rem);
   }
 
   .editorial-card-stack > #apod {
     grid-column: 3 / 13 !important;
+    margin-top: clamp(-0.28rem, -0.35vw, -0.08rem);
   }
 
   .editorial-card-stack > .saint-export-render-source,
