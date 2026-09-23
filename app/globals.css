@@ -22051,7 +22051,7 @@ body.museum-room-open :is(
   }
 
   .editorial-card-stack > #poesia {
-    grid-column: 1 / 10 !important;
+    grid-column: 2 / 11 !important;
   }
 
   .editorial-card-stack > #bibbia {
@@ -22181,7 +22181,7 @@ body.museum-room-open :is(
   .editorial-card-stack > #parola { grid-column: 2 / 10 !important; }
   .editorial-card-stack > #santi { grid-column: 4 / 13 !important; }
   .editorial-card-stack > #avvenimenti { grid-column: 1 / 13 !important; }
-  .editorial-card-stack > #poesia { grid-column: 1 / 11 !important; }
+  .editorial-card-stack > #poesia { grid-column: 2 / 12 !important; }
   .editorial-card-stack > #bibbia { grid-column: 3 / 13 !important; }
   .editorial-card-stack > #traccia,
   .editorial-card-stack > #musica,
@@ -22637,15 +22637,90 @@ body.museum-room-open :is(
 }
 
 
+/* ── HOME PILOT: handwritten section headings ── */
+.editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #musica, #apod)
+  > .editorial-card
+  .section-typewriter-badge:has(.home-section-script-title) {
+  align-items: flex-end !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  clip-path: none !important;
+  color: #7b6b5d !important;
+  gap: 0.45rem !important;
+  height: auto !important;
+  line-height: 1 !important;
+  min-height: 0 !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+  padding: 0.1rem 0 0.2rem !important;
+  text-transform: none !important;
+  transform: rotate(-0.24deg) !important;
+  width: max-content !important;
+}
+
+.editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #musica, #apod)
+  > .editorial-card
+  .section-typewriter-badge:has(.home-section-script-title)::before,
+.editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #musica, #apod)
+  > .editorial-card
+  .section-typewriter-badge:has(.home-section-script-title)::after,
+.editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #musica, #apod)
+  > .editorial-card
+  .section-typewriter-badge:has(.home-section-script-title) .badge-tape-bg {
+  content: none !important;
+  display: none !important;
+}
+
+.editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #musica, #apod)
+  > .editorial-card
+  .section-typewriter-badge:has(.home-section-script-title) > svg {
+  color: #b26752 !important;
+  height: 0.9rem !important;
+  margin-bottom: 0.28rem;
+  width: 0.9rem !important;
+}
+
+.editorial-card-stack .home-section-script-title {
+  color: #7b6b5d !important;
+  display: block;
+  font-size: clamp(1.35rem, 2vw, 1.95rem) !important;
+  font-style: normal !important;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+  line-height: 0.92 !important;
+  text-transform: none !important;
+  white-space: nowrap;
+}
+
+.dark .editorial-card-stack .home-section-script-title,
+[data-theme="dark"] .editorial-card-stack .home-section-script-title,
+.dark .editorial-card-stack .section-typewriter-badge:has(.home-section-script-title) > svg,
+[data-theme="dark"] .editorial-card-stack .section-typewriter-badge:has(.home-section-script-title) > svg {
+  color: #D98072 !important;
+}
+
+/* Preserve the established social-export typography. */
+.social-export-card .home-section-script-title {
+  font-family: inherit !important;
+  font-size: inherit !important;
+  font-style: inherit !important;
+  font-weight: inherit !important;
+  letter-spacing: inherit !important;
+  line-height: inherit !important;
+  text-transform: inherit !important;
+}
+
 /* ── HOME PILOT: word note composition ── */
-.word-note-connector,
 .word-floating-note {
   display: none;
 }
 
 @media (min-width: 1024px) {
-  /* The desktop note is a sibling of the paper surface, not its child.
-     This keeps the two hover transforms genuinely independent. */
+  /* The desktop note is a sibling of the paper surface, so both hovers stay
+     independent. With no connector, the two papers sit close enough that the
+     relationship is self-evident. */
   .editorial-card-stack > #parola.has-floating-card-content {
     overflow: visible;
     position: relative;
@@ -22655,14 +22730,11 @@ body.museum-room-open :is(
     overflow: visible !important;
   }
 
-  /* Keep the original note inside Card only as the social-export source. */
   .editorial-card-stack > #parola > .editorial-card .word-card-export-note {
     display: none !important;
   }
 
   .editorial-card-stack > #parola > .word-floating-note {
-    --word-gap: clamp(4rem, 5.5vw, 5.5rem);
-    --word-paper-inset: clamp(1.5rem, 4vw, 3.8rem);
     animation: wordNoteArrive 640ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both !important;
     background:
       radial-gradient(circle at 18% 16%, rgba(113,88,63,0.035) 0 0.65px, transparent 0.9px) 0 0 / 17px 21px,
@@ -22678,7 +22750,7 @@ body.museum-room-open :is(
     box-sizing: border-box;
     color: #79675a;
     display: block;
-    left: calc(100% + var(--word-paper-inset) + var(--word-gap));
+    left: calc(100% + clamp(0.9rem, 1.6vw, 1.45rem));
     margin: 0 !important;
     max-width: none !important;
     opacity: 1;
@@ -22737,32 +22809,6 @@ body.museum-room-open :is(
   [data-theme="dark"] .editorial-card-stack > #parola > .word-floating-note .word-card-margin-note-text::before {
     color: rgba(205,193,180,0.68);
   }
-
-  .editorial-card-stack > #parola > .word-floating-note .word-note-connector {
-    animation: wordConnectorArrive 560ms cubic-bezier(0.22, 1, 0.36, 1) 320ms both;
-    color: rgba(92,84,76,0.64);
-    display: block;
-    height: 36px;
-    left: calc(10px - var(--word-gap));
-    overflow: visible;
-    position: absolute;
-    top: 1.6rem;
-    width: calc(var(--word-gap) - 18px);
-  }
-
-  .editorial-card-stack > #parola > .word-floating-note .word-note-connector path {
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.5;
-    vector-effect: non-scaling-stroke;
-  }
-
-  .dark .editorial-card-stack > #parola > .word-floating-note .word-note-connector,
-  [data-theme="dark"] .editorial-card-stack > #parola > .word-floating-note .word-note-connector {
-    color: rgba(200,190,179,0.58);
-  }
 }
 
 @keyframes wordNoteArrive {
@@ -22776,20 +22822,7 @@ body.museum-room-open :is(
   }
 }
 
-@keyframes wordConnectorArrive {
-  from {
-    opacity: 0;
-    translate: -7px 4px;
-  }
-  to {
-    opacity: 0.78;
-    translate: 0 0;
-  }
-}
-
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  /* Hovering the note affects the note only. The main editorial-card is a
-     sibling, so it no longer inherits this interaction. */
   .editorial-card-stack > #parola > .word-floating-note:hover {
     box-shadow:
       inset 0 1px 0 rgba(255,255,255,0.72),
@@ -22810,8 +22843,7 @@ body.museum-room-open :is(
 }
 
 @media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
-  .editorial-card-stack > #parola > .word-floating-note,
-  .editorial-card-stack > #parola > .word-floating-note .word-note-connector {
+  .editorial-card-stack > #parola > .word-floating-note {
     animation: none !important;
     transition: none !important;
   }
@@ -22819,15 +22851,13 @@ body.museum-room-open :is(
 
 @media (min-width: 1024px) and (max-width: 1240px) {
   .editorial-card-stack > #parola > .word-floating-note {
-    --word-gap: 3.7rem;
+    left: calc(100% + 0.9rem);
     top: clamp(4.25rem, 6vw, 5.6rem);
     width: clamp(11.5rem, 17vw, 13.5rem);
   }
 }
 
 @media (max-width: 1023px) {
-  /* On tablet/mobile the original inline note remains inside the Card and the
-     detached desktop note disappears. */
   .editorial-card-stack > #parola > .word-floating-note {
     display: none !important;
   }
@@ -22836,4 +22866,3 @@ body.museum-room-open :is(
     position: static;
   }
 }
-
