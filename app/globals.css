@@ -21849,11 +21849,14 @@ body.museum-room-open :is(
 
 .author-feature .author-tape-title-wrapper span:last-child {
   color: #7b6b5d !important;
-  font-size: 0.76rem !important;
+  font-size: clamp(2.45rem, 4.2vw, 3.9rem) !important;
   font-style: normal !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.135em;
-  text-transform: uppercase;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+  line-height: 0.88 !important;
+  text-transform: none !important;
+  transform: rotate(-1.15deg);
+  transform-origin: left center;
 }
 
 .dark .author-feature .author-tape-title-wrapper span:last-child,
