@@ -21828,40 +21828,50 @@ body.museum-room-open :is(
     0 28px 42px -31px rgba(44, 29, 18, 0.52) !important;
 }
 
-.author-feature .author-tape-title-wrapper {
-  align-items: center;
-  background: transparent !important;
-  box-shadow: none !important;
-  gap: 0.55rem;
-  padding: 0 !important;
-  transform: none !important;
-}
-
-.author-feature .author-tape-title-wrapper .badge-tape-bg {
-  display: none !important;
-}
-
-.author-feature .author-tape-title-wrapper svg {
-  color: #b26752 !important;
-  height: 1rem !important;
-  width: 1rem !important;
-}
-
-.author-feature .author-tape-title-wrapper span:last-child {
-  color: #7b6b5d !important;
-  font-size: clamp(2.45rem, 4.2vw, 3.9rem) !important;
-  font-style: normal !important;
-  font-weight: 400 !important;
-  letter-spacing: 0 !important;
-  line-height: 0.88 !important;
-  text-transform: none !important;
-  transform: rotate(-1.15deg);
+.author-feature .author-section-script-heading {
+  align-items: flex-end;
+  display: inline-flex;
+  gap: clamp(0.5rem, 0.9vw, 0.8rem);
+  max-width: 100%;
+  min-height: clamp(3rem, 5vw, 4.4rem);
+  overflow: visible;
+  padding: 0.15rem 0 0.3rem;
+  position: relative;
+  transform: rotate(-0.45deg);
   transform-origin: left center;
 }
 
-.dark .author-feature .author-tape-title-wrapper span:last-child,
-[data-theme="dark"] .author-feature .author-tape-title-wrapper span:last-child {
-  color: #c8b9a5 !important;
+.author-feature .author-section-script-heading::before,
+.author-feature .author-section-script-heading::after {
+  content: none !important;
+  display: none !important;
+}
+
+.author-feature .author-section-script-feather {
+  color: #b26752;
+  flex: 0 0 auto;
+  height: clamp(1rem, 1.4vw, 1.2rem);
+  margin-bottom: 0.42rem;
+  width: clamp(1rem, 1.4vw, 1.2rem);
+}
+
+.author-feature .author-section-script-title {
+  color: #7b6b5d;
+  display: block;
+  font-size: clamp(2.35rem, 4vw, 3.7rem);
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 0.9;
+  overflow: visible;
+  text-shadow: none;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.dark .author-feature .author-section-script-title,
+[data-theme="dark"] .author-feature .author-section-script-title {
+  color: #c8b9a5;
 }
 
 .author-feature h2 {
