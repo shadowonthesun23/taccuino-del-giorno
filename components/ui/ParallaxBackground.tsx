@@ -11,7 +11,6 @@ import { SITE_WATERMARK } from '@/lib/constants';
 import { FileDown } from 'lucide-react';
 import type { MuseumRoomExportFormat } from './museumRoomExport';
 
-const revealSeasons: SeasonId[] = ['spring', 'summer'];
 // Keep the line-only variant available for a one-line dark-mode swap.
 const darkNotebookBackground = '/images/sfondo-taccuino-dark-paper.webp';
 
@@ -87,7 +86,6 @@ export default function ParallaxBackground({
   seasonalArtworkOverride,
   sceneDraft,
   sceneViewport,
-  forceSeasonalArtwork = false,
   editorHideContent = false,
   museumPreview = false,
 }: {
@@ -105,6 +103,9 @@ export default function ParallaxBackground({
   editorHideContent?: boolean;
   museumPreview?: boolean;
 }) {
+  const rawArtwork = seasonalArtworkOverride ?? (season ? getSeasonalArtwork(season, dataIso) : undefined);
+  const seasonalArtwork = seasonalArtworkOverride ?? getLocalizedSeasonalArtwork(rawArtwork, language);
+  const hasSeasonalReveal = Boolean(seasonalArtwork?.imageUrl);
   const { setAmbience } = useAudio();
   const imageRef = useRef<HTMLDivElement>(null);
   const deskLayerRef = useRef<HTMLDivElement>(null);
@@ -118,7 +119,7 @@ export default function ParallaxBackground({
   const roomExitRef = useRef<HTMLButtonElement>(null);
   const roomTriggerRef = useRef<HTMLElement | null>(null);
   const [dark, setDark] = useState(false);
-  const [isArtworkSolo, setIsArtworkSolo] = useState(museumPreview);
+  const [isArtworkSolo, setIsArtworkSolo] = useState(museumPreview && hasSeasonalReveal);
   const [isExitingSolo, setIsExitingSolo] = useState(false);
   const [isArtworkZoomed, setIsArtworkZoomed] = useState(false);
   const [cameraPose, setCameraPose] = useState<MuseumCameraPose>(RESTING_MUSEUM_CAMERA);
@@ -148,8 +149,9 @@ export default function ParallaxBackground({
   }, []);
 
   useEffect(() => {
-    if (museumPreview) setIsArtworkSolo(true);
-  }, [museumPreview]);
+    if (museumPreview && hasSeasonalReveal) setIsArtworkSolo(true);
+    else if (!hasSeasonalReveal) setIsArtworkSolo(false);
+  }, [hasSeasonalReveal, museumPreview]);
 
   useEffect(() => {
     if (!isArtworkSolo && prevSoloForTransition.current) {
@@ -241,10 +243,6 @@ export default function ParallaxBackground({
   const imageFilter = dark
     ? 'brightness(0.52) saturate(0.42) contrast(0.72)'
     : 'saturate(0.72) brightness(1.04) contrast(0.94)';
-  const hasSeasonalReveal = Boolean(season && (revealSeasons.includes(season) || forceSeasonalArtwork || museumPreview));
-  const rawArtwork = seasonalArtworkOverride ?? (season ? getSeasonalArtwork(season, dataIso) : undefined);
-  const seasonalArtwork = seasonalArtworkOverride ?? getLocalizedSeasonalArtwork(rawArtwork, language);
-
   const langKey = (language as 'IT' | 'EN' | 'FR' | 'DE' | 'ES' | 'PT') || 'EN';
   const seasonalCaptionLabel = CAPTION_TRANSLATIONS.accessibilityLabel[langKey] || CAPTION_TRANSLATIONS.accessibilityLabel.EN;
   const seasonalCaptionHint = CAPTION_TRANSLATIONS.hint[langKey] || CAPTION_TRANSLATIONS.hint.EN;
@@ -930,7 +928,7 @@ export default function ParallaxBackground({
           opacity: editorHideContent ? 0 : undefined,
         }}
       >
-        {museumPreview ? null : children}
+        {museumPreview && hasSeasonalReveal ? null : children}
       </div>
 
       {hasSeasonalReveal && seasonalArtwork ? (
