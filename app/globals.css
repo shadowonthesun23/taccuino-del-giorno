@@ -21687,3 +21687,152 @@ body.museum-room-open :is(
     transform: translate3d(15%, 0, 0) rotate(18deg);
   }
 }
+
+
+/* ── HOME PILOT: editorial desk composition ────────────────────────────────
+   Branch-only experiment. The content, card components and export layouts stay
+   untouched; this layer only changes the desktop rhythm of the home page. */
+@media (min-width: 1024px) {
+  .journal-page-enter {
+    max-width: 72rem !important;
+  }
+
+  .journal-page-enter > .journal-hero,
+  .journal-page-enter > .daily-correspondences {
+    margin-inline: auto;
+    width: min(100%, 56rem);
+  }
+
+  .journal-page-enter > .author-feature {
+    margin-inline: auto;
+    width: min(100%, 64rem);
+  }
+
+  .author-feature .author-feature-layout {
+    max-width: 60rem !important;
+  }
+
+  /* The quote behaves like a second loose sheet under the author portrait
+     instead of another full-width card in the vertical feed. */
+  .author-feature #citazione {
+    margin-left: auto;
+    margin-right: clamp(1rem, 4vw, 3.5rem);
+    margin-top: clamp(2.4rem, 5vw, 4.5rem);
+    width: min(82%, 48rem);
+  }
+
+  .author-feature #citazione > .editorial-card {
+    min-height: 0;
+    padding: clamp(2rem, 4vw, 3.35rem) clamp(2rem, 4.8vw, 4rem) !important;
+    transform: rotate(0.16deg);
+  }
+
+  /* Twelve columns create a desk-like composition: paired leaves, intentional
+     offsets and wider pauses. DOM order remains unchanged for reading and
+     accessibility, while mobile keeps the current single-column experience. */
+  .editorial-card-stack {
+    align-items: start;
+    column-gap: clamp(1.35rem, 2.8vw, 2.6rem);
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+    max-width: 68rem;
+    row-gap: clamp(3.25rem, 6vw, 6rem);
+    width: min(100%, 68rem);
+  }
+
+  .editorial-card-stack > * {
+    grid-column: auto !important;
+    min-width: 0;
+    width: auto;
+  }
+
+  .editorial-card-stack > #parola {
+    grid-column: 1 / span 5 !important;
+    margin-top: clamp(1rem, 2.5vw, 2.4rem);
+  }
+
+  .editorial-card-stack > #santi {
+    grid-column: 6 / 13 !important;
+  }
+
+  .editorial-card-stack > #avvenimenti {
+    grid-column: 2 / 12 !important;
+    margin-top: clamp(0.6rem, 1.5vw, 1.5rem);
+  }
+
+  .editorial-card-stack > #poesia {
+    grid-column: 1 / span 7 !important;
+  }
+
+  .editorial-card-stack > #bibbia {
+    grid-column: 8 / 13 !important;
+    margin-top: clamp(3rem, 7vw, 6.5rem);
+  }
+
+  .editorial-card-stack > #traccia {
+    grid-column: 2 / 12 !important;
+  }
+
+  .editorial-card-stack > #musica {
+    grid-column: 1 / 12 !important;
+  }
+
+  .editorial-card-stack > #apod {
+    grid-column: 3 / 13 !important;
+    margin-top: clamp(0.8rem, 2vw, 2rem);
+  }
+
+  /* Export-only render sources must never participate in the visual grid. */
+  .editorial-card-stack > .saint-export-render-source,
+  .editorial-card-stack > .reading-social-render-source {
+    display: none !important;
+  }
+
+  .editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod) > .editorial-card {
+    min-height: 0;
+    padding: clamp(1.8rem, 3.2vw, 3.2rem) clamp(1.55rem, 3.2vw, 3.1rem) !important;
+  }
+
+  /* Narrow leaves use a calmer typographic scale instead of forcing the
+     full-width display sizes into half-width sheets. */
+  .editorial-card-stack > #parola .card-primary-title {
+    font-size: clamp(2.8rem, 4.4vw, 4.7rem) !important;
+  }
+
+  .editorial-card-stack > #santi .card-primary-title {
+    font-size: clamp(2rem, 2.8vw, 3rem) !important;
+  }
+
+  .editorial-card-stack > :is(#poesia, #bibbia) .decorative-initial-text {
+    font-size: clamp(1.05rem, 1.45vw, 1.24rem) !important;
+    line-height: 1.62 !important;
+  }
+
+  /* Small physical irregularities are deliberate, but subtle enough that the
+     page still reads as editorial rather than scrapbook. */
+  .editorial-card-stack > #parola > .editorial-card {
+    transform: rotate(-0.18deg);
+  }
+
+  .editorial-card-stack > #santi > .editorial-card {
+    transform: rotate(0.12deg);
+  }
+
+  .editorial-card-stack > #poesia > .editorial-card {
+    transform: rotate(-0.1deg);
+  }
+
+  .editorial-card-stack > #bibbia > .editorial-card {
+    transform: rotate(0.14deg);
+  }
+
+  .editorial-card-stack > #musica > .editorial-card {
+    transform: rotate(-0.08deg);
+  }
+
+  .editorial-card-stack > #apod > .editorial-card {
+    transform: rotate(0.1deg);
+  }
+}
+
+/* The experiment deliberately stops before tablet/mobile: those viewports keep
+   the stable production reading flow until the desktop direction is approved. */
