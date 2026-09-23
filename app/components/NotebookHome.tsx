@@ -2114,14 +2114,16 @@ function NotebookHomeContent({
                   </figure>
                 ) : null}
                 <div className="reading-card-copy">
-                  <DecorativeInitialText
-                    text={data.poesia.testo}
-                    className="whitespace-pre-wrap text-xl font-medium leading-relaxed mb-6"
-                    initialTone="blue"
-                  />
-                  <div className="poem-bible-attribution text-left pt-4 mb-6">
-                    <p className="font-bold text-xl">{data.poesia.autore}</p>
-                    <p className={`${themeClasses.textMuted} font-medium italic`}>{data.poesia.fonte}</p>
+                  <div className="reading-card-poem-main">
+                    <DecorativeInitialText
+                      text={data.poesia.testo}
+                      className="whitespace-pre-wrap text-xl font-medium leading-relaxed mb-6"
+                      initialTone="blue"
+                    />
+                    <div className="poem-bible-attribution text-left pt-4 mb-6">
+                      <p className="font-bold text-xl">{data.poesia.autore}</p>
+                      <p className={`${themeClasses.textMuted} font-medium italic`}>{data.poesia.fonte}</p>
+                    </div>
                   </div>
                   {data.poesia.nota && (
                     <div className={`reading-note ${isDark ? 'is-dark' : ''}`}>

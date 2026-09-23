@@ -21308,6 +21308,14 @@ body.museum-room-open :is(
   .card-section-poesia.editorial-card:not(.social-export-card) .reading-card-layout.has-image .reading-card-copy {
     max-width: min(60ch, calc(100% - clamp(12.5rem, 22vw, 16rem)));
   }
+
+  .card-section-poesia.editorial-card:not(.social-export-card) .reading-card-layout.has-image .reading-card-poem-main {
+    min-height: clamp(13rem, calc(21.25vw + 1.5rem), 18rem);
+  }
+
+  .card-section-poesia.editorial-card:not(.social-export-card) .reading-card-mounted-slide {
+    top: clamp(0.25rem, 0.8vw, 0.75rem);
+  }
 }
 
 @media (max-width: 767px) {
