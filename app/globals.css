@@ -22584,29 +22584,29 @@ body.museum-room-open :is(
 
 
 /* ── HOME PILOT: word note composition ── */
-.word-note-connector {
+.word-note-connector,
+.word-floating-note {
   display: none;
 }
 
 @media (min-width: 1024px) {
-  /* Word of the day becomes a small editorial composition: the existing
-     handwritten marginalia is pulled out of the main sheet and occupies the
-     otherwise unused space on its right. No duplicate content is introduced. */
-  .editorial-card-stack > #parola:has(.margin-note) {
+  /* The desktop note is a sibling of the paper surface, not its child.
+     This keeps the two hover transforms genuinely independent. */
+  .editorial-card-stack > #parola.has-floating-card-content {
     overflow: visible;
     position: relative;
   }
 
-  .editorial-card-stack > #parola:has(.margin-note) > .editorial-card {
+  .editorial-card-stack > #parola > .editorial-card {
     overflow: visible !important;
   }
 
-  .editorial-card-stack > #parola:has(.margin-note) .card-content {
-    overflow: visible;
-    position: relative;
+  /* Keep the original note inside Card only as the social-export source. */
+  .editorial-card-stack > #parola > .editorial-card .word-card-export-note {
+    display: none !important;
   }
 
-  .editorial-card-stack > #parola:has(.margin-note) .margin-note {
+  .editorial-card-stack > #parola > .word-floating-note {
     --word-gap: clamp(4rem, 5.5vw, 5.5rem);
     --word-paper-inset: clamp(1.5rem, 4vw, 3.8rem);
     animation: wordNoteArrive 640ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both !important;
@@ -22642,8 +22642,8 @@ body.museum-room-open :is(
     z-index: 7;
   }
 
-  .dark .editorial-card-stack > #parola:has(.margin-note) .margin-note,
-  [data-theme="dark"] .editorial-card-stack > #parola:has(.margin-note) .margin-note {
+  .dark .editorial-card-stack > #parola > .word-floating-note,
+  [data-theme="dark"] .editorial-card-stack > #parola > .word-floating-note {
     background:
       radial-gradient(circle at 18% 16%, rgba(235,215,181,0.02) 0 0.65px, transparent 0.9px) 0 0 / 17px 21px,
       linear-gradient(112deg, rgba(255,255,255,0.024), transparent 44%, rgba(0,0,0,0.04)),
@@ -22657,9 +22657,7 @@ body.museum-room-open :is(
     color: #c4b3a2;
   }
 
-  /* The same handwritten span supplies a small pencil annotation, so the
-     relationship is explicit without adding another UI label. */
-  .editorial-card-stack > #parola:has(.margin-note) .word-card-margin-note-text {
+  .editorial-card-stack > #parola > .word-floating-note .word-card-margin-note-text {
     animation: none !important;
     display: block;
     font-size: clamp(1.08rem, 1.45vw, 1.28rem);
@@ -22670,7 +22668,7 @@ body.museum-room-open :is(
     text-wrap: pretty;
   }
 
-  .editorial-card-stack > #parola:has(.margin-note) .word-card-margin-note-text::before {
+  .editorial-card-stack > #parola > .word-floating-note .word-card-margin-note-text::before {
     color: rgba(91,82,73,0.68);
     content: "nota collegata";
     display: block;
@@ -22681,17 +22679,12 @@ body.museum-room-open :is(
     transform: rotate(-2deg);
   }
 
-  .dark .editorial-card-stack > #parola:has(.margin-note) .word-card-margin-note-text::before,
-  [data-theme="dark"] .editorial-card-stack > #parola:has(.margin-note) .word-card-margin-note-text::before {
+  .dark .editorial-card-stack > #parola > .word-floating-note .word-card-margin-note-text::before,
+  [data-theme="dark"] .editorial-card-stack > #parola > .word-floating-note .word-card-margin-note-text::before {
     color: rgba(205,193,180,0.68);
   }
 
-  .editorial-card-stack > #parola:has(.margin-note) .margin-note-doodle {
-    display: none;
-  }
-
-  /* The connector starts beyond the paper edge, never over the card copy. */
-  .editorial-card-stack > #parola:has(.margin-note) .word-note-connector {
+  .editorial-card-stack > #parola > .word-floating-note .word-note-connector {
     animation: wordConnectorArrive 560ms cubic-bezier(0.22, 1, 0.36, 1) 320ms both;
     color: rgba(92,84,76,0.64);
     display: block;
@@ -22703,7 +22696,7 @@ body.museum-room-open :is(
     width: calc(var(--word-gap) - 18px);
   }
 
-  .editorial-card-stack > #parola:has(.margin-note) .word-note-connector path {
+  .editorial-card-stack > #parola > .word-floating-note .word-note-connector path {
     fill: none;
     stroke: currentColor;
     stroke-linecap: round;
@@ -22712,8 +22705,8 @@ body.museum-room-open :is(
     vector-effect: non-scaling-stroke;
   }
 
-  .dark .editorial-card-stack > #parola:has(.margin-note) .word-note-connector,
-  [data-theme="dark"] .editorial-card-stack > #parola:has(.margin-note) .word-note-connector {
+  .dark .editorial-card-stack > #parola > .word-floating-note .word-note-connector,
+  [data-theme="dark"] .editorial-card-stack > #parola > .word-floating-note .word-note-connector {
     color: rgba(200,190,179,0.58);
   }
 }
@@ -22741,7 +22734,9 @@ body.museum-room-open :is(
 }
 
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .editorial-card-stack > #parola:has(.margin-note) .margin-note:hover {
+  /* Hovering the note affects the note only. The main editorial-card is a
+     sibling, so it no longer inherits this interaction. */
+  .editorial-card-stack > #parola > .word-floating-note:hover {
     box-shadow:
       inset 0 1px 0 rgba(255,255,255,0.72),
       0 3px 5px rgba(67,49,33,0.07),
@@ -22750,8 +22745,8 @@ body.museum-room-open :is(
     transform: rotate(0.75deg) translate3d(0,-3px,0) !important;
   }
 
-  .dark .editorial-card-stack > #parola:has(.margin-note) .margin-note:hover,
-  [data-theme="dark"] .editorial-card-stack > #parola:has(.margin-note) .margin-note:hover {
+  .dark .editorial-card-stack > #parola > .word-floating-note:hover,
+  [data-theme="dark"] .editorial-card-stack > #parola > .word-floating-note:hover {
     box-shadow:
       inset 0 1px 0 rgba(255,255,255,0.04),
       0 3px 5px rgba(0,0,0,0.26),
@@ -22761,15 +22756,15 @@ body.museum-room-open :is(
 }
 
 @media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
-  .editorial-card-stack > #parola:has(.margin-note) .margin-note,
-  .editorial-card-stack > #parola:has(.margin-note) .word-note-connector {
+  .editorial-card-stack > #parola > .word-floating-note,
+  .editorial-card-stack > #parola > .word-floating-note .word-note-connector {
     animation: none !important;
     transition: none !important;
   }
 }
 
 @media (min-width: 1024px) and (max-width: 1240px) {
-  .editorial-card-stack > #parola:has(.margin-note) .margin-note {
+  .editorial-card-stack > #parola > .word-floating-note {
     --word-gap: 3.7rem;
     top: clamp(4.25rem, 6vw, 5.6rem);
     width: clamp(11.5rem, 17vw, 13.5rem);
@@ -22777,8 +22772,14 @@ body.museum-room-open :is(
 }
 
 @media (max-width: 1023px) {
-  /* Keep the existing inline marginalia on tablet/mobile. */
-  .editorial-card-stack > #parola .margin-note {
+  /* On tablet/mobile the original inline note remains inside the Card and the
+     detached desktop note disappears. */
+  .editorial-card-stack > #parola > .word-floating-note {
+    display: none !important;
+  }
+
+  .editorial-card-stack > #parola .word-card-export-note {
     position: static;
   }
 }
+
