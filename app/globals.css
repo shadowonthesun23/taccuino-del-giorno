@@ -22116,7 +22116,7 @@ body.museum-room-open :is(
       0 2px 3px rgba(60,42,26,0.06),
       0 16px 28px -23px rgba(56,38,23,0.46);
     gap: 5px;
-    left: max(18px, calc((100vw - 1050px) / 2 - 74px)) !important;
+    left: max(8px, env(safe-area-inset-left, 0px)) !important;
     padding: 8px 6px;
     position: fixed !important;
     top: 50% !important;
@@ -22188,7 +22188,7 @@ body.museum-room-open :is(
   .editorial-card-stack > #apod { grid-column: 1 / 13 !important; }
 
   .notebook-quick-nav {
-    left: 18px !important;
+    left: max(8px, env(safe-area-inset-left, 0px)) !important;
   }
 }
 
