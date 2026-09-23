@@ -7162,9 +7162,8 @@ body.museum-room-open :is(
   min-height: 0;
 }
 
-/* Keep normal and medium quotes aligned beside the portrait. Only genuinely
-   long quotes may flow underneath it, avoiding isolated last lines. */
-.daily-postcard-quote.is-long .daily-postcard-quote-body {
+/* Flow under the portrait only when measured grid content exceeds its height. */
+.daily-postcard-quote.is-wrap .daily-postcard-quote-body {
   display: block;
 }
 
@@ -7181,7 +7180,7 @@ body.museum-room-open :is(
   width: 130px;
 }
 
-.daily-postcard-quote.is-long .daily-postcard-quote-author-frame {
+.daily-postcard-quote.is-wrap .daily-postcard-quote-author-frame {
   float: left;
   margin: 0 16px 8px 0;
 }
