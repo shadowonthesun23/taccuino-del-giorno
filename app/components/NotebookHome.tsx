@@ -1872,13 +1872,12 @@ function NotebookHomeContent({
       >
         <div className="relative z-10">
           <div className="mb-3 select-none flex justify-center md:justify-start">
-            <ScrollRevealBadge className="author-tape-title-wrapper" resetTrigger={dataExLibris}>
-              <span className="badge-tape-bg" aria-hidden="true" />
-              <Feather className="w-[17px] h-[17px] text-[#E5B869] flex-shrink-0" strokeWidth={1.6} />
+            <div className="author-section-script-heading" aria-label={t('authorOfTheDay', lingua)}>
+              <Feather className="author-section-script-feather" strokeWidth={1.45} aria-hidden="true" />
               <span className={`${janeAust.className} author-section-script-title`}>
                 {t('authorOfTheDay', lingua)}
               </span>
-            </ScrollRevealBadge>
+            </div>
           </div>
           <h2
             className="text-3xl sm:text-4xl md:text-5xl font-bold leading-tight mb-4"
