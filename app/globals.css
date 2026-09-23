@@ -21831,7 +21831,7 @@ body.museum-room-open :is(
 }
 
 .author-feature .author-section-script-heading {
-  align-items: flex-end;
+  align-items: center;
   display: inline-flex;
   gap: clamp(0.5rem, 0.9vw, 0.8rem);
   max-width: 100%;
@@ -21853,7 +21853,7 @@ body.museum-room-open :is(
   color: #b26752;
   flex: 0 0 auto;
   height: clamp(0.82rem, 1vw, 0.95rem);
-  margin-bottom: 0.25rem;
+  margin-bottom: 0;
   width: clamp(0.82rem, 1vw, 0.95rem);
 }
 
@@ -21929,7 +21929,7 @@ body.museum-room-open :is(
 }
 
 .author-feature #citazione .section-typewriter-badge {
-  align-items: flex-end !important;
+  align-items: center !important;
   background: transparent !important;
   border: 0 !important;
   border-radius: 0 !important;
@@ -21958,7 +21958,7 @@ body.museum-room-open :is(
 .author-feature #citazione .section-typewriter-badge > svg {
   color: #b26752 !important;
   height: 0.9rem !important;
-  margin-bottom: 0.28rem;
+  margin-bottom: 0 !important;
   width: 0.9rem !important;
 }
 
@@ -22653,17 +22653,18 @@ body.museum-room-open :is(
   padding-bottom: 0 !important;
 }
 
+.author-feature #citazione .card-section-heading::after,
 .editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod)
   > .editorial-card
   .card-section-heading::after {
-  bottom: 0.16rem;
-  z-index: 0;
+  content: none !important;
+  display: none !important;
 }
 
 .editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod)
   > .editorial-card
   .section-typewriter-badge:has(.home-section-script-title) {
-  align-items: flex-end !important;
+  align-items: center !important;
   background: transparent !important;
   border: 0 !important;
   border-radius: 0 !important;
@@ -22700,7 +22701,7 @@ body.museum-room-open :is(
   .section-typewriter-badge:has(.home-section-script-title) > svg {
   color: #b26752 !important;
   height: 0.9rem !important;
-  margin-bottom: 0.28rem;
+  margin-bottom: 0 !important;
   width: 0.9rem !important;
 }
 
@@ -22743,6 +22744,33 @@ body.museum-room-open :is(
 .author-feature #citazione .quote-section-script-title,
 .editorial-card-stack .home-section-script-title {
   line-height: 1.2 !important;
+}
+
+/* Keep every handwritten heading visually level with its icon and draw the
+   rule from the first letter, never from the icon. */
+.author-feature .author-section-script-title,
+.author-feature #citazione .quote-section-script-title,
+.editorial-card-stack .home-section-script-title {
+  position: relative;
+}
+
+.author-feature .author-section-script-title::after,
+.author-feature #citazione .quote-section-script-title::after,
+.editorial-card-stack .home-section-script-title::after {
+  background: currentColor;
+  bottom: -0.08rem;
+  content: "";
+  height: 1px;
+  left: 0;
+  opacity: 0.34;
+  position: absolute;
+  transform: rotate(var(--section-mark-angle, -0.35deg));
+  transform-origin: left center;
+  width: 100%;
+}
+
+.author-feature .author-section-script-title {
+  --section-mark-angle: -0.45deg;
 }
 
 .daily-correspondences-intro #correspondences-title,
