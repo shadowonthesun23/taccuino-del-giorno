@@ -43,6 +43,7 @@ import { getImageLoadingProps, proxiedImageUrl } from '@/lib/browser-utils';
 import { getVisiblePlanets, type VisiblePlanet } from '@/lib/visible-planets';
 import { SITE_WATERMARK } from '@/lib/constants';
 import { garamond, janeAust } from '@/lib/fonts';
+import { getSocialPoemExcerpt } from '../lib/socialPoemExcerpt';
 import { MoonPhaseGlyph } from '@/components/ui/Doodles';
 import { t } from '@/lib/translation';
 import PlanetIcon from './PlanetIcon';
@@ -110,45 +111,6 @@ function getSocialExcerpt(text: string, maxChars = 220) {
   }
 
   return `${excerpt.replace(/[,:;–—-]+$/u, '').trim()}…`;
-}
-
-function getSocialLineExcerpt(text: string, maxChars: number, maxLines: number) {
-  const lines = text
-    .split(/\r?\n/u)
-    .map((line) => normalizeText(line))
-    .filter(Boolean);
-  if (!lines.length) return '';
-  if (lines.length === 1) return getSocialExcerpt(lines[0], maxChars);
-
-  const selected: string[] = [];
-  let length = 0;
-  for (const line of lines) {
-    if (selected.length >= maxLines) break;
-    const separatorLength = selected.length > 0 ? 1 : 0;
-    if (length + separatorLength + line.length > maxChars) break;
-    selected.push(line);
-    length += separatorLength + line.length;
-  }
-
-  if (!selected.length) return getSocialExcerpt(text, maxChars);
-  if (selected.length < lines.length) {
-    selected[selected.length - 1] = `${selected[selected.length - 1].replace(/[,:;–—-]+$/u, '').trim()}…`;
-  }
-  return selected.join('\n');
-}
-
-function getSocialPoemExcerpt(text: string) {
-  const blocks = text
-    .split(/\r?\n\s*\r?\n/u)
-    .map((block) => block.split(/\r?\n/u).map((line) => normalizeText(line)).filter(Boolean))
-    .filter((block) => block.length > 0);
-  if (!blocks.length) return '';
-
-  const firstBlock = blocks[0];
-  const verseBlocks = blocks.length > 1 && firstBlock.length === 1
-    ? blocks.slice(1)
-    : [firstBlock.length > 1 && !/[.!?,;:]$/u.test(firstBlock[0]) ? firstBlock.slice(1) : firstBlock];
-  return getSocialLineExcerpt(verseBlocks.flat().join('\n'), 1180, 16);
 }
 
 function getSocialPoemSource(data: DatiTaccuino) {
