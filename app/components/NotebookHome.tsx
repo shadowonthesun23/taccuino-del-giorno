@@ -1913,7 +1913,7 @@ function NotebookHomeContent({
       <Card
         key={`${dataExLibris}:citazione`}
         id="citazione"
-        title={t('quoteCard', lingua)}
+        title={<span className={`${janeAust.className} quote-section-script-title`}>{t('quoteCard', lingua)}</span>}
         icon={Quote}
         isDark={isDark}
         className="scroll-mt-28"
