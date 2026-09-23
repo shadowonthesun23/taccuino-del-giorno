@@ -22043,30 +22043,30 @@ body.museum-room-open :is(
     margin-left: 0;
   }
 
+  .editorial-card-stack > #poesia {
+    grid-column: 2 / 11 !important;
+  }
+
+  .editorial-card-stack > #bibbia {
+    grid-column: 3 / 12 !important;
+    margin-top: clamp(-0.45rem, -0.55vw, -0.1rem);
+  }
+
   .editorial-card-stack > #santi {
-    grid-column: 5 / 13 !important;
-    margin-top: clamp(-0.8rem, -1vw, -0.25rem);
+    grid-column: 3 / 11 !important;
+    margin-top: clamp(-0.45rem, -0.55vw, -0.1rem);
   }
 
   .editorial-card-stack > #avvenimenti {
     grid-column: 2 / 12 !important;
   }
 
-  .editorial-card-stack > #poesia {
-    grid-column: 2 / 11 !important;
-  }
-
-  .editorial-card-stack > #bibbia {
-    grid-column: 4 / 13 !important;
-    margin-top: clamp(-0.6rem, -0.7vw, -0.15rem);
-  }
-
   .editorial-card-stack > #traccia {
-    grid-column: 2 / 12 !important;
+    grid-column: 3 / 12 !important;
   }
 
   .editorial-card-stack > #musica {
-    grid-column: 1 / 12 !important;
+    grid-column: 2 / 12 !important;
   }
 
   .editorial-card-stack > #apod {
@@ -22188,13 +22188,13 @@ body.museum-room-open :is(
   }
 
   .editorial-card-stack > #parola { grid-column: 2 / 10 !important; }
-  .editorial-card-stack > #santi { grid-column: 4 / 13 !important; }
-  .editorial-card-stack > #avvenimenti { grid-column: 1 / 13 !important; }
   .editorial-card-stack > #poesia { grid-column: 2 / 12 !important; }
   .editorial-card-stack > #bibbia { grid-column: 3 / 13 !important; }
-  .editorial-card-stack > #traccia,
-  .editorial-card-stack > #musica,
-  .editorial-card-stack > #apod { grid-column: 1 / 13 !important; }
+  .editorial-card-stack > #santi { grid-column: 2 / 11 !important; }
+  .editorial-card-stack > #avvenimenti { grid-column: 2 / 12 !important; }
+  .editorial-card-stack > #traccia { grid-column: 3 / 12 !important; }
+  .editorial-card-stack > #musica { grid-column: 2 / 12 !important; }
+  .editorial-card-stack > #apod { grid-column: 2 / 13 !important; }
 
   .notebook-quick-nav {
     left: max(8px, env(safe-area-inset-left, 0px)) !important;

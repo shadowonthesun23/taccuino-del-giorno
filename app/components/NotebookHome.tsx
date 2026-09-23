@@ -2019,85 +2019,6 @@ function NotebookHomeContent({
               )}
             </Card>
 
-            <Card key={`${dataExLibris}:santi`} id="santi" title={<span className={`${janeAust.className} home-section-script-title`}>{t('saintsCard', lingua)}</span>} icon={Church} isDark={isDark} className="scroll-mt-28"
-              onExport={async () => {
-                await saintExportCardRef.current?.exportImage();
-              }}
-              isSaved={isCardSaved('santi')}
-              onToggleSaved={() => saveCard('santi', data.santi.map((santo) => santo.nome).join(', '), data.santi[0]?.biografia ?? '', data.santi.map((santo) => santo.ruolo).join(' · '))}>
-              <div className={`saints-card-layout ${data.santi.length > 1 ? 'has-multiple-saints' : 'has-single-saint'}`}>
-                {visibleSaintArtwork ? (
-                  <figure className="saint-card-artwork saint-card-mounted-slide">
-                    <img
-                      draggable={false}
-                      src={editorialMedia.santi || `/api/image-proxy?url=${encodeURIComponent(visibleSaintArtwork.imageUrl)}`}
-                      alt=""
-                      crossOrigin={editorialMedia.santi ? undefined : 'anonymous'}
-                      {...lazyImageProps}
-                    />
-                    <span className={`${caveat.className} author-photo-caption mounted-slide-caption`}>
-                      {data.santi[0]?.nome?.split(/\s+(?:di|da|del|della|de|degli|delle)\s+/i)[0] || t('saintsCard', lingua)} · {formatExLibrisDate(dataExLibris)}
-                    </span>
-                  </figure>
-                ) : null}
-                <ul className="saints-card-copy space-y-6">
-                {data.santi.map((santo, idx) => (
-                  <li key={idx} className={`border-b ${themeClasses.border} last:border-0 pb-4 last:pb-0`}>
-                    <h4 className="card-primary-title text-2xl font-bold mb-1">{santo.nome}</h4>
-                    <p className="card-secondary-meta text-[#DE6B58] font-medium italic mb-2">{santo.ruolo} ({santo.anni})</p>
-                    <p className="card-body-copy text-lg font-medium leading-relaxed">{santo.biografia}</p>
-                  </li>
-                ))}
-                </ul>
-                {visibleSaintArtwork ? (
-                  <a
-                    href={visibleSaintArtwork.sourceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="saint-card-credit"
-                    aria-label={[
-                      { IT: 'Fonte iconografica', EN: 'Artwork source', FR: 'Source de l’œuvre', DE: 'Quelle des Kunstwerks', ES: 'Fuente de la obra', PT: 'Fonte da obra' }[lingua] || 'Artwork source',
-                      visibleSaintArtwork.title,
-                      visibleSaintArtwork.author,
-                      visibleSaintArtwork.license,
-                    ].filter(Boolean).join(': ')}
-                  >
-                    {{ IT: 'Iconografia', EN: 'Artwork', FR: 'Iconographie', DE: 'Kunstwerk', ES: 'Iconografía', PT: 'Obra de arte' }[lingua] || 'Artwork'}: {visibleSaintArtwork.source === 'manual' ? 'Inserita manualmente' : visibleSaintArtwork.source === 'met' ? 'The Met' : 'Wikimedia Commons'} · {visibleSaintArtwork.license}
-                  </a>
-                ) : null}
-              </div>
-            </Card>
-
-            <div className="saint-export-render-source" aria-hidden="true">
-              <SaintExportCard
-                ref={saintExportCardRef}
-                santi={data.santi}
-                fotoSantoUrl={saintImageUrl}
-                dataOdierna={getDisplayDate(data, lingua, dataSelezionata)}
-                dataIso={dataExLibris}
-                isDark={isDark}
-                saveImageLabel={t('save', lingua)}
-                lingua={lingua}
-              />
-            </div>
-
-            <Card key={`${dataExLibris}:avvenimenti`} id="avvenimenti" title={<span className={`${janeAust.className} home-section-script-title`}>{t('eventsCard', lingua)}</span>} icon={CalendarDays} isDark={isDark} className="scroll-mt-28 md:col-span-2"
-              exportDate={formatExLibrisDate(dataExLibris)}
-              isSaved={isCardSaved('avvenimenti')}
-              onToggleSaved={() => saveCard('avvenimenti', t('eventsCard', lingua), data.avvenimenti[0] ?? '')}>
-              <ul className="space-y-4">
-                {data.avvenimenti.map((evento, idx) => {
-                  const parts = evento.split(':');
-                  return (
-                    <li key={idx} className="card-body-copy flex gap-4 text-xl font-medium leading-relaxed">
-                      <span className="text-[#DE6B58] font-bold">•</span>
-                      <span>{parts.length > 1 ? (<><strong className="font-bold">{parts[0]}:</strong>{parts.slice(1).join(':')}</>) : evento}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </Card>
-
             {data.poesia.testo.trim() ? <Card key={`${dataExLibris}:poesia`} id="poesia" title={<span className={`${janeAust.className} home-section-script-title`}>{t('poemCard', lingua)}</span>} icon={Feather} isDark={isDark} className="scroll-mt-28"
               onExport={async () => {
                 await poemExportCardRef.current?.exportImage();
@@ -2220,6 +2141,85 @@ function NotebookHomeContent({
                 lingua={lingua}
               />
             </div>
+
+            <Card key={`${dataExLibris}:santi`} id="santi" title={<span className={`${janeAust.className} home-section-script-title`}>{t('saintsCard', lingua)}</span>} icon={Church} isDark={isDark} className="scroll-mt-28"
+              onExport={async () => {
+                await saintExportCardRef.current?.exportImage();
+              }}
+              isSaved={isCardSaved('santi')}
+              onToggleSaved={() => saveCard('santi', data.santi.map((santo) => santo.nome).join(', '), data.santi[0]?.biografia ?? '', data.santi.map((santo) => santo.ruolo).join(' · '))}>
+              <div className={`saints-card-layout ${data.santi.length > 1 ? 'has-multiple-saints' : 'has-single-saint'}`}>
+                {visibleSaintArtwork ? (
+                  <figure className="saint-card-artwork saint-card-mounted-slide">
+                    <img
+                      draggable={false}
+                      src={editorialMedia.santi || `/api/image-proxy?url=${encodeURIComponent(visibleSaintArtwork.imageUrl)}`}
+                      alt=""
+                      crossOrigin={editorialMedia.santi ? undefined : 'anonymous'}
+                      {...lazyImageProps}
+                    />
+                    <span className={`${caveat.className} author-photo-caption mounted-slide-caption`}>
+                      {data.santi[0]?.nome?.split(/\s+(?:di|da|del|della|de|degli|delle)\s+/i)[0] || t('saintsCard', lingua)} · {formatExLibrisDate(dataExLibris)}
+                    </span>
+                  </figure>
+                ) : null}
+                <ul className="saints-card-copy space-y-6">
+                {data.santi.map((santo, idx) => (
+                  <li key={idx} className={`border-b ${themeClasses.border} last:border-0 pb-4 last:pb-0`}>
+                    <h4 className="card-primary-title text-2xl font-bold mb-1">{santo.nome}</h4>
+                    <p className="card-secondary-meta text-[#DE6B58] font-medium italic mb-2">{santo.ruolo} ({santo.anni})</p>
+                    <p className="card-body-copy text-lg font-medium leading-relaxed">{santo.biografia}</p>
+                  </li>
+                ))}
+                </ul>
+                {visibleSaintArtwork ? (
+                  <a
+                    href={visibleSaintArtwork.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="saint-card-credit"
+                    aria-label={[
+                      { IT: 'Fonte iconografica', EN: 'Artwork source', FR: 'Source de l’œuvre', DE: 'Quelle des Kunstwerks', ES: 'Fuente de la obra', PT: 'Fonte da obra' }[lingua] || 'Artwork source',
+                      visibleSaintArtwork.title,
+                      visibleSaintArtwork.author,
+                      visibleSaintArtwork.license,
+                    ].filter(Boolean).join(': ')}
+                  >
+                    {{ IT: 'Iconografia', EN: 'Artwork', FR: 'Iconographie', DE: 'Kunstwerk', ES: 'Iconografía', PT: 'Obra de arte' }[lingua] || 'Artwork'}: {visibleSaintArtwork.source === 'manual' ? 'Inserita manualmente' : visibleSaintArtwork.source === 'met' ? 'The Met' : 'Wikimedia Commons'} · {visibleSaintArtwork.license}
+                  </a>
+                ) : null}
+              </div>
+            </Card>
+
+            <div className="saint-export-render-source" aria-hidden="true">
+              <SaintExportCard
+                ref={saintExportCardRef}
+                santi={data.santi}
+                fotoSantoUrl={saintImageUrl}
+                dataOdierna={getDisplayDate(data, lingua, dataSelezionata)}
+                dataIso={dataExLibris}
+                isDark={isDark}
+                saveImageLabel={t('save', lingua)}
+                lingua={lingua}
+              />
+            </div>
+
+            <Card key={`${dataExLibris}:avvenimenti`} id="avvenimenti" title={<span className={`${janeAust.className} home-section-script-title`}>{t('eventsCard', lingua)}</span>} icon={CalendarDays} isDark={isDark} className="scroll-mt-28 md:col-span-2"
+              exportDate={formatExLibrisDate(dataExLibris)}
+              isSaved={isCardSaved('avvenimenti')}
+              onToggleSaved={() => saveCard('avvenimenti', t('eventsCard', lingua), data.avvenimenti[0] ?? '')}>
+              <ul className="space-y-4">
+                {data.avvenimenti.map((evento, idx) => {
+                  const parts = evento.split(':');
+                  return (
+                    <li key={idx} className="card-body-copy flex gap-4 text-xl font-medium leading-relaxed">
+                      <span className="text-[#DE6B58] font-bold">•</span>
+                      <span>{parts.length > 1 ? (<><strong className="font-bold">{parts[0]}:</strong>{parts.slice(1).join(':')}</>) : evento}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
 
             {dailyTrace ? (
               <DailyTraceCard
