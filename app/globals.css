@@ -21689,12 +21689,262 @@ body.museum-room-open :is(
 }
 
 
-/* ── HOME PILOT: editorial desk composition ────────────────────────────────
-   Branch-only experiment. The content, card components and export layouts stay
-   untouched; this layer only changes the desktop rhythm of the home page. */
+/* ── HOME PILOT: living editorial desk composition ──────────────────────────
+   Branch-only experiment. Content, prompt, components and social exports stay
+   untouched: this layer only changes the physical staging of the home page. */
+
+.author-feature > .relative.z-10,
+.editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod) > .editorial-card {
+  isolation: isolate;
+}
+
+/* Give every reading sheet a material presence instead of a generic UI card. */
+.editorial-card:not(.social-export-card) {
+  background:
+    radial-gradient(circle at 18% 16%, rgba(122, 92, 58, 0.045) 0 0.7px, transparent 0.95px) 0 0 / 19px 23px,
+    radial-gradient(circle at 76% 72%, rgba(122, 92, 58, 0.032) 0 0.65px, transparent 0.9px) 0 0 / 27px 31px,
+    linear-gradient(103deg, rgba(255,255,255,0.52), rgba(255,255,255,0.08) 32%, rgba(173,139,95,0.025) 74%, rgba(255,255,255,0.18)),
+    #fbf8f1 !important;
+  border: 1px solid rgba(112, 81, 53, 0.14) !important;
+  border-radius: 2px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.72),
+    0 1px 2px rgba(71, 50, 31, 0.08),
+    0 8px 18px -13px rgba(65, 45, 28, 0.42),
+    0 28px 54px -42px rgba(48, 32, 20, 0.58) !important;
+  overflow: visible;
+  transform-origin: 50% 10%;
+}
+
+.editorial-card:not(.social-export-card)::after {
+  background:
+    linear-gradient(84deg, transparent 0 18%, rgba(104, 76, 50, 0.022) 18.2% 18.45%, transparent 18.7% 100%),
+    linear-gradient(176deg, transparent 0 66%, rgba(104, 76, 50, 0.02) 66.2% 66.45%, transparent 66.7% 100%) !important;
+  inset: 0 !important;
+  opacity: 0.62 !important;
+  pointer-events: none;
+}
+
+.dark .editorial-card:not(.social-export-card),
+[data-theme="dark"] .editorial-card:not(.social-export-card) {
+  background:
+    radial-gradient(circle at 18% 16%, rgba(236, 215, 178, 0.026) 0 0.7px, transparent 0.95px) 0 0 / 19px 23px,
+    radial-gradient(circle at 76% 72%, rgba(236, 215, 178, 0.018) 0 0.65px, transparent 0.9px) 0 0 / 27px 31px,
+    linear-gradient(103deg, rgba(255,255,255,0.028), transparent 34%, rgba(0,0,0,0.05) 76%, rgba(255,255,255,0.018)),
+    #282520 !important;
+  border-color: rgba(230, 210, 176, 0.105) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.035),
+    0 1px 2px rgba(0,0,0,0.24),
+    0 9px 20px -14px rgba(0,0,0,0.7),
+    0 30px 58px -42px rgba(0,0,0,0.88) !important;
+}
+
+/* Author + quote become one editorial folio. The quote Card still exists in
+   the DOM so save/export behaviour remains unchanged, but visually it belongs
+   to the same physical sheet as the portrait and biography. */
+.author-feature {
+  margin-top: clamp(0.75rem, 2.6vw, 2rem);
+}
+
+.author-feature > .relative.z-10 {
+  background:
+    radial-gradient(circle at 14% 12%, rgba(117, 86, 55, 0.045) 0 0.7px, transparent 0.95px) 0 0 / 21px 25px,
+    radial-gradient(circle at 79% 78%, rgba(117, 86, 55, 0.028) 0 0.65px, transparent 0.9px) 0 0 / 29px 33px,
+    linear-gradient(102deg, rgba(255,255,255,0.58), rgba(255,255,255,0.12) 38%, rgba(167,127,81,0.03) 80%, rgba(255,255,255,0.2)),
+    #faf7ef;
+  border: 1px solid rgba(113, 81, 52, 0.145);
+  border-radius: 2px;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.76),
+    0 2px 3px rgba(72, 49, 29, 0.08),
+    0 16px 28px -23px rgba(55, 37, 22, 0.5),
+    0 38px 70px -54px rgba(52, 34, 20, 0.62);
+  padding: clamp(2rem, 4.8vw, 4.5rem) clamp(1.4rem, 5.4vw, 5rem) clamp(1.6rem, 4vw, 3.4rem);
+  position: relative;
+  transform: rotate(-0.11deg);
+}
+
+.author-feature > .relative.z-10::before,
+.author-feature > .relative.z-10::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+}
+
+.author-feature > .relative.z-10::before {
+  background: linear-gradient(90deg, rgba(62,43,27,0.16), transparent 72%);
+  bottom: -13px;
+  filter: blur(8px);
+  height: 16px;
+  left: 4%;
+  opacity: 0.38;
+  transform: rotate(0.35deg);
+  width: 86%;
+  z-index: -1;
+}
+
+.author-feature > .relative.z-10::after {
+  background:
+    linear-gradient(86deg, transparent 0 22%, rgba(113, 82, 54, 0.024) 22.2% 22.45%, transparent 22.7% 100%),
+    linear-gradient(177deg, transparent 0 70%, rgba(113, 82, 54, 0.02) 70.2% 70.45%, transparent 70.7% 100%);
+  inset: 0;
+  opacity: 0.7;
+}
+
+.dark .author-feature > .relative.z-10,
+[data-theme="dark"] .author-feature > .relative.z-10 {
+  background:
+    radial-gradient(circle at 14% 12%, rgba(235, 215, 181, 0.026) 0 0.7px, transparent 0.95px) 0 0 / 21px 25px,
+    radial-gradient(circle at 79% 78%, rgba(235, 215, 181, 0.018) 0 0.65px, transparent 0.9px) 0 0 / 29px 33px,
+    linear-gradient(102deg, rgba(255,255,255,0.03), transparent 42%, rgba(0,0,0,0.045) 82%, rgba(255,255,255,0.018)),
+    #292621;
+  border-color: rgba(230, 210, 176, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.035),
+    0 2px 3px rgba(0,0,0,0.28),
+    0 18px 32px -23px rgba(0,0,0,0.72),
+    0 42px 76px -54px rgba(0,0,0,0.92);
+}
+
+.author-feature .author-feature-layout {
+  gap: clamp(2.2rem, 5vw, 4.8rem) !important;
+  max-width: none !important;
+}
+
+.author-feature .author-photo-wrap {
+  margin-left: clamp(-2.6rem, -3vw, -0.8rem);
+}
+
+.author-feature .author-photo-paper {
+  box-shadow:
+    0 2px 3px rgba(54, 37, 23, 0.12),
+    0 15px 24px -17px rgba(49, 33, 20, 0.54),
+    0 28px 42px -31px rgba(44, 29, 18, 0.52) !important;
+}
+
+.author-feature .author-tape-title-wrapper {
+  align-items: center;
+  background: transparent !important;
+  box-shadow: none !important;
+  gap: 0.55rem;
+  padding: 0 !important;
+  transform: none !important;
+}
+
+.author-feature .author-tape-title-wrapper .badge-tape-bg {
+  display: none !important;
+}
+
+.author-feature .author-tape-title-wrapper svg {
+  color: #b26752 !important;
+  height: 1rem !important;
+  width: 1rem !important;
+}
+
+.author-feature .author-tape-title-wrapper span:last-child {
+  color: #7b6b5d !important;
+  font-size: 0.76rem !important;
+  font-style: normal !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.135em;
+  text-transform: uppercase;
+}
+
+.dark .author-feature .author-tape-title-wrapper span:last-child,
+[data-theme="dark"] .author-feature .author-tape-title-wrapper span:last-child {
+  color: #c8b9a5 !important;
+}
+
+.author-feature h2 {
+  font-size: clamp(2.7rem, 5.2vw, 4.8rem) !important;
+  letter-spacing: -0.035em;
+  line-height: 0.98 !important;
+  margin-bottom: clamp(1.1rem, 2vw, 1.7rem) !important;
+  text-wrap: balance;
+}
+
+.author-feature .author-feature-layout p {
+  font-size: clamp(1.08rem, 1.75vw, 1.32rem) !important;
+  line-height: 1.58 !important;
+  max-width: 48ch;
+  text-wrap: pretty;
+}
+
+.author-feature #citazione {
+  border-top: 1px solid rgba(112, 81, 53, 0.18);
+  margin: clamp(2.2rem, 4.2vw, 3.8rem) 0 0;
+  padding-top: clamp(1.6rem, 3vw, 2.6rem);
+  width: 100%;
+}
+
+.dark .author-feature #citazione,
+[data-theme="dark"] .author-feature #citazione {
+  border-top-color: rgba(230, 210, 176, 0.13);
+}
+
+.author-feature #citazione > .editorial-card {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  min-height: 0;
+  padding: 0 !important;
+  transform: none !important;
+}
+
+.author-feature #citazione > .editorial-card::after,
+.author-feature #citazione > .editorial-card::before {
+  display: none !important;
+}
+
+.author-feature #citazione .card-section-heading {
+  margin-bottom: clamp(1rem, 2vw, 1.5rem);
+  padding-bottom: 0;
+}
+
+.author-feature #citazione .card-section-heading::after {
+  display: none;
+}
+
+.author-feature #citazione .section-typewriter-badge {
+  color: #8a7562 !important;
+  font-size: 0.82rem !important;
+  font-style: normal !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase;
+}
+
+.dark .author-feature #citazione .section-typewriter-badge,
+[data-theme="dark"] .author-feature #citazione .section-typewriter-badge {
+  color: #c9b9a3 !important;
+}
+
+.author-feature #citazione .quote-editorial {
+  margin: 0;
+  max-width: 58rem;
+  padding: 0 !important;
+}
+
+.author-feature #citazione .quote-editorial-text {
+  font-size: clamp(1.65rem, 3.45vw, 3rem) !important;
+  letter-spacing: -0.022em;
+  line-height: 1.15 !important;
+  max-width: 24ch;
+  text-wrap: balance;
+}
+
+.author-feature #citazione .quote-editorial-footer {
+  border: 0 !important;
+  font-size: clamp(0.9rem, 1.25vw, 1rem) !important;
+  margin-top: clamp(1.15rem, 2.3vw, 1.9rem);
+  padding-top: 0 !important;
+  text-align: left !important;
+}
+
 @media (min-width: 1024px) {
   .journal-page-enter {
-    max-width: 72rem !important;
+    max-width: 74rem !important;
   }
 
   .journal-page-enter > .journal-hero,
@@ -21705,38 +21955,20 @@ body.museum-room-open :is(
 
   .journal-page-enter > .author-feature {
     margin-inline: auto;
-    width: min(100%, 64rem);
+    width: min(100%, 66rem);
   }
 
-  .author-feature .author-feature-layout {
-    max-width: 60rem !important;
-  }
-
-  /* The quote behaves like a second loose sheet under the author portrait
-     instead of another full-width card in the vertical feed. */
-  .author-feature #citazione {
-    margin-left: auto;
-    margin-right: clamp(1rem, 4vw, 3.5rem);
-    margin-top: clamp(2.4rem, 5vw, 4.5rem);
-    width: min(82%, 48rem);
-  }
-
-  .author-feature #citazione > .editorial-card {
-    min-height: 0;
-    padding: clamp(2rem, 4vw, 3.35rem) clamp(2rem, 4.8vw, 4rem) !important;
-    transform: rotate(0.16deg);
-  }
-
-  /* Twelve columns create a desk-like composition: paired leaves, intentional
-     offsets and wider pauses. DOM order remains unchanged for reading and
-     accessibility, while mobile keeps the current single-column experience. */
+  /* One card per visual row. Adjacent sections deliberately overlap column
+     ranges, forcing the grid to advance instead of creating paired rows with
+     large dead areas when one text is much taller than the other. */
   .editorial-card-stack {
     align-items: start;
-    column-gap: clamp(1.35rem, 2.8vw, 2.6rem);
+    column-gap: clamp(1.1rem, 2vw, 2rem);
+    grid-auto-flow: row;
     grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
-    max-width: 68rem;
-    row-gap: clamp(3.25rem, 6vw, 6rem);
-    width: min(100%, 68rem);
+    max-width: 70rem;
+    row-gap: clamp(2.8rem, 5vw, 5.25rem);
+    width: min(100%, 70rem);
   }
 
   .editorial-card-stack > * {
@@ -21746,26 +21978,26 @@ body.museum-room-open :is(
   }
 
   .editorial-card-stack > #parola {
-    grid-column: 1 / span 5 !important;
-    margin-top: clamp(1rem, 2.5vw, 2.4rem);
+    grid-column: 1 / 8 !important;
+    margin-left: clamp(0rem, 1vw, 0.8rem);
   }
 
   .editorial-card-stack > #santi {
-    grid-column: 6 / 13 !important;
+    grid-column: 5 / 13 !important;
+    margin-top: clamp(-0.8rem, -1vw, -0.25rem);
   }
 
   .editorial-card-stack > #avvenimenti {
     grid-column: 2 / 12 !important;
-    margin-top: clamp(0.6rem, 1.5vw, 1.5rem);
   }
 
   .editorial-card-stack > #poesia {
-    grid-column: 1 / span 7 !important;
+    grid-column: 1 / 10 !important;
   }
 
   .editorial-card-stack > #bibbia {
-    grid-column: 8 / 13 !important;
-    margin-top: clamp(3rem, 7vw, 6.5rem);
+    grid-column: 4 / 13 !important;
+    margin-top: clamp(-0.6rem, -0.7vw, -0.15rem);
   }
 
   .editorial-card-stack > #traccia {
@@ -21778,10 +22010,8 @@ body.museum-room-open :is(
 
   .editorial-card-stack > #apod {
     grid-column: 3 / 13 !important;
-    margin-top: clamp(0.8rem, 2vw, 2rem);
   }
 
-  /* Export-only render sources must never participate in the visual grid. */
   .editorial-card-stack > .saint-export-render-source,
   .editorial-card-stack > .reading-social-render-source {
     display: none !important;
@@ -21789,50 +22019,160 @@ body.museum-room-open :is(
 
   .editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod) > .editorial-card {
     min-height: 0;
-    padding: clamp(1.8rem, 3.2vw, 3.2rem) clamp(1.55rem, 3.2vw, 3.1rem) !important;
+    padding: clamp(1.8rem, 3.6vw, 3.4rem) clamp(1.5rem, 4vw, 3.8rem) !important;
   }
 
-  /* Narrow leaves use a calmer typographic scale instead of forcing the
-     full-width display sizes into half-width sheets. */
+  .editorial-card-stack > #parola > .editorial-card { transform: rotate(-0.32deg); }
+  .editorial-card-stack > #santi > .editorial-card { transform: rotate(0.24deg); }
+  .editorial-card-stack > #avvenimenti > .editorial-card { transform: rotate(-0.11deg); }
+  .editorial-card-stack > #poesia > .editorial-card { transform: rotate(-0.2deg); }
+  .editorial-card-stack > #bibbia > .editorial-card { transform: rotate(0.27deg); }
+  .editorial-card-stack > #traccia > .editorial-card { transform: rotate(-0.14deg); }
+  .editorial-card-stack > #musica > .editorial-card { transform: rotate(0.1deg); }
+  .editorial-card-stack > #apod > .editorial-card { transform: rotate(-0.16deg); }
+
   .editorial-card-stack > #parola .card-primary-title {
-    font-size: clamp(2.8rem, 4.4vw, 4.7rem) !important;
+    font-size: clamp(3rem, 5.2vw, 5.7rem) !important;
   }
 
   .editorial-card-stack > #santi .card-primary-title {
-    font-size: clamp(2rem, 2.8vw, 3rem) !important;
+    font-size: clamp(2rem, 3vw, 3.25rem) !important;
   }
 
   .editorial-card-stack > :is(#poesia, #bibbia) .decorative-initial-text {
-    font-size: clamp(1.05rem, 1.45vw, 1.24rem) !important;
-    line-height: 1.62 !important;
+    font-size: clamp(1.08rem, 1.5vw, 1.28rem) !important;
+    line-height: 1.64 !important;
   }
 
-  /* Small physical irregularities are deliberate, but subtle enough that the
-     page still reads as editorial rather than scrapbook. */
-  .editorial-card-stack > #parola > .editorial-card {
-    transform: rotate(-0.18deg);
+  /* The old index was permanently pinned to the viewport. In the pilot it is
+     a marginal object on the desk: it sits as far left as the viewport allows
+     and naturally scrolls away with the opening part of the page. */
+  .notebook-quick-nav {
+    background:
+      linear-gradient(180deg, rgba(255,255,255,0.34), transparent),
+      rgba(247,242,231,0.78);
+    border: 1px solid rgba(136, 102, 66, 0.12);
+    border-radius: 999px;
+    box-shadow:
+      0 2px 3px rgba(60,42,26,0.06),
+      0 16px 28px -23px rgba(56,38,23,0.46);
+    gap: 5px;
+    left: max(8px, calc((100vw - 74rem) / 2 - 5.25rem)) !important;
+    padding: 8px 6px;
+    position: absolute !important;
+    top: clamp(35rem, 72vh, 49rem) !important;
+    transform: rotate(-0.24deg) !important;
   }
 
-  .editorial-card-stack > #santi > .editorial-card {
-    transform: rotate(0.12deg);
+  .notebook-quick-nav-rail {
+    display: none;
   }
 
-  .editorial-card-stack > #poesia > .editorial-card {
-    transform: rotate(-0.1deg);
+  .notebook-quick-nav a {
+    backdrop-filter: none;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    height: 34px;
+    width: 34px;
   }
 
-  .editorial-card-stack > #bibbia > .editorial-card {
-    transform: rotate(0.14deg);
+  .notebook-quick-nav a:hover,
+  .notebook-quick-nav a:focus-visible,
+  .notebook-quick-nav a[aria-current="true"] {
+    background: rgba(255,255,255,0.52);
+    border-color: rgba(181,149,106,0.2);
+    box-shadow: 0 8px 18px -15px rgba(42,37,34,0.45);
+    transform: translateX(2px) scale(1.04);
   }
 
-  .editorial-card-stack > #musica > .editorial-card {
-    transform: rotate(-0.08deg);
+  .notebook-quick-nav a[aria-current="true"] {
+    box-shadow:
+      inset 0 0 0 1px rgba(222,107,88,0.12),
+      0 8px 18px -15px rgba(42,37,34,0.45);
   }
 
-  .editorial-card-stack > #apod > .editorial-card {
-    transform: rotate(0.1deg);
+  .notebook-quick-nav.is-dark {
+    background:
+      linear-gradient(180deg, rgba(255,255,255,0.025), transparent),
+      rgba(40,37,32,0.8);
+    border-color: rgba(230,210,176,0.09);
+    box-shadow:
+      0 2px 3px rgba(0,0,0,0.22),
+      0 18px 30px -23px rgba(0,0,0,0.72);
+  }
+
+  .notebook-quick-nav.is-dark a {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
   }
 }
 
-/* The experiment deliberately stops before tablet/mobile: those viewports keep
-   the stable production reading flow until the desktop direction is approved. */
+@media (min-width: 1024px) and (max-width: 1240px) {
+  .journal-page-enter {
+    max-width: 64rem !important;
+  }
+
+  .journal-page-enter > .author-feature,
+  .editorial-card-stack {
+    width: min(100%, 61rem);
+  }
+
+  .editorial-card-stack > #parola { grid-column: 1 / 9 !important; }
+  .editorial-card-stack > #santi { grid-column: 4 / 13 !important; }
+  .editorial-card-stack > #avvenimenti { grid-column: 1 / 13 !important; }
+  .editorial-card-stack > #poesia { grid-column: 1 / 11 !important; }
+  .editorial-card-stack > #bibbia { grid-column: 3 / 13 !important; }
+  .editorial-card-stack > #traccia,
+  .editorial-card-stack > #musica,
+  .editorial-card-stack > #apod { grid-column: 1 / 13 !important; }
+
+  .notebook-quick-nav {
+    left: 8px !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  .author-feature > .relative.z-10 {
+    transform: none;
+  }
+
+  .author-feature .author-photo-wrap {
+    margin-left: 0;
+  }
+
+  .editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod) > .editorial-card {
+    transform: none !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .author-feature > .relative.z-10 {
+    border-left-width: 0;
+    border-right-width: 0;
+    margin-inline: -1rem;
+    padding: 1.75rem 1.15rem 1.5rem;
+  }
+
+  .author-feature h2 {
+    font-size: clamp(2.4rem, 12vw, 3.55rem) !important;
+  }
+
+  .author-feature .author-feature-layout p {
+    font-size: 1.08rem !important;
+  }
+
+  .author-feature #citazione .quote-editorial-text {
+    font-size: clamp(1.55rem, 7.6vw, 2.15rem) !important;
+    max-width: none;
+  }
+
+  .editorial-card:not(.social-export-card) {
+    border-radius: 1px !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.66),
+      0 1px 2px rgba(71,50,31,0.07),
+      0 14px 30px -25px rgba(48,32,20,0.44) !important;
+  }
+}
