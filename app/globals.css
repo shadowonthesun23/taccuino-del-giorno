@@ -22115,6 +22115,7 @@ body.museum-room-open :is(
     box-shadow:
       0 2px 3px rgba(60,42,26,0.06),
       0 16px 28px -23px rgba(56,38,23,0.46);
+    display: flex;
     gap: 5px;
     left: max(8px, env(safe-area-inset-left, 0px)) !important;
     padding: 8px 6px;
@@ -22165,6 +22166,12 @@ body.museum-room-open :is(
     background: transparent;
     border-color: transparent;
     box-shadow: none;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1179px) {
+  .notebook-quick-nav a::after {
+    display: none;
   }
 }
 
@@ -22694,8 +22701,8 @@ body.museum-room-open :is(
   white-space: nowrap;
 }
 
-.dark .editorial-card-stack .home-section-script-title,
-[data-theme="dark"] .editorial-card-stack .home-section-script-title,
+.dark .editorial-card-stack .editorial-card .section-typewriter-badge .home-section-script-title,
+[data-theme="dark"] .editorial-card-stack .editorial-card .section-typewriter-badge .home-section-script-title,
 .dark .editorial-card-stack .section-typewriter-badge:has(.home-section-script-title) > svg,
 [data-theme="dark"] .editorial-card-stack .section-typewriter-badge:has(.home-section-script-title) > svg {
   color: #D98072 !important;
@@ -22710,6 +22717,24 @@ body.museum-room-open :is(
   letter-spacing: inherit !important;
   line-height: inherit !important;
   text-transform: inherit !important;
+}
+
+.social-export-frame-word .social-export-word-masthead-title .home-section-script-title {
+  font-family: inherit !important;
+}
+
+/* Keep the long descenders of the home fonts inside their text boxes. */
+.author-feature .author-section-script-title,
+.author-feature #citazione .quote-section-script-title,
+.editorial-card-stack .home-section-script-title {
+  padding-bottom: 0.48em;
+}
+
+.daily-correspondences-intro #correspondences-title,
+.author-feature .author-feature-layout h2,
+.editorial-card-stack .card-primary-title,
+.editorial-card-stack .daily-trace-heading h3 {
+  padding-bottom: 0.18em;
 }
 
 /* ── HOME PILOT: word note composition ── */
