@@ -22044,7 +22044,7 @@ body.museum-room-open :is(
   }
 
   .editorial-card-stack > #poesia {
-    grid-column: 2 / 11 !important;
+    grid-column: 3 / 12 !important;
   }
 
   .editorial-card-stack > #bibbia {
@@ -22188,7 +22188,7 @@ body.museum-room-open :is(
   }
 
   .editorial-card-stack > #parola { grid-column: 2 / 10 !important; }
-  .editorial-card-stack > #poesia { grid-column: 2 / 12 !important; }
+  .editorial-card-stack > #poesia { grid-column: 3 / 13 !important; }
   .editorial-card-stack > #bibbia { grid-column: 3 / 13 !important; }
   .editorial-card-stack > #santi { grid-column: 2 / 11 !important; }
   .editorial-card-stack > #avvenimenti { grid-column: 2 / 12 !important; }
