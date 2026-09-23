@@ -61,6 +61,7 @@ interface CardProps {
   exportDate?: string;
   socialExportVariant?: 'default' | 'word';
   socialExportLayout?: SocialExportLayoutHint;
+  floatingContent?: React.ReactNode;
 }
 
 export default function Card({
@@ -78,6 +79,7 @@ export default function Card({
   exportDate,
   socialExportVariant = 'default',
   socialExportLayout,
+  floatingContent,
 }: CardProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const [exporting, setExporting] = useState(false);
@@ -348,7 +350,7 @@ export default function Card({
   }, [exportDate, exporting, filename, id, isDark, isWordExport, onExport, socialExportLayout, socialExportVariant]);
 
   return (
-    <div id={id} className={className}>
+    <div id={id} className={`${className}${floatingContent ? ' has-floating-card-content' : ''}`}>
       <section
         ref={sectionRef}
         data-scene-safe="content"
@@ -409,6 +411,7 @@ export default function Card({
         )}
         <div className={`card-content relative z-10 ${isDark ? 'text-[#D2C9B9]' : 'text-[#2A2522]'}`}>{children}</div>
       </section>
+      {floatingContent}
     </div>
   );
 }
