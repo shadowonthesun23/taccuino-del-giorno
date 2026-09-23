@@ -22178,53 +22178,146 @@ body.museum-room-open :is(
 }
 
 
-/* ── HOME PILOT: composed materiality ── */
-/* The page should feel arranged, not scattered. Main reading sheets stay
-   optically straight; depth comes from paper, shadow and placement. */
+/* ── HOME PILOT: visible, controlled irregularity ── */
+/* The production stylesheet intentionally freezes home cards with
+   transform/transition !important. The pilot overrides that rule here,
+   deliberately and only on desktop, so the paper can actually feel placed
+   by hand rather than perfectly typeset on a grid. */
 @media (min-width: 1024px) {
   .author-feature > .relative.z-10,
   .editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod) > .editorial-card {
-    transform: translate3d(0, 0, 0) !important;
-    transform-origin: 50% 50%;
+    --desk-rotate: 0deg;
+    --desk-hover-rotate: var(--desk-rotate);
+    --desk-tilt-x: 0deg;
+    --desk-tilt-y: 0deg;
+    --desk-origin: 50% 50%;
+    transform:
+      perspective(1500px)
+      translate3d(0, 0, 0)
+      rotate(var(--desk-rotate)) !important;
+    transform-origin: var(--desk-origin) !important;
     transition:
-      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 220ms ease;
+      transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 220ms ease !important;
   }
 
-  /* Keep physical skew only where it makes semantic sense: mounted objects,
-     not the editorial page itself. */
+  .author-feature > .relative.z-10 {
+    --desk-rotate: -0.34deg;
+    --desk-hover-rotate: -0.2deg;
+    --desk-tilt-x: 0.42deg;
+    --desk-tilt-y: -0.36deg;
+    --desk-origin: 14% 10%;
+  }
+
+  .editorial-card-stack > #parola > .editorial-card {
+    --desk-rotate: -0.62deg;
+    --desk-hover-rotate: -0.42deg;
+    --desk-tilt-x: 0.48deg;
+    --desk-tilt-y: 0.56deg;
+    --desk-origin: 11% 8%;
+  }
+
+  .editorial-card-stack > #santi > .editorial-card {
+    --desk-rotate: 0.46deg;
+    --desk-hover-rotate: 0.3deg;
+    --desk-tilt-x: 0.38deg;
+    --desk-tilt-y: -0.5deg;
+    --desk-origin: 89% 9%;
+  }
+
+  .editorial-card-stack > #avvenimenti > .editorial-card {
+    --desk-rotate: -0.26deg;
+    --desk-hover-rotate: -0.13deg;
+    --desk-tilt-x: -0.34deg;
+    --desk-tilt-y: 0.36deg;
+    --desk-origin: 13% 88%;
+  }
+
+  .editorial-card-stack > #poesia > .editorial-card {
+    --desk-rotate: 0.52deg;
+    --desk-hover-rotate: 0.34deg;
+    --desk-tilt-x: 0.5deg;
+    --desk-tilt-y: -0.4deg;
+    --desk-origin: 87% 9%;
+  }
+
+  .editorial-card-stack > #bibbia > .editorial-card {
+    --desk-rotate: -0.43deg;
+    --desk-hover-rotate: -0.27deg;
+    --desk-tilt-x: -0.4deg;
+    --desk-tilt-y: -0.52deg;
+    --desk-origin: 88% 87%;
+  }
+
+  .editorial-card-stack > #traccia > .editorial-card {
+    --desk-rotate: 0.31deg;
+    --desk-hover-rotate: 0.17deg;
+    --desk-tilt-x: 0.34deg;
+    --desk-tilt-y: 0.4deg;
+    --desk-origin: 10% 11%;
+  }
+
+  .editorial-card-stack > #musica > .editorial-card {
+    --desk-rotate: -0.38deg;
+    --desk-hover-rotate: -0.22deg;
+    --desk-tilt-x: -0.36deg;
+    --desk-tilt-y: 0.48deg;
+    --desk-origin: 13% 86%;
+  }
+
+  .editorial-card-stack > #apod > .editorial-card {
+    --desk-rotate: 0.44deg;
+    --desk-hover-rotate: 0.28deg;
+    --desk-tilt-x: 0.4deg;
+    --desk-tilt-y: -0.44deg;
+    --desk-origin: 88% 12%;
+  }
+
   .author-feature .author-photo-wrap {
     transform: rotate(-2.1deg) !important;
   }
 
   .music-feature-card:not(.social-export-card) .music-cover-frame {
-    transform: rotate(-0.75deg) !important;
+    transform: rotate(-0.85deg) !important;
   }
 }
 
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .author-feature > .relative.z-10:hover,
   .editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod) > .editorial-card:hover {
-    border-color: rgba(112, 81, 53, 0.18) !important;
+    border-color: rgba(112, 81, 53, 0.19) !important;
     box-shadow:
-      inset 0 1px 0 rgba(255,255,255,0.78),
-      0 3px 5px rgba(71, 50, 31, 0.075),
-      0 15px 24px -17px rgba(65, 45, 28, 0.46),
-      0 34px 62px -46px rgba(48, 32, 20, 0.62) !important;
-    transform: translate3d(0, -3px, 0) !important;
+      inset 0 1px 0 rgba(255,255,255,0.8),
+      0 3px 5px rgba(71, 50, 31, 0.08),
+      0 16px 26px -17px rgba(65, 45, 28, 0.5),
+      0 40px 72px -48px rgba(48, 32, 20, 0.7) !important;
+    transform:
+      perspective(1500px)
+      translate3d(0, -4px, 0)
+      rotate(var(--desk-hover-rotate))
+      rotateX(var(--desk-tilt-x))
+      rotateY(var(--desk-tilt-y)) !important;
   }
 
   .dark .author-feature > .relative.z-10:hover,
   [data-theme="dark"] .author-feature > .relative.z-10:hover,
   .dark .editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod) > .editorial-card:hover,
   [data-theme="dark"] .editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod) > .editorial-card:hover {
-    border-color: rgba(230, 210, 176, 0.14) !important;
+    border-color: rgba(230, 210, 176, 0.15) !important;
     box-shadow:
       inset 0 1px 0 rgba(255,255,255,0.045),
-      0 3px 5px rgba(0,0,0,0.26),
-      0 16px 26px -17px rgba(0,0,0,0.68),
-      0 36px 66px -46px rgba(0,0,0,0.9) !important;
+      0 3px 5px rgba(0,0,0,0.28),
+      0 17px 28px -17px rgba(0,0,0,0.72),
+      0 42px 76px -48px rgba(0,0,0,0.96) !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  .author-feature > .relative.z-10,
+  .editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod) > .editorial-card {
+    transform: none !important;
+    transition: none !important;
   }
 }
 
