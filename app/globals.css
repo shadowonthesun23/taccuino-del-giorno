@@ -22329,3 +22329,271 @@ body.museum-room-open :is(
     transition: none !important;
   }
 }
+
+
+/* ── HOME PILOT: author + quote layered composition ── */
+/* Desktop-only composition test: biography is the primary sheet; the quote is
+   a second physical note placed over its lower-right edge. Existing Card,
+   save/export actions and AuthorWorksDialog remain untouched. */
+@media (min-width: 1024px) {
+  .author-feature {
+    padding-bottom: clamp(1.5rem, 3vw, 2.5rem) !important;
+  }
+
+  /* The section wrapper is now only a stage, not a third sheet. */
+  .author-feature > .relative.z-10 {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .author-feature > .relative.z-10::before,
+  .author-feature > .relative.z-10::after {
+    display: none !important;
+  }
+
+  /* Primary biography sheet. */
+  .author-feature .author-feature-layout {
+    background:
+      radial-gradient(circle at 14% 12%, rgba(117,86,55,0.042) 0 0.7px, transparent 0.95px) 0 0 / 21px 25px,
+      radial-gradient(circle at 79% 78%, rgba(117,86,55,0.026) 0 0.65px, transparent 0.9px) 0 0 / 29px 33px,
+      linear-gradient(102deg, rgba(255,255,255,0.6), rgba(255,255,255,0.12) 38%, rgba(167,127,81,0.03) 80%, rgba(255,255,255,0.2)),
+      #faf7ef;
+    border: 1px solid rgba(113,81,52,0.145);
+    border-radius: 22px 15px 24px 17px;
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.76),
+      0 2px 3px rgba(72,49,29,0.07),
+      0 16px 28px -23px rgba(55,37,22,0.46),
+      0 38px 70px -54px rgba(52,34,20,0.58);
+    box-sizing: border-box;
+    min-height: clamp(23rem, 34vw, 31rem);
+    padding:
+      clamp(2.7rem, 5vw, 4.8rem)
+      clamp(2.8rem, 5.5vw, 5.4rem)
+      clamp(5.2rem, 8vw, 7.4rem);
+    position: relative;
+    transform: rotate(-0.28deg) translate3d(0,0,0);
+    transform-origin: 16% 14%;
+    transition:
+      transform 460ms cubic-bezier(0.22,1,0.36,1),
+      box-shadow 540ms cubic-bezier(0.22,1,0.36,1);
+    width: min(91%, 61rem);
+  }
+
+  .author-feature .author-feature-layout::before {
+    background-image: url('/beige-paper.png');
+    background-repeat: repeat;
+    background-size: 160px;
+    border-radius: inherit;
+    content: "";
+    filter: saturate(0.72) contrast(0.92);
+    inset: 0;
+    opacity: 0.18;
+    pointer-events: none;
+    position: absolute;
+  }
+
+  .author-feature .author-feature-layout > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .dark .author-feature .author-feature-layout,
+  [data-theme="dark"] .author-feature .author-feature-layout {
+    background:
+      radial-gradient(circle at 14% 12%, rgba(235,215,181,0.024) 0 0.7px, transparent 0.95px) 0 0 / 21px 25px,
+      linear-gradient(102deg, rgba(255,255,255,0.028), transparent 42%, rgba(0,0,0,0.05) 82%, rgba(255,255,255,0.016)),
+      #292621;
+    border-color: rgba(230,210,176,0.11);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.035),
+      0 2px 3px rgba(0,0,0,0.25),
+      0 18px 32px -23px rgba(0,0,0,0.68),
+      0 42px 76px -54px rgba(0,0,0,0.88);
+  }
+
+  .dark .author-feature .author-feature-layout::before,
+  [data-theme="dark"] .author-feature .author-feature-layout::before {
+    filter: grayscale(1) contrast(0.86);
+    opacity: 0.09;
+  }
+
+  .author-feature .author-photo-wrap {
+    margin-left: clamp(-4.4rem, -5vw, -2.6rem);
+  }
+
+  .author-feature .author-feature-layout > div[data-reveal-readability] {
+    padding-right: clamp(0rem, 2vw, 1.5rem);
+  }
+
+  .author-feature .author-feature-layout p {
+    max-width: 50ch;
+  }
+
+  /* The quote is a separate note, overlapping the biography sheet only enough
+     to explain the relationship without hiding its content. */
+  .author-feature #citazione {
+    border-top: 0 !important;
+    margin:
+      clamp(-4.2rem, -5.6vw, -2.9rem)
+      0
+      0
+      auto !important;
+    padding-top: 0 !important;
+    position: relative;
+    width: min(76%, 49rem);
+    z-index: 5;
+  }
+
+  .author-feature #citazione > .editorial-card {
+    background:
+      radial-gradient(circle at 18% 16%, rgba(122,92,58,0.04) 0 0.7px, transparent 0.95px) 0 0 / 19px 23px,
+      linear-gradient(104deg, rgba(255,255,255,0.64), rgba(255,255,255,0.13) 38%, rgba(173,139,95,0.025) 76%),
+      #fbf8f1 !important;
+    border: 1px solid rgba(112,81,53,0.15) !important;
+    border-radius: 19px 13px 22px 15px !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.76),
+      0 3px 5px rgba(71,50,31,0.08),
+      0 17px 28px -19px rgba(65,45,28,0.48),
+      0 38px 64px -48px rgba(48,32,20,0.62) !important;
+    min-height: 0;
+    padding:
+      clamp(1.7rem, 3vw, 2.6rem)
+      clamp(1.8rem, 3.8vw, 3.4rem)
+      clamp(1.8rem, 3.2vw, 2.8rem) !important;
+    transform: rotate(0.58deg) translate3d(0,0,0) !important;
+    transform-origin: 86% 10% !important;
+    transition:
+      transform 460ms cubic-bezier(0.22,1,0.36,1),
+      box-shadow 540ms cubic-bezier(0.22,1,0.36,1) !important;
+  }
+
+  .author-feature #citazione > .editorial-card::before {
+    background-image: url('/beige-paper.png') !important;
+    background-repeat: repeat !important;
+    background-size: 160px !important;
+    border-radius: inherit !important;
+    content: "" !important;
+    display: block !important;
+    filter: saturate(0.72) contrast(0.92) !important;
+    inset: 0 !important;
+    opacity: 0.15 !important;
+    pointer-events: none;
+    position: absolute !important;
+    width: auto !important;
+  }
+
+  .author-feature #citazione > .editorial-card::after {
+    background: radial-gradient(circle at 78% 18%, rgba(196,152,101,0.055), transparent 24%) !important;
+    border-radius: inherit;
+    display: block !important;
+    inset: 0 !important;
+    opacity: 0.7 !important;
+    pointer-events: none;
+  }
+
+  .dark .author-feature #citazione > .editorial-card,
+  [data-theme="dark"] .author-feature #citazione > .editorial-card {
+    background:
+      radial-gradient(circle at 18% 16%, rgba(236,215,178,0.022) 0 0.7px, transparent 0.95px) 0 0 / 19px 23px,
+      linear-gradient(104deg, rgba(255,255,255,0.028), transparent 40%, rgba(0,0,0,0.045) 78%),
+      #282520 !important;
+    border-color: rgba(230,210,176,0.11) !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.035),
+      0 3px 5px rgba(0,0,0,0.27),
+      0 18px 30px -19px rgba(0,0,0,0.72),
+      0 40px 68px -48px rgba(0,0,0,0.92) !important;
+  }
+
+  .dark .author-feature #citazione > .editorial-card::before,
+  [data-theme="dark"] .author-feature #citazione > .editorial-card::before {
+    filter: grayscale(1) contrast(0.86) !important;
+    opacity: 0.08 !important;
+  }
+
+  .author-feature #citazione .card-section-heading {
+    margin-bottom: clamp(0.85rem, 1.5vw, 1.25rem);
+  }
+
+  .author-feature #citazione .quote-editorial {
+    max-width: none !important;
+    width: 100%;
+  }
+
+  .author-feature #citazione .quote-editorial-text {
+    font-size: clamp(1.5rem, 2.45vw, 2.25rem) !important;
+    line-height: 1.22 !important;
+    max-width: none !important;
+    text-align: left;
+    text-wrap: pretty;
+  }
+
+  .author-feature #citazione .quote-editorial-footer {
+    margin-top: clamp(1rem, 1.8vw, 1.45rem);
+    text-align: right !important;
+  }
+
+  /* Export action belongs to the whole composition, not to either sheet. */
+  .author-feature #citazione + .flex {
+    justify-content: flex-end;
+    margin-right: clamp(0.7rem, 2vw, 1.8rem);
+    margin-top: clamp(1rem, 2vw, 1.5rem) !important;
+  }
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .author-feature .author-feature-layout:hover {
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.78),
+      0 3px 5px rgba(72,49,29,0.08),
+      0 18px 31px -22px rgba(55,37,22,0.5),
+      0 44px 76px -54px rgba(52,34,20,0.64);
+    transform: rotate(-0.2deg) translate3d(0,-3px,0);
+  }
+
+  .author-feature #citazione > .editorial-card:hover {
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.8),
+      0 4px 6px rgba(71,50,31,0.085),
+      0 20px 32px -19px rgba(65,45,28,0.54),
+      0 44px 72px -48px rgba(48,32,20,0.7) !important;
+    transform:
+      perspective(1500px)
+      translate3d(0,-4px,0)
+      rotate(0.4deg)
+      rotateX(0.28deg)
+      rotateY(-0.32deg) !important;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1240px) {
+  .author-feature .author-feature-layout {
+    padding-left: clamp(2.4rem, 4vw, 3.8rem);
+    padding-right: clamp(2.4rem, 4vw, 3.8rem);
+    width: min(94%, 56rem);
+  }
+
+  .author-feature #citazione {
+    margin-top: -3.1rem !important;
+    width: min(81%, 46rem);
+  }
+
+  .author-feature .author-photo-wrap {
+    margin-left: clamp(-2.6rem, -3vw, -1.4rem);
+  }
+}
+
+@media (max-width: 1023px) {
+  /* Keep the current stable mobile/tablet author flow until the desktop
+     composition proves itself. */
+  .author-feature .author-feature-layout {
+    transform: none !important;
+  }
+}
