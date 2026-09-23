@@ -1992,7 +1992,16 @@ function NotebookHomeContent({
               socialExportVariant="word"
               socialExportLayout={wordSocialLayout}
               isSaved={isCardSaved('parola')}
-              onToggleSaved={() => saveCard('parola', data.parola_giorno.parola, data.parola_giorno.definizione, data.parola_giorno.etimologia)}>
+              onToggleSaved={() => saveCard('parola', data.parola_giorno.parola, data.parola_giorno.definizione, data.parola_giorno.etimologia)}
+              floatingContent={data.parola_giorno.nota ? (
+                <aside className={`margin-note word-floating-note ${isDark ? 'is-dark' : ''}`}>
+                  <svg className="word-note-connector" viewBox="0 0 100 36" aria-hidden="true">
+                    <path d="M3 25 C19 27 29 13 46 14 S74 25 95 14" />
+                    <path d="M88 10 Q92 12 95 14 Q92 18 89 20" />
+                  </svg>
+                  <span className={`${caveat.className} word-card-margin-note-text`}>{getMarginalia(data.parola_giorno.nota)}</span>
+                </aside>
+              ) : null}>
               <div className="word-card-intro text-center mb-6">
                 <h4 className={`word-card-word card-primary-title text-4xl font-bold text-[#DE6B58] mb-2 ${
                   data.parola_giorno.parola.trim().length > 24
@@ -2010,7 +2019,7 @@ function NotebookHomeContent({
                 <p className={`word-card-example text-lg font-medium italic quote-example-note ${isDark ? 'is-dark' : ''}`}>&quot;{data.parola_giorno.esempio}&quot;</p>
               )}
               {data.parola_giorno.nota && (
-                <aside className={`margin-note ${isDark ? 'is-dark' : ''}`}>
+                <aside className={`margin-note word-card-export-note ${isDark ? 'is-dark' : ''}`}>
                   <DoodleArrow isDark={isDark} />
                   <svg className="word-note-connector" viewBox="0 0 100 36" aria-hidden="true" data-export-ignore>
                     <path d="M3 25 C19 27 29 13 46 14 S74 25 95 14" />
