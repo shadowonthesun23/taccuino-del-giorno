@@ -22638,7 +22638,7 @@ body.museum-room-open :is(
 
 
 /* ── HOME PILOT: handwritten section headings ── */
-.editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #musica, #apod)
+.editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod)
   > .editorial-card
   .section-typewriter-badge:has(.home-section-script-title) {
   align-items: flex-end !important;
@@ -22660,20 +22660,20 @@ body.museum-room-open :is(
   width: max-content !important;
 }
 
-.editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #musica, #apod)
+.editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod)
   > .editorial-card
   .section-typewriter-badge:has(.home-section-script-title)::before,
-.editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #musica, #apod)
+.editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod)
   > .editorial-card
   .section-typewriter-badge:has(.home-section-script-title)::after,
-.editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #musica, #apod)
+.editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod)
   > .editorial-card
   .section-typewriter-badge:has(.home-section-script-title) .badge-tape-bg {
   content: none !important;
   display: none !important;
 }
 
-.editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #musica, #apod)
+.editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod)
   > .editorial-card
   .section-typewriter-badge:has(.home-section-script-title) > svg {
   color: #b26752 !important;
