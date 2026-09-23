@@ -20085,6 +20085,7 @@ body.museum-room-open :is(
 
 .social-export-frame-word .social-export-word-masthead-title .section-typewriter-badge span:not(.badge-tape-bg) {
   color: currentColor !important;
+  line-height: 1.25 !important;
 }
 
 .social-export-frame-word .social-export-word-masthead-title svg {
@@ -20316,6 +20317,7 @@ body.museum-room-open :is(
   max-width: 820px !important;
   overflow: hidden !important;
   overflow-wrap: anywhere;
+  padding-bottom: 0.18em;
   text-align: left !important;
   text-wrap: balance;
   -webkit-box-orient: vertical;
@@ -22647,6 +22649,19 @@ body.museum-room-open :is(
 /* ── HOME PILOT: handwritten section headings ── */
 .editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod)
   > .editorial-card
+  .card-section-heading {
+  padding-bottom: 0 !important;
+}
+
+.editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod)
+  > .editorial-card
+  .card-section-heading::after {
+  bottom: 0.16rem;
+  z-index: 0;
+}
+
+.editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod)
+  > .editorial-card
   .section-typewriter-badge:has(.home-section-script-title) {
   align-items: flex-end !important;
   background: transparent !important;
@@ -22723,11 +22738,11 @@ body.museum-room-open :is(
   font-family: inherit !important;
 }
 
-/* Keep the long descenders of the home fonts inside their text boxes. */
+/* Give handwritten titles enough line height for their descenders. */
 .author-feature .author-section-script-title,
 .author-feature #citazione .quote-section-script-title,
 .editorial-card-stack .home-section-script-title {
-  padding-bottom: 0.48em;
+  line-height: 1.2 !important;
 }
 
 .daily-correspondences-intro #correspondences-title,
