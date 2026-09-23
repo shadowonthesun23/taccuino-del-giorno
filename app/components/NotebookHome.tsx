@@ -56,6 +56,7 @@ import type { EditorialMediaCrops, EditorialMediaOverrides } from '@/lib/editori
 import type { SceneDraft, SceneViewport } from '@/lib/scene-draft';
 import {
   DEFAULT_EDITORIAL_MEDIA_CROP,
+  getEditorialAuthorImage,
   getEditorialMediaCropImageStyle,
   getEditorialMediaDocument,
   getRenderableImageUrl,
@@ -788,8 +789,12 @@ function NotebookHomeContent({
         const editorialMediaCropsForDay = hasRemoteEditorialMedia
           ? remoteEditorialMediaCrops
           : localEditorialMediaDocument.crops;
-        const nextData = editorialMediaForDay.autore
-          ? { ...dati, foto_autore_url: editorialMediaForDay.autore }
+        const resolvedAuthorImage = getEditorialAuthorImage(
+          editorialMediaForDay,
+          dati.foto_autore_url,
+        );
+        const nextData = resolvedAuthorImage
+          ? { ...dati, foto_autore_url: resolvedAuthorImage }
           : dati;
         setData(nextData); setDataOriginale(nextData); setEditorialMedia(editorialMediaForDay); setEditorialMediaCrops(editorialMediaCropsForDay); setDataSelezionata(dataIso); setLoading(false); setActiveSection(targetSection); setContentKey(k => k + 1);
         if (!usePageTurn) {

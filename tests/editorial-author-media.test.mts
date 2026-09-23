@@ -14,6 +14,8 @@ const manual = 'https://example.com/manual.jpg';
 const drawing = 'data:image/webp;base64,UklGRg==';
 
 test('manual author source is sanitized and preferred over the automatic photo', () => {
+  assert.equal(getEditorialAuthorImage({}, automatic), automatic);
+
   const overrides = sanitizeEditorialMediaOverrides({
     autore_source: manual,
     ignored: 'https://example.com/ignored.jpg',
@@ -21,6 +23,7 @@ test('manual author source is sanitized and preferred over the automatic photo',
 
   assert.equal(overrides.autore_source, manual);
   assert.equal(getEditorialAuthorSource(overrides, automatic), manual);
+  assert.equal(getEditorialAuthorImage(overrides, automatic), manual);
   assert.equal('ignored' in overrides, false);
 });
 
@@ -41,6 +44,7 @@ test('changing or removing the selected source invalidates an old drawing', () =
   assert.equal(removed.autore, undefined);
   assert.equal(removed.autore_source, undefined);
   assert.equal(getEditorialAuthorSource(removed, automatic), automatic);
+  assert.equal(getEditorialAuthorImage(removed, automatic), automatic);
 });
 
 test('uploaded image data URLs remain valid author sources', () => {
