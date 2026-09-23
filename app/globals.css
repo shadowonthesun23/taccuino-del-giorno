@@ -21833,7 +21833,7 @@ body.museum-room-open :is(
   display: inline-flex;
   gap: clamp(0.5rem, 0.9vw, 0.8rem);
   max-width: 100%;
-  min-height: clamp(3rem, 5vw, 4.4rem);
+  min-height: clamp(2.1rem, 3.1vw, 2.8rem);
   overflow: visible;
   padding: 0.15rem 0 0.3rem;
   position: relative;
@@ -21850,15 +21850,15 @@ body.museum-room-open :is(
 .author-feature .author-section-script-feather {
   color: #b26752;
   flex: 0 0 auto;
-  height: clamp(1rem, 1.4vw, 1.2rem);
-  margin-bottom: 0.42rem;
-  width: clamp(1rem, 1.4vw, 1.2rem);
+  height: clamp(0.82rem, 1vw, 0.95rem);
+  margin-bottom: 0.25rem;
+  width: clamp(0.82rem, 1vw, 0.95rem);
 }
 
 .author-feature .author-section-script-title {
   color: #7b6b5d;
   display: block;
-  font-size: clamp(2.35rem, 4vw, 3.7rem);
+  font-size: clamp(1.45rem, 2.25vw, 2.1rem);
   font-style: normal;
   font-weight: 400;
   letter-spacing: 0;
@@ -21870,8 +21870,10 @@ body.museum-room-open :is(
 }
 
 .dark .author-feature .author-section-script-title,
-[data-theme="dark"] .author-feature .author-section-script-title {
-  color: #c8b9a5;
+[data-theme="dark"] .author-feature .author-section-script-title,
+.dark .author-feature .author-section-script-feather,
+[data-theme="dark"] .author-feature .author-section-script-feather {
+  color: #D98072;
 }
 
 .author-feature h2 {
@@ -21925,17 +21927,56 @@ body.museum-room-open :is(
 }
 
 .author-feature #citazione .section-typewriter-badge {
-  color: #8a7562 !important;
-  font-size: 0.82rem !important;
-  font-style: normal !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.12em !important;
-  text-transform: uppercase;
+  align-items: flex-end !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  clip-path: none !important;
+  color: #7b6b5d !important;
+  gap: 0.45rem !important;
+  height: auto !important;
+  line-height: 1 !important;
+  min-height: 0 !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+  padding: 0.1rem 0 0.2rem !important;
+  text-transform: none !important;
+  transform: rotate(-0.32deg) !important;
+  width: max-content !important;
 }
 
-.dark .author-feature #citazione .section-typewriter-badge,
-[data-theme="dark"] .author-feature #citazione .section-typewriter-badge {
-  color: #c9b9a3 !important;
+.author-feature #citazione .section-typewriter-badge::before,
+.author-feature #citazione .section-typewriter-badge::after,
+.author-feature #citazione .section-typewriter-badge .badge-tape-bg {
+  content: none !important;
+  display: none !important;
+}
+
+.author-feature #citazione .section-typewriter-badge > svg {
+  color: #b26752 !important;
+  height: 0.9rem !important;
+  margin-bottom: 0.28rem;
+  width: 0.9rem !important;
+}
+
+.author-feature #citazione .quote-section-script-title {
+  color: #7b6b5d !important;
+  display: block;
+  font-size: clamp(1.35rem, 2vw, 1.95rem) !important;
+  font-style: normal !important;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+  line-height: 0.92 !important;
+  text-transform: none !important;
+  white-space: nowrap;
+}
+
+.dark .author-feature #citazione .quote-section-script-title,
+[data-theme="dark"] .author-feature #citazione .quote-section-script-title,
+.dark .author-feature #citazione .section-typewriter-badge > svg,
+[data-theme="dark"] .author-feature #citazione .section-typewriter-badge > svg {
+  color: #D98072 !important;
 }
 
 .author-feature #citazione .quote-editorial {
