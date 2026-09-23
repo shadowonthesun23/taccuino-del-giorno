@@ -3489,20 +3489,22 @@ html:is(.is-scrolling, .has-scrolled) .journal-page-enter:not(.is-covering):not(
   position: absolute;
 }
 
-html:is(.is-scrolling, .has-scrolled) .journal-page-enter:not(.is-covering):not(.is-revealing) .margin-note {
-  opacity: 0.82 !important;
-  transform: rotate(-1.1deg) !important;
-}
+@media (max-width: 1023px) {
+  html:is(.is-scrolling, .has-scrolled) .journal-page-enter:not(.is-covering):not(.is-revealing) .margin-note {
+    opacity: 0.82 !important;
+    transform: rotate(-1.1deg) !important;
+  }
 
-html:is(.is-scrolling, .has-scrolled) .journal-page-enter:not(.is-covering):not(.is-revealing) .margin-note-doodle {
-  opacity: 0.72 !important;
-  transform: rotate(-4deg) !important;
-}
+  html:is(.is-scrolling, .has-scrolled) .journal-page-enter:not(.is-covering):not(.is-revealing) .margin-note-doodle {
+    opacity: 0.72 !important;
+    transform: rotate(-4deg) !important;
+  }
 
-html:is(.is-scrolling, .has-scrolled) .journal-page-enter:not(.is-covering):not(.is-revealing) .margin-note-doodle-line,
-html:is(.is-scrolling, .has-scrolled) .journal-page-enter:not(.is-covering):not(.is-revealing) .margin-note-doodle-head {
-  animation: none !important;
-  stroke-dashoffset: 0 !important;
+  html:is(.is-scrolling, .has-scrolled) .journal-page-enter:not(.is-covering):not(.is-revealing) .margin-note-doodle-line,
+  html:is(.is-scrolling, .has-scrolled) .journal-page-enter:not(.is-covering):not(.is-revealing) .margin-note-doodle-head {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
 }
 
 /* The large correspondence sheet is the only scrolling surface that uses a
@@ -21741,13 +21743,13 @@ body.museum-room-open :is(
     0 30px 58px -42px rgba(0,0,0,0.88) !important;
 }
 
-/* Author + quote become one editorial folio. The quote Card still exists in
-   the DOM so save/export behaviour remains unchanged, but visually it belongs
-   to the same physical sheet as the portrait and biography. */
+/* Tablet/mobile retain the original single-folio author treatment. Desktop
+   uses two sheets below; its outer wrapper must never paint a surface. */
 .author-feature {
   margin-top: clamp(0.75rem, 2.6vw, 2rem);
 }
 
+@media (max-width: 1023px) {
 .author-feature > .relative.z-10 {
   background:
     radial-gradient(circle at 14% 12%, rgba(117, 86, 55, 0.045) 0 0.7px, transparent 0.95px) 0 0 / 21px 25px,
@@ -21807,6 +21809,7 @@ body.museum-room-open :is(
     0 2px 3px rgba(0,0,0,0.28),
     0 18px 32px -23px rgba(0,0,0,0.72),
     0 42px 76px -54px rgba(0,0,0,0.92);
+}
 }
 
 .author-feature .author-feature-layout {
@@ -22186,7 +22189,6 @@ body.museum-room-open :is(
    deliberately and only on desktop, so the paper can actually feel placed
    by hand rather than perfectly typeset on a grid. */
 @media (min-width: 1024px) {
-  .author-feature > .relative.z-10,
   .editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod) > .editorial-card {
     --desk-rotate: 0deg;
     --desk-hover-rotate: var(--desk-rotate);
@@ -22202,14 +22204,6 @@ body.museum-room-open :is(
       transform 440ms cubic-bezier(0.22, 1, 0.36, 1),
       box-shadow 520ms cubic-bezier(0.22, 1, 0.36, 1),
       border-color 320ms ease !important;
-  }
-
-  .author-feature > .relative.z-10 {
-    --desk-rotate: -0.34deg;
-    --desk-hover-rotate: -0.2deg;
-    --desk-tilt-x: 0.42deg;
-    --desk-tilt-y: -0.36deg;
-    --desk-origin: 14% 10%;
   }
 
   .editorial-card-stack > #parola > .editorial-card {
@@ -22286,7 +22280,6 @@ body.museum-room-open :is(
 }
 
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .author-feature > .relative.z-10:hover,
   .editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod) > .editorial-card:hover {
     border-color: rgba(112, 81, 53, 0.19) !important;
     box-shadow:
@@ -22302,8 +22295,6 @@ body.museum-room-open :is(
       rotateY(var(--desk-tilt-y)) !important;
   }
 
-  .dark .author-feature > .relative.z-10:hover,
-  [data-theme="dark"] .author-feature > .relative.z-10:hover,
   .dark .editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod) > .editorial-card:hover,
   [data-theme="dark"] .editorial-card-stack > :is(#parola, #santi, #avvenimenti, #poesia, #bibbia, #traccia, #musica, #apod) > .editorial-card:hover {
     border-color: rgba(230, 210, 176, 0.15) !important;
@@ -22340,22 +22331,6 @@ body.museum-room-open :is(
     padding-bottom: clamp(1.5rem, 3vw, 2.5rem) !important;
   }
 
-  /* The section wrapper is now only a stage, not a third sheet. */
-  .author-feature > .relative.z-10 {
-    background: transparent !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    padding: 0 !important;
-    transform: none !important;
-    transition: none !important;
-  }
-
-  .author-feature > .relative.z-10::before,
-  .author-feature > .relative.z-10::after {
-    display: none !important;
-  }
-
   /* Primary biography sheet. */
   .author-feature .author-feature-layout {
     background:
@@ -22367,9 +22342,9 @@ body.museum-room-open :is(
     border-radius: 22px 15px 24px 17px;
     box-shadow:
       inset 0 1px 0 rgba(255,255,255,0.76),
-      0 2px 3px rgba(72,49,29,0.07),
-      0 16px 28px -23px rgba(55,37,22,0.46),
-      0 38px 70px -54px rgba(52,34,20,0.58);
+      0 2px 3px rgba(72,49,29,0.065),
+      0 10px 18px -15px rgba(55,37,22,0.32),
+      0 22px 40px -34px rgba(52,34,20,0.4);
     box-sizing: border-box;
     min-height: clamp(23rem, 34vw, 31rem);
     padding:
@@ -22412,9 +22387,9 @@ body.museum-room-open :is(
     border-color: rgba(230,210,176,0.11);
     box-shadow:
       inset 0 1px 0 rgba(255,255,255,0.035),
-      0 2px 3px rgba(0,0,0,0.25),
-      0 18px 32px -23px rgba(0,0,0,0.68),
-      0 42px 76px -54px rgba(0,0,0,0.88);
+      0 2px 3px rgba(0,0,0,0.24),
+      0 11px 20px -15px rgba(0,0,0,0.5),
+      0 24px 42px -34px rgba(0,0,0,0.66);
   }
 
   .dark .author-feature .author-feature-layout::before,
@@ -22541,7 +22516,7 @@ body.museum-room-open :is(
   }
 
   /* Export action belongs to the whole composition, not to either sheet. */
-  .author-feature #citazione + .flex {
+  .author-feature > .relative.z-10 > .flex {
     justify-content: flex-end;
     margin-right: clamp(0.7rem, 2vw, 1.8rem);
     margin-top: clamp(1rem, 2vw, 1.5rem) !important;
@@ -22552,10 +22527,19 @@ body.museum-room-open :is(
   .author-feature .author-feature-layout:hover {
     box-shadow:
       inset 0 1px 0 rgba(255,255,255,0.78),
-      0 3px 5px rgba(72,49,29,0.08),
-      0 18px 31px -22px rgba(55,37,22,0.5),
-      0 44px 76px -54px rgba(52,34,20,0.64);
+      0 3px 5px rgba(72,49,29,0.07),
+      0 12px 21px -16px rgba(55,37,22,0.35),
+      0 26px 44px -35px rgba(52,34,20,0.44);
     transform: rotate(-0.2deg) translate3d(0,-3px,0);
+  }
+
+  .dark .author-feature .author-feature-layout:hover,
+  [data-theme="dark"] .author-feature .author-feature-layout:hover {
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.04),
+      0 3px 5px rgba(0,0,0,0.26),
+      0 13px 22px -16px rgba(0,0,0,0.54),
+      0 28px 46px -35px rgba(0,0,0,0.7);
   }
 
   .author-feature #citazione > .editorial-card:hover {
@@ -22599,28 +22583,12 @@ body.museum-room-open :is(
 }
 
 
-/* ── HOME PILOT: word note composition + author shadow cleanup ── */
+/* ── HOME PILOT: word note composition ── */
+.word-note-connector {
+  display: none;
+}
+
 @media (min-width: 1024px) {
-  /* The biography sheet sits behind the quote, so its cast shadow must stay
-     close to the paper edge. A broad lower shadow reads as a dark stripe once
-     the quote overlaps it. */
-  .author-feature .author-feature-layout {
-    box-shadow:
-      inset 0 1px 0 rgba(255,255,255,0.76),
-      0 2px 3px rgba(72,49,29,0.065),
-      0 10px 18px -15px rgba(55,37,22,0.32),
-      0 22px 40px -34px rgba(52,34,20,0.4);
-  }
-
-  .dark .author-feature .author-feature-layout,
-  [data-theme="dark"] .author-feature .author-feature-layout {
-    box-shadow:
-      inset 0 1px 0 rgba(255,255,255,0.035),
-      0 2px 3px rgba(0,0,0,0.24),
-      0 11px 20px -15px rgba(0,0,0,0.5),
-      0 24px 42px -34px rgba(0,0,0,0.66);
-  }
-
   /* Word of the day becomes a small editorial composition: the existing
      handwritten marginalia is pulled out of the main sheet and occupies the
      otherwise unused space on its right. No duplicate content is introduced. */
@@ -22639,7 +22607,9 @@ body.museum-room-open :is(
   }
 
   .editorial-card-stack > #parola:has(.margin-note) .margin-note {
-    animation: none !important;
+    --word-gap: clamp(4rem, 5.5vw, 5.5rem);
+    --word-paper-inset: clamp(1.5rem, 4vw, 3.8rem);
+    animation: wordNoteArrive 640ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both !important;
     background:
       radial-gradient(circle at 18% 16%, rgba(113,88,63,0.035) 0 0.65px, transparent 0.9px) 0 0 / 17px 21px,
       linear-gradient(112deg, rgba(255,255,255,0.54), rgba(255,255,255,0.12) 42%, rgba(157,126,91,0.026)),
@@ -22654,10 +22624,10 @@ body.museum-room-open :is(
     box-sizing: border-box;
     color: #79675a;
     display: block;
-    left: calc(100% + clamp(3.2rem, 4.4vw, 4.7rem));
+    left: calc(100% + var(--word-paper-inset) + var(--word-gap));
     margin: 0 !important;
     max-width: none !important;
-    opacity: 1 !important;
+    opacity: 1;
     padding: clamp(1.15rem, 1.8vw, 1.45rem) clamp(1.05rem, 1.7vw, 1.35rem) clamp(1.2rem, 1.9vw, 1.55rem);
     position: absolute;
     text-align: left;
@@ -22716,87 +22686,93 @@ body.museum-room-open :is(
     color: rgba(205,193,180,0.68);
   }
 
-  /* Reuse the existing hand-drawn arrow as a graphite connector from the main
-     word sheet into the side note. */
   .editorial-card-stack > #parola:has(.margin-note) .margin-note-doodle {
-    animation: none !important;
-    color: rgba(92,84,76,0.52) !important;
-    height: 38px !important;
-    left: -5.3rem;
-    margin: 0 !important;
-    opacity: 0.78 !important;
+    display: none;
+  }
+
+  /* The connector starts beyond the paper edge, never over the card copy. */
+  .editorial-card-stack > #parola:has(.margin-note) .word-note-connector {
+    animation: wordConnectorArrive 560ms cubic-bezier(0.22, 1, 0.36, 1) 320ms both;
+    color: rgba(92,84,76,0.64);
+    display: block;
+    height: 36px;
+    left: calc(10px - var(--word-gap));
     overflow: visible;
     position: absolute;
-    top: 1.15rem;
-    transform: rotate(5deg) scale(1.45, 1.2) !important;
-    transform-origin: 100% 50%;
-    width: 66px !important;
+    top: 1.6rem;
+    width: calc(var(--word-gap) - 18px);
   }
 
-  .dark .editorial-card-stack > #parola:has(.margin-note) .margin-note-doodle,
-  [data-theme="dark"] .editorial-card-stack > #parola:has(.margin-note) .margin-note-doodle {
-    color: rgba(200,190,179,0.48) !important;
+  .editorial-card-stack > #parola:has(.margin-note) .word-note-connector path {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
   }
 
-  .editorial-card-stack > #parola:has(.margin-note) .margin-note-doodle-line,
-  .editorial-card-stack > #parola:has(.margin-note) .margin-note-doodle-head {
+  .dark .editorial-card-stack > #parola:has(.margin-note) .word-note-connector,
+  [data-theme="dark"] .editorial-card-stack > #parola:has(.margin-note) .word-note-connector {
+    color: rgba(200,190,179,0.58);
+  }
+}
+
+@keyframes wordNoteArrive {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes wordConnectorArrive {
+  from {
+    opacity: 0;
+    translate: -7px 4px;
+  }
+  to {
+    opacity: 0.78;
+    translate: 0 0;
+  }
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .editorial-card-stack > #parola:has(.margin-note) .margin-note:hover {
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.72),
+      0 3px 5px rgba(67,49,33,0.07),
+      0 18px 29px -18px rgba(58,40,25,0.42),
+      0 34px 48px -38px rgba(48,32,20,0.5);
+    transform: rotate(0.75deg) translate3d(0,-3px,0) !important;
+  }
+
+  .dark .editorial-card-stack > #parola:has(.margin-note) .margin-note:hover,
+  [data-theme="dark"] .editorial-card-stack > #parola:has(.margin-note) .margin-note:hover {
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.04),
+      0 3px 5px rgba(0,0,0,0.26),
+      0 19px 30px -18px rgba(0,0,0,0.62),
+      0 36px 52px -38px rgba(0,0,0,0.76);
+  }
+}
+
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  .editorial-card-stack > #parola:has(.margin-note) .margin-note,
+  .editorial-card-stack > #parola:has(.margin-note) .word-note-connector {
     animation: none !important;
-    stroke-dashoffset: 0 !important;
-  }
-
-  /* Existing scroll-performance rules used to rewrite marginalia transforms.
-     Preserve this composition during and after scrolling so nothing snaps. */
-  html:is(.is-scrolling, .has-scrolled)
-    .journal-page-enter:not(.is-covering):not(.is-revealing)
-    .editorial-card-stack > #parola:has(.margin-note) .margin-note {
-    opacity: 1 !important;
-    transform: rotate(1.05deg) translate3d(0,0,0) !important;
-  }
-
-  html:is(.is-scrolling, .has-scrolled)
-    .journal-page-enter:not(.is-covering):not(.is-revealing)
-    .editorial-card-stack > #parola:has(.margin-note) .margin-note-doodle {
-    opacity: 0.78 !important;
-    transform: rotate(5deg) scale(1.45, 1.2) !important;
+    transition: none !important;
   }
 }
 
 @media (min-width: 1024px) and (max-width: 1240px) {
   .editorial-card-stack > #parola:has(.margin-note) .margin-note {
-    left: calc(100% + 2.65rem);
+    --word-gap: 3.7rem;
     top: clamp(4.25rem, 6vw, 5.6rem);
     width: clamp(11.5rem, 17vw, 13.5rem);
-  }
-
-  .editorial-card-stack > #parola:has(.margin-note) .margin-note-doodle {
-    left: -4.65rem;
-    transform: rotate(5deg) scale(1.3, 1.12) !important;
-    width: 58px !important;
-  }
-
-  html:is(.is-scrolling, .has-scrolled)
-    .journal-page-enter:not(.is-covering):not(.is-revealing)
-    .editorial-card-stack > #parola:has(.margin-note) .margin-note-doodle {
-    transform: rotate(5deg) scale(1.3, 1.12) !important;
-  }
-}
-
-@media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .author-feature .author-feature-layout:hover {
-    box-shadow:
-      inset 0 1px 0 rgba(255,255,255,0.78),
-      0 3px 5px rgba(72,49,29,0.07),
-      0 12px 21px -16px rgba(55,37,22,0.35),
-      0 26px 44px -35px rgba(52,34,20,0.44);
-  }
-
-  .dark .author-feature .author-feature-layout:hover,
-  [data-theme="dark"] .author-feature .author-feature-layout:hover {
-    box-shadow:
-      inset 0 1px 0 rgba(255,255,255,0.04),
-      0 3px 5px rgba(0,0,0,0.26),
-      0 13px 22px -16px rgba(0,0,0,0.54),
-      0 28px 46px -35px rgba(0,0,0,0.7);
   }
 }
 

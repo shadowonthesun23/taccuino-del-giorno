@@ -2012,6 +2012,10 @@ function NotebookHomeContent({
               {data.parola_giorno.nota && (
                 <aside className={`margin-note ${isDark ? 'is-dark' : ''}`}>
                   <DoodleArrow isDark={isDark} />
+                  <svg className="word-note-connector" viewBox="0 0 100 36" aria-hidden="true" data-export-ignore>
+                    <path d="M3 25 C19 27 29 13 46 14 S74 25 95 14" />
+                    <path d="M88 10 Q92 12 95 14 Q92 18 89 20" />
+                  </svg>
                   <span className={`${caveat.className} word-card-margin-note-text`}>{getMarginalia(data.parola_giorno.nota)}</span>
                 </aside>
               )}
