@@ -22,7 +22,6 @@ import MobileReadingThread from './MobileReadingThread';
 import GuestbookModal from './GuestbookModal';
 import AuthorWorksDialog from './AuthorWorksDialog';
 import { TypewriterText, DecorativeInitialText, EditorialQuoteText } from '@/components/ui/Typography';
-import { DoodleArrow } from '@/components/ui/Doodles';
 import { XIcon, InstagramIcon, CoffeeIcon, SpotifyIcon, YouTubeIcon } from '@/components/ui/Icons';
 import WatercolorDivider from '@/components/ui/WatercolorDivider';
 import GlobalAudioControl from './GlobalAudioControl';
@@ -1985,7 +1984,7 @@ function NotebookHomeContent({
 
           <div className="editorial-card-stack" data-has-trace={dailyTrace ? 'true' : 'false'}>
 
-            <Card key={`${dataExLibris}:parola`} id="parola" title={t('wordCard', lingua)} icon={Type} isDark={isDark} className="scroll-mt-28"
+            <Card key={`${dataExLibris}:parola`} id="parola" title={<span className={`${janeAust.className} home-section-script-title`}>{t('wordCard', lingua)}</span>} icon={Type} isDark={isDark} className="scroll-mt-28"
               filename={`parola-${data.parola_giorno.parola.toLowerCase()}`}
               exportDate={formatExLibrisDate(dataExLibris)}
               socialExportVariant="word"
@@ -1994,10 +1993,6 @@ function NotebookHomeContent({
               onToggleSaved={() => saveCard('parola', data.parola_giorno.parola, data.parola_giorno.definizione, data.parola_giorno.etimologia)}
               floatingContent={data.parola_giorno.nota ? (
                 <aside className={`margin-note word-floating-note ${isDark ? 'is-dark' : ''}`}>
-                  <svg className="word-note-connector" viewBox="0 0 100 36" aria-hidden="true">
-                    <path d="M3 25 C19 27 29 13 46 14 S74 25 95 14" />
-                    <path d="M88 10 Q92 12 95 14 Q92 18 89 20" />
-                  </svg>
                   <span className={`${caveat.className} word-card-margin-note-text`}>{getMarginalia(data.parola_giorno.nota)}</span>
                 </aside>
               ) : null}>
@@ -2019,17 +2014,12 @@ function NotebookHomeContent({
               )}
               {data.parola_giorno.nota && (
                 <aside className={`margin-note word-card-export-note ${isDark ? 'is-dark' : ''}`}>
-                  <DoodleArrow isDark={isDark} />
-                  <svg className="word-note-connector" viewBox="0 0 100 36" aria-hidden="true" data-export-ignore>
-                    <path d="M3 25 C19 27 29 13 46 14 S74 25 95 14" />
-                    <path d="M88 10 Q92 12 95 14 Q92 18 89 20" />
-                  </svg>
                   <span className={`${caveat.className} word-card-margin-note-text`}>{getMarginalia(data.parola_giorno.nota)}</span>
                 </aside>
               )}
             </Card>
 
-            <Card key={`${dataExLibris}:santi`} id="santi" title={t('saintsCard', lingua)} icon={Church} isDark={isDark} className="scroll-mt-28"
+            <Card key={`${dataExLibris}:santi`} id="santi" title={<span className={`${janeAust.className} home-section-script-title`}>{t('saintsCard', lingua)}</span>} icon={Church} isDark={isDark} className="scroll-mt-28"
               onExport={async () => {
                 await saintExportCardRef.current?.exportImage();
               }}
@@ -2091,7 +2081,7 @@ function NotebookHomeContent({
               />
             </div>
 
-            <Card key={`${dataExLibris}:avvenimenti`} id="avvenimenti" title={t('eventsCard', lingua)} icon={CalendarDays} isDark={isDark} className="scroll-mt-28 md:col-span-2"
+            <Card key={`${dataExLibris}:avvenimenti`} id="avvenimenti" title={<span className={`${janeAust.className} home-section-script-title`}>{t('eventsCard', lingua)}</span>} icon={CalendarDays} isDark={isDark} className="scroll-mt-28 md:col-span-2"
               exportDate={formatExLibrisDate(dataExLibris)}
               isSaved={isCardSaved('avvenimenti')}
               onToggleSaved={() => saveCard('avvenimenti', t('eventsCard', lingua), data.avvenimenti[0] ?? '')}>
@@ -2108,7 +2098,7 @@ function NotebookHomeContent({
               </ul>
             </Card>
 
-            {data.poesia.testo.trim() ? <Card key={`${dataExLibris}:poesia`} id="poesia" title={t('poemCard', lingua)} icon={Feather} isDark={isDark} className="scroll-mt-28"
+            {data.poesia.testo.trim() ? <Card key={`${dataExLibris}:poesia`} id="poesia" title={<span className={`${janeAust.className} home-section-script-title`}>{t('poemCard', lingua)}</span>} icon={Feather} isDark={isDark} className="scroll-mt-28"
               onExport={async () => {
                 await poemExportCardRef.current?.exportImage();
               }}
@@ -2163,7 +2153,7 @@ function NotebookHomeContent({
               </div>
               </Card> : null}
 
-            <Card key={`${dataExLibris}:bibbia`} id="bibbia" title={t('bibleCard', lingua)} icon={BookOpen} isDark={isDark} className="scroll-mt-28"
+            <Card key={`${dataExLibris}:bibbia`} id="bibbia" title={<span className={`${janeAust.className} home-section-script-title`}>{t('bibleCard', lingua)}</span>} icon={BookOpen} isDark={isDark} className="scroll-mt-28"
               onExport={async () => {
                 await bibleExportCardRef.current?.exportImage();
               }}
@@ -2246,7 +2236,7 @@ function NotebookHomeContent({
             <Card
               key={`${dataExLibris}:musica`}
               id="musica"
-              title={t('musicCard', lingua)}
+              title={<span className={`${janeAust.className} home-section-script-title`}>{t('musicCard', lingua)}</span>}
               icon={Music}
               isDark={isDark}
               className="music-feature-card scroll-mt-28 md:col-span-2"
@@ -2314,7 +2304,7 @@ function NotebookHomeContent({
               <Card
                 key={`${dataExLibris}:apod`}
                 id="apod"
-                title={t('apodCard', lingua)}
+                title={<span className={`${janeAust.className} home-section-script-title`}>{t('apodCard', lingua)}</span>}
                 icon={Telescope}
                 isDark={isDark}
                 className="scroll-mt-28 md:col-span-2"
