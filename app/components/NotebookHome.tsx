@@ -1875,7 +1875,7 @@ function NotebookHomeContent({
             <ScrollRevealBadge className="author-tape-title-wrapper" resetTrigger={dataExLibris}>
               <span className="badge-tape-bg" aria-hidden="true" />
               <Feather className="w-[17px] h-[17px] text-[#E5B869] flex-shrink-0" strokeWidth={1.6} />
-              <span className={`${garamond.className} italic text-[19px] font-medium text-[#f4f0e6] leading-none`}>
+              <span className={`${janeAust.className} author-section-script-title`}>
                 {t('authorOfTheDay', lingua)}
               </span>
             </ScrollRevealBadge>
