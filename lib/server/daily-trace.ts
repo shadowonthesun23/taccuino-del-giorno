@@ -331,7 +331,7 @@ function parseGallicaIssueCandidates(
   return candidates;
 }
 
-async function searchGallica(context: DailyTraceSearchContext, intent: SearchIntent): Promise<GallicaSearchResult> {
+async function searchGallicaSingle(context: DailyTraceSearchContext, intent: SearchIntent): Promise<GallicaSearchResult> {
   const result = await searchGallicaQuery(intent);
   if (result.issueParentArks.length === 0) return result;
 
@@ -430,6 +430,35 @@ function deduplicateCandidates(candidates: ScoredCandidate[]): DailyTraceCandida
     .sort((a, b) => b.score - a.score)
     .slice(0, MAX_CANDIDATES)
     .map(({ candidate }) => candidate);
+}
+
+function buildAuthorFallbackPhrases(author: string, event: string | undefined) {
+  const words = normalizeSearchPhrase(author).split(' ').filter(Boolean);
+  const surname = words.at(-1) ?? '';
+  const year = event?.match(/\b(?:1[5-9]\d{2}|20\d{2})\b/u)?.[0];
+  const eventTerm = event?.split(' ').find((word) => word.length >= 4 && !/^\d+$/u.test(word));
+  return {
+    fullName: normalizeSearchPhrase(author),
+    surname,
+    surnameYear: surname ? `${surname} ${year ?? eventTerm ?? ''}`.trim() : '',
+  };
+}
+
+async function searchGallica(context: DailyTraceSearchContext, intent: SearchIntent): Promise<GallicaSearchResult> {
+  if (intent.kind !== 'author') return searchGallicaSingle(context, intent);
+
+  const event = context.events.map(normalizeSearchPhrase).find((value) => value.length >= 8);
+  const phrases = buildAuthorFallbackPhrases(intent.phrase, event);
+  const attempts = [...new Set([phrases.fullName, phrases.surname, phrases.surnameYear].filter(Boolean))].slice(0, 3);
+  console.info(`Daily Trace author fallback: full-name=${phrases.fullName}, surname=${phrases.surname}, surname-year=${phrases.surnameYear}`);
+  const candidates: ScoredCandidate[] = [];
+  const issueParentArks: string[] = [];
+  for (const phrase of attempts) {
+    const result = await searchGallicaSingle(context, { ...intent, phrase });
+    candidates.push(...result.candidates);
+    issueParentArks.push(...result.issueParentArks);
+  }
+  return { candidates, issueParentArks: [...new Set(issueParentArks)] };
 }
 
 export async function searchDailyTraceCandidates(context: DailyTraceSearchContext): Promise<DailyTraceSearchResult> {

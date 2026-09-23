@@ -95,6 +95,48 @@ test('thematic Wikisource fallback accepts the authentic linked author', async (
   assert.equal(result.author, 'Autore autentico');
 });
 
+test('thematic fallback retries a single strong term after the two-term query misses', async () => {
+  const queries: string[] = [];
+  const result = await retrievePoemFromWikisource(
+    { author: '', source: '', theme: 'memoria', word: 'soglia', note: '' },
+    {
+      fetch: async (input) => {
+        const url = new URL(String(input));
+        if (url.searchParams.get('action') === 'query') {
+          const query = url.searchParams.get('gsrsearch') ?? '';
+          queries.push(query);
+          return query === '"memoria"' ? response({ query: { pages: [{ pageid: 6, title: 'Poesia autentica' }] } }) : response({ query: { pages: [] } });
+        }
+        return response({ parse: { pageid: 6, title: 'Poesia autentica', text: poemHtml('Autore autentico', ['Memoria prima.', 'Soglia seconda.']) } });
+      },
+    },
+  );
+  assert.deepEqual(queries, ['"memoria" OR "soglia"', '"memoria"']);
+  assert.equal(result.status, 'verified');
+  assert.equal(result.source, 'Poesia autentica');
+  assert.equal(result.text, 'Memoria prima.\nSoglia seconda.');
+});
+
+test('thematic fallback keeps recent-work exclusion and stays bounded to three queries', async () => {
+  let queries = 0;
+  const result = await retrievePoemFromWikisource(
+    { author: '', source: '', theme: 'memoria', word: 'soglia', note: '' },
+    {
+      recentRecords: [{ poesia: { autore: 'Autore autentico', fonte: 'Poesia recente', testo: 'Versi già usati.' } }],
+      fetch: async (input) => {
+        const url = new URL(String(input));
+        if (url.searchParams.get('action') === 'query') {
+          queries += 1;
+          return response({ query: { pages: [{ pageid: 7, title: 'Poesia recente' }] } });
+        }
+        return response({ parse: { pageid: 7, title: 'Poesia recente', text: poemHtml('Autore autentico') } });
+      },
+    },
+  );
+  assert.equal(queries, 3);
+  assert.equal(result.status, 'unverified');
+});
+
 test('thematic Wikisource fallback rejects a page without an Autore link', async () => {
   const result = await retrievePoemFromWikisource(
     { author: '', source: '', theme: 'memoria', word: '', note: '' },

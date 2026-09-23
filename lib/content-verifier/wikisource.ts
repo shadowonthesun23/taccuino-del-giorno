@@ -146,19 +146,23 @@ export async function retrievePoemFromWikisource(
       console.info('Poetry retrieval: le-citazioni discovery miss.');
     }
 
-    const thematic = await searchPoemPages(
-      buildThematicQuery(input),
-      8,
-      null,
-      input,
-      fetcher,
-      timeoutMs,
-      recentRecords,
-      new Set<string>(),
-    );
-    if (thematic) {
-      console.info(`Poetry retrieval: thematic fallback → trovato "${thematic.source}" di "${thematic.author}".`);
-      return thematic;
+    const thematicQueries = buildThematicQueries(input);
+    for (const [index, query] of thematicQueries.entries()) {
+      console.info(`Poetry retrieval thematic attempt ${index + 1}: ${query}`);
+      const thematic = await searchPoemPages(
+        query,
+        8,
+        null,
+        input,
+        fetcher,
+        timeoutMs,
+        recentRecords,
+        new Set<string>(),
+      );
+      if (thematic) {
+        console.info(`Poetry retrieval thematic fallback → trovato "${thematic.source}" di "${thematic.author}".`);
+        return thematic;
+      }
     }
     console.warn('Poetry retrieval: nessun candidato autentico dopo tutti i fallback.');
     return emptyRetrieval('not_found');
@@ -237,14 +241,21 @@ function parseStructuredPoemPage(html: string, pageTitle: string, pageUrl: strin
   };
 }
 
-function buildThematicQuery(input: PoemRetrievalInput): string {
+function buildThematicQueries(input: PoemRetrievalInput): string[] {
   const terms = `${input.theme} ${input.word} ${input.note}`
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/gu, '')
     .toLocaleLowerCase('it-IT')
     .match(/[a-zà-ÿ]{4,}/gu)
     ?.filter((term) => !POEM_STOP_WORDS.has(term)) ?? [];
-  return [...new Set(terms)].slice(0, 4).map((term) => `"${term}"`).join(' ');
+  const distinct = [...new Set(terms)];
+  const first = distinct[0];
+  const second = distinct[1];
+  return [...new Set([
+    first && second ? `"${first}" OR "${second}"` : first ? `"${first}"` : '',
+    first ? `"${first}"` : '',
+    second && second !== first ? `"${second}"` : '',
+  ].filter(Boolean))];
 }
 
 function selectPoemExcerpt(lines: string[], input: PoemRetrievalInput): string {

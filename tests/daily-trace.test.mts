@@ -21,6 +21,16 @@ test('event and author intents are both queried before the ten-candidate stop', 
   assert.match(source, /MAX_CANDIDATES = 10/u);
 });
 
+test('author fallback keeps full name, surname, surname plus event year, and bounded candidate deduplication', () => {
+  assert.match(source, /buildAuthorFallbackPhrases/u);
+  assert.match(source, /fullName: normalizeSearchPhrase\(author\)/u);
+  assert.match(source, /surnameYear: surname \? `\$\{surname\} \$\{year \?\?/u);
+  assert.match(source, /slice\(0, 3\)/u);
+  assert.match(source, /Daily Trace author fallback: full-name=/u);
+  assert.match(source, /function deduplicateCandidates/u);
+  assert.match(source, /slice\(0, MAX_CANDIDATES\)/u);
+});
+
 test('Gallica errors remain fail-soft and Europeana remains not-configured', () => {
   assert.match(source, /gallica\.status === 'fulfilled'/u);
   assert.match(source, /providers\.gallica = 'failed'/u);

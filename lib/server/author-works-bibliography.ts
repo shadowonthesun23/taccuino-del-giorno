@@ -2,6 +2,7 @@ import 'server-only';
 
 import {
   deduplicateBibliographicWorks,
+  hasItalianEdition,
   isPlausiblePublicationYear,
   isLikelyPrimaryWork,
   normalizeOpenLibraryWork,
@@ -197,7 +198,7 @@ export async function fetchOpenLibraryWorks(
   const response = await fetchJson<{ docs?: OpenLibraryWorkEvidence[] }>(url, openLibraryHeaders());
   const acceptedAuthorKeys = new Set(authorKeys);
 
-  return removeRedundantOmnibusWorks(deduplicateBibliographicWorks(
+  const works = removeRedundantOmnibusWorks(deduplicateBibliographicWorks(
     (response.docs ?? [])
       .filter((document) => document.author_key?.some((key) => acceptedAuthorKeys.has(key)))
       .map((document) => normalizeOpenLibraryWork(document, birthDate))
@@ -205,6 +206,7 @@ export async function fetchOpenLibraryWorks(
         Boolean(work) && isLikelyPrimaryWork(work?.originalTitle ?? work?.title ?? '')
       )),
   ));
+  return works.sort((left, right) => Number(hasItalianEdition(right)) - Number(hasItalianEdition(left)));
 }
 
 export async function searchGoogleBooksByAuthor(authorName: string) {
@@ -215,6 +217,7 @@ export async function searchGoogleBooksByAuthor(authorName: string) {
   url.searchParams.set('q', `inauthor:"${authorName}"`);
   url.searchParams.set('maxResults', '40');
   url.searchParams.set('printType', 'books');
+  url.searchParams.set('langRestrict', 'it');
   url.searchParams.set('key', apiKey);
   const response = await fetchJson<{ items?: GoogleBooksVolume[] }>(url, { Accept: 'application/json' });
   return (response.items ?? [])

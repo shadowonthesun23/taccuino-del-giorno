@@ -8,6 +8,7 @@ import {
   bibliographicAuthorsMatch,
   canonicalizeBibliographicTitle,
   deduplicateBibliographicWorks,
+  hasItalianEdition,
   isLikelyPrimaryWork,
   isPlausiblePublicationYear,
   normalizeOpenLibraryWork,
@@ -73,6 +74,35 @@ test('sanitizer preserves provenance but rejects unsafe cover URLs', () => {
   assert.equal(collection.works[0].originalTitle, 'Original Work');
   assert.equal(collection.works[0].localizedTitle, 'Opera');
   assert.equal(collection.works[0].source, 'openlibrary');
+});
+
+test('Open Library Italian edition leads while foreign-only works remain fallback', () => {
+  const italian = normalizeOpenLibraryWork({
+    key: '/works/OLITW', title: 'The Example', author_name: ['Autore'],
+    editions: { docs: [{ title: 'L’esempio', language: ['ita'], cover_i: 91, isbn: ['9780000000001'] }] },
+  });
+  const foreign = normalizeOpenLibraryWork({ key: '/works/OLENW', title: 'Other Example', author_name: ['Autore'] });
+  assert.ok(italian && foreign);
+  assert.equal(italian.title, 'L’esempio');
+  assert.equal(italian.cover, 'https://covers.openlibrary.org/b/id/91-L.jpg?default=false');
+  assert.equal(italian.isbn13, '9780000000001');
+  assert.equal(hasItalianEdition(italian), true);
+  assert.equal(hasItalianEdition(foreign), false);
+  assert.deepEqual([foreign, italian].sort((left, right) => Number(hasItalianEdition(right)) - Number(hasItalianEdition(left))), [italian, foreign]);
+});
+
+test('Google Books is restricted to Italian and merged Italian metadata wins', () => {
+  const server = readFileSync(new URL('../lib/server/author-works-bibliography.ts', import.meta.url), 'utf8');
+  assert.match(server, /set\('langRestrict', 'it'\)/u);
+  assert.match(server, /set\('q', `inauthor:/u);
+  const merged = deduplicateBibliographicWorks([
+    { id: 'work-a', title: 'The Work', originalTitle: 'The Work', cover: 'https://example.com/en.jpg', isbn13: '9780000000002', authorNames: ['Autore'], source: 'openlibrary' },
+    { id: 'work-b', title: 'L’opera', originalTitle: 'The Work', localizedTitle: 'L’opera', cover: 'https://example.com/it.jpg', isbn13: '9780000000001', authorNames: ['Autore'], source: 'googlebooks' },
+  ]);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].title, 'L’opera');
+  assert.equal(merged[0].cover, 'https://example.com/it.jpg');
+  assert.equal(merged[0].isbn13, '9780000000001');
 });
 
 test('sanitizer preserves a curated manual cover data URL', () => {

@@ -9,6 +9,10 @@ export type BibliographicWorkCandidate = AuthorWork & {
   titleAliases?: string[];
 };
 
+export function hasItalianEdition(candidate: BibliographicWorkCandidate): boolean {
+  return Boolean(candidate.localizedTitle?.trim());
+}
+
 export type OpenLibraryEditionEvidence = {
   key?: string;
   title?: string;
@@ -287,16 +291,17 @@ function enrichCandidate(
     ? supplement.localizedTitle
     : primary.localizedTitle ?? supplement.localizedTitle;
   const originalTitle = primary.originalTitle ?? supplement.originalTitle;
+  const supplementHasPreferredItalianEdition = Boolean(supplement.localizedTitle && !primary.localizedTitle);
   return {
     ...primary,
     title: localizedTitle ?? originalTitle ?? primary.title,
     originalTitle,
     localizedTitle,
-    cover: primary.cover ?? supplement.cover,
+    cover: supplementHasPreferredItalianEdition ? supplement.cover ?? primary.cover : primary.cover ?? supplement.cover,
     sourceDescription: primary.sourceDescription ?? supplement.sourceDescription,
     openLibraryCoverId: primary.openLibraryCoverId ?? supplement.openLibraryCoverId,
-    isbn10: primary.isbn10 ?? supplement.isbn10,
-    isbn13: primary.isbn13 ?? supplement.isbn13,
+    isbn10: supplementHasPreferredItalianEdition ? supplement.isbn10 ?? primary.isbn10 : primary.isbn10 ?? supplement.isbn10,
+    isbn13: supplementHasPreferredItalianEdition ? supplement.isbn13 ?? primary.isbn13 : primary.isbn13 ?? supplement.isbn13,
     googleBooksId: primary.googleBooksId ?? supplement.googleBooksId,
     identityIsbns: [...new Set([
       ...(primary.identityIsbns ?? []),
