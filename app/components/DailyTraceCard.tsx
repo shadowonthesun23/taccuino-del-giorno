@@ -6,6 +6,7 @@ import type { DailyTrace, LanguageCode } from '@/lib/types';
 import { getRenderableImageUrl } from '@/lib/editorial-media';
 import { formatExLibrisDate } from '@/lib/date-utils';
 import { t } from '@/lib/translation';
+import { janeAust } from '@/lib/fonts';
 import Card from './Card';
 
 const FALLBACK_LINK_LABEL: Record<LanguageCode, string> = {
@@ -42,7 +43,7 @@ export default function DailyTraceCard({
   return (
     <Card
       id="traccia"
-      title={t('dailyTraceCard', lingua)}
+      title={<span className={`${janeAust.className} home-section-script-title`}>{t('dailyTraceCard', lingua)}</span>}
       icon={FileText}
       isDark={isDark}
       className="daily-trace-card scroll-mt-28 md:col-span-2"
