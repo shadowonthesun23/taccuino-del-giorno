@@ -21983,8 +21983,8 @@ body.museum-room-open :is(
   }
 
   .editorial-card-stack > #parola {
-    grid-column: 1 / 8 !important;
-    margin-left: clamp(0rem, 1vw, 0.8rem);
+    grid-column: 2 / 9 !important;
+    margin-left: 0;
   }
 
   .editorial-card-stack > #santi {
@@ -22124,7 +22124,7 @@ body.museum-room-open :is(
     width: min(100%, 61rem);
   }
 
-  .editorial-card-stack > #parola { grid-column: 1 / 9 !important; }
+  .editorial-card-stack > #parola { grid-column: 2 / 10 !important; }
   .editorial-card-stack > #santi { grid-column: 4 / 13 !important; }
   .editorial-card-stack > #avvenimenti { grid-column: 1 / 13 !important; }
   .editorial-card-stack > #poesia { grid-column: 1 / 11 !important; }
