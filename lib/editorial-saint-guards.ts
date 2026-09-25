@@ -6,6 +6,33 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+export function getSaintDisplayName(title: string, role: string): string {
+  const normalizedTitle = title.replace(/\s+/gu, ' ').trim();
+  const normalizedRole = role.replace(/\s+/gu, ' ').trim();
+  if (!normalizedTitle) return '';
+
+  if (normalizedRole) {
+    const escapedRole = normalizedRole.replace(/[.*+?^$()|[\]\\]/gu, '\\function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+');
+    const roleSuffix = new RegExp(`\\s*,\\s*${escapedRole}\\s*import type { VaticanSaintCandidate } from './vatican-saints.ts';
+
+type GeneratedSaint = { source_saint_id: string; ruolo: string; anni: string; biografia: string };
+
+, 'iu');
+    if (roleSuffix.test(normalizedTitle)) {
+      return normalizedTitle.replace(roleSuffix, '').trim();
+    }
+  }
+
+  if (/^(?:san|santo|santa|beato|beata|venerabile|servo di dio|serva di dio)\b/iu.test(normalizedTitle)) {
+    return normalizedTitle.split(',')[0]?.trim() || normalizedTitle;
+  }
+
+  return normalizedTitle;
+}
+
 export function isValidGeneratedSaintPayload(value: unknown, sourceAvailable: boolean): value is GeneratedSaint[] {
   if (!Array.isArray(value)) return false;
   if (!sourceAvailable) return value.length === 0;
@@ -29,5 +56,5 @@ export function resolveGeneratedSaints(
   const primary = candidates[0];
   const saint = value[0];
   if (!primary || !saint) throw new Error('Santo principale Vatican non disponibile.');
-  return [{ nome: primary.title, ruolo: saint.ruolo, anni: saint.anni, biografia: saint.biografia }];
+  return [{ nome: getSaintDisplayName(primary.title, saint.ruolo), ruolo: saint.ruolo, anni: saint.anni, biografia: saint.biografia }];
 }

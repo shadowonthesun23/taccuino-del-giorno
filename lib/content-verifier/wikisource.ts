@@ -225,7 +225,7 @@ function parseStructuredPoemPage(html: string, pageTitle: string, pageUrl: strin
 
   const body = $('.poem, .ws-poem, .poem-container').first().clone();
   if (!body.length) return null;
-  body.find('.noprint, .mw-editsection, .ws-noexport, .ws-noexport, sup.reference, .reference, .pagenum, .edit-controls').remove();
+  body.find('style, script, .noprint, .mw-editsection, .ws-noexport, sup.reference, .reference, .pagenum, .numeroriga, .numero-riga, .edit-controls').remove();
   body.find('br').replaceWith('\n');
   body.find('p, div, li').each((_, element) => { $(element).append('\n'); });
   const lines = body.text()
@@ -306,7 +306,7 @@ function renderedPageHasAuthor(html: string, author: string): boolean {
 function extractRenderedText(html: string): string {
   const $ = load(html);
   const body = $('.poem, .ws-poem, .poem-container').first().clone();
-  body.find('.noprint, .mw-editsection, .ws-noexport, sup.reference, .pagenum').remove();
+  body.find('style, script, .noprint, .mw-editsection, .ws-noexport, sup.reference, .reference, .pagenum, .numeroriga, .numero-riga').remove();
   body.find('br').replaceWith('\n');
   body.find('p, div').each((_, element) => { $(element).append('\n'); });
   return body.text().split(/\r?\n/u).map((line) => line.replace(/[\t ]+/gu, ' ').trim()).filter(Boolean).join('\n').trim();

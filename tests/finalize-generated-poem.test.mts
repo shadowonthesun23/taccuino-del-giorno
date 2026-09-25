@@ -49,6 +49,17 @@ test('a structured Wikisource page yields an authentic excerpt and metadata', as
   assert.ok(result.text.split('\n').length >= 5 && result.text.split('\n').length <= 10);
 });
 
+test('Wikisource cleanup removes embedded CSS and visible line numbers from poem text', async () => {
+  const html = '<div class="author"><a href="/wiki/Autore:Poeta">Poeta</a></div><div class="poem"><style>.mw-parser-output .numeroriga{float:right}</style>Prima linea.<br><span class="numeroriga">5</span>Seconda linea.</div>';
+  const result = await retrievePoemFromWikisource(
+    { author: 'Poeta', source: 'Opera', theme: '', word: '', note: '' },
+    { fetch: fetchForPages([{ pageid: 1, title: 'Opera', html }]) },
+  );
+  assert.equal(result.status, 'verified');
+  assert.equal(result.text, 'Prima linea.\nSeconda linea.');
+  assert.doesNotMatch(result.text, /mw-parser-output|numeroriga|^5/imu);
+});
+
 test('a failed title search falls back once to the author search', async () => {
   let searches = 0;
   const fetcher = async (input: string | URL | Request) => {
@@ -174,6 +185,22 @@ test('le-citazioni text is never persisted as poetry', async () => {
   });
   assert.equal(result.poesia.testo, 'Verso Wikisource.');
   assert.notEqual(result.poesia.testo, 'Testo di le-citazioni non autenticato.');
+});
+
+test('a thematic fallback clears a note written for a different poem', async () => {
+  const result = await finalizeGeneratedPoem(baseData, {
+    retrievePoem: async () => ({
+      status: 'verified',
+      text: 'Verso autentico.',
+      author: 'Altro autore',
+      source: 'Altra opera',
+      sourceUrl: 'https://it.wikisource.org/wiki/Altra_opera',
+      reason: 'test',
+    }),
+  });
+  assert.equal(result.poesia.autore, 'Altro autore');
+  assert.equal(result.poesia.fonte, 'Altra opera');
+  assert.equal(result.poesia.nota, '');
 });
 
 test('zero results fail soft to an empty poem', async () => {
