@@ -12,17 +12,12 @@ export function getSaintDisplayName(title: string, role: string): string {
   if (!normalizedTitle) return '';
 
   if (normalizedRole) {
-    const escapedRole = normalizedRole.replace(/[.*+?^$()|[\]\\]/gu, '\\function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-');
-    const roleSuffix = new RegExp(`\\s*,\\s*${escapedRole}\\s*import type { VaticanSaintCandidate } from './vatican-saints.ts';
-
-type GeneratedSaint = { source_saint_id: string; ruolo: string; anni: string; biografia: string };
-
-, 'iu');
-    if (roleSuffix.test(normalizedTitle)) {
-      return normalizedTitle.replace(roleSuffix, '').trim();
+    const separatorIndex = normalizedTitle.lastIndexOf(', ');
+    if (separatorIndex >= 0) {
+      const suffix = normalizedTitle.slice(separatorIndex + 2).trim();
+      if (suffix.localeCompare(normalizedRole, 'it', { sensitivity: 'base' }) === 0) {
+        return normalizedTitle.slice(0, separatorIndex).trim();
+      }
     }
   }
 
