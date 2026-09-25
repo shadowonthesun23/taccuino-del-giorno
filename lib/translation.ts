@@ -59,7 +59,7 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
     IT: 'La parola di oggi è', EN: 'Today’s word is', FR: 'Le mot du jour est', DE: 'Das Wort des Tages ist', ES: 'La palabra de hoy es', PT: 'A palavra de hoje é'
   },
   correspondencesCopy: {
-    IT: 'Un piccolo atlante di parole, immagini e storie: tutto il giorno prende forma intorno a questa parola.', EN: 'A small atlas of words, images, and stories: the whole day takes shape around this word.', FR: 'Un petit atlas de mots, d’images et d’histoires : toute la journée prend forme autour de ce mot.', DE: 'Ein kleiner Atlas aus Worten, Bildern und Geschichten: Alles an diesem Tag nimmt um dieses Wort herum Gestalt an.', ES: 'Un pequeño atlas de palabras, imágenes e historias: todo el día cobra forma alrededor de esta palabra.', PT: 'Um pequeno atlas de palavras, imagens e histórias: todo o dia ganha forma em torno desta palavra.'
+    IT: 'Parole, immagini e storie si raccolgono intorno all’autore del giorno.', EN: 'Words, images, and stories gather around the author of the day.', FR: 'Mots, images et histoires se rassemblent autour de l’auteur du jour.', DE: 'Worte, Bilder und Geschichten versammeln sich um den Autor des Tages.', ES: 'Palabras, imágenes e historias se reúnen en torno al autor del día.', PT: 'Palavras, imagens e histórias reúnem-se em torno do autor do dia.'
   },
   correspondencesFollow: {
     IT: 'Inizia a leggere', EN: 'Start reading', FR: 'Commencer la lecture', DE: 'Jetzt lesen', ES: 'Empieza a leer', PT: 'Começar a ler'

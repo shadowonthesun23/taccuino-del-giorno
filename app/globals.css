@@ -17147,6 +17147,432 @@ body.museum-room-open :is(
 }
 
 /* ── Tavola completa: il riferimento editoriale scelto per questa fase ── */
+/* Live Tavola: the portrait anchors two quiet reading columns. The social
+   folio below keeps its own layout and typography. */
+.daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-intro {
+  margin-block: clamp(27px, 3.2vw, 36px) clamp(24px, 3vw, 36px);
+  max-width: 560px;
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-intro > p:first-child {
+  font-size: clamp(0.82rem, 1.15vw, 0.94rem);
+  font-weight: 700;
+  letter-spacing: 0.145em;
+  line-height: 1.25;
+  margin-bottom: 10px;
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-intro h2.daily-correspondences-copy {
+  color: #6d6159;
+  font-size: clamp(1rem, 1.45vw, 1.16rem);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.daily-correspondences-sheet.is-dark:not(.daily-correspondences-export) .daily-correspondences-intro h2.daily-correspondences-copy {
+  color: #b8ac9a;
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) :is(.correspondence-entry-label, .correspondence-reading-label, .correspondence-author-label, .correspondence-artwork-label) {
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-seasonal-full-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+}
+
+@media (max-width: 680px) {
+  .daily-correspondences-sheet:not(.daily-correspondences-export) :is(.correspondence-entry-label, .correspondence-reading-label, .correspondence-author-label, .correspondence-artwork-label) {
+    font-size: 0.8rem;
+    letter-spacing: 0.1em;
+  }
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-complete-body {
+  column-gap: clamp(14px, 2vw, 26px);
+  display: grid;
+  grid-template-areas:
+    'word author saint'
+    'poem author artwork'
+    'bible author music'
+    'skyband skyband skyband'
+    'seasonal seasonal seasonal';
+  grid-template-columns: minmax(0, 28fr) minmax(0, 42fr) minmax(0, 30fr);
+  row-gap: clamp(10px, 1.4vw, 17px);
+}
+
+@media (min-width: 901px) {
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-complete-body[data-promote-apod='true'] {
+    grid-template-areas:
+      'word author saint'
+      'poem author music'
+      'bible author apod'
+      'skyband skyband skyband'
+      'seasonal seasonal seasonal';
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-complete-body[data-promote-apod='true'] .correspondence-apod {
+    align-self: start;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-complete-body[data-has-trace='false'][data-promote-apod='false'] {
+    grid-template-areas:
+      'word author saint'
+      'poem author music'
+      'bible author music'
+      'skyband skyband skyband'
+      'seasonal seasonal seasonal';
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-complete-body[data-has-trace='false'][data-promote-apod='false'] .correspondence-music {
+    align-self: center;
+  }
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) :is(.daily-correspondences-grid, .daily-correspondences-readings) {
+  display: contents;
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) :is(.correspondence-poem, .correspondence-bible) {
+  align-self: start;
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-poem { grid-area: poem; }
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-bible { grid-area: bible; }
+.daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-seasonal {
+  grid-area: seasonal;
+  margin-top: clamp(7px, 1.2vw, 14px);
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-closure {
+  margin-top: clamp(12px, 2vw, 20px);
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author {
+  align-items: center;
+  align-self: center;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  justify-content: center;
+  overflow: visible;
+  padding: 0 clamp(4px, 1.3vw, 18px);
+  text-align: center;
+}
+
+.daily-correspondences-sheet.is-dark:not(.daily-correspondences-export) .correspondence-author {
+  background: transparent;
+  box-shadow: none;
+  padding: 0 clamp(4px, 1.3vw, 18px);
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author:hover,
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author:focus-visible {
+  box-shadow: none;
+  transform: none;
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author:active {
+  transform: scale(0.995);
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author::after {
+  display: none;
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-image-frame {
+  border-radius: 7px 5px 8px 6px;
+  box-shadow: 0 17px 28px -20px rgba(42, 37, 34, 0.4), 0 4px 10px -8px rgba(42, 37, 34, 0.22);
+  max-width: 360px;
+  transform: rotate(-0.35deg);
+  width: 100%;
+}
+
+@media (min-width: 681px) and (prefers-reduced-motion: no-preference) {
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author {
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-image-frame {
+    transition: box-shadow 220ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author:focus-visible {
+    transform: translateY(-2px);
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author:focus-visible .correspondence-author-image-frame {
+    box-shadow: 0 20px 32px -20px rgba(42, 37, 34, 0.46), 0 7px 13px -9px rgba(42, 37, 34, 0.26);
+    transform: rotate(-0.15deg);
+  }
+
+  .daily-correspondences-sheet.is-dark:not(.daily-correspondences-export) .correspondence-author:focus-visible .correspondence-author-image-frame {
+    box-shadow: 0 21px 34px -20px rgba(0, 0, 0, 0.7), 0 7px 14px -9px rgba(0, 0, 0, 0.42);
+  }
+}
+
+@media (min-width: 681px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author:hover {
+    transform: translateY(-2px);
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author:hover .correspondence-author-image-frame {
+    box-shadow: 0 20px 32px -20px rgba(42, 37, 34, 0.46), 0 7px 13px -9px rgba(42, 37, 34, 0.26);
+    transform: rotate(-0.15deg);
+  }
+
+  .daily-correspondences-sheet.is-dark:not(.daily-correspondences-export) .correspondence-author:hover .correspondence-author-image-frame {
+    box-shadow: 0 21px 34px -20px rgba(0, 0, 0, 0.7), 0 7px 14px -9px rgba(0, 0, 0, 0.42);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author,
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-image-frame {
+    transition: none;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author:active {
+    transform: none;
+  }
+}
+
+.daily-correspondences-sheet.is-dark:not(.daily-correspondences-export) .correspondence-author-image-frame {
+  box-shadow: 0 18px 30px -20px rgba(0, 0, 0, 0.64), 0 4px 11px -8px rgba(0, 0, 0, 0.36);
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-caption {
+  gap: 7px;
+  max-width: 40ch;
+  padding: 16px 0 0;
+  text-align: center;
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-caption strong {
+  font-size: clamp(2.1rem, 3.4vw, 3.05rem);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-caption .correspondence-author-full-description {
+  color: #776c63;
+  display: -webkit-box;
+  font-size: clamp(0.86rem, 0.92vw, 0.96rem);
+  font-style: normal;
+  line-height: 1.38;
+  max-width: 38ch;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.daily-correspondences-sheet.is-dark:not(.daily-correspondences-export) .correspondence-author-caption .correspondence-author-full-description {
+  color: #b5a99a;
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-label {
+  margin-bottom: 12px;
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) :is(.correspondence-word, .correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-bible) {
+  align-self: center;
+}
+
+@media (min-width: 901px) {
+  .daily-correspondences-sheet:not(.daily-correspondences-export) :is(.correspondence-word, .correspondence-saint) {
+    align-self: end;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) :is(.correspondence-bible, .correspondence-music) {
+    align-self: start;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) :is(.correspondence-poem, .correspondence-bible) {
+    padding-block: 9px 6px;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-reading-label {
+    margin-bottom: 12px;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-artwork.correspondence-entry {
+    padding-top: 9px;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) :is(.correspondence-saint, .correspondence-artwork, .correspondence-music) .correspondence-entry-content {
+    gap: 11px;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) :is(.correspondence-saint, .correspondence-artwork, .correspondence-music) .correspondence-entry-content strong {
+    font-size: clamp(1rem, 1.5vw, 1.2rem);
+    line-height: 1.16;
+    text-wrap: pretty;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) :is(.correspondence-saint, .correspondence-artwork, .correspondence-music) .correspondence-entry-content em {
+    display: block;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-music .correspondence-entry-content > :first-child {
+    height: 52px;
+    width: 52px;
+  }
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-artwork .correspondence-entry-content {
+  grid-template-columns: 58px minmax(0, 1fr);
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-artwork .correspondence-entry-content > img {
+  height: 58px;
+  width: 58px;
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-sky-band {
+  display: grid;
+  gap: clamp(24px, 4vw, 48px);
+  grid-area: skyband;
+  grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+  margin-top: clamp(18px, 3vw, 32px);
+  min-width: 0;
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-sky-band:not(:has(.correspondence-apod)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-sky-band :is(.correspondence-sky, .correspondence-apod) {
+  align-self: start;
+  grid-area: auto;
+  min-width: 0;
+  padding-top: 15px;
+}
+
+@media (max-width: 900px) {
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-intro {
+    margin-block: clamp(31px, 4vw, 45px) clamp(36px, 4.5vw, 52px);
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-intro > p:first-child {
+    margin-bottom: 15px;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-complete-body {
+    grid-template-areas:
+      'author'
+      'word'
+      'poem'
+      'bible'
+      'saint'
+      'artwork'
+      'music'
+      'skyband'
+      'seasonal';
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 16px;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-complete-body[data-has-trace='false'] {
+    grid-template-areas:
+      'author'
+      'word'
+      'poem'
+      'bible'
+      'saint'
+      'music'
+      'skyband'
+      'seasonal';
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-complete-body[data-promote-apod='true'] {
+    grid-template-areas:
+      'author'
+      'word'
+      'poem'
+      'bible'
+      'saint'
+      'music'
+      'apod'
+      'skyband'
+      'seasonal';
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author {
+    justify-self: center;
+    max-width: 440px;
+    width: 100%;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-image-frame {
+    max-width: 300px;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-caption {
+    gap: 10px;
+    padding-top: 20px;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-label {
+    margin-bottom: 15px;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-sky-band {
+    margin-top: clamp(28px, 5vw, 52px);
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-sky-band :is(.correspondence-sky, .correspondence-apod) {
+    padding-top: 20px;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-seasonal {
+    margin-top: clamp(14px, 2vw, 24px);
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-closure {
+    margin-top: clamp(20px, 4vw, 34px);
+  }
+}
+
+@media (max-width: 680px) {
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-closure {
+    margin-top: 16px;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-intro > p:first-child {
+    font-size: 0.8rem;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-sky-band {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-image-frame {
+    transform: none;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-caption strong {
+    font-size: clamp(1.8rem, 7vw, 2.3rem);
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-artwork .correspondence-entry-content {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-artwork .correspondence-entry-content > img {
+    height: 48px;
+    width: 48px;
+  }
+}
+
 .correspondence-author-export-description,
 .correspondence-word-export-etymology,
 .correspondence-word-label-export,
@@ -17313,7 +17739,8 @@ body.museum-room-open :is(
 }
 
 .correspondence-export-frame .daily-correspondences-export.correspondence-complete-folio .daily-correspondences-grid,
-.correspondence-export-frame .daily-correspondences-export.correspondence-complete-folio .daily-correspondences-readings {
+.correspondence-export-frame .daily-correspondences-export.correspondence-complete-folio .daily-correspondences-readings,
+.correspondence-export-frame .daily-correspondences-export.correspondence-complete-folio .daily-correspondences-sky-band {
   display: contents !important;
 }
 
@@ -21821,6 +22248,12 @@ body.museum-room-open :is(
 
 .author-feature .author-photo-wrap {
   margin-left: clamp(-2.6rem, -3vw, -0.8rem);
+}
+
+@media (min-width: 1024px) {
+  .author-feature .author-photo-wrap {
+    left: 20px;
+  }
 }
 
 .author-feature .author-photo-paper {
