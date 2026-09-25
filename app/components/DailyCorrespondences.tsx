@@ -270,7 +270,17 @@ export default function DailyCorrespondences({
 
         <div className="daily-correspondences-intro">
           <p>{t('correspondencesKicker', lingua)}</p>
-          <h2 id={isSocialPresentation ? 'social-correspondences-title' : 'correspondences-title'} className="daily-correspondences-copy">{t('correspondencesCopy', lingua)}</h2>
+          {isSocialPresentation ? (
+            <h2 id="social-correspondences-title" className="daily-correspondences-copy">{t('correspondencesCopy', lingua)}</h2>
+          ) : (
+            <>
+              <h2 id="correspondences-title" className="daily-correspondences-word-intro">
+                {t('correspondencesLead', lingua)}
+                <em className={wordTypographyClass}>{data.parola_giorno.parola}</em>
+              </h2>
+              <p className="daily-correspondences-copy">{t('correspondencesCopy', lingua)}</p>
+            </>
+          )}
         </div>
 
         <div className="daily-correspondences-complete-body" data-has-trace={renderableTrace ? 'true' : 'false'} data-promote-apod={promoteApodToRight ? 'true' : 'false'}>
