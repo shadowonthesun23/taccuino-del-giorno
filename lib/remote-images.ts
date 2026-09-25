@@ -12,6 +12,7 @@ const TRUSTED_IMAGE_HOST_SUFFIXES = [
   'ytimg.com',
   'mzstatic.com',
   'dzcdn.net',
+  'e-codices.ch',
   'openlibrary.org',
   'books.google.com',
   'googleusercontent.com',
