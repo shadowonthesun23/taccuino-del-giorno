@@ -17691,7 +17691,7 @@ body.museum-room-open :is(
     max-height: none;
     max-width: none;
     overflow: visible;
-    text-align: left;
+    text-align: center;
     width: 100%;
     -webkit-box-orient: initial;
     -webkit-line-clamp: unset;
