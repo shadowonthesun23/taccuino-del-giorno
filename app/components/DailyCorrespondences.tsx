@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowDown, Binoculars, BookOpen, Church, Eye, Feather, FileText, Flower2, Images, Moon, Music, Palette, Telescope } from 'lucide-react';
+import { ArrowDown, Binoculars, BookOpen, Church, Eye, Feather, FileText, Flower2, Images, Moon, Music, Palette, PenLine, Pilcrow, Telescope } from 'lucide-react';
 import type { ApodData, DailyTrace, DatiTaccuino, LanguageCode, ReadingMediaResult, SaintArtworkResult } from '@/lib/types';
 import type { SeasonalArtwork } from '@/lib/seasonal-artwork';
 import type { SkyRegion, VisiblePlanet } from '@/lib/visible-planets';
@@ -14,18 +14,27 @@ import { hasDailyTrace } from '@/lib/manual-day';
 import { t } from '@/lib/translation';
 import { janeAust } from '@/lib/fonts';
 import { MoonPhaseGlyph } from '@/components/ui/Doodles';
-import { TypewriterPhrase } from '@/components/ui/Typography';
 import type { EditorialMediaCrops, EditorialMediaOverrides } from '@/lib/editorial-media';
 import { DEFAULT_EDITORIAL_MEDIA_CROP, getEditorialAuthorImage, getEditorialMediaCropImageStyle, getRenderableImageUrl } from '@/lib/editorial-media';
 import PlanetIcon from './PlanetIcon';
 
 const eagerImageProps = getImageLoadingProps(true);
-const CORRESPONDENCE_TYPEWRITER_DELAY = 520;
-const CORRESPONDENCE_TYPEWRITER_SPEED = 1.8;
-const LIVE_AUTHOR_TEASER_MAX_LENGTH = 210;
 
 function getFirstSentence(text: string) {
   return text.match(/^[\s\S]*?[.!?](?=\s|$)/u)?.[0]?.trim() || text.trim();
+}
+
+function getCorrespondenceExcerpt(text: string, maxLength: number) {
+  const normalized = text.replace(/\s+/gu, ' ').trim();
+  if (normalized.length <= maxLength) return normalized;
+
+  const firstSentence = getFirstSentence(normalized);
+  if (firstSentence.length >= maxLength * 0.55 && firstSentence.length <= maxLength) return firstSentence;
+
+  const prefix = normalized.slice(0, maxLength);
+  const clauseEnd = Math.max(prefix.lastIndexOf(', '), prefix.lastIndexOf('; '), prefix.lastIndexOf(': '), prefix.lastIndexOf(' — '));
+  const end = clauseEnd >= maxLength * 0.55 ? clauseEnd : prefix.lastIndexOf(' ');
+  return `${prefix.slice(0, end > 0 ? end : maxLength).replace(/[,:;\s]+$/u, '').trim()}…`;
 }
 
 function getExportAuthorDescription(text: string, author: string, lingua: LanguageCode) {
@@ -81,10 +90,10 @@ function getExportPoemSource(text: string, author: string, lingua: LanguageCode)
     .trim();
 }
 
-function ContinueReadingHint() {
+function ContinueReadingHint({ lingua, author = false, iconOnly = false }: { lingua: LanguageCode; author?: boolean; iconOnly?: boolean }) {
   return (
-    <span className="correspondence-read-more" aria-hidden="true">
-      <BookOpen strokeWidth={1.45} />
+    <span className={`correspondence-read-more${iconOnly ? '' : ' correspondence-read-more-text'}`} aria-hidden="true">
+      {iconOnly ? <BookOpen strokeWidth={1.45} /> : t(author ? 'correspondenceReadAuthor' : 'correspondenceReadMore', lingua)}
     </span>
   );
 }
@@ -147,6 +156,7 @@ export default function DailyCorrespondences({
   const traceImageAvailable = Boolean(traceImageUrl) && !failedMedia.has(traceImageUrl);
   const traceCandidate = hasDailyTrace(trace) ? trace : null;
   const renderableTrace = traceCandidate && traceImageAvailable ? traceCandidate : null;
+  const promoteApodToRight = !isSocialPresentation && !renderableTrace && Boolean(apod);
   const musicCoverUrl = getRenderableImageUrl(editorialMedia.musica || musicCover) || null;
   const availableMusicCover = musicCoverUrl && !failedMedia.has(musicCoverUrl)
     ? musicCoverUrl
@@ -167,7 +177,7 @@ export default function DailyCorrespondences({
   const bibleImageAvailable = Boolean(bibleImageUrl) && !failedMedia.has(bibleImageUrl);
   const saintOfTheDay = data.santi[0];
   const authorDescriptionText = sanitizeAuthorDescription(data.breve_descrizione);
-  const authorDescription = getAuthorTeaser(authorDescriptionText, LIVE_AUTHOR_TEASER_MAX_LENGTH);
+  const authorDescription = getAuthorTeaser(authorDescriptionText);
   const exportAuthorDescription = getExportAuthorDescription(authorDescriptionText, data.autore_giorno, lingua);
   const exportWordEtymology = getExportWordEtymology(data.parola_giorno.etimologia, lingua);
   const exportSaintRole = saintOfTheDay ? getExportSaintRole(saintOfTheDay.ruolo, lingua) : '';
@@ -224,6 +234,20 @@ export default function DailyCorrespondences({
     scrollTo(skyTargetId);
   }, [scrollTo, skyTargetId]);
 
+  const apodEntry = apod ? (
+    <button type="button" className="correspondence-entry correspondence-apod" onClick={() => scrollTo('apod')}>
+      <span className="correspondence-entry-label"><Telescope aria-hidden="true" />{t('correspondenceApod', lingua)}</span>
+      <span className="correspondence-entry-content">
+        {apodImageAvailable ? (
+          /* eslint-disable-next-line @next/next/no-img-element -- APOD is proxied dynamic editorial media and must remain available to the DOM export */
+          <img draggable={false} src={apodImageUrl} alt="" onError={() => markMediaUnavailable(apodImageUrl)} {...eagerImageProps} />
+        ) : <span className="correspondence-missing-media" aria-hidden="true"><Telescope /></span>}
+        <span><strong>{lingua === 'IT' ? apod.title_it : apod.title_en}</strong><em>NASA APOD</em></span>
+      </span>
+      <ContinueReadingHint lingua={lingua} />
+    </button>
+  ) : null;
+
   return (
     <section
       id={isSocialPresentation ? undefined : 'corrispondenze'}
@@ -237,32 +261,23 @@ export default function DailyCorrespondences({
         data-seal-color={sealColor}
       >
         <header className="daily-correspondences-header">
-          <span className="daily-correspondences-kicker">{t('correspondencesTitle', lingua)}</span>
+          <span id={isSocialPresentation ? undefined : 'correspondences-title'} className="daily-correspondences-kicker">{t('correspondencesTitle', lingua)}</span>
           <span className={`${janeAust.className} jane-aust-wordmark daily-correspondences-export-title`}>{t('dayTitle', lingua)}</span>
           <span className="daily-correspondences-export-ornament" aria-hidden="true"><Flower2 strokeWidth={1.1} /></span>
           <span className="daily-correspondences-export-date">{formatExLibrisDate(dataIso)}</span>
           <span className="daily-correspondences-edition">{t('edition', lingua)} {dayOfYear}/{totalDays}</span>
         </header>
 
-        <div className="daily-correspondences-intro">
-          <p>{t('correspondencesKicker', lingua)}</p>
-          <h2 id={isSocialPresentation ? 'social-correspondences-title' : 'correspondences-title'}>
-            <TypewriterPhrase
-              prefix={t('correspondencesLead', lingua)}
-              word={data.parola_giorno.parola}
-              wordClass={wordTypographyClass}
-              className="correspondence-lead-typewriter"
-              startDelay={CORRESPONDENCE_TYPEWRITER_DELAY}
-              speed={CORRESPONDENCE_TYPEWRITER_SPEED}
-            />
-          </h2>
-          <p className="daily-correspondences-copy">{t('correspondencesCopy', lingua)}</p>
-        </div>
+        {isSocialPresentation ? (
+          <div className="daily-correspondences-intro">
+            <h2 id="social-correspondences-title" className="daily-correspondences-copy">{t('correspondencesCopy', lingua)}</h2>
+          </div>
+        ) : null}
 
-        <div className="daily-correspondences-complete-body">
+        <div className="daily-correspondences-complete-body" data-has-trace={renderableTrace ? 'true' : 'false'} data-promote-apod={promoteApodToRight ? 'true' : 'false'}>
           <div className="daily-correspondences-grid" data-has-trace={renderableTrace ? 'true' : 'false'}>
           <button type="button" className="correspondence-author" onClick={() => scrollTo('autore')}>
-            <span className="correspondence-author-label"><Feather aria-hidden="true" />{t('correspondenceAuthor', lingua)}</span>
+            <span className="correspondence-author-label">{isSocialPresentation ? <Feather aria-hidden="true" /> : <PenLine aria-hidden="true" />}{t('correspondenceAuthor', lingua)}</span>
             {authorImageAvailable ? (
               <span className="correspondence-author-image-frame">
                 {/* eslint-disable-next-line @next/next/no-img-element -- dynamic proxied media must remain usable by the DOM export */}
@@ -276,27 +291,27 @@ export default function DailyCorrespondences({
                 />
               </span>
             ) : (
-              <span className="correspondence-author-image-frame correspondence-author-empty"><Feather aria-hidden="true" /><small>{t('correspondencePortraitUnavailable', lingua)}</small></span>
+              <span className="correspondence-author-image-frame correspondence-author-empty">{isSocialPresentation ? <Feather aria-hidden="true" /> : <PenLine aria-hidden="true" />}<small>{t('correspondencePortraitUnavailable', lingua)}</small></span>
             )}
             <span className="correspondence-author-caption">
               <strong>{data.autore_giorno}</strong>
               <em className="correspondence-author-full-description">{authorDescription}</em>
               <em className="correspondence-author-export-description">{exportAuthorDescription}</em>
             </span>
-            <ContinueReadingHint />
+            <ContinueReadingHint lingua={lingua} author />
           </button>
 
           <button type="button" className="correspondence-entry correspondence-word" onClick={() => scrollTo('parola')}>
-            <span className="correspondence-entry-label correspondence-word-label-full"><Feather aria-hidden="true" />{t('correspondenceWord', lingua)}</span>
+            <span className="correspondence-entry-label correspondence-word-label-full"><Pilcrow aria-hidden="true" />{t('correspondenceWord', lingua)}</span>
             <span className="correspondence-entry-label correspondence-word-label-export"><Feather aria-hidden="true" />{lingua === 'IT' ? 'Parola del giorno' : t('correspondenceWord', lingua)}</span>
             <span className="correspondence-word-content">
               <span>
                 <strong className={wordTypographyClass}>{data.parola_giorno.parola}</strong>
-                <em className="correspondence-word-full-etymology">{data.parola_giorno.etimologia}</em>
+                <em className="correspondence-word-full-etymology">{getCorrespondenceExcerpt(data.parola_giorno.etimologia, 96)}</em>
                 <em className="correspondence-word-export-etymology">{exportWordEtymology}</em>
               </span>
             </span>
-            <ContinueReadingHint />
+            <ContinueReadingHint lingua={lingua} />
           </button>
 
           {saintOfTheDay ? (
@@ -311,7 +326,7 @@ export default function DailyCorrespondences({
                 ) : <span className="correspondence-saint-mark" aria-hidden="true"><Church /></span>}
                 <span><strong>{saintOfTheDay.nome}</strong><em className="correspondence-entry-full-copy">{saintOfTheDay.ruolo}</em><em className="correspondence-entry-export-copy">{exportSaintRole}</em></span>
               </span>
-              <ContinueReadingHint />
+              <ContinueReadingHint lingua={lingua} />
             </button>
           ) : null}
 
@@ -323,7 +338,7 @@ export default function DailyCorrespondences({
                 <img draggable={false} src={traceImageUrl} alt={renderableTrace.title} onError={() => markMediaUnavailable(traceImageUrl)} {...eagerImageProps} />
                 <span><strong aria-label={renderableTrace.title} title={renderableTrace.title}>{renderableTrace.title}</strong><em className="correspondence-entry-full-copy">{[renderableTrace.type, renderableTrace.source].filter(Boolean).join(' · ')}</em><em className="correspondence-entry-export-copy">{renderableTrace.dateLabel || renderableTrace.type || renderableTrace.source || ''}</em></span>
               </span>
-              <ContinueReadingHint />
+              <ContinueReadingHint lingua={lingua} />
             </button>
           ) : null}
 
@@ -336,9 +351,12 @@ export default function DailyCorrespondences({
               ) : <span className="correspondence-missing-media" title={t('correspondenceMusicCoverUnavailable', lingua)}><Music aria-hidden="true" /></span>}
               <span><strong>{data.musica.brano}</strong><em>{data.musica.autore}</em></span>
             </span>
-            <ContinueReadingHint />
+            <ContinueReadingHint lingua={lingua} />
           </button>
 
+          {promoteApodToRight ? apodEntry : null}
+
+          <div className="daily-correspondences-sky-band">
           <button type="button" className="correspondence-entry correspondence-sky" onClick={openEphemeris}>
             <span className="correspondence-entry-label"><Moon aria-hidden="true" />{t('correspondenceSky', lingua)}</span>
             <span className="correspondence-entry-content">
@@ -359,21 +377,11 @@ export default function DailyCorrespondences({
                 ))}
               </span>
             ) : null}
+            <ContinueReadingHint lingua={lingua} />
           </button>
 
-          {apod ? (
-            <button type="button" className="correspondence-entry correspondence-apod" onClick={() => scrollTo('apod')}>
-              <span className="correspondence-entry-label"><Telescope aria-hidden="true" />{t('correspondenceApod', lingua)}</span>
-              <span className="correspondence-entry-content">
-                {apodImageAvailable ? (
-                  /* eslint-disable-next-line @next/next/no-img-element -- APOD is proxied dynamic editorial media and must remain available to the DOM export */
-                  <img draggable={false} src={apodImageUrl} alt="" onError={() => markMediaUnavailable(apodImageUrl)} {...eagerImageProps} />
-                ) : <span className="correspondence-missing-media" aria-hidden="true"><Telescope /></span>}
-                <span><strong>{lingua === 'IT' ? apod.title_it : apod.title_en}</strong><em>NASA APOD</em></span>
-              </span>
-              <ContinueReadingHint />
-            </button>
-          ) : null}
+          {!promoteApodToRight ? apodEntry : null}
+          </div>
           </div>
 
           <div className="daily-correspondences-readings">
@@ -386,9 +394,9 @@ export default function DailyCorrespondences({
                   <img draggable={false} src={poemImageUrl} alt="" onError={() => markMediaUnavailable(poemImageUrl)} {...eagerImageProps} style={getEditorialMediaCropImageStyle(poetImageCrop)} />
                 </span>
               ) : null}
-              <span><strong>{data.poesia.autore}</strong><em className="correspondence-entry-full-copy">{data.poesia.fonte || getFirstSentence(data.poesia.testo)}</em><em className="correspondence-entry-export-copy">{exportPoemSource}</em></span>
+              <span><strong>{data.poesia.autore}</strong><em className="correspondence-entry-full-copy">{getCorrespondenceExcerpt(data.poesia.fonte || getFirstSentence(data.poesia.testo), 58)}</em><em className="correspondence-entry-export-copy">{exportPoemSource}</em></span>
             </span>
-            <ContinueReadingHint />
+            <ContinueReadingHint lingua={lingua} />
           </button> : null}
           <button type="button" className="correspondence-reading correspondence-bible" onClick={() => scrollTo('bibbia')}>
             <span className="correspondence-reading-label"><BookOpen aria-hidden="true" />{t('correspondenceBible', lingua)}</span>
@@ -397,9 +405,9 @@ export default function DailyCorrespondences({
                 /* eslint-disable-next-line @next/next/no-img-element -- dynamic proxied media must remain usable by the DOM export */
                 <img draggable={false} src={bibleImageUrl} alt="" onError={() => markMediaUnavailable(bibleImageUrl)} {...eagerImageProps} />
               ) : null}
-              <span><strong>{data.bibbia.fonte}</strong><em>{getFirstSentence(data.bibbia.testo)}</em></span>
+              <span><strong>{data.bibbia.fonte}</strong><em className="correspondence-entry-full-copy">{getCorrespondenceExcerpt(getFirstSentence(data.bibbia.testo), 58)}</em><em className="correspondence-entry-export-copy">{getFirstSentence(data.bibbia.testo)}</em></span>
             </span>
-            <ContinueReadingHint />
+            <ContinueReadingHint lingua={lingua} />
           </button>
           </div>
 
@@ -415,7 +423,7 @@ export default function DailyCorrespondences({
             </span>
             <span className="daily-correspondences-seasonal-copy"><strong>{seasonalArtwork.title}</strong><em>{seasonalArtwork.artist}{seasonalArtwork.year ? ` · ${seasonalArtwork.year}` : ''}</em></span>
             <small>{t('seasonalArtworkOpen', lingua)} <ArrowDown aria-hidden="true" strokeWidth={1.7} /></small>
-            <ContinueReadingHint />
+            <ContinueReadingHint lingua={lingua} iconOnly />
           </button>
           ) : null}
         </div>

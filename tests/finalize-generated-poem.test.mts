@@ -34,6 +34,7 @@ function fetchForPages(pages: Array<{ pageid: number; title: string; html: strin
 test('Gemini poetry with empty testo is the accepted generation contract', () => {
   assert.match(route, /poem\.testo === ''/u);
   assert.match(route, /"poesia": \{ "testo": "",/u);
+  assert.match(route, /NON proporre motti, epigrafi, citazioni poetiche o frammenti nel frontespizio/u);
 });
 
 test('a structured Wikisource page yields an authentic excerpt and metadata', async () => {
@@ -72,14 +73,15 @@ test('structured poems with two to four lines are rejected', async () => {
   }
 });
 
-test('line numbers and CSS classes do not enter a valid five-line excerpt', async () => {
-  const html = '<a href="/wiki/Autore:Poeta">Poeta</a><div class="poem" style="color: red"><span class="pagenum">12</span>Primo verso.<br><span class="noprint">numero</span>Secondo verso.<br>Terzo verso.<br>Quarto verso.<br>Quinto verso.</div>';
+test('Wikisource cleanup removes embedded CSS and visible line numbers from poem text', async () => {
+  const html = '<div class="author"><a href="/wiki/Autore:Poeta">Poeta</a></div><div class="poem"><style>.mw-parser-output .numeroriga{float:right}</style><span class="pagenum">12</span>Prima linea.<br><span class="numeroriga">5</span>Seconda linea.<br><span class="noprint">numero</span>Terza linea.<br>Quarta linea.<br>Quinta linea.</div>';
   const result = await retrievePoemFromWikisource(
     { author: 'Poeta', source: 'Opera', theme: '', word: '', note: '' },
     { fetch: fetchForPages([{ pageid: 1, title: 'Opera', html }]) },
   );
   assert.equal(result.status, 'verified');
-  assert.equal(result.text, 'Primo verso.\nSecondo verso.\nTerzo verso.\nQuarto verso.\nQuinto verso.');
+  assert.equal(result.text, 'Prima linea.\nSeconda linea.\nTerza linea.\nQuarta linea.\nQuinta linea.');
+  assert.doesNotMatch(result.text, /mw-parser-output|numeroriga|^5/imu);
 });
 
 test('a failed title search falls back once to the author search', async () => {
@@ -207,7 +209,6 @@ test('le-citazioni text is never persisted as poetry', async () => {
   });
   assert.equal(result.poesia.testo, 'Verso Wikisource.');
   assert.notEqual(result.poesia.testo, 'Testo di le-citazioni non autenticato.');
-  assert.equal(result.poesia.nota, '');
 });
 
 test('the editorial note remains when Wikisource confirms the proposed poem', async () => {
@@ -215,6 +216,22 @@ test('the editorial note remains when Wikisource confirms the proposed poem', as
     retrievePoem: async () => ({ status: 'verified', text: 'Cinque versi da Wikisource.', author: 'Poeta', source: 'Opera', sourceUrl: 'https://it.wikisource.org/wiki/Opera', reason: 'test' }),
   });
   assert.equal(result.poesia.nota, 'Nota editoriale.');
+});
+
+test('a thematic fallback clears a note written for a different poem', async () => {
+  const result = await finalizeGeneratedPoem(baseData, {
+    retrievePoem: async () => ({
+      status: 'verified',
+      text: 'Verso autentico.',
+      author: 'Altro autore',
+      source: 'Altra opera',
+      sourceUrl: 'https://it.wikisource.org/wiki/Altra_opera',
+      reason: 'test',
+    }),
+  });
+  assert.equal(result.poesia.autore, 'Altro autore');
+  assert.equal(result.poesia.fonte, 'Altra opera');
+  assert.equal(result.poesia.nota, '');
 });
 
 test('zero results fail soft to an empty poem', async () => {

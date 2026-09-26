@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { fetchVaticanSaints, parseVaticanSaints, VaticanSaintsError } from '../lib/vatican-saints.ts';
-import { isValidGeneratedSaintPayload, isValidResolvedSaintList, resolveGeneratedSaints } from '../lib/editorial-saint-guards.ts';
+import { getSaintDisplayName, isValidGeneratedSaintPayload, isValidResolvedSaintList, resolveGeneratedSaints } from '../lib/editorial-saint-guards.ts';
 
 const fixture = `<main><h1>Santo del giorno</h1><h2> Ss. Cornelio, papa e Cipriano, vescovo, martiri </h2><p>Papa Cornelio muore nel 253; Cipriano, vescovo cartaginese, nel 258.</p><h2>Sant'Eufemia, martire di Calcedonia</h2><p>Eufemia raggiunge la palma del martirio nel 303.</p><h2>Beato Vittore III, papa</h2><p>Vittore è abate a Montecassino.</p><h2>Quarta voce da ignorare</h2><p>Non deve comparire.</p></main>`;
 const realDomFixture = `<main><section class="page-content"><div class="page-title"><h1>Santo del giorno</h1></div><div class="saint-list"><h2>San Roberto Bellarmino, cardinale, vescovo e dottore della Chiesa</h2><p>Il padre lo voleva politico, il figlio entra fra i Gesuiti.</p><h2>Santa Colomba, vergine e martire di Cordova</h2><p>Attratta da una vita di dedizione totale al Signore.</p><h2>Santa Ildegarda di Bingen, vergine e dottore della Chiesa</h2><p>Una figura di santità e dottrina.</p></div><footer><h2>L'ATTIVITÀ DEL PAPA</h2><p>Menu footer.</p></footer></section></main>`;
@@ -69,6 +69,17 @@ test('resolved saint quality allows empty only when Vatican is unavailable', () 
   assert.equal(isValidResolvedSaintList([{ nome: 'Cornelio' }], true), true);
 });
 
+test('saint display name drops the role from a singular Vatican title', () => {
+  assert.equal(
+    getSaintDisplayName('San Firmino, vescovo di Amiens e martire', 'Vescovo di Amiens e martire'),
+    'San Firmino',
+  );
+  assert.equal(
+    getSaintDisplayName('San Roberto Bellarmino, cardinale, vescovo e dottore della Chiesa', ''),
+    'San Roberto Bellarmino',
+  );
+});
+
 const saintCandidates = [
   { id: 'S01' as const, title: 'Ss. Cosma e Damiano, martiri', summary: '', url: '' },
   { id: 'S02' as const, title: 'San Nilo da Rossano', summary: '', url: '' },
@@ -82,7 +93,7 @@ test('Gemini S02 alone is rejected instead of lending its biography to Vatican S
 
 test('S01 metadata is selected by ID even when S02 comes first', () => {
   assert.deepEqual(resolveGeneratedSaints([secondaryPayload, primaryPayload], saintCandidates, true), [{
-    nome: saintCandidates[0].title,
+    nome: getSaintDisplayName(saintCandidates[0].title, primaryPayload.ruolo),
     ruolo: primaryPayload.ruolo,
     anni: primaryPayload.anni,
     biografia: primaryPayload.biografia,
@@ -91,7 +102,7 @@ test('S01 metadata is selected by ID even when S02 comes first', () => {
 
 test('S01 alone resolves normally', () => {
   assert.deepEqual(resolveGeneratedSaints([primaryPayload], saintCandidates, true), [{
-    nome: saintCandidates[0].title,
+    nome: getSaintDisplayName(saintCandidates[0].title, primaryPayload.ruolo),
     ruolo: primaryPayload.ruolo,
     anni: primaryPayload.anni,
     biografia: primaryPayload.biografia,
@@ -115,4 +126,6 @@ test('the generation route keeps Vatican errors soft and gates the prompt and qu
   assert.match(route, /isValidGeneratedSaintPayload\(parsed\.santi, vaticanSourceAvailable\)/u);
   assert.match(route, /isValidResolvedSaintList\(data\.santi, vaticanSourceAvailable\)/u);
   assert.match(route, /resolveGeneratedSaints\(editorialData\.santi, vaticanSaints, vaticanSourceAvailable\)/u);
+  assert.match(route, /formatVaticanSaints\(vaticanSaints\.slice\(0, 1\)\)/u);
+  assert.match(route, /Ruolo, anni e biografia devono derivare esclusivamente dal titolo e dal sommario di S01/u);
 });

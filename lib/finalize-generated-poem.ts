@@ -11,6 +11,25 @@ function emptyPoem(): { testo: string; autore: string; fonte: string; nota: stri
   return { testo: '', autore: '', fonte: '', nota: '' };
 }
 
+function normalizePoemIdentity(value: unknown): string {
+  return typeof value === 'string'
+    ? value.normalize('NFKC').toLocaleLowerCase('it').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+    : '';
+}
+
+function preservesProposedPoem(poem: GeneratedPoem, author: string, source: string): boolean {
+  const proposedAuthor = normalizePoemIdentity(poem.autore);
+  const resolvedAuthor = normalizePoemIdentity(author);
+  if (proposedAuthor && resolvedAuthor && proposedAuthor !== resolvedAuthor) return false;
+
+  const proposedSource = normalizePoemIdentity(poem.fonte);
+  const resolvedSource = normalizePoemIdentity(source);
+  if (!proposedSource || !resolvedSource) return true;
+  return proposedSource === resolvedSource
+    || proposedSource.includes(resolvedSource)
+    || resolvedSource.includes(proposedSource);
+}
+
 export class PoemFinalizationError extends Error {
   constructor(message: string) {
     super(message);
@@ -47,7 +66,9 @@ export async function finalizeGeneratedPoem<T extends GeneratedWithPoem>(
           testo: result.text,
           autore: result.author,
           fonte: result.source,
-          nota: result.author === retrievalInput.author && result.source === retrievalInput.source ? poem.nota : '',
+          nota: preservesProposedPoem(poem, result.author, result.source)
+            ? poem.nota
+            : '',
         },
       } as T & { poesia: GeneratedPoem & { testo: string } };
     }
