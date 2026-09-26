@@ -22547,7 +22547,7 @@ body.museum-room-open :is(
 }
 
 .author-feature #citazione .card-section-heading {
-  margin-bottom: clamp(1rem, 2vw, 1.5rem);
+  margin-bottom: clamp(1.6rem, 2.7vw, 2.1rem);
   padding-bottom: 0;
 }
 
@@ -22878,6 +22878,10 @@ body.museum-room-open :is(
     max-width: none;
   }
 
+  .author-feature #citazione .card-section-heading {
+    margin-bottom: clamp(1.45rem, 5vw, 1.8rem);
+  }
+
   .editorial-card:not(.social-export-card) {
     border-radius: 18px 13px 20px 15px !important;
     box-shadow:
@@ -23199,7 +23203,7 @@ body.museum-room-open :is(
   }
 
   .author-feature #citazione .card-section-heading {
-    margin-bottom: clamp(0.85rem, 1.5vw, 1.25rem);
+    margin-bottom: clamp(1.6rem, 2.7vw, 2.1rem);
   }
 
   .author-feature #citazione .quote-editorial {
