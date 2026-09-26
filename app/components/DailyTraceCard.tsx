@@ -8,6 +8,7 @@ import { formatExLibrisDate } from '@/lib/date-utils';
 import { t } from '@/lib/translation';
 import { janeAust } from '@/lib/fonts';
 import Card from './Card';
+import { getDailyTraceMediaState } from './daily-trace-media-state';
 
 const FALLBACK_LINK_LABEL: Record<LanguageCode, string> = {
   IT: 'Apri il documento',
@@ -16,6 +17,15 @@ const FALLBACK_LINK_LABEL: Record<LanguageCode, string> = {
   DE: 'Dokument öffnen',
   ES: 'Abrir el documento',
   PT: 'Abrir o documento',
+};
+
+const MISSING_IMAGE_LABEL: Record<LanguageCode, string> = {
+  IT: 'Immagine non disponibile',
+  EN: 'Image unavailable',
+  FR: 'Image indisponible',
+  DE: 'Bild nicht verfügbar',
+  ES: 'Imagen no disponible',
+  PT: 'Imagem indisponível',
 };
 
 export default function DailyTraceCard({
@@ -33,12 +43,13 @@ export default function DailyTraceCard({
   isSaved: boolean;
   onToggleSaved: () => void;
 }) {
-  const [imageFailed, setImageFailed] = useState(false);
+  const [failedImageUrl, setFailedImageUrl] = useState('');
   const imageUrl = getRenderableImageUrl(trace.imageUrl);
-  const hasImage = Boolean(imageUrl) && !imageFailed;
+  const mediaState = getDailyTraceMediaState(trace, imageUrl, failedImageUrl);
+  const hasImage = mediaState === 'image';
   const metadata = [trace.dateLabel].filter(Boolean);
 
-  if (!trace.enabled || !trace.title.trim() || !hasImage) return null;
+  if (mediaState === 'hidden') return null;
 
   return (
     <Card
@@ -53,13 +64,20 @@ export default function DailyTraceCard({
       onToggleSaved={onToggleSaved}
     >
       <div className="daily-trace-layout">
-        <figure className="daily-trace-media">
-          <img
-            draggable={false}
-            src={imageUrl}
-            alt={trace.title}
-            onError={() => setImageFailed(true)}
-          />
+        <figure className={`daily-trace-media${hasImage ? '' : ' is-empty'}`}>
+          {hasImage ? (
+            <img
+              draggable={false}
+              src={imageUrl}
+              alt={trace.title}
+              onError={() => setFailedImageUrl(imageUrl)}
+            />
+          ) : (
+            <div className="daily-trace-missing" role="img" aria-label={MISSING_IMAGE_LABEL[lingua]}>
+              <FileText aria-hidden="true" />
+              <span>{MISSING_IMAGE_LABEL[lingua]}</span>
+            </div>
+          )}
         </figure>
 
         <div className="daily-trace-copy">

@@ -1,3 +1,5 @@
+import { isDailyTraceStorageUrl } from './daily-trace-storage.ts';
+
 export const EDITORIAL_MEDIA_STORAGE_KEY = 'taccuino-editorial-media-v1';
 
 export const EDITORIAL_MEDIA_SECTION_IDS = [
@@ -45,6 +47,7 @@ export function getRenderableImageUrl(value: string | null | undefined): string 
     || trimmed.startsWith('data:image/')
     || trimmed.startsWith('blob:')
     || trimmed.includes('/api/image-proxy?')
+    || isDailyTraceStorageUrl(trimmed)
   ) return trimmed;
   return `/api/image-proxy?url=${encodeURIComponent(trimmed)}`;
 }

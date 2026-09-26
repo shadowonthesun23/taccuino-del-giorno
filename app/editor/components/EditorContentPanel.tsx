@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { ChevronDown, Plus, Save, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, Plus, Save, Trash2, Upload } from 'lucide-react';
 import type { GenerationMode } from '@/lib/generation-control';
 import { getRenderableDailyTrace, type ManualDayContent } from '@/lib/manual-day';
 import type { DailyTrace } from '@/lib/types';
@@ -12,6 +12,7 @@ import type { AuthorWorksCollection } from '@/lib/author-works';
 import { DailyTraceSuggestions } from './DailyTraceSuggestions';
 import type { DailyTraceCandidate } from '@/lib/types';
 import { addEditorialSaint, removeEditorialSaint, updateEditorialSaint } from '@/lib/editorial-saint-draft';
+import { getRenderableImageUrl } from '@/lib/editorial-media';
 
 export type EditorContentChange =
   | { section: 'root'; field: 'autore_giorno' | 'breve_descrizione' | 'keyword_arte_en'; value: string }
@@ -92,8 +93,14 @@ export function EditorContentPanel({
   const [openSection, setOpenSection] = useState<SectionId>(() => (
     getRenderableDailyTrace(value.traccia_giorno) ? 'author' : 'trace'
   ));
+  const traceFileInputRef = useRef<HTMLInputElement>(null);
+  const traceUploadControllerRef = useRef<AbortController | null>(null);
+  const [traceUploadState, setTraceUploadState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [traceUploadMessage, setTraceUploadMessage] = useState('');
   const manual = mode === 'manual';
   const events = value.avvenimenti.length ? value.avvenimenti : [''];
+
+  useEffect(() => () => traceUploadControllerRef.current?.abort(), []);
 
   function emitRoot(field: 'autore_giorno' | 'breve_descrizione' | 'keyword_arte_en', nextValue: string) {
     onChange({ section: 'root', field, value: nextValue });
@@ -101,6 +108,32 @@ export function EditorContentPanel({
 
   function emitTrace(field: keyof DailyTrace, nextValue: string | boolean) {
     onChange({ section: 'traccia_giorno', field, value: nextValue });
+  }
+
+  async function uploadTraceImage(file: File) {
+    const controller = new AbortController();
+    traceUploadControllerRef.current = controller;
+    setTraceUploadState('loading');
+    setTraceUploadMessage('Caricamento…');
+    try {
+      const form = new FormData();
+      form.set('file', file);
+      form.set('data', date);
+      const response = await fetch('/api/editor/daily-trace-media', { method: 'POST', body: form, signal: controller.signal });
+      const result = await response.json() as { imageUrl?: unknown; message?: string };
+      if (!response.ok || typeof result.imageUrl !== 'string' || !result.imageUrl) {
+        throw new Error(result.message || 'Upload immagine non riuscito.');
+      }
+      emitTrace('imageUrl', result.imageUrl);
+      setTraceUploadState('success');
+      setTraceUploadMessage('Immagine caricata. Salva i contenuti per pubblicare la nuova Traccia.');
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setTraceUploadState('error');
+      setTraceUploadMessage(error instanceof Error ? error.message : 'Upload immagine non riuscito.');
+    } finally {
+      if (traceUploadControllerRef.current === controller) traceUploadControllerRef.current = null;
+    }
   }
 
   function emitGroup<Section extends 'citazione' | 'parola_giorno' | 'bibbia' | 'poesia' | 'musica'>(
@@ -265,7 +298,38 @@ export function EditorContentPanel({
               <Field label="Fonte / provenienza"><input disabled={!manual} value={trace.source ?? ''} onChange={(event) => emitTrace('source', event.target.value)} /></Field>
             </div>
             <Field label="Descrizione breve"><textarea disabled={!manual} rows={4} value={trace.description ?? ''} onChange={(event) => emitTrace('description', event.target.value)} /></Field>
-            <Field label="URL immagine"><input disabled={!manual} type="url" value={trace.imageUrl ?? ''} placeholder="https://…" onChange={(event) => emitTrace('imageUrl', event.target.value)} /></Field>
+            <Field label="URL immagine"><input disabled={!manual} type="url" value={trace.imageUrl ?? ''} placeholder="https://…" onChange={(event) => {
+              emitTrace('imageUrl', event.target.value);
+              setTraceUploadState('idle');
+              setTraceUploadMessage('');
+            }} /></Field>
+            <div className={styles.traceUpload}>
+              <span className={styles.hint}>oppure carica dal Mac · JPEG, PNG o WebP · massimo 4 MB</span>
+              <input
+                ref={traceFileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className={styles.visuallyHidden}
+                disabled={!manual || traceUploadState === 'loading'}
+                aria-label="Carica immagine della Traccia"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (file) void uploadTraceImage(file);
+                }}
+              />
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                disabled={!manual || traceUploadState === 'loading'}
+                onClick={() => traceFileInputRef.current?.click()}
+              >
+                <Upload aria-hidden="true" />
+                <span>{traceUploadState === 'loading' ? 'Caricamento…' : 'Carica immagine'}</span>
+              </button>
+              {traceUploadMessage ? <p className={traceUploadState === 'error' ? styles.error : styles.success} role="status">{traceUploadMessage}</p> : null}
+              {trace.imageUrl ? <img className={styles.tracePreview} src={getRenderableImageUrl(trace.imageUrl)} alt="Anteprima immagine della Traccia" /> : null}
+            </div>
             <div className={styles.twoColumns}>
               <Field label="Link esterno (facoltativo)"><input disabled={!manual} type="url" value={trace.linkUrl ?? ''} placeholder="https://…" onChange={(event) => emitTrace('linkUrl', event.target.value)} /></Field>
               <Field label="Etichetta link (facoltativa)"><input disabled={!manual} value={trace.linkLabel ?? ''} placeholder="Apri il documento" onChange={(event) => emitTrace('linkLabel', event.target.value)} /></Field>

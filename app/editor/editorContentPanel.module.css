@@ -357,6 +357,30 @@
   color: var(--editor-text);
 }
 
+.traceUpload {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tracePreview {
+  display: block;
+  max-width: min(100%, 180px);
+  max-height: 140px;
+  object-fit: contain;
+  border: 1px solid var(--editor-line);
+  border-radius: 4px;
+}
+
 .primaryButton:active,
 .secondaryButton:active,
 .dynamicRow > button:active {
