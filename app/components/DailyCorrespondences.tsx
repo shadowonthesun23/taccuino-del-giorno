@@ -275,7 +275,7 @@ export default function DailyCorrespondences({
 
         {!isSocialPresentation ? (
           <div className="daily-correspondences-author-intro" aria-label={`L’autore di oggi è ${data.autore_giorno}`}>
-            <p>L’autore di oggi è</p>
+            <p className={`${janeAust.className} jane-aust-wordmark`}>L’autore di oggi è</p>
             <h2>
               <span className={`daily-correspondences-author-intro-name${authorIntroHighlighted ? ' is-highlighted' : ''}`} style={{ color: authorIntroColor }}>
                 <TypewriterText text={data.autore_giorno} startDelay={360} onComplete={markAuthorIntroComplete} />
