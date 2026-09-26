@@ -17414,12 +17414,8 @@ body.museum-room-open :is(
 
 .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo::before,
 .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo::after {
-  background:
-    linear-gradient(105deg, rgba(255, 251, 237, 0.22), transparent 38%, rgba(115, 92, 63, 0.06)),
-    repeating-linear-gradient(0deg, rgba(107, 83, 55, 0.025) 0 1px, transparent 1px 4px),
-    rgba(219, 204, 178, 0.78);
-  box-shadow: 0 1px 3px rgba(58, 46, 32, 0.14);
-  clip-path: polygon(0 8%, 13% 3%, 29% 6%, 48% 2%, 68% 5%, 85% 2%, 100% 7%, 98% 92%, 78% 96%, 61% 93%, 40% 98%, 19% 94%, 2% 97%);
+  background: rgba(219, 204, 178, 0.68);
+  box-shadow: 0 1px 2px rgba(58, 46, 32, 0.08);
   content: '';
   pointer-events: none;
   position: absolute;
@@ -17427,19 +17423,21 @@ body.museum-room-open :is(
 }
 
 .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo::before {
-  height: 20px;
-  left: 10px;
-  top: -9px;
-  transform: rotate(-7deg);
-  width: 68px;
+  clip-path: polygon(1% 9%, 15% 3%, 32% 6%, 52% 1%, 72% 5%, 87% 2%, 100% 8%, 98% 91%, 78% 96%, 58% 92%, 37% 98%, 17% 94%, 0 97%);
+  height: 19px;
+  left: 7px;
+  top: -12px;
+  transform: rotate(-4.5deg);
+  width: 76px;
 }
 
 .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo::after {
-  height: 18px;
-  right: 12px;
-  top: -7px;
-  transform: rotate(5deg);
-  width: 61px;
+  clip-path: polygon(0 5%, 18% 1%, 38% 5%, 59% 2%, 78% 7%, 100% 3%, 99% 94%, 82% 98%, 61% 93%, 40% 97%, 20% 92%, 2% 97%);
+  height: 17px;
+  right: 16px;
+  top: -10px;
+  transform: rotate(3deg);
+  width: 54px;
 }
 
 @media (min-width: 681px) and (prefers-reduced-motion: no-preference) {
@@ -17527,7 +17525,7 @@ body.museum-room-open :is(
 }
 
 .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-label {
-  margin-bottom: 12px;
+  margin-bottom: 28px;
 }
 
 .daily-correspondences-sheet:not(.daily-correspondences-export) :is(.correspondence-word, .correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-bible) {
@@ -17667,7 +17665,7 @@ body.museum-room-open :is(
   }
 
   .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-label {
-    margin-bottom: 15px;
+    margin-bottom: 31px;
   }
 
   .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-sky-band {
@@ -17722,17 +17720,17 @@ body.museum-room-open :is(
   }
 
   .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo::before {
-    height: 17px;
-    left: 8px;
-    top: -7px;
-    width: 56px;
+    height: 16px;
+    left: 5px;
+    top: -10px;
+    width: 62px;
   }
 
   .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo::after {
-    height: 16px;
-    right: 10px;
-    top: -6px;
-    width: 50px;
+    height: 15px;
+    right: 12px;
+    top: -8px;
+    width: 45px;
   }
 
   .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-caption {
