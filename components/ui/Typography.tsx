@@ -2,15 +2,22 @@
 
 import { useEffect, useState } from 'react';
 
-function useTypewriterText(text: string, startDelay = 260, speed = 1) {
+function useTypewriterText(text: string, startDelay = 260, speed = 1, onComplete?: () => void) {
   const [visibleText, setVisibleText] = useState('');
 
   useEffect(() => {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const safeSpeed = Number.isFinite(speed) && speed > 0 ? speed : 1;
     let cancelled = false;
+    let completed = false;
     let index = 0;
     const timeoutIds = new Set<number>();
+
+    const complete = () => {
+      if (completed) return;
+      completed = true;
+      onComplete?.();
+    };
 
     const schedule = (callback: () => void, delay: number) => {
       const timeoutId = window.setTimeout(() => {
@@ -25,6 +32,7 @@ function useTypewriterText(text: string, startDelay = 260, speed = 1) {
       timeoutIds.forEach((timeoutId) => window.clearTimeout(timeoutId));
       timeoutIds.clear();
       setVisibleText(text);
+      complete();
     };
 
     window.addEventListener('scroll', revealImmediately, { passive: true });
@@ -39,7 +47,10 @@ function useTypewriterText(text: string, startDelay = 260, speed = 1) {
     }
 
     if (reduceMotion) {
-      schedule(() => setVisibleText(text), 0);
+      schedule(() => {
+        setVisibleText(text);
+        complete();
+      }, 0);
       return () => {
         cancelled = true;
         window.removeEventListener('scroll', revealImmediately);
@@ -53,7 +64,10 @@ function useTypewriterText(text: string, startDelay = 260, speed = 1) {
       if (cancelled) return;
       index += 1;
       setVisibleText(text.slice(0, index));
-      if (index >= text.length) return;
+      if (index >= text.length) {
+        complete();
+        return;
+      }
 
       const current = text[index - 1];
       const next = text[index];
@@ -69,13 +83,23 @@ function useTypewriterText(text: string, startDelay = 260, speed = 1) {
       window.removeEventListener('scroll', revealImmediately);
       timeoutIds.forEach((timeoutId) => window.clearTimeout(timeoutId));
     };
-  }, [speed, startDelay, text]);
+  }, [onComplete, speed, startDelay, text]);
 
   return visibleText;
 }
 
-export function TypewriterText({ text, className = '', startDelay = 260 }: { text: string; className?: string; startDelay?: number }) {
-  const visibleText = useTypewriterText(text, startDelay);
+export function TypewriterText({
+  text,
+  className = '',
+  startDelay = 260,
+  onComplete,
+}: {
+  text: string;
+  className?: string;
+  startDelay?: number;
+  onComplete?: () => void;
+}) {
+  const visibleText = useTypewriterText(text, startDelay, 1, onComplete);
 
   return (
     <span className={`typewriter-text ${className}`} aria-label={text}>
