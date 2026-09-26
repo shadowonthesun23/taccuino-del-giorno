@@ -1,7 +1,19 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { ChevronDown, Plus, Save, Trash2, Upload } from 'lucide-react';
+import {
+  annotationKey,
+  annotationTarget,
+  occurrenceStart,
+  occurrenceAtSelection,
+  sanitizeAnnotationSets,
+  type AnnotationMode,
+  type AnnotationStyle,
+  type DailyAnnotation,
+  type DailyAnnotationSets,
+  MAX_ANNOTATION_TEXT,
+} from '@/lib/annotations';
 import type { GenerationMode } from '@/lib/generation-control';
 import { getRenderableDailyTrace, type ManualDayContent } from '@/lib/manual-day';
 import type { DailyTrace } from '@/lib/types';
@@ -59,8 +71,45 @@ function isComplete(section: SectionId, value: ManualDayContent) {
   }
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label className={styles.field}><span>{label}</span>{children}</label>;
+type SelectionAction = (target: string, source: string, start: number, end: number, style: AnnotationStyle) => void;
+
+function Field({ label, children, annotationTarget, onAnnotate, annotationDisabled }: {
+  label: string;
+  children: React.ReactNode;
+  annotationTarget?: string;
+  onAnnotate?: SelectionAction;
+  annotationDisabled?: boolean;
+}) {
+  const [selection, setSelection] = useState<{ source: string; start: number; end: number } | null>(null);
+  const field = (
+    <label className={styles.field} onSelectCapture={(event: SyntheticEvent<HTMLLabelElement>) => {
+      if (!annotationTarget || !onAnnotate) return;
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement)) return;
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+      if (start === null || end === null || occurrenceAtSelection(input.value, start, end) < 0) {
+        setSelection(null);
+        return;
+      }
+      setSelection({ source: input.value, start, end });
+    }}>
+      <span>{label}</span>{children}
+    </label>
+  );
+  if (!annotationTarget || !onAnnotate) return field;
+  return (
+    <div className={styles.annotatableField}>
+      {field}
+      {selection ? (
+        <div className={styles.annotationSelectionActions}>
+          <span>“{selection.source.slice(selection.start, selection.end)}”</span>
+          <button type="button" disabled={annotationDisabled} onMouseDown={(event) => event.preventDefault()} onClick={() => onAnnotate(annotationTarget, selection.source, selection.start, selection.end, 'underline')}>Sottolinea</button>
+          <button type="button" disabled={annotationDisabled} onMouseDown={(event) => event.preventDefault()} onClick={() => onAnnotate(annotationTarget, selection.source, selection.start, selection.end, 'highlight')}>Evidenzia</button>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 export function EditorContentPanel({
@@ -76,6 +125,7 @@ export function EditorContentPanel({
   onAuthorWorksSaved,
   onUseTrace,
   onInsertTraceManually,
+  dayExists,
 }: {
   date: string;
   mode: GenerationMode;
@@ -89,6 +139,7 @@ export function EditorContentPanel({
   onAuthorWorksSaved?: (collection: AuthorWorksCollection | null) => void;
   onUseTrace: (candidate: DailyTraceCandidate) => void;
   onInsertTraceManually: () => void;
+  dayExists: boolean;
 }) {
   const [openSection, setOpenSection] = useState<SectionId>(() => (
     getRenderableDailyTrace(value.traccia_giorno) ? 'author' : 'trace'
@@ -99,6 +150,58 @@ export function EditorContentPanel({
   const [traceUploadMessage, setTraceUploadMessage] = useState('');
   const manual = mode === 'manual';
   const events = value.avvenimenti.length ? value.avvenimenti : [''];
+  const [annotationMode, setAnnotationMode] = useState<AnnotationMode>('off');
+  const [annotationSets, setAnnotationSets] = useState<DailyAnnotationSets>({ auto: [], manual: [] });
+  const [annotationBusy, setAnnotationBusy] = useState(false);
+  const [annotationMessage, setAnnotationMessage] = useState('');
+  const annotationActionDisabled = annotationBusy || unsaved || !dayExists;
+
+  useEffect(() => {
+    if (!dayExists) return;
+    let cancelled = false;
+    fetch(`/api/editor/annotations?data=${encodeURIComponent(date)}`, { cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(await response.text() || 'Impossibile leggere le annotazioni.');
+        return response.json() as Promise<{ mode?: AnnotationMode; annotations?: unknown }>;
+      })
+      .then((result) => {
+        if (cancelled) return;
+        setAnnotationMode(result.mode === 'auto' || result.mode === 'manual' ? result.mode : 'off');
+        setAnnotationSets(sanitizeAnnotationSets(result.annotations));
+      })
+      .catch((error) => { if (!cancelled) setAnnotationMessage(error instanceof Error ? error.message : 'Annotazioni non disponibili.'); });
+    return () => { cancelled = true; };
+  }, [date, dayExists]);
+
+  async function persistAnnotation(action: Record<string, unknown>, generate = false) {
+    setAnnotationBusy(true);
+    setAnnotationMessage('');
+    try {
+      const response = await fetch('/api/editor/annotations', {
+        method: generate ? 'POST' : 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: date, ...action }),
+      });
+      if (!response.ok) throw new Error(await response.text() || 'Operazione non riuscita.');
+      const result = await response.json() as { mode?: AnnotationMode; annotations?: unknown };
+      setAnnotationMode(result.mode === 'auto' || result.mode === 'manual' ? result.mode : 'off');
+      setAnnotationSets(sanitizeAnnotationSets(result.annotations));
+      setAnnotationMessage(generate ? 'Annotazioni automatiche salvate.' : 'Annotazioni salvate.');
+    } catch (error) {
+      setAnnotationMessage(error instanceof Error ? error.message : 'Operazione non riuscita.');
+    } finally {
+      setAnnotationBusy(false);
+    }
+  }
+
+  const annotate: SelectionAction = (target, source, start, end, style) => {
+    const occurrence = occurrenceAtSelection(source, start, end);
+    if (occurrence < 0 || annotationActionDisabled) return;
+    void persistAnnotation({ action: 'add', annotation: { target, text: source.slice(start, end), occurrence, style } });
+  };
+  const annotationProps = (target: string) => annotationMode === 'manual'
+    ? { annotationTarget: target, onAnnotate: annotate, annotationDisabled: annotationActionDisabled }
+    : {};
 
   useEffect(() => () => traceUploadControllerRef.current?.abort(), []);
 
@@ -152,7 +255,7 @@ export function EditorContentPanel({
             <Field label="Autore del giorno">
               <input value={value.autore_giorno} disabled={!manual} onChange={(event) => emitRoot('autore_giorno', event.target.value)} />
             </Field>
-            <Field label="Breve descrizione">
+            <Field label="Breve descrizione" {...annotationProps('breve_descrizione')}>
               <textarea rows={5} value={value.breve_descrizione} onChange={(event) => emitRoot('breve_descrizione', event.target.value)} />
             </Field>
             {!manual ? <p className={styles.hint}>Il nome dell’autore resta legato alla generazione; la descrizione continua a usare l’override editoriale esistente.</p> : null}
@@ -166,7 +269,7 @@ export function EditorContentPanel({
       case 'quote':
         return (
           <div className={styles.grid}>
-            <Field label="Testo"><textarea rows={6} value={value.citazione.testo} onChange={(event) => emitGroup('citazione', 'testo', event.target.value)} /></Field>
+            <Field label="Testo" {...annotationProps('citazione.testo')}><textarea rows={6} value={value.citazione.testo} onChange={(event) => emitGroup('citazione', 'testo', event.target.value)} /></Field>
             <div className={styles.twoColumns}>
               <Field label="Autore"><input value={value.citazione.autore} onChange={(event) => emitGroup('citazione', 'autore', event.target.value)} /></Field>
               <Field label="Fonte"><input value={value.citazione.fonte} onChange={(event) => emitGroup('citazione', 'fonte', event.target.value)} /></Field>
@@ -178,7 +281,7 @@ export function EditorContentPanel({
           <div className={styles.dynamicList}>
             {events.map((eventValue, index) => (
               <div className={styles.dynamicRow} key={`event-${index}`}>
-                <Field label={`Avvenimento ${index + 1}`}>
+                <Field label={`Avvenimento ${index + 1}`} {...annotationProps(`avvenimenti.${index}`)}>
                   <textarea
                     rows={2}
                     value={eventValue}
@@ -204,11 +307,11 @@ export function EditorContentPanel({
           <div className={styles.grid}>
             <div className={styles.twoColumns}>
               <Field label="Parola"><input value={value.parola_giorno.parola} onChange={(event) => emitGroup('parola_giorno', 'parola', event.target.value)} /></Field>
-              <Field label="Etimologia"><input value={value.parola_giorno.etimologia} onChange={(event) => emitGroup('parola_giorno', 'etimologia', event.target.value)} /></Field>
+              <Field label="Etimologia" {...annotationProps('parola_giorno.etimologia')}><input value={value.parola_giorno.etimologia} onChange={(event) => emitGroup('parola_giorno', 'etimologia', event.target.value)} /></Field>
             </div>
-            <Field label="Definizione"><textarea rows={4} value={value.parola_giorno.definizione} onChange={(event) => emitGroup('parola_giorno', 'definizione', event.target.value)} /></Field>
-            <Field label="Esempio"><textarea rows={3} value={value.parola_giorno.esempio} onChange={(event) => emitGroup('parola_giorno', 'esempio', event.target.value)} /></Field>
-            <Field label="Nota"><textarea rows={3} value={value.parola_giorno.nota} onChange={(event) => emitGroup('parola_giorno', 'nota', event.target.value)} /></Field>
+            <Field label="Definizione" {...annotationProps('parola_giorno.definizione')}><textarea rows={4} value={value.parola_giorno.definizione} onChange={(event) => emitGroup('parola_giorno', 'definizione', event.target.value)} /></Field>
+            <Field label="Esempio" {...annotationProps('parola_giorno.esempio')}><textarea rows={3} value={value.parola_giorno.esempio} onChange={(event) => emitGroup('parola_giorno', 'esempio', event.target.value)} /></Field>
+            <Field label="Nota" {...annotationProps('parola_giorno.nota')}><textarea rows={3} value={value.parola_giorno.nota} onChange={(event) => emitGroup('parola_giorno', 'nota', event.target.value)} /></Field>
           </div>
         );
       case 'saints':
@@ -227,7 +330,7 @@ export function EditorContentPanel({
                 <Field label="Anni"><input value={saint.anni} onChange={(event) => {
                   onChange({ section: 'santi', value: updateEditorialSaint(value.santi, index, 'anni', event.target.value) });
                 }} /></Field>
-                <Field label="Biografia"><textarea rows={4} value={saint.biografia} onChange={(event) => {
+                <Field label="Biografia" {...annotationProps(`santi.${index}.biografia`)}><textarea rows={4} value={saint.biografia} onChange={(event) => {
                   onChange({ section: 'santi', value: updateEditorialSaint(value.santi, index, 'biografia', event.target.value) });
                 }} /></Field>
                 <button type="button" className={styles.secondaryButton} onClick={() => onChange({ section: 'santi', value: removeEditorialSaint(value.santi, index) })}>
@@ -243,22 +346,22 @@ export function EditorContentPanel({
       case 'bible':
         return (
           <div className={styles.grid}>
-            <Field label="Testo"><textarea rows={7} value={value.bibbia.testo} onChange={(event) => emitGroup('bibbia', 'testo', event.target.value)} /></Field>
+            <Field label="Testo" {...annotationProps('bibbia.testo')}><textarea rows={7} value={value.bibbia.testo} onChange={(event) => emitGroup('bibbia', 'testo', event.target.value)} /></Field>
             <div className={styles.twoColumns}>
               <Field label="Fonte"><input value={value.bibbia.fonte} onChange={(event) => emitGroup('bibbia', 'fonte', event.target.value)} /></Field>
-              <Field label="Nota"><textarea rows={3} value={value.bibbia.nota} onChange={(event) => emitGroup('bibbia', 'nota', event.target.value)} /></Field>
+              <Field label="Nota" {...annotationProps('bibbia.nota')}><textarea rows={3} value={value.bibbia.nota} onChange={(event) => emitGroup('bibbia', 'nota', event.target.value)} /></Field>
             </div>
           </div>
         );
       case 'poem':
         return (
           <div className={styles.grid}>
-            <Field label="Testo"><textarea rows={9} value={value.poesia.testo} onChange={(event) => emitGroup('poesia', 'testo', event.target.value)} /></Field>
+            <Field label="Testo" {...annotationProps('poesia.testo')}><textarea rows={9} value={value.poesia.testo} onChange={(event) => emitGroup('poesia', 'testo', event.target.value)} /></Field>
             <div className={styles.twoColumns}>
               <Field label="Autore"><input value={value.poesia.autore} onChange={(event) => emitGroup('poesia', 'autore', event.target.value)} /></Field>
               <Field label="Fonte"><input value={value.poesia.fonte} onChange={(event) => emitGroup('poesia', 'fonte', event.target.value)} /></Field>
             </div>
-            <Field label="Nota"><textarea rows={4} value={value.poesia.nota} onChange={(event) => emitGroup('poesia', 'nota', event.target.value)} /></Field>
+            <Field label="Nota" {...annotationProps('poesia.nota')}><textarea rows={4} value={value.poesia.nota} onChange={(event) => emitGroup('poesia', 'nota', event.target.value)} /></Field>
           </div>
         );
       case 'music':
@@ -269,7 +372,7 @@ export function EditorContentPanel({
               <Field label="Autore"><input disabled={!manual} value={value.musica.autore} onChange={(event) => emitGroup('musica', 'autore', event.target.value)} /></Field>
             </div>
             <Field label="Genere"><input disabled={!manual} value={value.musica.genere} onChange={(event) => emitGroup('musica', 'genere', event.target.value)} /></Field>
-            <Field label="Motivo"><textarea disabled={!manual} rows={4} value={value.musica.motivo} onChange={(event) => emitGroup('musica', 'motivo', event.target.value)} /></Field>
+            <Field label="Motivo" {...annotationProps('musica.motivo')}><textarea readOnly={!manual} rows={4} value={value.musica.motivo} onChange={(event) => emitGroup('musica', 'motivo', event.target.value)} /></Field>
             <Field label="Chiave di ricerca"><input disabled={!manual} value={value.musica.chiave_ricerca} onChange={(event) => emitGroup('musica', 'chiave_ricerca', event.target.value)} /></Field>
             {!manual ? <p className={styles.hint}>Questi campi diventano modificabili quando la giornata passa in modalità manuale.</p> : null}
           </div>
@@ -297,7 +400,7 @@ export function EditorContentPanel({
               <Field label="Data / etichetta data"><input disabled={!manual} value={trace.dateLabel ?? ''} placeholder="12 aprile 1945" onChange={(event) => emitTrace('dateLabel', event.target.value)} /></Field>
               <Field label="Fonte / provenienza"><input disabled={!manual} value={trace.source ?? ''} onChange={(event) => emitTrace('source', event.target.value)} /></Field>
             </div>
-            <Field label="Descrizione breve"><textarea disabled={!manual} rows={4} value={trace.description ?? ''} onChange={(event) => emitTrace('description', event.target.value)} /></Field>
+            <Field label="Descrizione breve" {...annotationProps('traccia_giorno.description')}><textarea readOnly={!manual} rows={4} value={trace.description ?? ''} onChange={(event) => emitTrace('description', event.target.value)} /></Field>
             <Field label="URL immagine"><input disabled={!manual} type="url" value={trace.imageUrl ?? ''} placeholder="https://…" onChange={(event) => {
               emitTrace('imageUrl', event.target.value);
               setTraceUploadState('idle');
@@ -358,6 +461,45 @@ export function EditorContentPanel({
           : 'Le correzioni continuano a essere salvate come override, senza cambiare la generazione di base.'}
         aside={unsaved ? <span className={styles.unsaved}>Modifiche non salvate</span> : null}
       />
+
+      <section className={styles.annotationPanel} aria-label="Annotazioni">
+        <div className={styles.annotationHeading}>
+          <strong>ANNOTAZIONI</strong>
+          <div className={styles.annotationModes} role="group" aria-label="Modalità annotazioni">
+            {([['off', 'Off'], ['auto', 'Automatiche'], ['manual', 'Manuali']] as const).map(([choice, label]) => (
+              <button
+                key={choice}
+                type="button"
+                aria-pressed={annotationMode === choice}
+                disabled={annotationBusy || !dayExists}
+                onClick={() => void persistAnnotation({ action: 'mode', mode: choice })}
+              >{label}</button>
+            ))}
+          </div>
+        </div>
+        {annotationMode === 'auto' ? (
+          <button className={styles.secondaryButton} type="button" disabled={annotationBusy || !dayExists || unsaved} onClick={() => void persistAnnotation({}, true)}>
+            {annotationBusy ? 'Generazione…' : 'Genera annotazioni'}
+          </button>
+        ) : null}
+        {annotationMode === 'manual' ? <p className={styles.hint}>Seleziona fino a {MAX_ANNOTATION_TEXT} caratteri in un campo salvato, poi scegli il gesto accanto al campo.</p> : null}
+        {unsaved && annotationMode !== 'off' ? <p className={styles.hint}>Salva prima le modifiche ai contenuti per annotare il testo aggiornato.</p> : null}
+        {annotationMessage ? <p className={styles.hint} role="status">{annotationMessage}</p> : null}
+        <div className={styles.annotationList}>
+          {(['manual', 'auto'] as const).flatMap((kind) => annotationSets[kind].map((item: DailyAnnotation) => {
+            const target = annotationTarget(value, item.target);
+            const found = Boolean(target && occurrenceStart(target.text, item.text, item.occurrence) >= 0);
+            return (
+              <div className={styles.annotationRow} key={`${kind}:${annotationKey(item)}`}>
+                <span>{target?.label ?? item.target} · {kind === 'auto' ? 'auto' : 'manuale'}</span>
+                <q>{item.text}</q>
+                <span>{item.style === 'underline' ? 'Sottolineatura' : 'Evidenziazione'}{found ? '' : ' · non trovata'}</span>
+                <button type="button" disabled={annotationBusy} aria-label={`Rimuovi annotazione ${item.text}`} onClick={() => void persistAnnotation({ action: 'remove', kind, key: annotationKey(item) })}>Rimuovi</button>
+              </div>
+            );
+          }))}
+        </div>
+      </section>
 
       <div className={styles.accordion}>
         {SECTION_LABELS.map(({ id, label }) => {

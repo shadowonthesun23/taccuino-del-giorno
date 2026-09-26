@@ -10,6 +10,8 @@ import {
   type GenerativeModel,
 } from "@google/generative-ai";
 import { getEditorAuthorization } from '@/lib/editor-auth';
+import { annotationMode, replaceAnnotationSet, validateAutomaticProposals } from '@/lib/annotations';
+import type { DatiTaccuino } from '@/lib/types';
 import { getAuthorAnniversary, getAuthorMetadata } from '@/lib/author-metadata';
 import { generateAuthorSeedWithTechnicalFallback as runAuthorSeedWithTechnicalFallback, generateInitialAuthorSeedWithRecovery, type AuthorSeedAttemptBudget } from '@/lib/author-seed-recovery';
 import { fetchWikiquoteCandidates } from '@/lib/content-verifier/wikiquote';
@@ -364,9 +366,9 @@ function parseGeneratedEditorialContent(
   const themeWordCount = typeof parsed.tema_guida === 'string'
     ? parsed.tema_guida.trim().split(/\s+/u).filter(Boolean).length
     : 0;
-  const valid = hasExactlyKeys(parsed, [
+  const valid = hasExactlyKeys({ ...parsed, annotations: parsed.annotations }, [
     'selected_quote_id', 'tema_guida', 'avvenimenti', 'parola_giorno', 'santi',
-    'bibbia', 'poesia', 'musica', 'keyword_arte_en',
+    'bibbia', 'poesia', 'musica', 'keyword_arte_en', 'annotations',
   ])
     && typeof parsed.selected_quote_id === 'string'
     && /^Q\d{2,}$/u.test(parsed.selected_quote_id.trim())
@@ -1064,6 +1066,7 @@ REGOLE DI CURATELA:
 7. POESIA: scegli una poesia reale di un poeta reale, coerente con il tema. In "fonte" inserisci il titolo preciso della poesia effettivamente attribuita al poeta indicato in "autore": NON il titolo di un romanzo, un'opera in prosa, una traduzione, un volume generico o un libro che contenga incidentalmente versi. NON proporre motti, epigrafi, citazioni poetiche o frammenti nel frontespizio di un'altra opera. NON generare, citare o ricordare versi: il campo "testo" deve essere SEMPRE "". In "nota" spiega il collegamento editoriale al tema. Varia radicalmente il repertorio e non ripetere la stessa coppia autore + fonte comparsa negli ultimi 45 giorni. Lo stesso poeta può tornare con un'opera diversa. Esplora autori italiani meno prevedibili e diverse epoche, correnti e forme; Montale, Leopardi, Ungaretti e Pascoli non sono scelte predefinite. Se l'autore è straniero, indica una traduzione d'autore ufficiale se pertinente. Scrivi la nota in forma impersonale o terza persona, senza mai usare la prima persona ("ho scelto", "mi sembra", ecc.). Il server recupererà da Wikisource un estratto autentico di 5-10 versi consecutivi.
 8. MUSICA: Scegli un consiglio musicale non commerciale e non trap, legato al tema del giorno. NON privilegiare la classica: usala solo quando è davvero la scelta più forte. Varia tra jazz, folk, cantautorato non mainstream, elettronica ambient/minimal, post-rock, soul, blues, world music, colonne sonore d'autore, sperimentale accessibile, musica sacra non ovvia, indie non commerciale. Evita brani/artisti troppo ovvi, radiofonici o da classifica. Non ripetere brani o artisti già usati di recente. In "chiave_ricerca" inserisci soltanto artista e titolo esatti, senza genere o commenti aggiuntivi.
 9. KEYWORD_ARTE_EN: Una singola parola o breve frase in INGLESE (max 2 parole) che rappresenti il tema concettuale del giorno per una ricerca nel Metropolitan Museum of Art. Deve essere un concetto visivo evocativo (es. "solitude", "divine light", "triumph", "contemplation", "vanity"). NON usare nomi propri di persone.
+10. ANNOTAZIONI: scegli 4-6 passaggi significativi lungo la home, o meno se il materiale non lo consente. Massimo una annotazione per sezione, evita sezioni consecutive se possibile, massimo 2 highlight; le altre underline. Scegli parole o espressioni di 2-4 parole che seguano il tema guida, non nomi, date o parole generiche. Copia letteralmente il testo esistente; target può essere breve_descrizione, citazione.testo, avvenimenti.0 (o altro indice), parola_giorno.definizione/etimologia/esempio/nota, santi.0.biografia (o altro indice), poesia.nota, bibbia.nota, musica.motivo. Non proporre poesia.testo o bibbia.testo: saranno recuperati dopo. Restituisci occurrence zero-based se il passaggio ricorre più volte. Una proposta non valida sarà semplicemente scartata dal server.
 
 PAROLE RECENTI DA NON RIPETERE:
 ${recentWordExclusions || '- Nessuna parola storica disponibile: evita comunque i concetti generici elencati sopra.'}
@@ -1088,7 +1091,8 @@ Restituisci questo JSON:
   "bibbia": { "testo": "", "fonte": "...", "nota": "..." },
   "poesia": { "testo": "", "autore": "...", "fonte": "...", "nota": "..." },
   "musica": { "brano": "...", "autore": "...", "genere": "...", "motivo": "...", "chiave_ricerca": "..." },
-  "keyword_arte_en": "..."
+  "keyword_arte_en": "...",
+  "annotations": [ { "target": "...", "text": "...", "occurrence": 0, "style": "underline" } ]
 }`;
 
     let generatedData: GeneratedDailyData | null = null;
@@ -1234,7 +1238,8 @@ Restituisci questo JSON:
       throw error;
     }
 
-    const { tema_guida: _temaGuida, ...persistableData } = finalizedData;
+    const { tema_guida: _temaGuida, annotations: proposedAnnotations, ...persistableData } = finalizedData;
+    const automaticAnnotations = validateAutomaticProposals(finalizedData as unknown as Partial<DatiTaccuino>, proposedAnnotations);
     const data = {
       ...persistableData,
       // The date is derived from the route timezone, never from model prose.
@@ -1252,8 +1257,17 @@ Restituisci questo JSON:
         : new Response(message, { status: 409 });
     }
 
+    const { data: existingAnnotations, error: annotationsReadError } = await supabase
+      .from('contenuti_giornalieri').select('annotation_mode, annotations').eq('data', dataIso).maybeSingle();
+    if (annotationsReadError) throw annotationsReadError;
     const { error } = await supabase.from('contenuti_giornalieri').upsert(
-      { ...data, data: dataIso, generation_mode: 'automatic' },
+      {
+        ...data,
+        data: dataIso,
+        generation_mode: 'automatic',
+        annotation_mode: existingAnnotations ? annotationMode(existingAnnotations.annotation_mode) : 'auto',
+        annotations: replaceAnnotationSet(existingAnnotations?.annotations, 'auto', automaticAnnotations),
+      },
       { onConflict: 'data' }
     );
 

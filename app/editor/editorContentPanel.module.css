@@ -4,6 +4,92 @@
   max-width: 860px;
 }
 
+.annotationPanel {
+  display: grid;
+  gap: 10px;
+  max-width: 860px;
+  margin-bottom: 16px;
+  padding: 14px;
+  border: 1px solid var(--editor-line);
+  border-radius: 10px;
+  background: var(--editor-surface);
+}
+
+.annotationHeading,
+.annotationModes,
+.annotationSelectionActions,
+.annotationRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.annotationHeading {
+  justify-content: space-between;
+}
+
+.annotationHeading > strong {
+  color: var(--editor-muted);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+
+.annotationModes button,
+.annotationSelectionActions button,
+.annotationRow button {
+  border: 1px solid var(--editor-line-strong);
+  border-radius: 6px;
+  padding: 5px 9px;
+  background: var(--editor-surface);
+  color: var(--editor-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.annotationModes button[aria-pressed="true"] {
+  border-color: var(--editor-accent);
+  color: var(--editor-accent);
+  background: var(--editor-surface-muted);
+}
+
+.annotationModes button:disabled,
+.annotationSelectionActions button:disabled,
+.annotationRow button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.annotatableField {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.annotationSelectionActions > span {
+  overflow: hidden;
+  max-width: 220px;
+  color: var(--editor-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.annotationList {
+  display: grid;
+  gap: 5px;
+}
+
+.annotationRow {
+  min-height: 30px;
+  color: var(--editor-muted);
+  font-size: 12px;
+}
+
+.annotationRow q {
+  color: var(--editor-text);
+}
+
 .section {
   overflow: clip;
   border-radius: 10px;

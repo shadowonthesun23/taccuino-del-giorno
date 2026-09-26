@@ -1,0 +1,40 @@
+.host {
+  isolation: isolate;
+  position: relative;
+}
+
+.mark {
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  user-select: none;
+}
+
+.underline path {
+  fill: none;
+  stroke: #9B3A32;
+  stroke-linecap: round;
+  stroke-width: 1.15;
+  transition: stroke-dashoffset 560ms ease-out;
+  vector-effect: non-scaling-stroke;
+}
+
+.highlight {
+  z-index: -1;
+}
+
+.highlight path {
+  fill: rgba(232, 190, 48, 0.48);
+  stroke: none;
+  transition: clip-path 560ms ease-out;
+}
+
+.highlight path + path {
+  fill: rgba(232, 190, 48, 0.07);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark path {
+    transition: none;
+  }
+}

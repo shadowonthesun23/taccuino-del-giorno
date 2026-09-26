@@ -1454,6 +1454,7 @@ export default function EditorPage() {
         <EditorContentPanel
           key={date}
           date={date}
+          dayExists={dayExists}
           mode={generationMode}
           value={editorContentValue}
           onChange={handleEditorContentChange}

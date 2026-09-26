@@ -7,7 +7,9 @@ import { getRenderableImageUrl } from '@/lib/editorial-media';
 import { formatExLibrisDate } from '@/lib/date-utils';
 import { t } from '@/lib/translation';
 import { janeAust } from '@/lib/fonts';
+import type { DailyAnnotation } from '@/lib/annotations';
 import Card from './Card';
+import AnnotatedText from './AnnotatedText';
 import { getDailyTraceMediaState } from './daily-trace-media-state';
 
 const FALLBACK_LINK_LABEL: Record<LanguageCode, string> = {
@@ -35,6 +37,7 @@ export default function DailyTraceCard({
   isDark,
   isSaved,
   onToggleSaved,
+  annotations = [],
 }: {
   trace: DailyTrace;
   dateIso: string;
@@ -42,6 +45,7 @@ export default function DailyTraceCard({
   isDark: boolean;
   isSaved: boolean;
   onToggleSaved: () => void;
+  annotations?: DailyAnnotation[];
 }) {
   const [failedImageUrl, setFailedImageUrl] = useState('');
   const imageUrl = getRenderableImageUrl(trace.imageUrl);
@@ -88,7 +92,7 @@ export default function DailyTraceCard({
             <h3>{trace.title}</h3>
           </div>
           {metadata.length ? <p className="daily-trace-metadata">{metadata.join(' · ')}</p> : null}
-          {trace.description ? <p className="daily-trace-description">{trace.description}</p> : null}
+          {trace.description ? <p className="daily-trace-description"><AnnotatedText target="traccia_giorno.description" text={trace.description} date={dateIso} annotations={annotations} /></p> : null}
           {trace.linkUrl ? (
             <a
               href={trace.linkUrl}

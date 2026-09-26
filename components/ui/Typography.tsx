@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import type { DailyAnnotation } from '@/lib/annotations';
+import AnnotatedText from '@/app/components/AnnotatedText';
 
 function useTypewriterText(text: string, startDelay = 260, speed = 1, onComplete?: () => void) {
   const [visibleText, setVisibleText] = useState('');
@@ -186,21 +188,20 @@ export function DecorativeInitialText({
   initialTone = 'red',
   initialClassName = '',
   copyClassName = '',
+  annotation,
 }: {
   text: string;
   className: string;
   initialTone?: 'red' | 'blue';
   initialClassName?: string;
   copyClassName?: string;
+  annotation?: { target: string; date: string; annotations: DailyAnnotation[] };
 }) {
   const [firstLetter = '', ...restLetters] = Array.from(text.trim());
   const rest = restLetters.join('');
 
-  return (
-    <p
-      className={`decorative-initial-text ${className}`}
-      aria-label={text}
-    >
+  const content = (
+    <>
       <span
         className={`decorative-initial decorative-initial-${initialTone} ${initialClassName}`}
         aria-hidden="true"
@@ -208,14 +209,25 @@ export function DecorativeInitialText({
         {firstLetter}
       </span>
       <span className={`decorative-initial-copy ${copyClassName}`} aria-hidden="true">{rest}</span>
+    </>
+  );
+  return (
+    <p
+      className={`decorative-initial-text ${className}`}
+      aria-label={text}
+    >
+      {annotation
+        ? <AnnotatedText text={text} {...annotation}>{content}</AnnotatedText>
+        : content}
     </p>
   );
 }
 
-export function EditorialQuoteText({ text }: { text: string }) {
+export function EditorialQuoteText({ text, annotation }: { text: string; annotation?: { target: string; date: string; annotations: DailyAnnotation[] } }) {
   return (
     <DecorativeInitialText
       text={text}
+      annotation={annotation}
       className="card-primary-quote quote-editorial-text text-left text-2xl md:text-3xl italic leading-relaxed mb-6 font-medium"
       initialClassName="quote-editorial-dropcap"
       copyClassName="quote-editorial-copy"

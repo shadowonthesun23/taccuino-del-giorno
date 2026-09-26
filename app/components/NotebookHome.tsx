@@ -14,6 +14,7 @@ import ParallaxBackground from '@/components/ui/ParallaxBackground';
 import SeasonalBookmark from './SeasonalBookmark';
 import DailyPostcard from './DailyPostcard';
 import DailyCorrespondences from './DailyCorrespondences';
+import AnnotatedText from './AnnotatedText';
 import DailyTraceCard from './DailyTraceCard';
 import { SocialStoriesModal } from './SocialStories';
 import LoadingNotebook from './LoadingNotebook';
@@ -37,6 +38,7 @@ import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, proxiedImageUr
 import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveEntryMark } from '@/lib/archive-utils';
 import { extractTranslatableText, rebuildTranslatedData } from '@/lib/daily-translation';
 import { sanitizeAuthorDescription } from '@/lib/author-description';
+import { activeAnnotations } from '@/lib/annotations';
 import { sanitizeAuthorWorksCollection } from '@/lib/author-works';
 import { getRenderableDailyTrace, hasDailyTrace } from '@/lib/manual-day';
 import { garamond, caveat, janeAust, masterSignature } from '@/lib/fonts';
@@ -1379,6 +1381,10 @@ function NotebookHomeContent({
   );
 
   const authorDescription = sanitizeAuthorDescription(data.breve_descrizione);
+  const dailyAnnotations = activeAnnotations(data, lingua);
+  const annotated = (target: string, text: string) => (
+    <AnnotatedText target={target} text={text} date={dataExLibris} annotations={dailyAnnotations} />
+  );
   const bibleReference = getBibleReferenceParts(data.bibbia.fonte);
   const musicTitleLengthClass = getMusicTitleLengthClass(data.musica.brano);
   const musicHeading = (
@@ -1896,7 +1902,7 @@ function NotebookHomeContent({
                 : '0 1px 1px rgba(255,252,242,0.75)',
             }}
           >
-            {authorDescription}
+            {annotated('breve_descrizione', authorDescription)}
           </p>
           {authorWorksCollection ? (
             <AuthorWorksDialog
@@ -1921,7 +1927,7 @@ function NotebookHomeContent({
         onToggleSaved={() => saveCard('citazione', `${{ IT: 'Citazione di', EN: 'Quote by', FR: 'Citation de', DE: 'Zitat von', ES: 'Cita de', PT: 'Citação de' }[lingua] || 'Quote by'} ${data.citazione.autore}`, data.citazione.testo, data.citazione.fonte)}
       >
         <blockquote className="quote-editorial md:px-8">
-          <EditorialQuoteText text={data.citazione.testo} />
+          <EditorialQuoteText text={data.citazione.testo} annotation={{ target: 'citazione.testo', date: dataExLibris, annotations: dailyAnnotations }} />
           <footer className="quote-editorial-footer text-right text-lg clear-both pt-2">
             <span className="font-bold">{data.citazione.autore}</span>
             <span className={`${themeClasses.textMuted} italic font-medium`}> — {data.citazione.fonte}</span>
@@ -2006,18 +2012,19 @@ function NotebookHomeContent({
                         ? 'is-wide-word'
                         : ''
                 }`}>{data.parola_giorno.parola}</h4>
-                <p className={`word-card-etymology card-secondary-meta ${themeClasses.textMuted} italic font-medium text-lg`}>{data.parola_giorno.etimologia}</p>
+                <p className={`word-card-etymology card-secondary-meta ${themeClasses.textMuted} italic font-medium text-lg`}>{annotated('parola_giorno.etimologia', data.parola_giorno.etimologia)}</p>
               </div>
-              <p className="word-card-definition card-body-copy text-xl font-medium mb-4"><strong className="font-bold">{{ IT: 'Definizione', EN: 'Definition', FR: 'Définition', DE: 'Definition', ES: 'Definición', PT: 'Definição' }[lingua] || 'Definition'}:</strong> {data.parola_giorno.definizione}</p>
+              <p className="word-card-definition card-body-copy text-xl font-medium mb-4"><strong className="font-bold">{{ IT: 'Definizione', EN: 'Definition', FR: 'Définition', DE: 'Definition', ES: 'Definición', PT: 'Definição' }[lingua] || 'Definition'}:</strong> {annotated('parola_giorno.definizione', data.parola_giorno.definizione)}</p>
               {data.parola_giorno.esempio && data.parola_giorno.esempio.trim() !== '' && data.parola_giorno.esempio !== 'null' && (
-                <p className={`word-card-example text-lg font-medium italic quote-example-note ${isDark ? 'is-dark' : ''}`}>&quot;{data.parola_giorno.esempio}&quot;</p>
+                <p className={`word-card-example text-lg font-medium italic quote-example-note ${isDark ? 'is-dark' : ''}`}>&quot;{annotated('parola_giorno.esempio', data.parola_giorno.esempio)}&quot;</p>
               )}
               {data.parola_giorno.nota && (
                 <aside className={`margin-note word-card-export-note ${isDark ? 'is-dark' : ''}`}>
-                  <span className={`${caveat.className} word-card-margin-note-text`}>{getMarginalia(data.parola_giorno.nota)}</span>
+                  <span className={`${caveat.className} word-card-margin-note-text`}>{annotated('parola_giorno.nota', getMarginalia(data.parola_giorno.nota))}</span>
                 </aside>
               )}
             </Card>
+
 
             {data.poesia.testo.trim() ? <Card key={`${dataExLibris}:poesia`} id="poesia" title={<span className={`${janeAust.className} home-section-script-title`}>{t('poemCard', lingua)}</span>} icon={Feather} isDark={isDark} className="scroll-mt-28"
               onExport={async () => {
@@ -2045,6 +2052,7 @@ function NotebookHomeContent({
                   <div className="reading-card-poem-main">
                     <DecorativeInitialText
                       text={data.poesia.testo}
+                      annotation={{ target: 'poesia.testo', date: dataExLibris, annotations: dailyAnnotations }}
                       className="whitespace-pre-wrap text-xl font-medium leading-relaxed mb-6"
                       initialTone="blue"
                     />
@@ -2056,7 +2064,7 @@ function NotebookHomeContent({
                   {data.poesia.nota && (
                     <div className={`reading-note ${isDark ? 'is-dark' : ''}`}>
                       <span className="font-bold text-[#DE6B58] text-xs tracking-widest uppercase block mb-1">{{ IT: 'Perché questa scelta', EN: 'Why this choice', FR: 'Pourquoi ce choix', DE: 'Warum diese Wahl', ES: '¿Por qué esta elección?', PT: 'Por que esta escolha' }[lingua] || 'Why this choice'}</span>
-                      {data.poesia.nota}
+                      {annotated('poesia.nota', data.poesia.nota)}
                     </div>
                   )}
                   {readingMedia.poesia?.sourceUrl ? (
@@ -2095,6 +2103,7 @@ function NotebookHomeContent({
                     <div className="reading-card-copy">
                       <DecorativeInitialText
                         text={data.bibbia.testo}
+                        annotation={{ target: 'bibbia.testo', date: dataExLibris, annotations: dailyAnnotations }}
                         className="reading-card-bible-quote whitespace-pre-wrap font-medium"
                         initialTone="red"
                       />
@@ -2105,7 +2114,7 @@ function NotebookHomeContent({
                   <div className="reading-card-bible-annotation">
                     <div className={`reading-note reading-card-bible-note ${isDark ? 'is-dark' : ''}`}>
                       <span className="font-bold text-[#DE6B58] text-xs tracking-widest uppercase block mb-1">{{ IT: 'Il senso del passaggio', EN: 'The meaning of the passage', FR: 'Le sens du passage', DE: 'Die Bedeutung der Passage', ES: 'El sentido del pasaje', PT: 'O sentido da passagem' }[lingua] || 'The meaning of the passage'}</span>
-                      {data.bibbia.nota}
+                      {annotated('bibbia.nota', data.bibbia.nota)}
                     </div>
                   </div>
                 ) : null}
@@ -2168,7 +2177,7 @@ function NotebookHomeContent({
                   <li key={idx} className={`border-b ${themeClasses.border} last:border-0 pb-4 last:pb-0`}>
                     <h4 className="card-primary-title text-2xl font-bold mb-1">{santo.nome}</h4>
                     <p className="card-secondary-meta text-[#DE6B58] font-medium italic mb-2">{santo.ruolo} ({santo.anni})</p>
-                    <p className="card-body-copy text-lg font-medium leading-relaxed">{santo.biografia}</p>
+                    <p className="card-body-copy text-lg font-medium leading-relaxed">{annotated(`santi.${idx}.biografia`, santo.biografia)}</p>
                   </li>
                 ))}
                 </ul>
@@ -2214,7 +2223,7 @@ function NotebookHomeContent({
                   return (
                     <li key={idx} className="card-body-copy flex gap-4 text-xl font-medium leading-relaxed">
                       <span className="text-[#DE6B58] font-bold">•</span>
-                      <span>{parts.length > 1 ? (<><strong className="font-bold">{parts[0]}:</strong>{parts.slice(1).join(':')}</>) : evento}</span>
+                      <span><AnnotatedText target={`avvenimenti.${idx}`} text={evento} date={dataExLibris} annotations={dailyAnnotations}>{parts.length > 1 ? (<><strong className="font-bold">{parts[0]}:</strong>{parts.slice(1).join(':')}</>) : evento}</AnnotatedText></span>
                     </li>
                   );
                 })}
@@ -2225,6 +2234,7 @@ function NotebookHomeContent({
               <DailyTraceCard
                 key={`${dataExLibris}:traccia`}
                 trace={dailyTrace}
+                annotations={dailyAnnotations}
                 dateIso={dataExLibris}
                 lingua={lingua}
                 isDark={isDark}
@@ -2273,7 +2283,7 @@ function NotebookHomeContent({
 
                 <div className="music-copy-cell">
                   {musicHeading}
-                  <p className="card-body-copy text-xl font-medium leading-relaxed mb-7">{data.musica.motivo}</p>
+                  <p className="card-body-copy text-xl font-medium leading-relaxed mb-7">{annotated('musica.motivo', data.musica.motivo)}</p>
                   <div className="music-link-actions">
                     <a
                       href={`https://open.spotify.com/search/${encodeURIComponent(data.musica.chiave_ricerca)}`}
