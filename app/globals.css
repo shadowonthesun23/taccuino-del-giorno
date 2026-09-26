@@ -17405,6 +17405,43 @@ body.museum-room-open :is(
   width: 100%;
 }
 
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo {
+  display: block;
+  max-width: 360px;
+  position: relative;
+  width: 100%;
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo::before,
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo::after {
+  background:
+    linear-gradient(105deg, rgba(255, 251, 237, 0.22), transparent 38%, rgba(115, 92, 63, 0.06)),
+    repeating-linear-gradient(0deg, rgba(107, 83, 55, 0.025) 0 1px, transparent 1px 4px),
+    rgba(219, 204, 178, 0.78);
+  box-shadow: 0 1px 3px rgba(58, 46, 32, 0.14);
+  clip-path: polygon(0 8%, 13% 3%, 29% 6%, 48% 2%, 68% 5%, 85% 2%, 100% 7%, 98% 92%, 78% 96%, 61% 93%, 40% 98%, 19% 94%, 2% 97%);
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  z-index: 1;
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo::before {
+  height: 20px;
+  left: 10px;
+  top: -9px;
+  transform: rotate(-7deg);
+  width: 68px;
+}
+
+.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo::after {
+  height: 18px;
+  right: 12px;
+  top: -7px;
+  transform: rotate(5deg);
+  width: 61px;
+}
+
 @media (min-width: 681px) and (prefers-reduced-motion: no-preference) {
   .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author {
     transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -17620,6 +17657,10 @@ body.museum-room-open :is(
     max-width: 300px;
   }
 
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo {
+    max-width: 300px;
+  }
+
   .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-caption {
     gap: 10px;
     padding-top: 16px;
@@ -17673,6 +17714,25 @@ body.museum-room-open :is(
     max-width: 280px;
     transform: none;
     width: 100%;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo {
+    align-self: center;
+    max-width: 280px;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo::before {
+    height: 17px;
+    left: 8px;
+    top: -7px;
+    width: 56px;
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo::after {
+    height: 16px;
+    right: 10px;
+    top: -6px;
+    width: 50px;
   }
 
   .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-caption {

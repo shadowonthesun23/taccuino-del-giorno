@@ -253,6 +253,20 @@ export default function DailyCorrespondences({
     </button>
   ) : null;
 
+  const authorPortrait = (
+    <span className="correspondence-author-image-frame">
+      {/* eslint-disable-next-line @next/next/no-img-element -- dynamic proxied media must remain usable by the DOM export */}
+      <img
+        draggable={false}
+        src={authorImageUrl}
+        alt=""
+        onError={() => markMediaUnavailable(authorImageUrl)}
+        {...eagerImageProps}
+        style={getEditorialMediaCropImageStyle(authorImageCrop)}
+      />
+    </span>
+  );
+
   return (
     <section
       id={isSocialPresentation ? undefined : 'corrispondenze'}
@@ -295,17 +309,7 @@ export default function DailyCorrespondences({
           <button type="button" className="correspondence-author" onClick={() => scrollTo('autore')}>
             <span className="correspondence-author-label">{isSocialPresentation ? <Feather aria-hidden="true" /> : <PenLine aria-hidden="true" />}{t('correspondenceAuthor', lingua)}</span>
             {authorImageAvailable ? (
-              <span className="correspondence-author-image-frame">
-                {/* eslint-disable-next-line @next/next/no-img-element -- dynamic proxied media must remain usable by the DOM export */}
-                <img
-                  draggable={false}
-                  src={authorImageUrl}
-                  alt=""
-                  onError={() => markMediaUnavailable(authorImageUrl)}
-                  {...eagerImageProps}
-                  style={getEditorialMediaCropImageStyle(authorImageCrop)}
-                />
-              </span>
+              isSocialPresentation ? authorPortrait : <span className="correspondence-author-photo">{authorPortrait}</span>
             ) : (
               <span className="correspondence-author-image-frame correspondence-author-empty">{isSocialPresentation ? <Feather aria-hidden="true" /> : <PenLine aria-hidden="true" />}<small>{t('correspondencePortraitUnavailable', lingua)}</small></span>
             )}
