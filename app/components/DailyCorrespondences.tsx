@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Image from 'next/image';
 import { ArrowDown, Binoculars, BookOpen, Church, Eye, Feather, FileText, Flower2, Images, Moon, Music, Palette, PenLine, Pilcrow, Telescope } from 'lucide-react';
 import type { ApodData, DailyTrace, DatiTaccuino, LanguageCode, ReadingMediaResult, SaintArtworkResult } from '@/lib/types';
@@ -19,7 +19,6 @@ import { TypewriterText } from '@/components/ui/Typography';
 import type { EditorialMediaCrops, EditorialMediaOverrides } from '@/lib/editorial-media';
 import { DEFAULT_EDITORIAL_MEDIA_CROP, getEditorialAuthorImage, getEditorialMediaCropImageStyle, getRenderableImageUrl } from '@/lib/editorial-media';
 import PlanetIcon from './PlanetIcon';
-import authorStickers from './AuthorStickers.module.css';
 
 const eagerImageProps = getImageLoadingProps(true);
 
@@ -150,9 +149,6 @@ export default function DailyCorrespondences({
   const [failedMedia, setFailedMedia] = useState<Set<string>>(() => new Set());
   const [visiblePlanets, setVisiblePlanets] = useState<VisiblePlanet[] | null>(null);
   const [completedAuthorIntro, setCompletedAuthorIntro] = useState<string | null>(null);
-  const authorIntroRef = useRef<HTMLDivElement>(null);
-  const authorNameRef = useRef<HTMLSpanElement>(null);
-  const stickerLayerRef = useRef<HTMLDivElement>(null);
   const isSocialPresentation = presentation === 'social';
   const authorIntroColor = SEAL_COLOR_MAP[sealColor]?.color ?? DEFAULT_DAILY_ACCENT;
   const markAuthorIntroComplete = useCallback(() => setCompletedAuthorIntro(data.autore_giorno), [data.autore_giorno]);
@@ -200,34 +196,6 @@ export default function DailyCorrespondences({
       : wordLength > 11
         ? 'is-wide-word'
         : '';
-
-  useEffect(() => {
-    const intro = authorIntroRef.current;
-    const name = authorNameRef.current;
-    const layer = stickerLayerRef.current;
-    const stickers = layer?.querySelectorAll('img');
-    if (!intro || !name || !layer || !stickers || stickers.length !== 2) return;
-
-    const updateStickerVisibility = () => {
-      const nameBounds = name.getBoundingClientRect();
-      const leftSticker = stickers[0].getBoundingClientRect();
-      const rightSticker = stickers[1].getBoundingClientRect();
-      layer.style.visibility = nameBounds.left > leftSticker.right + 20 && nameBounds.right < rightSticker.left - 20
-        ? ''
-        : 'hidden';
-    };
-
-    const observer = new ResizeObserver(updateStickerVisibility);
-    observer.observe(intro);
-    observer.observe(name);
-    window.addEventListener('resize', updateStickerVisibility);
-    updateStickerVisibility();
-
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', updateStickerVisibility);
-    };
-  }, [data.autore_giorno]);
 
   useEffect(() => {
     let cancelled = false;
@@ -307,14 +275,10 @@ export default function DailyCorrespondences({
         </header>
 
         {!isSocialPresentation ? (
-          <div ref={authorIntroRef} className="daily-correspondences-author-intro" aria-label={`L’autore di oggi è ${data.autore_giorno}`}>
-            <div ref={stickerLayerRef} className={authorStickers.decorativeLayer} aria-hidden="true">
-              <Image className={authorStickers.wordSticker} src="/images/author-day-atlas-sticker.webp" width={1122} height={1402} alt="" draggable={false} unoptimized />
-              <Image className={authorStickers.roundSticker} src="/images/author-day-atlas-archive-sticker.webp" width={1254} height={1254} alt="" draggable={false} unoptimized />
-            </div>
+          <div className="daily-correspondences-author-intro" aria-label={`L’autore di oggi è ${data.autore_giorno}`}>
             <p className={`${janeAust.className} jane-aust-wordmark`}>L’autore di oggi è</p>
             <h2>
-              <span ref={authorNameRef} className={`daily-correspondences-author-intro-name${authorIntroHighlighted ? ' is-highlighted' : ''}`} style={{ color: authorIntroColor }}>
+              <span className={`daily-correspondences-author-intro-name${authorIntroHighlighted ? ' is-highlighted' : ''}`} style={{ color: authorIntroColor }}>
                 <TypewriterText text={data.autore_giorno} startDelay={360} onComplete={markAuthorIntroComplete} />
               </span>
             </h2>
