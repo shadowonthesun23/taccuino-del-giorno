@@ -20,14 +20,11 @@ function normalizePoemIdentity(value: unknown): string {
 function preservesProposedPoem(poem: GeneratedPoem, author: string, source: string): boolean {
   const proposedAuthor = normalizePoemIdentity(poem.autore);
   const resolvedAuthor = normalizePoemIdentity(author);
-  if (proposedAuthor && resolvedAuthor && proposedAuthor !== resolvedAuthor) return false;
+  if (!proposedAuthor || proposedAuthor !== resolvedAuthor) return false;
 
   const proposedSource = normalizePoemIdentity(poem.fonte);
   const resolvedSource = normalizePoemIdentity(source);
-  if (!proposedSource || !resolvedSource) return true;
-  return proposedSource === resolvedSource
-    || proposedSource.includes(resolvedSource)
-    || resolvedSource.includes(proposedSource);
+  return Boolean(proposedSource && proposedSource === resolvedSource);
 }
 
 export class PoemFinalizationError extends Error {
@@ -54,7 +51,8 @@ export async function finalizeGeneratedPoem<T extends GeneratedWithPoem>(
     note: typeof poem.nota === 'string' ? poem.nota : '',
   };
   const retrieve = options.retrievePoem ?? retrievePoemFromWikisource;
-  const { retrievePoem: _retrievePoem, ...retrievalOptions } = options;
+  const retrievalOptions = { ...options };
+  delete retrievalOptions.retrievePoem;
 
   try {
     const result = await retrieve(retrievalInput, retrievalOptions);

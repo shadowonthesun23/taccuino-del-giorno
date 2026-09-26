@@ -1,5 +1,3 @@
-import 'server-only';
-
 import { load } from 'cheerio';
 import type { DailyTraceCandidate, DailyTraceProvider } from '@/lib/types';
 
@@ -28,7 +26,9 @@ type SearchIntent = {
   phrase: string;
   reason: string;
   weight: number;
-  kind: 'event' | 'author' | 'theme' | 'date';
+  kind: 'event' | 'author' | 'theme';
+  operator?: 'all' | 'any';
+  field?: 'dc.creator';
 };
 
 type ScoredCandidate = {
@@ -99,19 +99,21 @@ function parseIsoDate(dateIso: string) {
   return { year, month, day };
 }
 
-function buildDatePhrases(dateIso: string) {
-  const { month, day } = parseIsoDate(dateIso);
-  const date = new Date(Date.UTC(2020, month - 1, day, 12));
-  const italian = new Intl.DateTimeFormat('it-IT', { month: 'long', day: 'numeric', timeZone: 'UTC' }).format(date);
-  const english = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }).format(date);
-  return { italian, english };
+const TRACE_STOP_WORDS = new Set(['della', 'delle', 'degli', 'dello', 'dalla', 'dalle', 'dopo', 'prima', 'durante', 'presso', 'nella', 'nelle', 'sulla', 'sulle', 'viene', 'sono', 'italiano', 'italiana', 'giorno', 'anno', 'nasce', 'muore', 'pubblica', 'pubblicata', 'pubblicato']);
+
+function eventSearchPhrase(value: string): string {
+  const normalized = normalizeSearchPhrase(value);
+  const year = normalized.match(/\b(?:1[0-9]\d{2}|20\d{2})\b/u)?.[0];
+  const terms = normalized.toLocaleLowerCase('it').match(/[\p{L}]{4,}/gu)
+    ?.filter((term) => !TRACE_STOP_WORDS.has(term)) ?? [];
+  return [year, ...new Set(terms).values()].filter(Boolean).slice(0, year ? 4 : 3).join(' ');
 }
 
 export function buildDailyTraceSearchIntents(context: DailyTraceSearchContext): SearchIntent[] {
   const intents: SearchIntent[] = [];
   const event = context.events
-    .map(normalizeSearchPhrase)
-    .find((value) => value.length >= 8);
+    .map(eventSearchPhrase)
+    .find((value) => value.length >= 4);
   if (event) {
     intents.push({
       phrase: event,
@@ -131,7 +133,7 @@ export function buildDailyTraceSearchIntents(context: DailyTraceSearchContext): 
     });
   }
 
-  const theme = normalizeSearchPhrase(context.theme);
+  const theme = eventSearchPhrase(context.theme).split(' ').slice(0, 2).join(' ');
   if (theme) {
     intents.push({
       phrase: theme,
@@ -140,14 +142,6 @@ export function buildDailyTraceSearchIntents(context: DailyTraceSearchContext): 
       kind: 'theme',
     });
   }
-
-  const dates = buildDatePhrases(context.dateIso);
-  intents.push({
-    phrase: `${dates.italian} ${dates.english}`,
-    reason: 'Pubblicato nello stesso giorno e mese in un anno storico',
-    weight: 45,
-    kind: 'date',
-  });
 
   const seen = new Set<string>();
   return intents.filter((intent) => {
@@ -191,8 +185,8 @@ function gallicaDocumentUrl(identifier: string): string {
   return match ? `https://gallica.bnf.fr/ark:/12148/${match[1].replace(/\/$/u, '')}` : '';
 }
 
-function gallicaImageUrl(documentUrl: string, qualifier = 'medres'): string {
-  return documentUrl ? `${documentUrl}/${qualifier}` : '';
+function gallicaImageUrl(documentUrl: string): string {
+  return documentUrl ? `${documentUrl.replace('https://gallica.bnf.fr/', 'https://gallica.bnf.fr/iiif/')}/f1/full/600,/0/native.jpg` : '';
 }
 
 function inferTraceType(type: string, title: string): string {
@@ -266,11 +260,11 @@ async function fetchText(url: URL): Promise<string> {
   return response.text();
 }
 
-export function buildGallicaQuery(intent: Pick<SearchIntent, 'phrase' | 'kind'>): string {
+export function buildGallicaQuery(intent: Pick<SearchIntent, 'phrase' | 'kind' | 'operator' | 'field'>): string {
   const queryPhrase = quotePhrase(intent.phrase);
-  const fields = ['dc.title', 'dc.subject', 'dc.description'];
-  if (intent.kind === 'author') fields.push('dc.creator');
-  return fields.map((field) => `(${field} all "${queryPhrase}")`).join(' or ');
+  const fields = intent.field ? [intent.field] : ['dc.title', 'dc.subject', 'dc.description'];
+  if (intent.kind === 'author' && !intent.field) fields.push('dc.creator');
+  return fields.map((field) => `(${field} ${intent.operator ?? 'all'} "${queryPhrase}")`).join(' or ');
 }
 
 async function searchGallicaQuery(intent: SearchIntent): Promise<GallicaSearchResult> {
@@ -408,8 +402,7 @@ async function searchEuropeana(context: DailyTraceSearchContext, intent: SearchI
   url.searchParams.set('thumbnail', 'true');
   url.searchParams.set('landingpage', 'true');
   url.searchParams.set('reusability', 'open');
-  if (intent.kind === 'date' || intent.kind === 'event') url.searchParams.set('theme', 'newspaper');
-  if (intent.kind === 'date') url.searchParams.set('qf', `proxy_dcterms_issued:${parseIsoDate(context.dateIso).year}`);
+  if (intent.kind === 'event') url.searchParams.set('theme', 'newspaper');
 
   const payload = JSON.parse(await fetchText(url)) as { items?: unknown };
   if (!Array.isArray(payload.items)) return [];
@@ -436,7 +429,7 @@ function buildAuthorFallbackPhrases(author: string, event: string | undefined) {
   const words = normalizeSearchPhrase(author).split(' ').filter(Boolean);
   const surname = words.at(-1) ?? '';
   const year = event?.match(/\b(?:1[5-9]\d{2}|20\d{2})\b/u)?.[0];
-  const eventTerm = event?.split(' ').find((word) => word.length >= 4 && !/^\d+$/u.test(word));
+  const eventTerm = eventSearchPhrase(event ?? '').split(' ').find((word) => word.length >= 4 && !/^\d+$/u.test(word));
   return {
     fullName: normalizeSearchPhrase(author),
     surname,
@@ -445,18 +438,30 @@ function buildAuthorFallbackPhrases(author: string, event: string | undefined) {
 }
 
 async function searchGallica(context: DailyTraceSearchContext, intent: SearchIntent): Promise<GallicaSearchResult> {
-  if (intent.kind !== 'author') return searchGallicaSingle(context, intent);
-
-  const event = context.events.map(normalizeSearchPhrase).find((value) => value.length >= 8);
+  const event = context.events.map(eventSearchPhrase).find(Boolean);
   const phrases = buildAuthorFallbackPhrases(intent.phrase, event);
-  const attempts = [...new Set([phrases.fullName, phrases.surname, phrases.surnameYear].filter(Boolean))].slice(0, 3);
-  console.info(`Daily Trace author fallback: full-name=${phrases.fullName}, surname=${phrases.surname}, surname-year=${phrases.surnameYear}`);
+  const attempts: SearchIntent[] = intent.kind === 'author'
+    ? [
+      { ...intent, phrase: phrases.fullName, field: 'dc.creator', operator: 'all' },
+      { ...intent, phrase: phrases.surname, field: 'dc.creator', operator: 'all', weight: intent.weight - 5 },
+      { ...intent, phrase: phrases.surnameYear, operator: 'any', weight: intent.weight - 15 },
+    ]
+    : intent.kind === 'event'
+      ? [{ ...intent, operator: 'all' }, { ...intent, phrase: intent.phrase.split(' ').slice(0, 2).join(' '), operator: 'any', weight: intent.weight - 15 }]
+      : [{ ...intent, operator: 'any' }];
   const candidates: ScoredCandidate[] = [];
   const issueParentArks: string[] = [];
-  for (const phrase of attempts) {
-    const result = await searchGallicaSingle(context, { ...intent, phrase });
-    candidates.push(...result.candidates);
-    issueParentArks.push(...result.issueParentArks);
+  for (const [index, attempt] of attempts.filter((item) => item.phrase).entries()) {
+    try {
+      const result = await searchGallicaSingle(context, attempt);
+      candidates.push(...result.candidates);
+      issueParentArks.push(...result.issueParentArks);
+      console.info(`Daily Trace Gallica ${intent.kind} fallback ${index + 1}/${attempts.length}: ${buildGallicaQuery(attempt)} → ${result.candidates.length} candidati`);
+      if (result.candidates.length > 0) break;
+    } catch (error) {
+      console.warn(`Daily Trace Gallica ${intent.kind} fallback ${index + 1} failed: ${error instanceof Error ? error.message : String(error)}`);
+      if (index === attempts.length - 1) throw error;
+    }
   }
   return { candidates, issueParentArks: [...new Set(issueParentArks)] };
 }
@@ -471,6 +476,7 @@ export async function searchDailyTraceCandidates(context: DailyTraceSearchContex
   const attemptedMainIntents = new Set<SearchIntent['kind']>();
 
   for (const intent of intents) {
+    if (intent.kind === 'theme' && candidates.length > 0) break;
     if (intent.kind === 'event' || intent.kind === 'author') attemptedMainIntents.add(intent.kind);
     const [gallica, europeana] = await Promise.allSettled([
       searchGallica(context, intent),
@@ -480,7 +486,7 @@ export async function searchDailyTraceCandidates(context: DailyTraceSearchContex
     else providers.gallica = 'failed';
     if (europeana.status === 'fulfilled') candidates.push(...europeana.value);
     else if (providers.europeana !== 'not-configured') providers.europeana = 'failed';
-    if (candidates.length >= MAX_CANDIDATES && attemptedMainIntents.has('event') && attemptedMainIntents.has('author')) break;
+    if (deduplicateCandidates(candidates).length >= MAX_CANDIDATES && attemptedMainIntents.has('event') && attemptedMainIntents.has('author')) break;
   }
 
   const result = { candidates: deduplicateCandidates(candidates), providers };

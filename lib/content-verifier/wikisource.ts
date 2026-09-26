@@ -81,6 +81,8 @@ type ParsedPoemPage = {
   source: string;
   sourceUrl: string;
   lines: string[];
+  stanzas: string[][];
+  score: number;
 };
 
 export async function retrievePoemFromWikisource(
@@ -105,6 +107,7 @@ export async function retrievePoemFromWikisource(
         timeoutMs,
         recentRecords,
         triedSources,
+        input.source,
       )
       : null;
     if (direct) return direct;
@@ -126,7 +129,11 @@ export async function retrievePoemFromWikisource(
     }
 
     if (author && options.discoverWorks) {
-      const discovered = [...new Set((await options.discoverWorks(author))
+      const discoveredWorks = await options.discoverWorks(author).catch((error) => {
+        console.warn(`Poetry retrieval: work discovery unavailable (${error instanceof Error ? error.message : String(error)}).`);
+        return [];
+      });
+      const discovered = [...new Set(discoveredWorks
         .map((source) => source.trim())
         .filter(Boolean))].slice(0, 3);
       console.info(`Poetry retrieval: le-citazioni discovery ${discovered.length} opere.`);
@@ -140,6 +147,7 @@ export async function retrievePoemFromWikisource(
           timeoutMs,
           recentRecords,
           triedSources,
+          source,
         );
         if (fallback) return fallback;
       }
@@ -181,64 +189,93 @@ async function searchPoemPages(
   timeoutMs: number,
   recentRecords: PoemHistoryRecord[] | null,
   triedSources: Set<string>,
+  strictSource?: string,
 ): Promise<PoemRetrievalResult | null> {
   if (!query) return null;
   const searchUrl = createMediaWikiApiUrl(ORIGIN, {
     action: 'query', generator: 'search', gsrsearch: query,
     gsrnamespace: '0', gsrlimit: String(limit), prop: 'info',
   });
-  const search = await fetchJson<MediaWikiQueryResponse>(searchUrl, fetcher, timeoutMs);
+  let search: MediaWikiQueryResponse;
+  try {
+    search = await fetchJson<MediaWikiQueryResponse>(searchUrl, fetcher, timeoutMs);
+  } catch (error) {
+    console.warn(`Poetry retrieval: search unavailable (${error instanceof Error ? error.message : String(error)}).`);
+    return null;
+  }
+  const candidates: ParsedPoemPage[] = [];
   for (const page of search.query?.pages ?? []) {
     if (typeof page.pageid !== 'number') continue;
     const pageUrl = createWikiPageUrl(ORIGIN, page.title);
+    if (strictSource && !matchesWorkTitle(page.title, strictSource)) continue;
     if (triedSources.has(pageUrl)) continue;
     triedSources.add(pageUrl);
-    const parsed = await fetchJson<MediaWikiParseResponse>(
-      createMediaWikiApiUrl(ORIGIN, { action: 'parse', pageid: String(page.pageid), prop: 'text' }),
-      fetcher,
-      timeoutMs,
-    );
-    const pageData = parseStructuredPoemPage(parsed.parse?.text ?? '', parsed.parse?.title ?? page.title, pageUrl, requestedAuthor);
-    if (!pageData || isRecentPoemWorkRepeat(pageData.author, pageData.source, recentRecords)) continue;
-    return {
-      status: 'verified',
-      text: selectPoemExcerpt(pageData.lines, input),
-      author: pageData.author,
-      source: pageData.source,
-      sourceUrl: pageData.sourceUrl,
-      reason: 'wikisource_structured_poem',
-    };
+    let parsed: MediaWikiParseResponse;
+    try {
+      parsed = await fetchJson<MediaWikiParseResponse>(
+        createMediaWikiApiUrl(ORIGIN, { action: 'parse', pageid: String(page.pageid), prop: 'text' }),
+        fetcher,
+        timeoutMs,
+      );
+    } catch (error) {
+      console.warn(`Poetry retrieval: page ${page.pageid} unavailable (${error instanceof Error ? error.message : String(error)}).`);
+      continue;
+    }
+    const title = parsed.parse?.title ?? page.title;
+    if (strictSource && !matchesWorkTitle(title, strictSource)) continue;
+    candidates.push(...parseStructuredPoemPage(parsed.parse?.text ?? '', title, pageUrl, requestedAuthor)
+      .filter((candidate) => !isRecentPoemWorkRepeat(candidate.author, candidate.source, recentRecords)));
   }
-  return null;
+  const best = candidates.sort((left, right) => right.score - left.score)[0];
+  return best ? {
+    status: 'verified', text: selectPoemExcerpt(best, input), author: best.author,
+    source: best.source, sourceUrl: best.sourceUrl, reason: 'wikisource_structured_poem',
+  } : null;
 }
 
-function parseStructuredPoemPage(html: string, pageTitle: string, pageUrl: string, requestedAuthor: string | null): ParsedPoemPage | null {
+function matchesWorkTitle(pageTitle: string, requested: string): boolean {
+  const actual = normalizeConservativeText(pageTitle.split('/').at(-1) ?? '').toLocaleLowerCase('it');
+  const expected = normalizeConservativeText(extractPoemWorkTitle(requested) ?? requested).toLocaleLowerCase('it');
+  return Boolean(actual && expected && actual === expected);
+}
+
+function parseStructuredPoemPage(html: string, pageTitle: string, pageUrl: string, requestedAuthor: string | null): ParsedPoemPage[] {
   const $ = load(html);
   const authors = $('a[href*="/wiki/Autore:"]')
+    .filter((_, element) => !$(element).closest('.poem, .ws-poem, .poem-container').length)
     .map((_, element) => $(element).text().replace(/\s+/gu, ' ').trim())
     .get()
     .filter(Boolean);
   const author = requestedAuthor
     ? authors.find((value) => normalizePersonName(value) === normalizePersonName(requestedAuthor))
     : authors[0];
-  if (!author) return null;
+  if (!author || /^(?:indice|sommario|frontespizio|apparato|note|prefazione|introduzione)\b/iu.test(pageTitle)) return [];
 
-  const body = $('.poem, .ws-poem, .poem-container').first().clone();
-  if (!body.length) return null;
-  body.find('style, script, .noprint, .mw-editsection, .ws-noexport, sup.reference, .reference, .pagenum, .numeroriga, .numero-riga, .edit-controls').remove();
-  body.find('br').replaceWith('\n');
-  body.find('p, div, li').each((_, element) => { $(element).append('\n'); });
-  const lines = body.text()
-    .split(/\r?\n/u)
-    .map((line) => line.replace(/[\t ]+/gu, ' ').trim())
-    .filter(Boolean);
-  if (lines.length < 5 || lines.join(' ').length < 20) return null;
-  return {
-    author,
-    source: pageTitle.replace(/^Pagina:/iu, '').trim(),
-    sourceUrl: pageUrl,
-    lines,
-  };
+  const prose = $.root().clone();
+  prose.find('.poem, .ws-poem, .poem-container, style, script, .noprint, .mw-editsection, .reference').remove();
+  const proseLength = prose.text().replace(/\s+/gu, ' ').trim().length;
+  const blocks = $('.poem, .ws-poem, .poem-container').filter((_, node) => !$(node).parents('.poem, .ws-poem, .poem-container').length);
+  const parsed: ParsedPoemPage[] = [];
+  blocks.each((_, node) => {
+    const element = $(node);
+    const context = [element.attr('class'), element.parent().attr('class'), element.prev().text().slice(-100)].join(' ');
+    if (/epigraf|motto|citazion|frontespiz|indice|apparato|nota editorial/iu.test(context)) return;
+    const body = element.clone();
+    body.find('style, script, .noprint, .mw-editsection, .ws-noexport, sup.reference, .reference, .pagenum, .numeroriga, .numero-riga, .edit-controls').remove();
+    body.find('br').replaceWith('\n');
+    body.find('p').each((_, child) => { $(child).append('\n\n'); });
+    body.find('div, li').each((_, child) => { $(child).append('\n'); });
+    const stanzas = body.text().split(/\n\s*\n/u)
+      .map((stanza) => stanza.split(/\r?\n/u).map((line) => line.replace(/[\t ]+/gu, ' ').trim()).filter(Boolean))
+      .filter((stanza) => stanza.length > 0);
+    const lines = stanzas.flat();
+    if (lines.length < 5 || lines.join(' ').length < 20) return;
+    const poemLength = lines.join(' ').length;
+    if (proseLength > Math.max(700, poemLength * 3) && lines.length < 12) return;
+    parsed.push({ author, source: pageTitle.replace(/^Pagina:/iu, '').trim(), sourceUrl: pageUrl,
+      lines, stanzas, score: Math.min(lines.length, 30) * 3 + Math.min(poemLength / 40, 20) - proseLength / Math.max(poemLength, 1) });
+  });
+  return parsed;
 }
 
 function buildThematicQueries(input: PoemRetrievalInput): string[] {
@@ -258,8 +295,9 @@ function buildThematicQueries(input: PoemRetrievalInput): string[] {
   ].filter(Boolean))];
 }
 
-function selectPoemExcerpt(lines: string[], input: PoemRetrievalInput): string {
-  if (lines.length <= 7) return lines.join('\n');
+function selectPoemExcerpt(poem: ParsedPoemPage, input: PoemRetrievalInput): string {
+  const { lines } = poem;
+  if (lines.length <= 10) return lines.join('\n');
   const terms = [...new Set(`${input.theme} ${input.word} ${input.note}`
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/gu, '')
@@ -270,6 +308,10 @@ function selectPoemExcerpt(lines: string[], input: PoemRetrievalInput): string {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/gu, '')
     .toLocaleLowerCase('it-IT'));
+  const naturalStanzas = poem.stanzas.filter((stanza) => stanza.length >= 5 && stanza.length <= 10);
+  if (naturalStanzas.length) {
+    return naturalStanzas.sort((left, right) => scoreLines(right, terms) - scoreLines(left, terms))[0].join('\n');
+  }
   let best: { score: number; start: number; size: number } | null = null;
   if (terms.length) {
     for (let size = 5; size <= Math.min(10, lines.length); size += 1) {
@@ -284,6 +326,11 @@ function selectPoemExcerpt(lines: string[], input: PoemRetrievalInput): string {
   }
   if (!best) return lines.slice(0, 8).join('\n');
   return lines.slice(best.start, best.start + best.size).join('\n');
+}
+
+function scoreLines(lines: string[], terms: string[]): number {
+  const text = lines.join(' ').normalize('NFD').replace(/[\u0300-\u036f]/gu, '').toLocaleLowerCase('it');
+  return terms.reduce((total, term) => total + (text.includes(term) ? 1 : 0), 0);
 }
 
 const POEM_STOP_WORDS = new Set(['della', 'delle', 'degli', 'questo', 'questa', 'come', 'sono', 'nella', 'nelle', 'tema', 'giorno']);

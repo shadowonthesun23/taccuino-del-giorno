@@ -52,7 +52,7 @@ export async function GET(request: Request) {
     dateIso: dataIso,
     author: effectiveContent.autore_giorno,
     events: effectiveContent.avvenimenti,
-    theme: [effectiveContent.parola_giorno.parola, effectiveContent.breve_descrizione].filter(Boolean).join(' · '),
+    theme: effectiveContent.parola_giorno.parola,
   });
   return NextResponse.json({ ...result, approved: false });
 }

@@ -73,6 +73,45 @@ test('structured poems with two to four lines are rejected', async () => {
   }
 });
 
+test('a five-line epigraph embedded in long prose is rejected', async () => {
+  const prose = 'Questa è la narrazione in prosa di un romanzo storico. '.repeat(45);
+  const html = `<div class="author"><a href="/wiki/Autore:Poeta">Poeta</a></div><p>${prose}</p><div class="epigrafe"><div class="poem">Uno.<br>Due.<br>Tre.<br>Quattro.<br>Cinque.</div></div><p>${prose}</p>`;
+  const result = await retrievePoemFromWikisource({ author: 'Poeta', source: 'Opera', theme: '', word: '', note: '' }, { fetch: fetchForPages([{ pageid: 1, title: 'Opera', html }]) });
+  assert.equal(result.status, 'unverified');
+});
+
+test('an authentic five-line poem is accepted whole', async () => {
+  const result = await retrievePoemFromWikisource({ author: 'Poeta', source: 'Opera', theme: '', word: '', note: '' }, { fetch: fetchForPages([{ pageid: 1, title: 'Opera', html: poemHtml() }]) });
+  assert.equal(result.status, 'verified');
+  assert.equal(result.text.split('\n').length, 5);
+});
+
+test('a long poem chooses a complete natural stanza', async () => {
+  const first = ['Primo uno.', 'Primo due.', 'Primo tre.', 'Primo quattro.', 'Primo cinque.', 'Primo sei.'];
+  const second = ['Mare uno.', 'Mare due.', 'Mare tre.', 'Mare quattro.', 'Mare cinque.', 'Mare sei.'];
+  const html = `<div class="author"><a href="/wiki/Autore:Poeta">Poeta</a></div><div class="poem"><p>${first.join('<br>')}</p><p>${second.join('<br>')}</p></div>`;
+  const result = await retrievePoemFromWikisource({ author: 'Poeta', source: 'Opera', theme: 'mare', word: '', note: '' }, { fetch: fetchForPages([{ pageid: 1, title: 'Opera', html }]) });
+  assert.equal(result.status, 'verified');
+  assert.equal(result.text, second.join('\n'));
+});
+
+test('separate poem blocks are ranked instead of selecting the first', async () => {
+  const short = ['Uno.', 'Due.', 'Tre.', 'Quattro.', 'Cinque.'];
+  const long = Array.from({ length: 12 }, (_, index) => `Verso autentico numero ${index + 1}.`);
+  const html = `<div class="author"><a href="/wiki/Autore:Poeta">Poeta</a></div><div class="poem">${short.join('<br>')}</div><div class="poem">${long.join('<br>')}</div>`;
+  const result = await retrievePoemFromWikisource({ author: 'Poeta', source: 'Opera', theme: '', word: '', note: '' }, { fetch: fetchForPages([{ pageid: 1, title: 'Opera', html }]) });
+  assert.equal(result.status, 'verified');
+  assert.match(result.text, /Verso autentico numero/u);
+});
+
+test('strict title and author must both match real Wikisource evidence', async () => {
+  const wrongTitle = await retrievePoemFromWikisource({ author: 'Poeta', source: 'Opera', theme: '', word: '', note: '' }, { fetch: fetchForPages([{ pageid: 1, title: 'Altra opera', html: poemHtml() }]) });
+  assert.equal(wrongTitle.status, 'verified');
+  assert.equal(wrongTitle.source, 'Altra opera');
+  const wrongAuthor = await retrievePoemFromWikisource({ author: 'Poeta', source: 'Opera', theme: '', word: '', note: '' }, { fetch: fetchForPages([{ pageid: 1, title: 'Opera', html: poemHtml('Altro poeta') }]) });
+  assert.equal(wrongAuthor.status, 'unverified');
+});
+
 test('Wikisource cleanup removes embedded CSS and visible line numbers from poem text', async () => {
   const html = '<div class="author"><a href="/wiki/Autore:Poeta">Poeta</a></div><div class="poem"><style>.mw-parser-output .numeroriga{float:right}</style><span class="pagenum">12</span>Prima linea.<br><span class="numeroriga">5</span>Seconda linea.<br><span class="noprint">numero</span>Terza linea.<br>Quarta linea.<br>Quinta linea.</div>';
   const result = await retrievePoemFromWikisource(
@@ -234,10 +273,23 @@ test('a thematic fallback clears a note written for a different poem', async () 
   assert.equal(result.poesia.nota, '');
 });
 
+test('a different authentic work by the proposed author also clears the note', async () => {
+  const result = await finalizeGeneratedPoem(baseData, {
+    retrievePoem: async () => ({ status: 'verified', text: 'Versi autentici.', author: 'Poeta', source: 'Opera diversa', sourceUrl: 'https://it.wikisource.org/wiki/Opera_diversa', reason: 'test' }),
+  });
+  assert.equal(result.poesia.fonte, 'Opera diversa');
+  assert.equal(result.poesia.nota, '');
+});
+
 test('zero results fail soft to an empty poem', async () => {
   const result = await finalizeGeneratedPoem(baseData, {
     retrievePoem: async () => ({ status: 'unverified', text: '', author: '', source: '', sourceUrl: null, reason: 'not_found' }),
   });
+  assert.deepEqual(result.poesia, { testo: '', autore: '', fonte: '', nota: '' });
+});
+
+test('Wikisource failure leaves poetry empty without inventing verses', async () => {
+  const result = await finalizeGeneratedPoem(baseData, { fetch: async () => new Response('unavailable', { status: 503 }) });
   assert.deepEqual(result.poesia, { testo: '', autore: '', fonte: '', nota: '' });
 });
 
