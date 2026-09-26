@@ -17399,45 +17399,10 @@ body.museum-room-open :is(
 
 .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-image-frame {
   border-radius: 7px 5px 8px 6px;
-  box-shadow: 0 17px 28px -20px rgba(42, 37, 34, 0.4), 0 4px 10px -8px rgba(42, 37, 34, 0.22);
+  box-shadow: 0 15px 24px -16px rgba(42, 37, 34, 0.34), 0 3px 8px -5px rgba(42, 37, 34, 0.16);
   max-width: 360px;
-  transform: rotate(-0.35deg);
+  transform: rotate(-0.28deg);
   width: 100%;
-}
-
-.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo {
-  display: block;
-  max-width: 360px;
-  position: relative;
-  width: 100%;
-}
-
-.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo::before,
-.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo::after {
-  background: rgba(219, 204, 178, 0.68);
-  box-shadow: 0 1px 2px rgba(58, 46, 32, 0.08);
-  content: '';
-  pointer-events: none;
-  position: absolute;
-  z-index: 1;
-}
-
-.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo::before {
-  clip-path: polygon(1% 9%, 15% 3%, 32% 6%, 52% 1%, 72% 5%, 87% 2%, 100% 8%, 98% 91%, 78% 96%, 58% 92%, 37% 98%, 17% 94%, 0 97%);
-  height: 19px;
-  left: 7px;
-  top: -12px;
-  transform: rotate(-4.5deg);
-  width: 76px;
-}
-
-.daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo::after {
-  clip-path: polygon(0 5%, 18% 1%, 38% 5%, 59% 2%, 78% 7%, 100% 3%, 99% 94%, 82% 98%, 61% 93%, 40% 97%, 20% 92%, 2% 97%);
-  height: 17px;
-  right: 16px;
-  top: -10px;
-  transform: rotate(3deg);
-  width: 54px;
 }
 
 @media (min-width: 681px) and (prefers-reduced-motion: no-preference) {
@@ -17490,7 +17455,7 @@ body.museum-room-open :is(
 }
 
 .daily-correspondences-sheet.is-dark:not(.daily-correspondences-export) .correspondence-author-image-frame {
-  box-shadow: 0 18px 30px -20px rgba(0, 0, 0, 0.64), 0 4px 11px -8px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 15px 24px -16px rgba(0, 0, 0, 0.58), 0 3px 8px -5px rgba(0, 0, 0, 0.32);
 }
 
 .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-caption {
@@ -17655,10 +17620,6 @@ body.museum-room-open :is(
     max-width: 300px;
   }
 
-  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo {
-    max-width: 300px;
-  }
-
   .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-caption {
     gap: 10px;
     padding-top: 16px;
@@ -17710,27 +17671,8 @@ body.museum-room-open :is(
   .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-image-frame {
     align-self: center;
     max-width: 280px;
-    transform: none;
+    transform: rotate(-0.22deg);
     width: 100%;
-  }
-
-  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo {
-    align-self: center;
-    max-width: 280px;
-  }
-
-  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo::before {
-    height: 16px;
-    left: 5px;
-    top: -10px;
-    width: 62px;
-  }
-
-  .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-photo::after {
-    height: 15px;
-    right: 12px;
-    top: -8px;
-    width: 45px;
   }
 
   .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-caption {
