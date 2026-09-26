@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowDown, Binoculars, BookOpen, Church, Eye, Feather, FileText, Flower2, Images, Moon, Music, Palette, Telescope } from 'lucide-react';
+import { ArrowDown, Binoculars, BookOpen, Church, Eye, Feather, FileText, Flower2, Images, Moon, Music, Palette, PenLine, Pilcrow, Telescope } from 'lucide-react';
 import type { ApodData, DailyTrace, DatiTaccuino, LanguageCode, ReadingMediaResult, SaintArtworkResult } from '@/lib/types';
 import type { SeasonalArtwork } from '@/lib/seasonal-artwork';
 import type { SkyRegion, VisiblePlanet } from '@/lib/visible-planets';
@@ -90,10 +90,10 @@ function getExportPoemSource(text: string, author: string, lingua: LanguageCode)
     .trim();
 }
 
-function ContinueReadingHint() {
+function ContinueReadingHint({ lingua, author = false, iconOnly = false }: { lingua: LanguageCode; author?: boolean; iconOnly?: boolean }) {
   return (
-    <span className="correspondence-read-more" aria-hidden="true">
-      <BookOpen strokeWidth={1.45} />
+    <span className={`correspondence-read-more${iconOnly ? '' : ' correspondence-read-more-text'}`} aria-hidden="true">
+      {iconOnly ? <BookOpen strokeWidth={1.45} /> : t(author ? 'correspondenceReadAuthor' : 'correspondenceReadMore', lingua)}
     </span>
   );
 }
@@ -244,7 +244,7 @@ export default function DailyCorrespondences({
         ) : <span className="correspondence-missing-media" aria-hidden="true"><Telescope /></span>}
         <span><strong>{lingua === 'IT' ? apod.title_it : apod.title_en}</strong><em>NASA APOD</em></span>
       </span>
-      <ContinueReadingHint />
+      <ContinueReadingHint lingua={lingua} />
     </button>
   ) : null;
 
@@ -261,32 +261,23 @@ export default function DailyCorrespondences({
         data-seal-color={sealColor}
       >
         <header className="daily-correspondences-header">
-          <span className="daily-correspondences-kicker">{t('correspondencesTitle', lingua)}</span>
+          <span id={isSocialPresentation ? undefined : 'correspondences-title'} className="daily-correspondences-kicker">{t('correspondencesTitle', lingua)}</span>
           <span className={`${janeAust.className} jane-aust-wordmark daily-correspondences-export-title`}>{t('dayTitle', lingua)}</span>
           <span className="daily-correspondences-export-ornament" aria-hidden="true"><Flower2 strokeWidth={1.1} /></span>
           <span className="daily-correspondences-export-date">{formatExLibrisDate(dataIso)}</span>
           <span className="daily-correspondences-edition">{t('edition', lingua)} {dayOfYear}/{totalDays}</span>
         </header>
 
-        <div className="daily-correspondences-intro">
-          <p>{t('correspondencesKicker', lingua)}</p>
-          {isSocialPresentation ? (
+        {isSocialPresentation ? (
+          <div className="daily-correspondences-intro">
             <h2 id="social-correspondences-title" className="daily-correspondences-copy">{t('correspondencesCopy', lingua)}</h2>
-          ) : (
-            <>
-              <h2 id="correspondences-title" className="daily-correspondences-word-intro">
-                {t('correspondencesLead', lingua)}
-                <em className={wordTypographyClass}>{data.parola_giorno.parola}</em>
-              </h2>
-              <p className="daily-correspondences-copy">{t('correspondencesCopy', lingua)}</p>
-            </>
-          )}
-        </div>
+          </div>
+        ) : null}
 
         <div className="daily-correspondences-complete-body" data-has-trace={renderableTrace ? 'true' : 'false'} data-promote-apod={promoteApodToRight ? 'true' : 'false'}>
           <div className="daily-correspondences-grid" data-has-trace={renderableTrace ? 'true' : 'false'}>
           <button type="button" className="correspondence-author" onClick={() => scrollTo('autore')}>
-            <span className="correspondence-author-label"><Feather aria-hidden="true" />{t('correspondenceAuthor', lingua)}</span>
+            <span className="correspondence-author-label">{isSocialPresentation ? <Feather aria-hidden="true" /> : <PenLine aria-hidden="true" />}{t('correspondenceAuthor', lingua)}</span>
             {authorImageAvailable ? (
               <span className="correspondence-author-image-frame">
                 {/* eslint-disable-next-line @next/next/no-img-element -- dynamic proxied media must remain usable by the DOM export */}
@@ -300,18 +291,18 @@ export default function DailyCorrespondences({
                 />
               </span>
             ) : (
-              <span className="correspondence-author-image-frame correspondence-author-empty"><Feather aria-hidden="true" /><small>{t('correspondencePortraitUnavailable', lingua)}</small></span>
+              <span className="correspondence-author-image-frame correspondence-author-empty">{isSocialPresentation ? <Feather aria-hidden="true" /> : <PenLine aria-hidden="true" />}<small>{t('correspondencePortraitUnavailable', lingua)}</small></span>
             )}
             <span className="correspondence-author-caption">
               <strong>{data.autore_giorno}</strong>
               <em className="correspondence-author-full-description">{authorDescription}</em>
               <em className="correspondence-author-export-description">{exportAuthorDescription}</em>
             </span>
-            <ContinueReadingHint />
+            <ContinueReadingHint lingua={lingua} author />
           </button>
 
           <button type="button" className="correspondence-entry correspondence-word" onClick={() => scrollTo('parola')}>
-            <span className="correspondence-entry-label correspondence-word-label-full"><Feather aria-hidden="true" />{t('correspondenceWord', lingua)}</span>
+            <span className="correspondence-entry-label correspondence-word-label-full"><Pilcrow aria-hidden="true" />{t('correspondenceWord', lingua)}</span>
             <span className="correspondence-entry-label correspondence-word-label-export"><Feather aria-hidden="true" />{lingua === 'IT' ? 'Parola del giorno' : t('correspondenceWord', lingua)}</span>
             <span className="correspondence-word-content">
               <span>
@@ -320,7 +311,7 @@ export default function DailyCorrespondences({
                 <em className="correspondence-word-export-etymology">{exportWordEtymology}</em>
               </span>
             </span>
-            <ContinueReadingHint />
+            <ContinueReadingHint lingua={lingua} />
           </button>
 
           {saintOfTheDay ? (
@@ -335,7 +326,7 @@ export default function DailyCorrespondences({
                 ) : <span className="correspondence-saint-mark" aria-hidden="true"><Church /></span>}
                 <span><strong>{saintOfTheDay.nome}</strong><em className="correspondence-entry-full-copy">{saintOfTheDay.ruolo}</em><em className="correspondence-entry-export-copy">{exportSaintRole}</em></span>
               </span>
-              <ContinueReadingHint />
+              <ContinueReadingHint lingua={lingua} />
             </button>
           ) : null}
 
@@ -347,7 +338,7 @@ export default function DailyCorrespondences({
                 <img draggable={false} src={traceImageUrl} alt={renderableTrace.title} onError={() => markMediaUnavailable(traceImageUrl)} {...eagerImageProps} />
                 <span><strong aria-label={renderableTrace.title} title={renderableTrace.title}>{renderableTrace.title}</strong><em className="correspondence-entry-full-copy">{[renderableTrace.type, renderableTrace.source].filter(Boolean).join(' · ')}</em><em className="correspondence-entry-export-copy">{renderableTrace.dateLabel || renderableTrace.type || renderableTrace.source || ''}</em></span>
               </span>
-              <ContinueReadingHint />
+              <ContinueReadingHint lingua={lingua} />
             </button>
           ) : null}
 
@@ -360,7 +351,7 @@ export default function DailyCorrespondences({
               ) : <span className="correspondence-missing-media" title={t('correspondenceMusicCoverUnavailable', lingua)}><Music aria-hidden="true" /></span>}
               <span><strong>{data.musica.brano}</strong><em>{data.musica.autore}</em></span>
             </span>
-            <ContinueReadingHint />
+            <ContinueReadingHint lingua={lingua} />
           </button>
 
           {promoteApodToRight ? apodEntry : null}
@@ -386,6 +377,7 @@ export default function DailyCorrespondences({
                 ))}
               </span>
             ) : null}
+            <ContinueReadingHint lingua={lingua} />
           </button>
 
           {!promoteApodToRight ? apodEntry : null}
@@ -404,7 +396,7 @@ export default function DailyCorrespondences({
               ) : null}
               <span><strong>{data.poesia.autore}</strong><em className="correspondence-entry-full-copy">{getCorrespondenceExcerpt(data.poesia.fonte || getFirstSentence(data.poesia.testo), 58)}</em><em className="correspondence-entry-export-copy">{exportPoemSource}</em></span>
             </span>
-            <ContinueReadingHint />
+            <ContinueReadingHint lingua={lingua} />
           </button> : null}
           <button type="button" className="correspondence-reading correspondence-bible" onClick={() => scrollTo('bibbia')}>
             <span className="correspondence-reading-label"><BookOpen aria-hidden="true" />{t('correspondenceBible', lingua)}</span>
@@ -415,7 +407,7 @@ export default function DailyCorrespondences({
               ) : null}
               <span><strong>{data.bibbia.fonte}</strong><em className="correspondence-entry-full-copy">{getCorrespondenceExcerpt(getFirstSentence(data.bibbia.testo), 58)}</em><em className="correspondence-entry-export-copy">{getFirstSentence(data.bibbia.testo)}</em></span>
             </span>
-            <ContinueReadingHint />
+            <ContinueReadingHint lingua={lingua} />
           </button>
           </div>
 
@@ -431,7 +423,7 @@ export default function DailyCorrespondences({
             </span>
             <span className="daily-correspondences-seasonal-copy"><strong>{seasonalArtwork.title}</strong><em>{seasonalArtwork.artist}{seasonalArtwork.year ? ` · ${seasonalArtwork.year}` : ''}</em></span>
             <small>{t('seasonalArtworkOpen', lingua)} <ArrowDown aria-hidden="true" strokeWidth={1.7} /></small>
-            <ContinueReadingHint />
+            <ContinueReadingHint lingua={lingua} iconOnly />
           </button>
           ) : null}
         </div>

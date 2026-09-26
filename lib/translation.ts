@@ -118,6 +118,12 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
   correspondenceAuthor: {
     IT: 'Autore del giorno', EN: 'Author of the day', FR: 'Auteur du jour', DE: 'Autor des Tages', ES: 'Autor del día', PT: 'Autor do dia'
   },
+  correspondenceReadMore: {
+    IT: 'Leggi →', EN: 'Read →', FR: 'Lire →', DE: 'Lesen →', ES: 'Leer →', PT: 'Ler →'
+  },
+  correspondenceReadAuthor: {
+    IT: 'Leggi l’autore →', EN: 'Read the author →', FR: 'Lire l’auteur →', DE: 'Autor lesen →', ES: 'Leer al autor →', PT: 'Ler o autor →'
+  },
   correspondenceWord: {
     IT: 'Parola di oggi', EN: 'Today’s word', FR: 'Mot du jour', DE: 'Wort des Tages', ES: 'Palabra de hoy', PT: 'Palavra do dia'
   },
