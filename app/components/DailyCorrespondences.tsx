@@ -8,12 +8,13 @@ import type { SkyRegion, VisiblePlanet } from '@/lib/visible-planets';
 import { getMoonPhase } from '@/lib/astronomy';
 import { formatExLibrisDate, getDayOfYearInfo, getInitials } from '@/lib/date-utils';
 import { getImageLoadingProps } from '@/lib/browser-utils';
-import { OPEN_EPHEMERIS_EVENT, SITE_WATERMARK, SKY_REGION_STORAGE_KEY } from '@/lib/constants';
+import { DEFAULT_DAILY_ACCENT, OPEN_EPHEMERIS_EVENT, SEAL_COLOR_MAP, SITE_WATERMARK, SKY_REGION_STORAGE_KEY } from '@/lib/constants';
 import { getAuthorTeaser, sanitizeAuthorDescription } from '@/lib/author-description';
 import { hasDailyTrace } from '@/lib/manual-day';
 import { t } from '@/lib/translation';
 import { janeAust } from '@/lib/fonts';
 import { MoonPhaseGlyph } from '@/components/ui/Doodles';
+import { TypewriterText } from '@/components/ui/Typography';
 import type { EditorialMediaCrops, EditorialMediaOverrides } from '@/lib/editorial-media';
 import { DEFAULT_EDITORIAL_MEDIA_CROP, getEditorialAuthorImage, getEditorialMediaCropImageStyle, getRenderableImageUrl } from '@/lib/editorial-media';
 import PlanetIcon from './PlanetIcon';
@@ -146,7 +147,11 @@ export default function DailyCorrespondences({
 }) {
   const [failedMedia, setFailedMedia] = useState<Set<string>>(() => new Set());
   const [visiblePlanets, setVisiblePlanets] = useState<VisiblePlanet[] | null>(null);
+  const [completedAuthorIntro, setCompletedAuthorIntro] = useState<string | null>(null);
   const isSocialPresentation = presentation === 'social';
+  const authorIntroColor = SEAL_COLOR_MAP[sealColor]?.color ?? DEFAULT_DAILY_ACCENT;
+  const markAuthorIntroComplete = useCallback(() => setCompletedAuthorIntro(data.autore_giorno), [data.autore_giorno]);
+  const authorIntroHighlighted = completedAuthorIntro === data.autore_giorno;
   const moon = getMoonPhase(dataIso);
   const moonLabel = moonLabels[moon.phase]?.[lingua] ?? moonLabels[moon.phase]?.EN ?? t('moon', lingua);
   const { day: dayOfYear, total: totalDays } = getDayOfYearInfo(dataIso);
@@ -177,7 +182,7 @@ export default function DailyCorrespondences({
   const bibleImageAvailable = Boolean(bibleImageUrl) && !failedMedia.has(bibleImageUrl);
   const saintOfTheDay = data.santi[0];
   const authorDescriptionText = sanitizeAuthorDescription(data.breve_descrizione);
-  const authorDescription = getAuthorTeaser(authorDescriptionText);
+  const authorDescription = getAuthorTeaser(authorDescriptionText, Number.MAX_SAFE_INTEGER);
   const exportAuthorDescription = getExportAuthorDescription(authorDescriptionText, data.autore_giorno, lingua);
   const exportWordEtymology = getExportWordEtymology(data.parola_giorno.etimologia, lingua);
   const exportSaintRole = saintOfTheDay ? getExportSaintRole(saintOfTheDay.ruolo, lingua) : '';
@@ -268,6 +273,17 @@ export default function DailyCorrespondences({
           <span className="daily-correspondences-edition">{t('edition', lingua)} {dayOfYear}/{totalDays}</span>
         </header>
 
+        {!isSocialPresentation ? (
+          <div className="daily-correspondences-author-intro" aria-label={`L’autore di oggi è ${data.autore_giorno}`}>
+            <p>L’autore di oggi è</p>
+            <h2>
+              <span className={`daily-correspondences-author-intro-name${authorIntroHighlighted ? ' is-highlighted' : ''}`} style={{ color: authorIntroColor }}>
+                <TypewriterText text={data.autore_giorno} startDelay={360} onComplete={markAuthorIntroComplete} />
+              </span>
+            </h2>
+          </div>
+        ) : null}
+
         {isSocialPresentation ? (
           <div className="daily-correspondences-intro">
             <h2 id="social-correspondences-title" className="daily-correspondences-copy">{t('correspondencesCopy', lingua)}</h2>
@@ -294,7 +310,7 @@ export default function DailyCorrespondences({
               <span className="correspondence-author-image-frame correspondence-author-empty">{isSocialPresentation ? <Feather aria-hidden="true" /> : <PenLine aria-hidden="true" />}<small>{t('correspondencePortraitUnavailable', lingua)}</small></span>
             )}
             <span className="correspondence-author-caption">
-              <strong>{data.autore_giorno}</strong>
+              {isSocialPresentation ? <strong>{data.autore_giorno}</strong> : null}
               <em className="correspondence-author-full-description">{authorDescription}</em>
               <em className="correspondence-author-export-description">{exportAuthorDescription}</em>
             </span>

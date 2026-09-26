@@ -12142,6 +12142,106 @@ body.museum-room-open :is(
   color: #b8ac9a;
 }
 
+.daily-correspondences-author-intro {
+  margin: clamp(18px, 2.6vw, 30px) auto clamp(18px, 2.6vw, 30px);
+  max-width: 760px;
+  position: relative;
+  text-align: center;
+  z-index: 1;
+}
+
+.daily-correspondences-author-intro p {
+  color: #2d2723;
+  font-family: 'IM Fell Double Pica', Georgia, serif;
+  font-size: clamp(1.25rem, 2.05vw, 1.8rem);
+  font-weight: 400;
+  line-height: 1.2;
+  margin: 0 0 2px;
+}
+
+.daily-correspondences-author-intro h2 {
+  color: #2d2723;
+  font-family: 'IM Fell Double Pica', Georgia, serif;
+  font-size: clamp(2.2rem, 3.7vw, 3.15rem);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.daily-correspondences-author-intro-name,
+.daily-correspondences-author-intro-name .typewriter-text {
+  display: inline-grid;
+  max-width: 100%;
+}
+
+.daily-correspondences-author-intro-name {
+  font-weight: 600;
+  isolation: isolate;
+  position: relative;
+}
+
+.daily-correspondences-author-intro-name::after {
+  background: linear-gradient(
+    176deg,
+    color-mix(in srgb, currentColor 12%, transparent) 0%,
+    color-mix(in srgb, currentColor 22%, transparent) 24%,
+    color-mix(in srgb, currentColor 18%, transparent) 76%,
+    color-mix(in srgb, currentColor 12%, transparent) 100%
+  );
+  border-radius: 4% 2% 5% 3% / 10% 6% 12% 7%;
+  clip-path: polygon(0 12%, 13% 8%, 26% 10%, 44% 6%, 61% 9%, 78% 7%, 92% 10%, 100% 8%, 99% 88%, 87% 91%, 73% 87%, 55% 93%, 39% 89%, 23% 92%, 8% 88%, 1% 91%);
+  content: '';
+  height: 0.74em;
+  left: -0.3em;
+  pointer-events: none;
+  position: absolute;
+  right: -0.3em;
+  top: calc(50% - 0.37em);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 780ms cubic-bezier(0.19, 1, 0.22, 1) 90ms;
+  z-index: -1;
+}
+
+.daily-correspondences-author-intro-name.is-highlighted::after {
+  transform: scaleX(1);
+}
+
+.daily-correspondences-sheet.is-dark .daily-correspondences-author-intro p {
+  color: #ebe1d0;
+}
+
+@media (max-width: 767px) {
+  .daily-correspondences-author-intro {
+    margin: 15px auto 17px;
+    padding-inline: 12px;
+  }
+
+  .daily-correspondences-author-intro p {
+    font-size: clamp(1.15rem, 5vw, 1.4rem);
+  }
+
+  .daily-correspondences-author-intro h2 {
+    font-size: clamp(1.85rem, 8vw, 2.35rem);
+    line-height: 1.08;
+  }
+
+  .daily-correspondences-author-intro-name::after {
+    height: 0.72em;
+    top: calc(50% - 0.36em);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .daily-correspondences-author-intro-name::after {
+    transform: scaleX(1);
+    transition: none;
+  }
+}
+
 .daily-correspondences-grid {
   display: grid;
   gap: clamp(16px, 3vw, 30px);
@@ -17360,7 +17460,7 @@ body.museum-room-open :is(
 .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-caption {
   gap: 7px;
   max-width: 40ch;
-  padding: 16px 0 0;
+  padding: 13px 0 0;
   text-align: center;
 }
 
@@ -17375,13 +17475,13 @@ body.museum-room-open :is(
 .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-caption .correspondence-author-full-description {
   color: #64584f;
   display: -webkit-box;
-  font-size: clamp(0.9rem, 1vw, 1rem);
+  font-size: clamp(0.94rem, 1vw, 1.02rem);
   font-style: normal;
-  line-height: 1.43;
+  line-height: 1.48;
   max-width: 38ch;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 4;
 }
 
 .daily-correspondences-sheet.is-dark:not(.daily-correspondences-export) .correspondence-author-caption .correspondence-author-full-description {
@@ -17521,7 +17621,7 @@ body.museum-room-open :is(
 
   .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-caption {
     gap: 10px;
-    padding-top: 20px;
+    padding-top: 16px;
   }
 
   .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-label {
