@@ -15,7 +15,7 @@ function response(payload: unknown) {
   return new Response(JSON.stringify(payload), { status: 200, headers: { 'content-type': 'application/json' } });
 }
 
-function poemHtml(author = 'Poeta', lines = ['Prima linea poetica.', 'Seconda linea poetica.']) {
+function poemHtml(author = 'Poeta', lines = ['Prima linea poetica.', 'Seconda linea poetica.', 'Terza linea poetica.', 'Quarta linea poetica.', 'Quinta linea poetica.']) {
   return `<div class="author"><a href="/wiki/Autore:${author.replace(/ /gu, '_')}">${author}</a></div><div class="poem">${lines.join('<br>')}</div>`;
 }
 
@@ -47,6 +47,39 @@ test('a structured Wikisource page yields an authentic excerpt and metadata', as
   assert.equal(result.source, 'Opera');
   assert.match(result.text, /mare profondo/u);
   assert.ok(result.text.split('\n').length >= 5 && result.text.split('\n').length <= 10);
+});
+
+test('a two-line epigraph on a prose book page is not verified or persisted', async () => {
+  const fetcher = fetchForPages([{ pageid: 9, title: 'Viaggio sentimentale di Yorick (1813)', html: poemHtml('Laurence Sterne', [
+    'Orecchio ama pacato',
+    'La Musa, e mente arguta, e cor gentile.',
+  ]) }]);
+  const input = { ...baseData, poesia: { testo: '', autore: 'Laurence Sterne', fonte: 'Viaggio sentimentale di Yorick (1813)', nota: 'Nota sul tema.' } };
+  const candidate = await retrievePoemFromWikisource({ author: input.poesia.autore, source: input.poesia.fonte, theme: '', word: '', note: '' }, { fetch: fetcher });
+  assert.equal(candidate.status, 'unverified');
+  const finalized = await finalizeGeneratedPoem(input, { fetch: fetcher });
+  assert.deepEqual(finalized.poesia, { testo: '', autore: '', fonte: '', nota: '' });
+});
+
+test('structured poems with two to four lines are rejected', async () => {
+  for (const lineCount of [2, 3, 4]) {
+    const lines = Array.from({ length: lineCount }, (_, index) => `Verso poetico numero ${index + 1}.`);
+    const result = await retrievePoemFromWikisource(
+      { author: 'Poeta', source: 'Opera', theme: '', word: '', note: '' },
+      { fetch: fetchForPages([{ pageid: 1, title: 'Opera', html: poemHtml('Poeta', lines) }]) },
+    );
+    assert.equal(result.status, 'unverified');
+  }
+});
+
+test('line numbers and CSS classes do not enter a valid five-line excerpt', async () => {
+  const html = '<a href="/wiki/Autore:Poeta">Poeta</a><div class="poem" style="color: red"><span class="pagenum">12</span>Primo verso.<br><span class="noprint">numero</span>Secondo verso.<br>Terzo verso.<br>Quarto verso.<br>Quinto verso.</div>';
+  const result = await retrievePoemFromWikisource(
+    { author: 'Poeta', source: 'Opera', theme: '', word: '', note: '' },
+    { fetch: fetchForPages([{ pageid: 1, title: 'Opera', html }]) },
+  );
+  assert.equal(result.status, 'verified');
+  assert.equal(result.text, 'Primo verso.\nSecondo verso.\nTerzo verso.\nQuarto verso.\nQuinto verso.');
 });
 
 test('a failed title search falls back once to the author search', async () => {
@@ -87,7 +120,7 @@ test('thematic Wikisource fallback accepts the authentic linked author', async (
         if (url.searchParams.get('action') === 'query') {
           return response({ query: { pages: [{ pageid: 4, title: 'Poesia tematica' }] } });
         }
-        return response({ parse: { pageid: 4, title: 'Poesia tematica', text: poemHtml('Autore autentico', ['Memoria prima.', 'Soglia seconda.']) } });
+        return response({ parse: { pageid: 4, title: 'Poesia tematica', text: poemHtml('Autore autentico', ['Memoria prima.', 'Soglia seconda.', 'Terzo verso.', 'Quarto verso.', 'Quinto verso.']) } });
       },
     },
   );
@@ -107,14 +140,14 @@ test('thematic fallback retries a single strong term after the two-term query mi
           queries.push(query);
           return query === '"memoria"' ? response({ query: { pages: [{ pageid: 6, title: 'Poesia autentica' }] } }) : response({ query: { pages: [] } });
         }
-        return response({ parse: { pageid: 6, title: 'Poesia autentica', text: poemHtml('Autore autentico', ['Memoria prima.', 'Soglia seconda.']) } });
+        return response({ parse: { pageid: 6, title: 'Poesia autentica', text: poemHtml('Autore autentico', ['Memoria prima.', 'Soglia seconda.', 'Terzo verso.', 'Quarto verso.', 'Quinto verso.']) } });
       },
     },
   );
   assert.deepEqual(queries, ['"memoria" OR "soglia"', '"memoria"']);
   assert.equal(result.status, 'verified');
   assert.equal(result.source, 'Poesia autentica');
-  assert.equal(result.text, 'Memoria prima.\nSoglia seconda.');
+  assert.equal(result.text, 'Memoria prima.\nSoglia seconda.\nTerzo verso.\nQuarto verso.\nQuinto verso.');
 });
 
 test('thematic fallback keeps recent-work exclusion and stays bounded to three queries', async () => {
@@ -158,7 +191,7 @@ test('le-citazioni discovery supplies only a work hint that Wikisource resolves'
             ? response({ query: { pages: [{ pageid: 3, title: 'Opera scoperta' }] } })
             : response({ query: { pages: [] } });
         }
-        return response({ parse: { pageid: 3, title: 'Opera scoperta', text: poemHtml('Poeta', ['Verso autentico uno.', 'Verso autentico due.']) } });
+        return response({ parse: { pageid: 3, title: 'Opera scoperta', text: poemHtml('Poeta', ['Verso autentico uno.', 'Verso autentico due.', 'Verso autentico tre.', 'Verso autentico quattro.', 'Verso autentico cinque.']) } });
       },
     },
   );
@@ -174,6 +207,14 @@ test('le-citazioni text is never persisted as poetry', async () => {
   });
   assert.equal(result.poesia.testo, 'Verso Wikisource.');
   assert.notEqual(result.poesia.testo, 'Testo di le-citazioni non autenticato.');
+  assert.equal(result.poesia.nota, '');
+});
+
+test('the editorial note remains when Wikisource confirms the proposed poem', async () => {
+  const result = await finalizeGeneratedPoem(baseData, {
+    retrievePoem: async () => ({ status: 'verified', text: 'Cinque versi da Wikisource.', author: 'Poeta', source: 'Opera', sourceUrl: 'https://it.wikisource.org/wiki/Opera', reason: 'test' }),
+  });
+  assert.equal(result.poesia.nota, 'Nota editoriale.');
 });
 
 test('zero results fail soft to an empty poem', async () => {

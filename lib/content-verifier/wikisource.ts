@@ -232,7 +232,7 @@ function parseStructuredPoemPage(html: string, pageTitle: string, pageUrl: strin
     .split(/\r?\n/u)
     .map((line) => line.replace(/[\t ]+/gu, ' ').trim())
     .filter(Boolean);
-  if (lines.length < 2 || lines.join(' ').length < 20) return null;
+  if (lines.length < 5 || lines.join(' ').length < 20) return null;
   return {
     author,
     source: pageTitle.replace(/^Pagina:/iu, '').trim(),

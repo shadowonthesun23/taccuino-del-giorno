@@ -47,6 +47,7 @@ export async function finalizeGeneratedPoem<T extends GeneratedWithPoem>(
           testo: result.text,
           autore: result.author,
           fonte: result.source,
+          nota: result.author === retrievalInput.author && result.source === retrievalInput.source ? poem.nota : '',
         },
       } as T & { poesia: GeneratedPoem & { testo: string } };
     }

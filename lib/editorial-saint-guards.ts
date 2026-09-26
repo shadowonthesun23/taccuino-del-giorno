@@ -9,7 +9,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function isValidGeneratedSaintPayload(value: unknown, sourceAvailable: boolean): value is GeneratedSaint[] {
   if (!Array.isArray(value)) return false;
   if (!sourceAvailable) return value.length === 0;
-  return value.length >= 1 && value.every((saint) => isRecord(saint)
+  return value.length >= 1 && value.some((saint) => isRecord(saint) && saint.source_saint_id === 'S01')
+    && new Set(value.map((saint) => isRecord(saint) ? saint.source_saint_id : undefined)).size === value.length
+    && value.every((saint) => isRecord(saint)
     && Object.keys(saint).sort().join('|') === 'anni|biografia|ruolo|source_saint_id'
     && typeof saint.source_saint_id === 'string' && /^S0[1-3]$/u.test(saint.source_saint_id)
     && typeof saint.ruolo === 'string' && typeof saint.anni === 'string' && typeof saint.biografia === 'string');
@@ -27,7 +29,7 @@ export function resolveGeneratedSaints(
   if (!isValidGeneratedSaintPayload(value, sourceAvailable)) throw new Error('Payload santi non valido.');
   if (!sourceAvailable) return [];
   const primary = candidates[0];
-  const saint = value[0];
-  if (!primary || !saint) throw new Error('Santo principale Vatican non disponibile.');
+  const saint = value.find((entry) => entry.source_saint_id === 'S01');
+  if (primary?.id !== 'S01' || !saint) throw new Error('Santo principale Vatican non disponibile.');
   return [{ nome: primary.title, ruolo: saint.ruolo, anni: saint.anni, biografia: saint.biografia }];
 }
