@@ -11,7 +11,6 @@ import {
   formatAuthorCardDate,
   getAuthorInitials,
   getAuthorSocialCardLayout,
-  splitAuthorNameForSocialCard,
 } from '@/app/lib/authorCardDesign';
 import type { EditorialMediaCrop } from '@/lib/editorial-media';
 import { DEFAULT_EDITORIAL_MEDIA_CROP, getEditorialMediaCropImageStyle } from '@/lib/editorial-media';
@@ -328,7 +327,6 @@ export default function AuthorExportCard({
   );
   const citationText = clampText(citazione.testo, layout.quoteMaxChars);
   const descriptionText = authorDescription;
-  const authorNameLines = splitAuthorNameForSocialCard(authorName);
   const initials = getAuthorInitials(authorName).slice(0, 3) || 'TDG';
   const firstLetterIndex = citationText.search(/\p{L}/u);
   const quoteInitialIndex = firstLetterIndex >= 0 ? firstLetterIndex : citationText ? 0 : -1;
@@ -434,6 +432,7 @@ export default function AuthorExportCard({
   const nameStyle: CSSProperties = {
     fontSize: `${layout.nameFontSize}px`,
     lineHeight: layout.nameLineHeight,
+    letterSpacing: '-0.01em',
     width: `${layout.nameWidth}px`,
     display: 'block',
     overflow: 'visible',
@@ -600,7 +599,7 @@ export default function AuthorExportCard({
               ...nameStyle,
             }}
           >
-            {authorNameLines.map((line, index) => (
+            {layout.nameLines.map((line, index) => (
               <span key={`${line}-${index}`} style={{ display: 'block' }}>
                 {line}
               </span>
