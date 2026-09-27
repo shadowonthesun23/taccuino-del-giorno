@@ -1999,7 +1999,9 @@ function NotebookHomeContent({
               onToggleSaved={() => saveCard('parola', data.parola_giorno.parola, data.parola_giorno.definizione, data.parola_giorno.etimologia)}
               floatingContent={data.parola_giorno.nota ? (
                 <aside className={`margin-note word-floating-note ${isDark ? 'is-dark' : ''}`}>
-                  <span className={`${caveat.className} word-card-margin-note-text`}>{getMarginalia(data.parola_giorno.nota)}</span>
+                  <span className={`${caveat.className} word-card-margin-note-text`}>
+                    {annotated('parola_giorno.nota', getMarginalia(data.parola_giorno.nota))}
+                  </span>
                 </aside>
               ) : null}>
               <div className="word-card-intro text-center mb-6">
