@@ -25,20 +25,36 @@ function sruRecord(ark: string, title: string, options: { date?: string; creator
   return `<record><recordData><dc:title>${title}</dc:title><dc:date>${options.date ?? ''}</dc:date><dc:creator>${options.creator ?? ''}</dc:creator><dc:description>${options.description ?? ''}</dc:description><dc:subject>${options.subject ?? ''}</dc:subject><dc:identifier>https://gallica.bnf.fr/ark:/12148/${ark}</dc:identifier><dc:rights>public domain</dc:rights></recordData></record>`;
 }
 
-function commonsPage(options: { pageid?: number; title?: string; year?: string; artist?: string; description?: string; license?: string; image?: string; page?: string } = {}) {
+function commonsPage(options: {
+  pageid?: number;
+  title?: string;
+  year?: string;
+  dateOriginal?: string;
+  artist?: string;
+  description?: string;
+  categories?: string[];
+  license?: string;
+  image?: string;
+  page?: string;
+  timestamp?: string;
+} = {}) {
+  const pageid = options.pageid ?? 345_678;
+  const image = options.image ?? `https://upload.wikimedia.org/wikipedia/commons/${pageid}/document.jpg`;
   return {
-    pageid: options.pageid ?? 345_678,
+    pageid,
     title: options.title ?? 'File:Lettre à M. Dacier relative à l’alphabet des hiéroglyphes phonétiques.jpg',
     fullurl: options.page ?? 'https://commons.wikimedia.org/wiki/File:Lettre_a_M_Dacier.jpg',
+    categories: (options.categories ?? []).map((title) => ({ title: `Category:${title}` })),
     imageinfo: [{
-      thumburl: options.image ?? 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/document.jpg/640px-document.jpg',
-      url: options.image ?? 'https://upload.wikimedia.org/wikipedia/commons/a/ab/document.jpg',
+      thumburl: image,
+      url: image,
+      timestamp: options.timestamp ?? '2021-09-27T12:00:00Z',
       descriptionurl: options.page ?? 'https://commons.wikimedia.org/wiki/File:Lettre_a_M_Dacier.jpg',
       extmetadata: {
         LicenseShortName: { value: options.license ?? 'Public domain' },
         Artist: { value: options.artist ?? 'Jean-François Champollion' },
         ImageDescription: { value: options.description ?? 'Lettre à M. Dacier, hiéroglyphes, Rosetta, 1822' },
-        DateTimeOriginal: { value: options.year ?? '1822' },
+        DateTimeOriginal: { value: options.dateOriginal ?? options.year ?? '1822' },
       },
     }],
   };
@@ -73,6 +89,12 @@ test('preserves a year at the start and creates progressive event queries', () =
   assert.match(eventIntents[0].variants?.[1] ?? '', /1822.*Champollion/u);
   assert.match(eventIntents[0].variants?.[2] ?? '', /Rosetta|Stele/u);
   assert.equal(eventIntents[0].anchor, 'Champollion');
+  assert.ok(eventIntents[0].exactDateVariants?.some((phrase) => phrase.includes('27 september 1822')));
+  assert.ok(eventIntents[0].exactDateVariants?.some((phrase) => phrase.includes('27 septembre 1822')));
+  assert.ok(eventIntents[0].exactDateVariants?.some((phrase) => phrase.includes('27 settembre 1822')));
+  assert.ok(eventIntents[0].exactDateVariants?.some((phrase) => phrase.includes('27 09 1822')));
+  assert.ok(eventIntents[0].distinctive?.includes('geroglifici'));
+  assert.doesNotMatch((eventIntents[0].distinctive ?? []).join(' '), /aver|svelando/u);
 });
 
 test('keeps an event year in the middle of the sentence', () => {
@@ -84,6 +106,14 @@ test('keeps an event year in the middle of the sentence', () => {
   });
   assert.match(intent.variants?.[0] ?? '', /1830/u);
   assert.match(intent.variants?.[0] ?? '', /Firenze|Canti|Leopardi/u);
+  const [otherDateIntent] = buildDailyTraceSearchIntents({
+    ...historicalContext,
+    dateIso: '1830-03-04',
+    events: ['1830: Pubblicazione dei Canti di Leopardi'],
+    author: '',
+    theme: '',
+  });
+  assert.ok(otherDateIntent.exactDateVariants?.some((phrase) => phrase.includes('4 march 1830')));
 });
 
 test('keeps events before author and theme and caps the event list at twelve', () => {
@@ -129,7 +159,39 @@ test('moves to the second event and can return a verified Commons fallback when 
   assert.ok(queries.length <= MAX_DAILY_TRACE_REMOTE_REQUESTS);
 });
 
-test('searches Gallica with precise queries, then broad all fields, then broad any fields', async () => {
+test('Commons progresses from exact-date searches to event-only fallbacks', async () => {
+  const commonsQueries: string[] = [];
+  await withFetch((url) => {
+    if (url.hostname === 'gallica.bnf.fr') return new Response('<records/>');
+    const query = url.searchParams.get('gsrsearch') ?? '';
+    commonsQueries.push(query);
+    if (commonsQueries.length === 1) return emptyCommons();
+    return new Response(JSON.stringify({ query: { pages: [commonsPage({
+      pageid: 27_182_801,
+      title: 'File:Extrait lettre Champollion novembre 1828.jpg',
+      dateOriginal: '1828-11-30',
+      description: 'Extrait d’une lettre de Jean-François Champollion au temple de Karnak.',
+    })] } }), { headers: { 'content-type': 'application/json' } });
+  }, async () => {
+    const result = await searchDailyTraceCandidates({
+      ...historicalContext,
+      events: [historicalContext.events[0], historicalContext.events[1]],
+      author: '',
+      theme: '',
+    });
+    assert.match(result.candidates[0]?.title ?? '', /Extrait lettre Champollion/u);
+    assert.match(result.candidates[0]?.relevanceReason ?? '', /figura di Jean-François Champollion/u);
+    assert.doesNotMatch(result.candidates[0]?.relevanceReason ?? '', /27 settembre/u);
+  });
+  assert.equal(commonsQueries.length, 2);
+  assert.match(commonsQueries[0], /27 september 1822/u);
+  assert.match(commonsQueries[0], /27 september 1905/u);
+  assert.match(commonsQueries[1], /Champollion/u);
+  assert.match(commonsQueries[1], /Einstein/u);
+  assert.doesNotMatch(commonsQueries[1], /27 september 1822/u);
+});
+
+test('searches Gallica for exact dates first, then broad all fields, then broad any fields', async () => {
   const queries: string[] = [];
   const gallicaPaths: { pathname: string; suggest: string | null }[] = [];
   await withFetch((url) => {
@@ -143,8 +205,9 @@ test('searches Gallica with precise queries, then broad all fields, then broad a
     await searchDailyTraceCandidates({ ...historicalContext, events: [historicalContext.events[0]], author: '', theme: '' });
   });
   assert.equal(queries.length, 3);
+  assert.match(queries[0], /27 september 1822/u);
+  assert.match(queries[0], /dc\.creator all/u);
   assert.match(queries[0], /dc\.title all/u);
-  assert.doesNotMatch(queries[0], /dc\.creator all/u);
   assert.match(queries[1], /dc\.creator all/u);
   assert.match(queries[1], /dc\.title all/u);
   assert.match(queries[2], /dc\.creator any/u);
@@ -202,6 +265,174 @@ test('Commons candidate requires stable id, HTTPS file and page URLs, and reusab
   }, async () => {
     const result = await searchDailyTraceCandidates({ ...historicalContext, events: [historicalContext.events[0]], author: '', theme: '' });
     assert.equal(result.candidates.some((candidate) => candidate.provider === 'commons'), false);
+  });
+});
+
+test('same day, month and event year rank above same-year and wrong-day records', async () => {
+  const records = [
+    sruRecord('bpt6kExact1822', 'Lettre à M. Dacier relative aux hiéroglyphes', {
+      date: '27 septembre 1822',
+      creator: 'Jean-François Champollion',
+      description: 'Lettre sur la pierre de Rosette et les hiéroglyphes.',
+    }),
+    sruRecord('bpt6kWrongDay1822', 'Lettre de Champollion sur la pierre de Rosette', {
+      date: '26 septembre 1822',
+      creator: 'Jean-François Champollion',
+      description: 'Hiéroglyphes, Rosetta, document d’archive.',
+    }),
+    sruRecord('bpt6kYear1822', 'Document d’archive de Champollion', {
+      date: '1822',
+      creator: 'Jean-François Champollion',
+    }),
+  ].join('');
+  await withFetch((url) => url.hostname === 'gallica.bnf.fr'
+    ? new Response(`<records>${records}</records>`)
+    : emptyCommons(), async () => {
+    const result = await searchDailyTraceCandidates({
+      ...historicalContext,
+      events: [historicalContext.events[0]],
+      author: '',
+      theme: '',
+    });
+    assert.match(result.candidates[0]?.title ?? '', /Lettre à M\. Dacier/u);
+    assert.match(result.candidates[0]?.relevanceReason ?? '', /27 settembre 1822/u);
+    assert.equal(result.candidates[0]?.dateLabel, '27 settembre 1822');
+    assert.ok(result.candidates.some((candidate) => candidate.dateLabel === '26 settembre 1822'));
+    const wrongDay = result.candidates.find((candidate) => candidate.dateLabel === '26 settembre 1822');
+    assert.equal(wrongDay?.relevanceReason, 'Collegato all’avvenimento del giorno');
+    assert.ok(result.candidates.some((candidate) => candidate.relevanceReason === 'Datato nel 1822, anno dell’avvenimento'));
+    assert.equal(result.candidates.some((candidate) => candidate.relevanceReason?.includes('direttamente al 27 settembre 1822')
+      && candidate.dateLabel === '26 settembre 1822'), false);
+  });
+});
+
+test('shared topic terms do not overstate a later work as direct evidence of the day event', async () => {
+  const record = sruRecord('bpt6kDictionary1841', 'Dictionnaire égyptien en écriture hiéroglyphique par Champollion', {
+    date: '1841',
+    creator: 'Jean-François Champollion',
+  });
+  await withFetch((url) => url.hostname === 'gallica.bnf.fr'
+    ? new Response(`<records>${record}</records>`)
+    : emptyCommons(), async () => {
+    const result = await searchDailyTraceCandidates({
+      ...historicalContext,
+      events: [historicalContext.events[0]],
+      author: '',
+      theme: '',
+    });
+    assert.equal(result.candidates[0]?.type, 'Libro storico');
+    assert.equal(result.candidates[0]?.dateLabel, '1841');
+    assert.equal(result.candidates[0]?.relevanceReason, 'Collegato alla figura di Jean-François Champollion');
+  });
+});
+
+test('a dated archival trace ranks above a modern Champollion bust and the bust remains a person fallback', async () => {
+  const pages = [
+    commonsPage({
+      pageid: 27_182_201,
+      title: 'File:Lettre à M. Dacier relative à l’alphabet des hiéroglyphes phonétiques.jpg',
+      dateOriginal: 'date QS:P571,+2021-09-27T00:00:00Z/11',
+      artist: 'Jean-François Champollion',
+      description: 'Lettre présentée le 27 septembre 1822 par Champollion sur Rosetta et les hiéroglyphes.',
+    }),
+    commonsPage({
+      pageid: 27_182_202,
+      title: 'File:Bust of Jean-François Champollion.jpg',
+      dateOriginal: '2021-09-27T12:00:00Z',
+      artist: 'Jean-François Champollion',
+      description: 'Modern museum photograph of a bust of the French Egyptologist.',
+      categories: ['Jean-François Champollion', 'Busts in museums'],
+    }),
+  ];
+  await withFetch((url) => url.hostname === 'commons.wikimedia.org'
+    ? new Response(JSON.stringify({ query: { pages } }), { headers: { 'content-type': 'application/json' } })
+    : new Response('<records/>'), async () => {
+    const result = await searchDailyTraceCandidates({
+      ...historicalContext,
+      events: [historicalContext.events[0]],
+      author: '',
+      theme: '',
+    });
+    assert.equal(result.candidates[0]?.provider, 'commons');
+    assert.match(result.candidates[0]?.title ?? '', /Lettre à M\. Dacier/u);
+    assert.match(result.candidates[0]?.type ?? '', /lettera/u);
+    assert.equal(result.candidates[0]?.dateLabel, '27 settembre 1822');
+    assert.match(result.candidates[0]?.relevanceReason ?? '', /direttamente al 27 settembre 1822/u);
+    const bust = result.candidates.find((candidate) => candidate.title.includes('Bust of'));
+    assert.ok(bust, 'a portrait remains available as a lower-priority person match');
+    assert.equal(bust?.type, 'Busto o scultura');
+    assert.equal(bust?.dateLabel, '', 'modern photo capture metadata is not shown as a historical date');
+    assert.match(bust?.relevanceReason ?? '', /figura di Jean-François Champollion/u);
+  });
+});
+
+test('Commons dates come from interpretable historical text, not technical or upload metadata', async () => {
+  const pages = [
+    commonsPage({
+      pageid: 27_182_211,
+      title: 'File:Champollion manuscript.jpg',
+      dateOriginal: 'date QS:P571,+2021-09-27T12:00:00Z/11',
+      description: 'Manuscript presented on 27 September 1822.',
+    }),
+    commonsPage({
+      pageid: 27_182_212,
+      title: 'File:Bust of Champollion.jpg',
+      dateOriginal: 'Copyrighted 2021; uploaded 2021-09-27',
+      description: 'Portrait bust of Jean-François Champollion.',
+      timestamp: '2021-09-27T12:00:00Z',
+    }),
+    commonsPage({
+      pageid: 27_182_213,
+      title: 'File:Angelelli Franco-Tuscan Expedition to Egypt.jpg',
+      dateOriginal: '2021-01-01',
+      artist: 'Thomas Lebée',
+      description: 'Itinerary reconstruction of the Franco-Tuscan expedition to Egypt (1828–1829).',
+      categories: ['Jean-François Champollion'],
+    }),
+  ];
+  await withFetch((url) => url.hostname === 'commons.wikimedia.org'
+    ? new Response(JSON.stringify({ query: { pages } }), { headers: { 'content-type': 'application/json' } })
+    : new Response('<records/>'), async () => {
+    const result = await searchDailyTraceCandidates({
+      ...historicalContext,
+      events: [historicalContext.events[0]],
+      author: '',
+      theme: '',
+    });
+    const manuscript = result.candidates.find((candidate) => candidate.title.includes('manuscript'));
+    const bust = result.candidates.find((candidate) => candidate.title.includes('Bust'));
+    const itinerary = result.candidates.find((candidate) => candidate.title.includes('Expedition'));
+    assert.equal(manuscript?.dateLabel, '27 settembre 1822');
+    assert.equal(bust?.dateLabel, '');
+    assert.doesNotMatch(bust?.dateLabel ?? '', /QS|2021|Copyright|upload/iu);
+    assert.equal(itinerary?.type, 'Materiale storico', 'the word expedition is not documentary evidence');
+  });
+});
+
+test('biographical fallbacks are diversified behind available documentary traces', async () => {
+  const documents = Array.from({ length: 3 }, (_, index) => commonsPage({
+    pageid: 27_182_301 + index,
+    title: `File:Letter ${index + 1} by Champollion archive.jpg`,
+    dateOriginal: '1822',
+    description: `Letter dated 27 September 1822 about Rosetta and hieroglyphs, archival document ${index + 1}.`,
+  }));
+  const portraits = Array.from({ length: 5 }, (_, index) => commonsPage({
+    pageid: 27_182_401 + index,
+    title: `File:Portrait bust of Champollion ${index + 1}.jpg`,
+    dateOriginal: '2021-09-27T12:00:00Z',
+    description: 'Modern museum photograph of the portrait bust of Champollion.',
+  }));
+  await withFetch((url) => url.hostname === 'commons.wikimedia.org'
+    ? new Response(JSON.stringify({ query: { pages: [...documents, ...portraits] } }), { headers: { 'content-type': 'application/json' } })
+    : new Response('<records/>'), async () => {
+    const result = await searchDailyTraceCandidates({
+      ...historicalContext,
+      events: [historicalContext.events[0]],
+      author: '',
+      theme: '',
+    });
+    assert.ok(result.candidates.slice(0, 3).every((candidate) => /letter/i.test(candidate.title)));
+    assert.ok(result.candidates.filter((candidate) => /portrait|bust/i.test(candidate.title)).length <= 2);
   });
 });
 

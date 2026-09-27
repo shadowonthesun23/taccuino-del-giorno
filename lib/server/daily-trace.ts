@@ -8,6 +8,8 @@ const EUROPEANA_SEARCH_URL = 'https://api.europeana.eu/record/v2/search.json';
 const COMMONS_API_URL = 'https://commons.wikimedia.org/w/api.php';
 const MAX_CANDIDATES = 10;
 const MAX_RESULTS_PER_QUERY = 8;
+const MAX_COMMONS_RESULTS_PER_QUERY = 5;
+const MAX_COMMONS_QUERY_PHRASES = 12;
 const MAX_DAILY_EVENTS = 12;
 export const MAX_DAILY_TRACE_REMOTE_REQUESTS = 24;
 const MAX_ISSUE_LOOKUPS = 1;
@@ -37,17 +39,23 @@ export type DailyTraceSearchResult = {
 type SearchIntent = {
   phrase: string;
   variants?: string[];
+  exactDateVariants?: string[];
   queryPhrases?: string[];
   reason: string;
   weight: number;
   kind: 'event' | 'author' | 'theme';
   operator?: 'all' | 'any';
   field?: 'dc.creator';
-  scope?: 'precise' | 'broad';
+  scope?: 'date-exact' | 'precise' | 'broad';
   eventIndex?: number;
   anchor?: string;
+  personLabel?: string;
   year?: string;
+  calendarDay?: number;
+  calendarMonth?: number;
+  calendarYear?: number;
   distinctive?: string[];
+  specificTerms?: string[];
 };
 
 type SearchBudget = {
@@ -66,7 +74,12 @@ class SearchBudgetExceededError extends Error {
 type ScoredCandidate = {
   candidate: DailyTraceCandidate;
   score: number;
+  matchLevel: DailyTraceMatchLevel;
+  personKey: string;
+  documentary: boolean;
 };
+
+type DailyTraceMatchLevel = 'exact-date' | 'event' | 'year' | 'person' | 'theme';
 
 type GallicaRecord = {
   title: string;
@@ -143,15 +156,52 @@ const TRACE_STOP_WORDS = new Set([
   'gli', 'il', 'in', 'la', 'le', 'lo', 'ma', 'nei', 'nel', 'nella', 'nelle', 'nello', 'non', 'o', 'oggi', 'per',
   'presso', 'prima', 'si', 'su', 'sul', 'sulla', 'sulle', 'un', 'una', 'uno', 'viene', 'vengono', 'sono', 'fu',
   'furono', 'giorno', 'anno', 'anni', 'celebre', 'famosa', 'famoso', 'importante', 'pubblica', 'pubblicano',
-  'pubblicata', 'pubblicate', 'pubblicati', 'pubblicato', 'annuncia', 'annunciano', 'annunciando', 'annunciato',
-  'annunciata', 'decifra', 'decifrando', 'decifrato', 'decifrata', 'presenta', 'presentando', 'presentato',
-  'firma', 'firmano', 'firmando', 'firmato', 'fonda', 'fondano', 'fondando', 'fondato', 'ufficialmente', 'reso',
+  'pubblicata', 'pubblicate', 'pubblicati', 'pubblicato', 'pubblicando', 'annuncia', 'annunciano', 'annunciando', 'annunciato',
+  'annunciata', 'annuncio', 'decifra', 'decifrando', 'decifrato', 'decifrata', 'presenta', 'presentando', 'presentato',
+  'svela', 'svelando', 'svelato', 'rivelando', 'rivelato', 'aver', 'avere', 'avendo', 'firma', 'firmano', 'firmando', 'firmato',
+  'fonda', 'fondano', 'fondando', 'fondato', 'formando', 'formato', 'ufficialmente', 'reso',
   'resa', 'resero', 'ist', 'the', 'of', 'on', 'at', 'by', 'from', 'into', 'during', 'after', 'before', 'was', 'were',
   'is', 'are', 'announces', 'announced', 'publishes', 'published', 'founded', 'signs', 'signed', 'reveals', 'revealed',
 ]);
 const NAME_CONNECTORS = new Set(['da', 'de', 'del', 'della', 'di', 'du', 'la', 'le', 'van', 'von']);
 
-type EventSearchParts = { year: string; variants: string[]; anchor: string; distinctive: string[] };
+type EventSearchParts = { year: string; variants: string[]; anchor: string; personLabel: string; distinctive: string[]; specificTerms: string[] };
+
+const MONTH_NAMES = [
+  { it: 'gennaio', en: 'january', fr: 'janvier' },
+  { it: 'febbraio', en: 'february', fr: 'février' },
+  { it: 'marzo', en: 'march', fr: 'mars' },
+  { it: 'aprile', en: 'april', fr: 'avril' },
+  { it: 'maggio', en: 'may', fr: 'mai' },
+  { it: 'giugno', en: 'june', fr: 'juin' },
+  { it: 'luglio', en: 'july', fr: 'juillet' },
+  { it: 'agosto', en: 'august', fr: 'août' },
+  { it: 'settembre', en: 'september', fr: 'septembre' },
+  { it: 'ottobre', en: 'october', fr: 'octobre' },
+  { it: 'novembre', en: 'november', fr: 'novembre' },
+  { it: 'dicembre', en: 'december', fr: 'décembre' },
+];
+const MONTH_ABBREVIATIONS = [
+  ['gen', 'jan', 'janv'], ['feb', 'févr', 'fevr'], ['mar'], ['apr', 'avr'], ['mag'], ['giu', 'jun'],
+  ['lug', 'juil', 'jul'], ['ago', 'août', 'aout', 'aug'], ['set', 'sett', 'sep', 'sept'], ['ott', 'oct'], ['nov'], ['dic', 'déc', 'dec'],
+];
+
+function exactDateSearchVariants(day: number, month: number, year: string, anchor: string, distinctive: string[]): string[] {
+  if (!day || !month || !year || !anchor || !MONTH_NAMES[month - 1]) return [];
+  const names = MONTH_NAMES[month - 1];
+  const topic = distinctive.filter((term) => normalizedForMatch(term) !== normalizedForMatch(anchor)).slice(0, 2);
+  const entity = [anchor, ...topic].join(' ');
+  const dayText = String(day);
+  const monthText = String(month).padStart(2, '0');
+  return [...new Set([
+    `${dayText} ${names.en} ${year} ${entity}`,
+    `${dayText} ${names.en} ${year}`,
+    `${dayText} ${names.fr} ${year} ${anchor}`,
+    `${dayText} ${names.it} ${year} ${anchor}`,
+    `${dayText} ${monthText} ${year} ${anchor}`,
+    `${anchor} ${dayText} ${names.en} ${year}`,
+  ])];
+}
 
 function eventSearchParts(rawEvent: string): EventSearchParts {
   // Capture the year from the raw event before normalizeSearchPhrase strips editorial year prefixes.
@@ -214,7 +264,14 @@ function eventSearchParts(rawEvent: string): EventSearchParts {
     `${fallbackAnchor} ${distinctive.slice(0, 2).join(' ')}`.trim(),
     fallbackAnchor,
   ].filter(Boolean);
-  return { year, variants: [...new Set(variants)], anchor: fallbackAnchor, distinctive };
+  return {
+    year,
+    variants: [...new Set(variants)],
+    anchor: fallbackAnchor,
+    personLabel: entity.join(' ') || fallbackEntity.join(' '),
+    distinctive,
+    specificTerms: [...new Set(capitalizedTerms)].slice(0, 4),
+  };
 }
 
 function authorSearchIntents(authorInput: string): SearchIntent[] {
@@ -233,14 +290,17 @@ function authorSearchIntents(authorInput: string): SearchIntent[] {
 }
 
 export function buildDailyTraceSearchIntents(context: DailyTraceSearchContext): SearchIntent[] {
+  const calendar = parseIsoDate(context.dateIso);
   const events = context.events.slice(0, MAX_DAILY_EVENTS);
   const eventIntents = events.flatMap((event, eventIndex) => {
     const parts = eventSearchParts(event);
     const variants = parts.variants.filter((phrase) => phrase.length >= 3);
     if (variants.length === 0) return [];
+    const exactDateVariants = exactDateSearchVariants(calendar.day, calendar.month, parts.year, parts.anchor, parts.distinctive);
     return [{
       phrase: variants[0],
       variants,
+      exactDateVariants,
       reason: 'Collegato a un avvenimento della giornata',
       weight: 120 - eventIndex,
       kind: 'event' as const,
@@ -248,11 +308,21 @@ export function buildDailyTraceSearchIntents(context: DailyTraceSearchContext): 
       scope: 'precise' as const,
       eventIndex,
       anchor: parts.anchor,
+      personLabel: parts.personLabel,
       year: parts.year,
+      calendarDay: calendar.day,
+      calendarMonth: calendar.month,
+      calendarYear: calendar.year,
       distinctive: parts.distinctive,
+      specificTerms: parts.specificTerms,
     }];
   });
-  const authors = authorSearchIntents(context.author);
+  const authors = authorSearchIntents(context.author).map((intent) => ({
+    ...intent,
+    calendarDay: calendar.day,
+    calendarMonth: calendar.month,
+    calendarYear: calendar.year,
+  }));
   const themeTerms = normalizeSearchPhrase(context.theme).match(/[\p{L}\p{M}]+/gu)
     ?.filter((term) => term.length >= 4 && !TRACE_STOP_WORDS.has(term.toLocaleLowerCase('it')))
     .slice(0, 2) ?? [];
@@ -260,7 +330,17 @@ export function buildDailyTraceSearchIntents(context: DailyTraceSearchContext): 
   return [
     ...eventIntents,
     ...authors,
-    ...(theme ? [{ phrase: theme, reason: 'Collegato al tema complessivo della giornata', weight: 55, kind: 'theme' as const, operator: 'all' as const, scope: 'precise' as const }] : []),
+    ...(theme ? [{
+      phrase: theme,
+      reason: 'Collegato al tema complessivo della giornata',
+      weight: 55,
+      kind: 'theme' as const,
+      operator: 'all' as const,
+      scope: 'precise' as const,
+      calendarDay: calendar.day,
+      calendarMonth: calendar.month,
+      calendarYear: calendar.year,
+    }] : []),
   ];
 }
 
@@ -300,29 +380,148 @@ function normalizedForMatch(value: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/gu, ' ').trim();
 }
 
-function isCandidateRelevant(candidateText: string, intent: SearchIntent): boolean {
-  const searchable = normalizedForMatch(candidateText);
-  if (!searchable) return false;
-  const includes = (term: string) => searchable.includes(normalizedForMatch(term));
-  if (intent.kind === 'event') {
-    if (intent.anchor && includes(intent.anchor)) return true;
-    const distinctiveMatches = (intent.distinctive ?? []).filter(includes).length;
-    const yearMatches = Boolean(intent.year && includes(intent.year));
-    return distinctiveMatches >= 2 || (yearMatches && distinctiveMatches >= 1);
-  }
-  if (intent.kind === 'author') {
-    const nameTerms = intent.phrase.split(/\s+/u).filter((term) => term.length >= 3);
-    return nameTerms.some(includes);
-  }
-  return intent.phrase.split(/\s+/u).filter((term) => term.length >= 4).some(includes);
+type CandidateEvidence = {
+  title: string;
+  dateText?: string;
+  historicalDateText?: string;
+  description?: string;
+  creator?: string;
+  subject?: string;
+  categories?: string[];
+  type?: string;
+};
+
+type CandidateAssessment = {
+  level: DailyTraceMatchLevel;
+  documentary: boolean;
+  personKey: string;
+  reason: string;
+  score: number;
+};
+
+const EVENT_TERM_ALIASES: Record<string, string[]> = {
+  geroglifici: ['hieroglyph', 'hieroglyphs', 'hiéroglyphe', 'hiéroglyphes', 'hieroglyphique', 'hieroglyphic', 'hieroglyphics'],
+  egizi: ['egypt', 'égypte', 'egyptian', 'egyptians', 'égyptien', 'égyptienne', 'égyptiens'],
+  stele: ['stela', 'stone'],
+};
+
+function escapedRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 }
 
-function relevanceBoost(candidateText: string, intent: SearchIntent): number {
-  const searchable = normalizedForMatch(candidateText);
-  const yearMatch = Boolean(intent.year && searchable.includes(normalizedForMatch(intent.year)));
-  const exactAnchorMatch = Boolean(intent.anchor && searchable.includes(normalizedForMatch(intent.anchor)));
-  const distinctives = (intent.distinctive ?? []).filter((term) => searchable.includes(normalizedForMatch(term))).length;
-  return (exactAnchorMatch ? 14 : 0) + (yearMatch ? 10 : 0) + Math.min(distinctives, 4) * 3;
+function parsedCalendarDates(value: string): Array<{ day: number; month: number; year: number }> {
+  const normalized = normalizedForMatch(value);
+  if (!normalized) return [];
+  const dates: Array<{ day: number; month: number; year: number }> = [];
+  const add = (dayValue: string, monthValue: string, yearValue: string) => {
+    const day = Number(dayValue);
+    const month = Number(monthValue);
+    const year = Number(yearValue);
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    if (day >= 1 && day <= 31 && month >= 1 && month <= 12 && year >= 1000 && year <= 2099
+      && parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day) {
+      dates.push({ day, month, year });
+    }
+  };
+
+  for (const match of normalized.matchAll(/\b(\d{4})\s+(\d{1,2})\s+(\d{1,2})\b/gu)) add(match[3], match[2], match[1]);
+  for (const match of normalized.matchAll(/\b(\d{1,2})\s+(\d{1,2})\s+(\d{4})\b/gu)) add(match[1], match[2], match[3]);
+
+  for (let monthIndex = 0; monthIndex < MONTH_NAMES.length; monthIndex += 1) {
+    const month = monthIndex + 1;
+    const names = [...Object.values(MONTH_NAMES[monthIndex]), ...MONTH_ABBREVIATIONS[monthIndex]].map(normalizedForMatch);
+    for (const name of names) {
+      const escapedName = escapedRegex(name);
+      const dayFirst = new RegExp(`\\b(\\d{1,2})\\s+${escapedName}\\s+(\\d{4})\\b`, 'gu');
+      const monthFirst = new RegExp(`\\b${escapedName}\\s+(\\d{1,2})\\s+(\\d{4})\\b`, 'gu');
+      for (const match of normalized.matchAll(dayFirst)) add(match[1], String(month), match[2]);
+      for (const match of normalized.matchAll(monthFirst)) add(match[1], String(month), match[2]);
+    }
+  }
+  return dates;
+}
+
+function containsYear(value: string, year: string): boolean {
+  return Boolean(year && new RegExp(`\\b${escapedRegex(year)}\\b`, 'u').test(normalizedForMatch(value)));
+}
+
+function formatItalianDate(day: number, month: number, year: number | string): string {
+  return `${day} ${MONTH_NAMES[month - 1]?.it ?? month} ${year}`;
+}
+
+function matchesExactEventDate(value: string, intent: SearchIntent): boolean {
+  if (!intent.calendarDay || !intent.calendarMonth || !intent.year) return false;
+  return parsedCalendarDates(value).some((date) => date.day === intent.calendarDay
+    && date.month === intent.calendarMonth
+    && date.year === Number(intent.year));
+}
+
+function matchingTerms(searchable: string, terms: string[]): number {
+  const normalized = normalizedForMatch(searchable);
+  return terms.filter((term) => {
+    const normalizedTerm = normalizedForMatch(term);
+    const aliases = EVENT_TERM_ALIASES[normalizedTerm] ?? [];
+    return [normalizedTerm, ...aliases.map(normalizedForMatch)].some((candidate) =>
+      candidate.length >= 3 && new RegExp(`\\b${escapedRegex(candidate)}\\b`, 'u').test(normalized));
+  }).length;
+}
+
+const DOCUMENTARY_PATTERN = /\b(?:letters?|lettres?|manuscripts?|manoscrit\w*|rapports?|reports?|treat(?:y|ies)|trattat\w*|telegrams?|manifestos?|newspapers?|journals?|giornal\w*|periodicals?|archiv\w*|documents?|facsimiles?|editions?|edizion\w*|first page|prima pagina|maps?|mappe?|cartes?|spartit\w*|scores?|posters?|affiches?|locandine?|articles?|articol\w*|book page|pagina di libro|original print|incunabol\w*|fascicol\w*|actes?|decrees?|decreti?|proclamations?|proclami?|contracts?|contratti?|bulletins?|signatures?|autographs?|autographes?|autografi?|firma|firme|signed)\b/iu;
+const PUBLICATION_PATTERN = /\b(?:dictionnaires?|dictionary|dictionaries|dizionario|dizionari|grammaires?|grammar|grammars)\b/iu;
+const BIOGRAPHICAL_PATTERN = /portrait|ritratto|buste|bust|busto|statue|statua|sculpture|scultura|tomb|tomba|house|maison|casa|bed|lit de|personal object|oggetto personale|museum photograph|photo de musée|foto di museo/iu;
+
+function assessCandidate(intent: SearchIntent, context: DailyTraceSearchContext, evidence: CandidateEvidence): CandidateAssessment | null {
+  const descriptiveText = [evidence.title, evidence.description, evidence.creator, evidence.subject, ...(evidence.categories ?? [])]
+    .filter(Boolean).join(' ');
+  const historicalText = [descriptiveText, evidence.dateText, evidence.historicalDateText].filter(Boolean).join(' ');
+  const documentary = (DOCUMENTARY_PATTERN.test(`${evidence.type ?? ''} ${descriptiveText}`)
+    || PUBLICATION_PATTERN.test(`${evidence.type ?? ''} ${descriptiveText}`))
+    && !BIOGRAPHICAL_PATTERN.test(`${evidence.type ?? ''} ${evidence.title}`);
+  const personText = intent.kind === 'author' ? context.author : intent.personLabel ?? intent.anchor ?? '';
+  const normalizedDescription = normalizedForMatch(descriptiveText);
+  const anchorMatch = Boolean(intent.anchor && new RegExp(`\\b${escapedRegex(normalizedForMatch(intent.anchor))}\\b`, 'u').test(normalizedDescription));
+  const nameMatch = intent.kind === 'author'
+    && intent.phrase.split(/\s+/u).filter((term) => term.length >= 3)
+      .some((term) => new RegExp(`\\b${escapedRegex(normalizedForMatch(term))}\\b`, 'u').test(normalizedDescription));
+  const distinctiveMatches = matchingTerms(descriptiveText, intent.distinctive ?? []);
+  const specificMatches = matchingTerms(descriptiveText, intent.specificTerms ?? []);
+  const eventMatch = intent.kind === 'event'
+    && (specificMatches >= 2 || (specificMatches >= 1 && anchorMatch && distinctiveMatches >= 1));
+  const exactDate = intent.kind === 'event'
+    && matchesExactEventDate(historicalText, intent)
+    && (eventMatch || (anchorMatch && documentary));
+  const yearMatch = intent.kind === 'event'
+    && Boolean(intent.year && containsYear(historicalText, intent.year))
+    && (eventMatch || (anchorMatch && documentary));
+  let level: DailyTraceMatchLevel;
+
+  if (exactDate) level = 'exact-date';
+  else if (eventMatch) level = 'event';
+  else if (yearMatch) level = 'year';
+  else if (anchorMatch || nameMatch) level = 'person';
+  else if (intent.kind === 'theme' && matchingTerms(descriptiveText, intent.phrase.split(/\s+/u)) > 0) level = 'theme';
+  else return null;
+
+  const { calendarDay, calendarMonth } = intent;
+  const reason = level === 'exact-date' && calendarDay && calendarMonth && intent.year
+    ? `${documentary ? 'Documento' : 'Materiale'} collegato direttamente al ${formatItalianDate(calendarDay, calendarMonth, intent.year)}`
+    : level === 'event'
+      ? 'Collegato all’avvenimento del giorno'
+      : level === 'year'
+        ? `Datato nel ${intent.year}, anno dell’avvenimento`
+        : level === 'person'
+          ? `Collegato alla figura di ${personText || 'una persona dell’avvenimento'}`
+          : 'Collegato al tema della giornata';
+  const tierScore = level === 'exact-date' ? 5_000 : level === 'event' ? 4_000 : level === 'year' ? 3_000 : level === 'person' ? 2_000 : 1_000;
+  const documentaryScore = documentary ? 300 : BIOGRAPHICAL_PATTERN.test(`${evidence.type ?? ''} ${evidence.title}`) ? -300 : 0;
+  const score = tierScore + documentaryScore + intent.weight + (exactDate ? 100 : 0) + (yearMatch ? 20 : 0);
+  return {
+    level,
+    documentary,
+    personKey: normalizedForMatch(personText || intent.anchor || intent.phrase),
+    reason,
+    score,
+  };
 }
 
 function gallicaDocumentUrl(identifier: string): string {
@@ -336,26 +535,104 @@ function gallicaImageUrl(documentUrl: string): string {
 
 function inferTraceType(type: string, title: string): string {
   const value = `${type} ${title}`.toLocaleLowerCase('it');
+  if (/portrait|ritratto|buste|\bbust\b|busto/u.test(value)) return /buste|\bbust\b|busto/u.test(value) ? 'Busto o scultura' : 'Ritratto';
+  if (/statue|statua|sculpture|scultura/u.test(value)) return 'Statua o scultura';
+  if (/tomb|tomba|sépulture/u.test(value)) return 'Luogo di sepoltura';
+  if (/house|maison|casa natale/u.test(value)) return 'Luogo storico';
+  if (PUBLICATION_PATTERN.test(value)) return 'Libro storico';
   if (/journal|giornale|périodique|periodical|quotidien|rivista/u.test(value)) return 'Pagina di giornale';
   if (/map|carte|mappa|plan/u.test(value)) return 'Mappa storica';
-  if (/photograph|fotograf|photo/u.test(value)) return 'Fotografia d’archivio';
-  if (/manuscript|manoscrit|letter|lettre|lettera/u.test(value)) return 'Manoscritto o lettera';
+  if (/\bsignature\b|\bfirma\b|\bsigned\b/u.test(value)) return 'Firma autografa';
+  if (/manuscript|manuscrit|manoscrit|letter|lettre|lettera/u.test(value)) return /autograph|autographe|autografo/u.test(value) ? 'Manoscritto autografo' : 'Manoscritto o lettera';
   if (/music|partition|spartito|score/u.test(value)) return 'Spartito storico';
   if (/poster|affiche|locandina/u.test(value)) return 'Locandina storica';
-  return 'Documento d’archivio';
+  if (/autograph|autographe|autografo/u.test(value)) return 'Documento autografo';
+  if (/\b(?:report|rapport|rapporto|treaty|trattato|document|documento|archive|archivio|facsimile|edition|edizione|article|articolo)\b/u.test(value)) return 'Documento d’archivio';
+  if (/itinerary|itinéraire|itineraire|itinerario/u.test(value)) return 'Itinerario storico';
+  if (/photograph|fotograf|photo/u.test(value)) return 'Fotografia d’archivio';
+  if (/book|livre|libro|page|pagina/u.test(value)) return 'Pagina di libro';
+  if (/painting|peinture|dipinto|tableau/u.test(value)) return 'Opera d’arte';
+  if (/object|objet|oggetto/u.test(value)) return 'Oggetto storico';
+  if (/museum|musée|museo/u.test(value)) return 'Materiale museale';
+  return 'Materiale storico';
 }
 
-function mapGallicaRecord(record: GallicaRecord, intent: SearchIntent): ScoredCandidate | null {
+function readableHistoricalDate(value: string): string {
+  if (!value || /\b(?:qs|timestamp|upload(?:ed)?|copyright)\b|©/iu.test(value)) return '';
+  const fullDate = parsedCalendarDates(value)[0];
+  if (fullDate) return formatItalianDate(fullDate.day, fullDate.month, fullDate.year);
+  return historicalYearFromText(value);
+}
+
+function historicalYearFromText(value: string): string {
+  return value.match(/\b(?:1[0-9]\d{2}|20\d{2})\b/u)?.[0] ?? '';
+}
+
+function historicalYearsFromText(value: string): string[] {
+  return [...new Set([...value.matchAll(/\b(?:1[0-9]\d{2}|20\d{2})\b/gu)].map((match) => match[0]))];
+}
+
+function commonsHistoricalDate(
+  title: string,
+  description: string,
+  categories: string[],
+  originalDate: string,
+  intent: SearchIntent,
+): { label: string; evidence: string } {
+  const expectedYear = intent.kind === 'event' ? intent.year ?? '' : '';
+  const calendarYear = intent.calendarYear ?? new Date().getFullYear();
+  const recentYearThreshold = calendarYear - 10;
+  const descriptiveParts = [title, description, ...categories]
+    .filter((value) => value && !/\b(?:qs|timestamp|upload(?:ed)?|copyright)\b|©/iu.test(value));
+  const descriptive = descriptiveParts.join(' ');
+  const isBiographical = BIOGRAPHICAL_PATTERN.test(`${title} ${description} ${categories.join(' ')}`);
+  const isDocumentary = DOCUMENTARY_PATTERN.test(`${title} ${description} ${categories.join(' ')}`);
+  const descriptiveDates = parsedCalendarDates(descriptive)
+    .filter((date) => date.year <= calendarYear
+      && (String(date.year) === expectedYear || (date.year < recentYearThreshold && (!isBiographical || isDocumentary))));
+  const preferredDate = descriptiveDates.find((date) => date.year === Number(expectedYear)) ?? descriptiveDates[0];
+  if (preferredDate) {
+    const label = formatItalianDate(preferredDate.day, preferredDate.month, preferredDate.year);
+    return { label, evidence: label };
+  }
+
+  const describedYears = historicalYearsFromText(descriptive);
+  const describedYear = (expectedYear && describedYears.includes(expectedYear) ? expectedYear : '')
+    || describedYears.find((year) => Number(year) < recentYearThreshold && Number(year) <= calendarYear)
+    || '';
+  if (describedYear) return { label: describedYear, evidence: describedYear };
+
+  // DateTimeOriginal can describe a scanned work, while Commons' upload timestamp
+  // and modern portrait capture dates do not establish historical relevance.
+  if (!originalDate || /\b(?:qs|timestamp|upload(?:ed)?|copyright)\b|©/iu.test(originalDate)) return { label: '', evidence: '' };
+  const originalReadable = readableHistoricalDate(originalDate);
+  if (!originalReadable) return { label: '', evidence: '' };
+  const originalYear = historicalYearFromText(originalReadable);
+  if (expectedYear && originalYear === expectedYear) return { label: originalReadable, evidence: originalReadable };
+  if (Number(originalYear) >= recentYearThreshold && (!isBiographical || !isDocumentary)) return { label: '', evidence: '' };
+  if (Number(originalYear) > calendarYear || Number(originalYear) < 1000 || Number(originalYear) > 2099) return { label: '', evidence: '' };
+  return { label: originalReadable, evidence: originalReadable };
+}
+
+function mapGallicaRecord(record: GallicaRecord, intent: SearchIntent, context: DailyTraceSearchContext): ScoredCandidate | null {
   const documentUrl = gallicaDocumentUrl(record.identifier);
-  const searchable = [record.title, record.date, record.description, record.creator, record.subject].join(' ');
-  if (!documentUrl || !record.title || !isRightsCompatible(record.rights, 'gallica') || !isCandidateRelevant(searchable, intent)) return null;
+  const assessment = assessCandidate(intent, context, {
+    title: record.title,
+    dateText: record.date,
+    description: record.description,
+    creator: record.creator,
+    subject: record.subject,
+    type: record.type,
+  });
+  if (!documentUrl || !record.title || !isRightsCompatible(record.rights, 'gallica') || !assessment) return null;
+  const dateLabel = readableHistoricalDate(record.date);
 
   const candidate: DailyTraceCandidate = {
     id: `gallica:${documentUrl}`,
     enabled: true,
     title: record.title,
     type: inferTraceType(record.type, record.title),
-    dateLabel: record.date,
+    dateLabel,
     source: record.source || 'Gallica · Bibliothèque nationale de France',
     description: '',
     imageUrl: gallicaImageUrl(documentUrl),
@@ -364,10 +641,10 @@ function mapGallicaRecord(record: GallicaRecord, intent: SearchIntent): ScoredCa
     credit: record.source ? `${record.source} · Gallica` : 'Gallica · BnF',
     provider: 'gallica',
     rights: record.rights || 'Condizioni d’uso Gallica da verificare',
-    relevanceReason: intent.reason,
+    relevanceReason: assessment.reason,
     provenance: documentUrl,
   };
-  return { candidate, score: intent.weight + relevanceBoost(searchable, intent) + (record.rights ? 8 : 0) + 8 };
+  return { candidate, score: assessment.score + (record.rights ? 8 : 0) + 8, matchLevel: assessment.level, personKey: assessment.personKey, documentary: assessment.documentary };
 }
 
 function parseGallicaRecords(xml: string): { records: GallicaRecord[]; issueParentArks: string[] } {
@@ -422,12 +699,14 @@ export function buildGallicaQuery(intent: Pick<SearchIntent, 'phrase' | 'kind' |
     ? [intent.field]
     : intent.scope === 'broad'
       ? ['dc.title', 'dc.subject', 'dc.description', 'dc.creator']
+      : intent.scope === 'date-exact'
+        ? ['dc.title', 'dc.subject', 'dc.description', 'dc.creator']
       : ['dc.title', 'dc.subject', 'dc.description', ...(intent.kind === 'author' ? ['dc.creator'] : [])];
   return queryPhrases.flatMap((queryPhrase) => fields.map((field) =>
     `(${field} ${intent.operator ?? 'all'} "${queryPhrase}")`)).join(' or ');
 }
 
-async function searchGallicaQuery(intent: SearchIntent, budget: SearchBudget): Promise<GallicaSearchResult> {
+async function searchGallicaQuery(context: DailyTraceSearchContext, intent: SearchIntent, budget: SearchBudget): Promise<GallicaSearchResult> {
   const url = new URL(GALLICA_SEARCH_URL);
   url.searchParams.set('operation', 'searchRetrieve');
   url.searchParams.set('version', '1.2');
@@ -438,7 +717,7 @@ async function searchGallicaQuery(intent: SearchIntent, budget: SearchBudget): P
   const parsed = parseGallicaRecords(await fetchText(url, budget, 'application/xml'));
   return {
     candidates: parsed.records
-      .map((record) => mapGallicaRecord(record, intent))
+      .map((record) => mapGallicaRecord(record, intent, context))
       .filter((candidate): candidate is ScoredCandidate => Boolean(candidate)),
     issueParentArks: parsed.issueParentArks,
   };
@@ -481,13 +760,25 @@ function parseGallicaIssueCandidates(
       relevanceReason: sameDay ? intent.reason : 'Fascicolo storico della stessa testata',
       provenance: `${GALLICA_ISSUES_URL}?ark=${encodeURIComponent(parentArk)}`,
     };
-    candidates.push({ candidate, score: intent.weight + (sameDay ? 25 : 5) });
+    const exactDate = sameDay && dateMatch[1] === intent.year;
+    const matchLevel: DailyTraceMatchLevel = exactDate ? 'exact-date' : 'event';
+    const personKey = normalizedForMatch(intent.personLabel ?? intent.anchor ?? intent.phrase);
+    candidate.relevanceReason = exactDate
+      ? `Documento collegato direttamente al ${formatItalianDate(day, month, dateMatch[1])}`
+      : 'Collegato all’avvenimento del giorno';
+    candidates.push({
+      candidate,
+      score: (exactDate ? 5_000 : 4_000) + (sameDay ? 300 : 0) + intent.weight,
+      matchLevel,
+      personKey,
+      documentary: true,
+    });
   });
   return candidates;
 }
 
 async function searchGallicaSingle(context: DailyTraceSearchContext, intent: SearchIntent, budget: SearchBudget): Promise<GallicaSearchResult> {
-  const result = await searchGallicaQuery(intent, budget);
+  const result = await searchGallicaQuery(context, intent, budget);
   if (result.issueParentArks.length === 0) return result;
 
   const issueResults: ScoredCandidate[][] = [];
@@ -525,23 +816,31 @@ function europeanaLink(item: Record<string, unknown>, id: string): string {
   ) || (id ? `https://www.europeana.eu/item${id}` : '');
 }
 
-function mapEuropeanaItem(item: Record<string, unknown>, intent: SearchIntent): ScoredCandidate | null {
+function mapEuropeanaItem(item: Record<string, unknown>, intent: SearchIntent, context: DailyTraceSearchContext): ScoredCandidate | null {
   const id = normalize(item.id, 400);
   const title = firstString(item.title, item.dcTitle, item.dcTitleLangAware);
   const imageUrl = europeanaImage(item);
   const linkUrl = europeanaLink(item, id);
   const rights = firstString(item.rights, item.edmRights);
   const description = firstString(item.dcDescription, item.edmDescription, item.dcSubject);
-  if (!id || !title || !imageUrl || !linkUrl || !isRightsCompatible(rights, 'europeana')
-    || !isCandidateRelevant([title, description, item.dcCreator, item.year, item.dcDate].join(' '), intent)) return null;
-  const source = firstString(item.dataProvider, item.provider, item.dcSource) || 'Europeana Newspapers';
+  const rawDate = firstString(item.year, item.dcDate, item.dctermsIssued, item.dctermsCreated);
   const rawType = firstString(item.type, item.dcType, item.proxyDcType);
+  const assessment = assessCandidate(intent, context, {
+    title,
+    dateText: rawDate,
+    description,
+    creator: firstString(item.dcCreator),
+    subject: asStringArray(item.dcSubject).join(' '),
+    type: rawType,
+  });
+  if (!id || !title || !imageUrl || !linkUrl || !isRightsCompatible(rights, 'europeana') || !assessment) return null;
+  const source = firstString(item.dataProvider, item.provider, item.dcSource) || 'Europeana Newspapers';
   const candidate: DailyTraceCandidate = {
     id: `europeana:${id}`,
     enabled: true,
     title,
     type: inferTraceType(rawType, title),
-    dateLabel: firstString(item.year, item.dcDate, item.dctermsIssued, item.dctermsCreated),
+    dateLabel: readableHistoricalDate(rawDate),
     source,
     description,
     imageUrl,
@@ -550,10 +849,10 @@ function mapEuropeanaItem(item: Record<string, unknown>, intent: SearchIntent): 
     credit: `${source} · Europeana`,
     provider: 'europeana',
     rights,
-    relevanceReason: intent.reason,
+    relevanceReason: assessment.reason,
     provenance: `https://www.europeana.eu/item${id}`,
   };
-  return { candidate, score: intent.weight + 15 + relevanceBoost([title, description, item.dcCreator, item.year, item.dcDate].join(' '), intent) + (rights ? 8 : 0) };
+  return { candidate, score: assessment.score + 15 + (rights ? 8 : 0), matchLevel: assessment.level, personKey: assessment.personKey, documentary: assessment.documentary };
 }
 
 async function searchEuropeana(context: DailyTraceSearchContext, intent: SearchIntent, budget: SearchBudget): Promise<ScoredCandidate[]> {
@@ -561,8 +860,10 @@ async function searchEuropeana(context: DailyTraceSearchContext, intent: SearchI
   if (!apiKey) return [];
   const url = new URL(EUROPEANA_SEARCH_URL);
   url.searchParams.set('wskey', apiKey);
-  const queryPhrases = (intent.queryPhrases?.length ? intent.queryPhrases : intent.variants?.length ? intent.variants : [intent.phrase])
-    .slice(0, 4).map((phrase) => `"${quotePhrase(phrase)}"`);
+  const queryPhrases = (intent.scope === 'date-exact'
+    ? intent.exactDateVariants ?? []
+    : intent.queryPhrases?.length ? intent.queryPhrases : intent.variants?.length ? intent.variants : [intent.phrase])
+    .slice(0, intent.scope === 'date-exact' ? 6 : 4).map((phrase) => `"${quotePhrase(phrase)}"`);
   url.searchParams.set('query', queryPhrases.join(' OR '));
   url.searchParams.set('profile', 'rich');
   url.searchParams.set('rows', String(MAX_RESULTS_PER_QUERY));
@@ -570,13 +871,11 @@ async function searchEuropeana(context: DailyTraceSearchContext, intent: SearchI
   url.searchParams.set('thumbnail', 'true');
   url.searchParams.set('landingpage', 'true');
   url.searchParams.set('reusability', 'open');
-  if (intent.kind === 'event') url.searchParams.set('theme', 'newspaper');
-
   const payload = JSON.parse(await fetchText(url, budget)) as { items?: unknown };
   if (!Array.isArray(payload.items)) return [];
   return payload.items
     .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && !Array.isArray(item))
-    .map((item) => mapEuropeanaItem(item, intent))
+    .map((item) => mapEuropeanaItem(item, intent, context))
     .filter((candidate): candidate is ScoredCandidate => Boolean(candidate));
 }
 
@@ -584,6 +883,7 @@ type CommonsPage = {
   pageid?: unknown;
   title?: unknown;
   fullurl?: unknown;
+  categories?: unknown;
   imageinfo?: unknown;
 };
 
@@ -595,7 +895,7 @@ function commonsMetadataText(value: unknown, maxLength = 1_000): string {
   return html ? load(html).text().replace(/\s+/gu, ' ').trim().slice(0, maxLength) : '';
 }
 
-function mapCommonsPage(page: CommonsPage, intent: SearchIntent): CommonsMappedPage {
+function mapCommonsPage(page: CommonsPage, intent: SearchIntent, context: DailyTraceSearchContext): CommonsMappedPage {
   const pageId = Number(page.pageid);
   if (!Number.isSafeInteger(pageId) || pageId <= 0) return { candidate: null, reason: 'missing-id' };
   const title = normalize(page.title, 240);
@@ -611,10 +911,20 @@ function mapCommonsPage(page: CommonsPage, intent: SearchIntent): CommonsMappedP
   if (!isRightsCompatible(license, 'commons')) return { candidate: null, reason: 'missing-rights' };
   const artist = commonsMetadataText(metadata.Artist, 320);
   const description = commonsMetadataText(metadata.ImageDescription, 900);
-  const dateLabel = commonsMetadataText(metadata.DateTimeOriginal, 120)
-    || commonsMetadataText(metadata.DateTime, 120);
-  const creditText = [artist, commonsMetadataText(metadata.Credit, 240), title, description, dateLabel].filter(Boolean).join(' ');
-  if (!isCandidateRelevant(creditText, intent)) return { candidate: null, reason: 'irrelevant' };
+  const categories = Array.isArray(page.categories)
+    ? page.categories.filter(isRecord).map((category) => normalize(category.title, 200)).filter(Boolean)
+    : [];
+  const originalDate = commonsMetadataText(metadata.DateTimeOriginal, 160);
+  const historicDate = commonsHistoricalDate(title, description, categories, originalDate, intent);
+  const assessment = assessCandidate(intent, context, {
+    title,
+    description,
+    creator: artist,
+    categories,
+    historicalDateText: historicDate.evidence,
+  });
+  if (!assessment) return { candidate: null, reason: 'irrelevant' };
+  const dateLabel = historicDate.label;
   const source = 'Wikimedia Commons';
   const candidate: DailyTraceCandidate = {
     id: `commons:${pageId}`,
@@ -630,25 +940,29 @@ function mapCommonsPage(page: CommonsPage, intent: SearchIntent): CommonsMappedP
     credit: artist ? `${artist} · Wikimedia Commons` : source,
     provider: 'commons',
     rights: license,
-    relevanceReason: intent.reason,
+    relevanceReason: assessment.reason,
     provenance: pageUrl,
   };
-  return { candidate: { candidate, score: intent.weight + 20 + relevanceBoost(creditText, intent) } };
+  return { candidate: { candidate, score: assessment.score + 20, matchLevel: assessment.level, personKey: assessment.personKey, documentary: assessment.documentary } };
 }
 
-async function searchCommons(intent: SearchIntent, budget: SearchBudget): Promise<ScoredCandidate[]> {
-  const queryPhrases = (intent.variants?.length ? intent.variants : [intent.phrase]).slice(0, 4);
+async function searchCommons(intentInput: SearchIntent | SearchIntent[], budget: SearchBudget, context: DailyTraceSearchContext): Promise<ScoredCandidate[]> {
+  const intents = Array.isArray(intentInput) ? intentInput : [intentInput];
+  const queryPhrases = [...new Set(intents.flatMap((intent) => intent.scope === 'date-exact'
+    ? intent.exactDateVariants ?? []
+    : intent.variants?.length ? intent.variants : [intent.phrase]))]
+    .slice(0, MAX_COMMONS_QUERY_PHRASES);
   const url = new URL(COMMONS_API_URL);
   url.searchParams.set('action', 'query');
   url.searchParams.set('generator', 'search');
   url.searchParams.set('gsrsearch', queryPhrases.map((phrase) => `"${quotePhrase(phrase)}"`).join(' OR '));
   url.searchParams.set('gsrnamespace', '6');
-  url.searchParams.set('gsrlimit', String(MAX_RESULTS_PER_QUERY));
-  url.searchParams.set('prop', 'imageinfo|info');
+  url.searchParams.set('gsrlimit', String(MAX_COMMONS_RESULTS_PER_QUERY));
+  url.searchParams.set('prop', 'imageinfo|info|categories');
   url.searchParams.set('inprop', 'url');
   url.searchParams.set('iiprop', 'url|extmetadata');
   url.searchParams.set('iiurlwidth', '640');
-  url.searchParams.set('iiextmetadatafilter', 'LicenseShortName|UsageTerms|Artist|ImageDescription|DateTimeOriginal|DateTime|Credit');
+  url.searchParams.set('iiextmetadatafilter', 'LicenseShortName|UsageTerms|Artist|ImageDescription|DateTimeOriginal|Credit');
   url.searchParams.set('format', 'json');
   url.searchParams.set('formatversion', '2');
   const payload = JSON.parse(await fetchText(url, budget)) as { query?: { pages?: unknown } };
@@ -658,20 +972,21 @@ async function searchCommons(intent: SearchIntent, budget: SearchBudget): Promis
       ? Object.values(payload.query.pages as Record<string, unknown>)
       : [];
   const skipped = new Set<string>();
-  const candidates = pages.filter(isRecord).map((page) => {
-    const result = mapCommonsPage(page, intent);
+  const candidates = pages.filter(isRecord).flatMap((page) => intents.map((intent) => {
+    const result = mapCommonsPage(page, intent, context);
     if (!result.candidate && result.reason) skipped.add(result.reason);
     return result.candidate;
-  }).filter((candidate): candidate is ScoredCandidate => Boolean(candidate));
+  }).filter((candidate): candidate is ScoredCandidate => Boolean(candidate)));
   if (process.env.NODE_ENV !== 'production' && skipped.size) {
     console.debug('Daily Trace Commons skipped candidates:', [...skipped].join(', '));
   }
-  return candidates;
+  return deduplicateScoredCandidates(candidates);
 }
 
 function deduplicateScoredCandidates(candidates: ScoredCandidate[]): ScoredCandidate[] {
   const seen = new Set<string>();
   const unique: ScoredCandidate[] = [];
+  const biographicalCounts = new Map<string, number>();
   for (const item of [...candidates].sort((a, b) => b.score - a.score)) {
     const imageKey = normalizedForMatch((item.candidate.imageUrl ?? '').split('?')[0]);
     const title = normalizedForMatch(item.candidate.title ?? '').replace(/\s+(?:jpg|jpeg|png|tif|tiff|pdf|djvu|webp)$/u, '');
@@ -679,7 +994,11 @@ function deduplicateScoredCandidates(candidates: ScoredCandidate[]): ScoredCandi
     const keys = [imageKey ? `image:${imageKey}` : ''];
     if (title.length >= 12) keys.push(`title:${title}|${date}`);
     if (keys.some((key) => key && seen.has(key))) continue;
+    const isBiographicalFallback = item.matchLevel === 'person' && !item.documentary;
+    const personCount = biographicalCounts.get(item.personKey) ?? 0;
+    if (isBiographicalFallback && item.personKey && personCount >= 2) continue;
     unique.push(item);
+    if (isBiographicalFallback && item.personKey) biographicalCounts.set(item.personKey, personCount + 1);
     keys.filter(Boolean).forEach((key) => seen.add(key));
   }
   return unique;
@@ -689,7 +1008,7 @@ function deduplicateCandidates(candidates: ScoredCandidate[]): DailyTraceCandida
   return deduplicateScoredCandidates(candidates).slice(0, MAX_CANDIDATES).map(({ candidate }) => candidate);
 }
 
-type SearchStage = 'event-precise' | 'event-commons' | 'event-europeana' | 'event-broad-all' | 'event-broad-any' | 'author' | 'theme';
+type SearchStage = 'event-date-exact' | 'event-commons' | 'event-europeana' | 'event-broad-all' | 'event-broad-any' | 'author' | 'theme';
 
 function buildSearchBudget(): SearchBudget {
   return { deadline: Date.now() + MAX_SEARCH_DURATION_MS, requests: 0, issueLookups: 0 };
@@ -736,27 +1055,41 @@ async function searchDailyTraceCandidatesInternal(context: DailyTraceSearchConte
       if (destination !== candidates) candidates.push(...items);
     }
   };
-  const eventComplete = () => deduplicateScoredCandidates(eventCandidates).length >= MIN_CONVINCING_EVENT_CANDIDATES;
+  const eventComplete = () => deduplicateScoredCandidates(eventCandidates)
+    .filter(({ matchLevel }) => matchLevel === 'exact-date' || matchLevel === 'event' || matchLevel === 'year').length >= MIN_CONVINCING_EVENT_CANDIDATES;
 
-  // Search every event precisely in priority order, but stop once three useful records are found.
+  // Search exact calendar dates before event-only terms; batches preserve priority and stop on convincing matches.
   for (let offset = 0; offset < eventIntents.length && !eventComplete(); offset += EVENT_SEARCH_CONCURRENCY) {
     const batch = eventIntents.slice(offset, offset + EVENT_SEARCH_CONCURRENCY);
     await Promise.all(batch.map(async (intent) => {
-      const initial = { ...intent, queryPhrases: [intent.variants?.[0] ?? intent.phrase], scope: 'precise' as const, operator: 'all' as const };
-      const gallica = await runProviderSearch('gallica', 'event-precise', providers, async () => (await searchGallicaSingle(context, initial, budget)).candidates);
-      if (gallica?.length) gallicaEventsWithResults.add(intent.eventIndex ?? -1);
+      const exactVariants = intent.exactDateVariants?.length ? intent.exactDateVariants : [intent.variants?.[0] ?? intent.phrase];
+      const initial = {
+        ...intent,
+        phrase: exactVariants[0],
+        variants: exactVariants,
+        queryPhrases: exactVariants,
+        scope: intent.exactDateVariants?.length ? 'date-exact' as const : 'precise' as const,
+        operator: 'all' as const,
+      };
+      const gallica = await runProviderSearch('gallica', 'event-date-exact', providers, async () => (await searchGallicaSingle(context, initial, budget)).candidates);
+      if (gallica?.some(({ matchLevel }) => matchLevel !== 'person' && matchLevel !== 'theme')) gallicaEventsWithResults.add(intent.eventIndex ?? -1);
       add(gallica, eventCandidates);
     }));
   }
 
   const missingGallicaEvents = () => eventIntents.filter((intent) => !gallicaEventsWithResults.has(intent.eventIndex ?? -1));
 
-  // Commons is the first fallback for the two highest-priority events still without a Gallica match.
+  // Commons tests date-focused variants for the leading unresolved events in one bounded request.
+  let commonsFallbackIntents: SearchIntent[] = [];
   if (!eventComplete() && Date.now() < budget.deadline) {
-    const fallbackIntents = missingGallicaEvents().slice(0, MAX_COMMONS_EVENT_FALLBACKS);
-    const commonsResults = await Promise.all(fallbackIntents.map((intent) =>
-      runProviderSearch('commons', 'event-commons', providers, () => searchCommons(intent, budget))));
-    for (const result of commonsResults) add(result, eventCandidates);
+    commonsFallbackIntents = missingGallicaEvents().slice(0, MAX_COMMONS_EVENT_FALLBACKS);
+    const exactDateIntents = commonsFallbackIntents.map((intent) => ({
+      ...intent,
+      scope: intent.exactDateVariants?.length ? 'date-exact' as const : intent.scope,
+    }));
+    const result = await runProviderSearch('commons', 'event-commons', providers, () =>
+      searchCommons(exactDateIntents, budget, context));
+    add(result, eventCandidates);
   }
 
   // Europeana gets one precise event query; its key is optional and status remains explicit when absent.
@@ -764,9 +1097,31 @@ async function searchDailyTraceCandidatesInternal(context: DailyTraceSearchConte
     const intent = missingGallicaEvents()[0] ?? eventIntents[0];
     if (intent) {
       const result = await runProviderSearch('europeana', 'event-europeana', providers, () =>
-        searchEuropeana(context, { ...intent, queryPhrases: intent.variants }, budget));
+        searchEuropeana(context, {
+          ...intent,
+          scope: intent.exactDateVariants?.length ? 'date-exact' : intent.scope,
+          queryPhrases: intent.exactDateVariants?.length ? intent.exactDateVariants : intent.variants,
+        }, budget));
       add(result, eventCandidates);
     }
+  }
+
+  // After exact-date searches, use the same Commons request budget for event-only terms.
+  if (!eventComplete() && MAX_COMMONS_EVENT_FALLBACKS > 1 && commonsFallbackIntents.length > 0 && Date.now() < budget.deadline) {
+    const eventOnlyIntents = commonsFallbackIntents.map((intent) => {
+      const variants = [...new Set([intent.anchor, ...(intent.variants ?? [])].filter((value): value is string => Boolean(value)))];
+      return {
+        ...intent,
+        phrase: intent.anchor || intent.phrase,
+        variants,
+        exactDateVariants: [],
+        scope: 'broad' as const,
+        operator: 'all' as const,
+      };
+    });
+    const result = await runProviderSearch('commons', 'event-commons', providers, () =>
+      searchCommons(eventOnlyIntents, budget, context));
+    add(result, eventCandidates);
   }
 
   // Broaden Gallica only for the leading unresolved event, preserving all-before-any ordering.
@@ -814,7 +1169,7 @@ async function searchDailyTraceCandidatesInternal(context: DailyTraceSearchConte
       if (isFullNameCreator) {
         const [gallica, commons] = await Promise.all([
           runProviderSearch('gallica', 'author', providers, async () => (await searchGallicaSingle(context, intent, budget)).candidates),
-          runProviderSearch('commons', 'author', providers, () => searchCommons({ ...intent, variants: [intent.phrase] }, budget)),
+          runProviderSearch('commons', 'author', providers, () => searchCommons({ ...intent, variants: [intent.phrase] }, budget, context)),
         ]);
         add(gallica);
         add(commons);
