@@ -23,7 +23,7 @@ export interface DailyTrace {
   credit?: string;
 }
 
-export type DailyTraceProvider = 'gallica' | 'europeana';
+export type DailyTraceProvider = 'gallica' | 'europeana' | 'commons';
 
 export interface DailyTraceCandidate extends DailyTrace {
   id: string;

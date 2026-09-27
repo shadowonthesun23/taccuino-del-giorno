@@ -7,6 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import type { DatiTaccuino } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
 
 function emptyDay(dataIso: string) {
   return sanitizeManualDayContent({
@@ -45,7 +46,7 @@ export async function GET(request: Request) {
     sanitizeEditorialContentOverrides(overrides.data?.overrides),
   );
   if (hasDailyTrace(effectiveContent.traccia_giorno)) {
-    return NextResponse.json({ candidates: [], approved: true, providers: { gallica: 'ok', europeana: 'not-configured' } });
+    return NextResponse.json({ candidates: [], approved: true, providers: { gallica: 'not-searched', europeana: 'not-configured', commons: 'not-searched' } });
   }
 
   const result = await searchDailyTraceCandidates({

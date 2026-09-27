@@ -2,45 +2,26 @@
 
 import { RefreshCw, Search } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { normalizeDailyTraceCandidate } from '@/lib/daily-trace-candidate';
 import { getRenderableDailyTrace } from '@/lib/manual-day';
 import type { DailyTrace, DailyTraceCandidate } from '@/lib/types';
 import styles from '../editorContentPanel.module.css';
 
+type ProviderStatus = 'ok' | 'failed' | 'not-configured' | 'not-searched';
+
 type SuggestionsResponse = {
   candidates?: unknown;
+  providers?: Partial<Record<'gallica' | 'europeana' | 'commons', ProviderStatus>>;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
-function text(value: unknown, maxLength = 1_000) {
-  return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
-}
-
-function normalizeCandidate(value: unknown): DailyTraceCandidate | null {
-  if (!isRecord(value)) return null;
-  const title = text(value.title, 240);
-  const imageUrl = text(value.imageUrl, 2_000);
-  const provider = value.provider === 'gallica' || value.provider === 'europeana' ? value.provider : null;
-  if (!title || !imageUrl || !provider) return null;
-  return {
-    enabled: true,
-    title,
-    type: text(value.type, 120),
-    dateLabel: text(value.dateLabel, 120),
-    source: text(value.source, 240),
-    description: text(value.description, 1_000),
-    imageUrl,
-    linkUrl: text(value.linkUrl, 2_000),
-    linkLabel: text(value.linkLabel, 120),
-    credit: text(value.credit, 240),
-    id: text(value.id, 400),
-    provider,
-    rights: text(value.rights, 320),
-    relevanceReason: text(value.relevanceReason, 320),
-    provenance: text(value.provenance, 2_000),
-  };
+function providerDiagnostic(provider: string, status: ProviderStatus | undefined, count: number): string {
+  const label = provider === 'gallica' ? 'Gallica' : provider === 'europeana' ? 'Europeana' : 'Wikimedia Commons';
+  if (status === 'failed' && count > 0) return `${label}: ${count} ${count === 1 ? 'proposta' : 'proposte'}; ricerca parzialmente non disponibile`;
+  if (status === 'failed') return `${label}: temporaneamente non disponibile`;
+  if (status === 'not-configured') return `${label}: non configurata`;
+  if (status === 'not-searched') return `${label}: ricerca non completata`;
+  if (count === 0) return `${label}: nessun risultato`;
+  return `${label}: ${count} ${count === 1 ? 'proposta' : 'proposte'}`;
 }
 
 export function DailyTraceSuggestions({
@@ -60,6 +41,7 @@ export function DailyTraceSuggestions({
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [candidates, setCandidates] = useState<DailyTraceCandidate[]>([]);
   const [message, setMessage] = useState('');
+  const [providers, setProviders] = useState<SuggestionsResponse['providers']>({});
   const hasApprovedTrace = Boolean(getRenderableDailyTrace(trace));
 
   const loadSuggestions = useCallback(async (force = false) => {
@@ -70,20 +52,26 @@ export function DailyTraceSuggestions({
     setCandidates([]);
     setStatus('loading');
     setMessage('');
+    setProviders({});
     try {
       const response = await fetch(`/api/editor/daily-trace-suggestions?data=${encodeURIComponent(dataIso)}`, { cache: 'no-store' });
-      if (!response.ok) throw new Error(await response.text() || 'Impossibile cercare suggerimenti.');
+      if (!response.ok) throw new Error('Impossibile cercare suggerimenti.');
       const result = await response.json() as SuggestionsResponse;
-      const nextCandidates = Array.isArray(result.candidates)
-        ? result.candidates.map(normalizeCandidate).filter((candidate): candidate is DailyTraceCandidate => Boolean(candidate)).slice(0, 10)
-        : [];
+      const normalized = Array.isArray(result.candidates) ? result.candidates.map(normalizeDailyTraceCandidate) : [];
+      const rejectedReasons = [...new Set(normalized.filter((item) => !item.candidate).map((item) => item.rejectionReason))];
+      if (process.env.NODE_ENV !== 'production' && rejectedReasons.length) {
+        console.debug('Daily Trace preview candidates skipped:', rejectedReasons.join(', '));
+      }
+      const nextCandidates = normalized.flatMap((item) => item.candidate ? [item.candidate] : []).slice(0, 10);
+      const nextProviders = result.providers ?? {};
       setCandidates(nextCandidates);
+      setProviders(nextProviders);
       setStatus('ready');
       if (nextCandidates.length === 0) setMessage('Nessuna traccia convincente trovata.');
-    } catch (error) {
+    } catch {
       setStatus('error');
       setCandidates([]);
-      setMessage(error instanceof Error ? error.message : 'Nessuna traccia convincente trovata.');
+      setMessage('Suggerimenti non disponibili al momento.');
     }
   }, [date]);
 
@@ -110,6 +98,14 @@ export function DailyTraceSuggestions({
       {!manual ? <p className={styles.hint}>Puoi scegliere una proposta ora; per modificarla e pubblicarla, proteggi prima la giornata come manuale.</p> : null}
       {status === 'loading' && candidates.length === 0 ? <p className={styles.hint}>Cerco tracce…</p> : null}
       {status !== 'loading' && message ? <p className={status === 'error' ? styles.error : styles.hint} role="status">{message}</p> : null}
+      {status !== 'loading' && providers && Object.keys(providers).length > 0 ? (
+        <p className={styles.hint} role="status">
+          {Object.entries({ gallica: 'Gallica', europeana: 'Europeana', commons: 'Wikimedia Commons' }).map(([provider]) => {
+            const count = candidates.filter((candidate) => candidate.provider === provider).length;
+            return providerDiagnostic(provider, providers[provider as keyof NonNullable<SuggestionsResponse['providers']>], count);
+          }).join(' · ')}
+        </p>
+      ) : null}
 
       {candidates.length > 0 ? (
         <div className={styles.suggestionGrid}>
@@ -117,10 +113,13 @@ export function DailyTraceSuggestions({
             <article className={styles.suggestionCard} key={candidate.id}>
               <div className={styles.suggestionImageWrap}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- candidate previews are server-sanitized external archival media */}
-                <img src={candidate.imageUrl} alt="" loading="lazy" onError={(event) => { event.currentTarget.closest('article')?.classList.add(styles.suggestionImageFailed); }} />
+                <img src={candidate.imageUrl} alt="" loading="lazy" onError={(event) => {
+                  event.currentTarget.closest('article')?.classList.add(styles.suggestionImageFailed);
+                  if (process.env.NODE_ENV !== 'production') console.debug('Daily Trace preview image failed to render.');
+                }} />
               </div>
               <div className={styles.suggestionCardBody}>
-                <span className={styles.suggestionProvider}>{candidate.provider === 'gallica' ? 'Gallica · BnF' : 'Europeana'}</span>
+                <span className={styles.suggestionProvider}>{candidate.provider === 'gallica' ? 'Gallica · BnF' : candidate.provider === 'commons' ? 'Wikimedia Commons' : 'Europeana'}</span>
                 <h5>{candidate.title}</h5>
                 <p className={styles.suggestionMeta}>{[candidate.type, candidate.dateLabel, candidate.source].filter(Boolean).join(' · ')}</p>
                 {candidate.relevanceReason ? <p className={styles.suggestionReason}>{candidate.relevanceReason}</p> : null}
