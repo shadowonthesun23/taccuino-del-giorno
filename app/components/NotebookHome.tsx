@@ -2063,7 +2063,7 @@ function NotebookHomeContent({
                   </div>
                   {data.poesia.nota && (
                     <div className={`reading-note ${isDark ? 'is-dark' : ''}`}>
-                      <span className="font-bold text-[#DE6B58] text-xs tracking-widest uppercase block mb-1">{{ IT: 'Perché questa scelta', EN: 'Why this choice', FR: 'Pourquoi ce choix', DE: 'Warum diese Wahl', ES: '¿Por qué esta elección?', PT: 'Por que esta escolha' }[lingua] || 'Why this choice'}</span>
+                      <span className="reading-note-label font-bold text-[#DE6B58] text-xs tracking-widest uppercase block mb-1">{{ IT: 'Perché questa scelta', EN: 'Why this choice', FR: 'Pourquoi ce choix', DE: 'Warum diese Wahl', ES: '¿Por qué esta elección?', PT: 'Por que esta escolha' }[lingua] || 'Why this choice'}</span>
                       {annotated('poesia.nota', data.poesia.nota)}
                     </div>
                   )}
@@ -2113,7 +2113,7 @@ function NotebookHomeContent({
                 {data.bibbia.nota ? (
                   <div className="reading-card-bible-annotation">
                     <div className={`reading-note reading-card-bible-note ${isDark ? 'is-dark' : ''}`}>
-                      <span className="font-bold text-[#DE6B58] text-xs tracking-widest uppercase block mb-1">{{ IT: 'Il senso del passaggio', EN: 'The meaning of the passage', FR: 'Le sens du passage', DE: 'Die Bedeutung der Passage', ES: 'El sentido del pasaje', PT: 'O sentido da passagem' }[lingua] || 'The meaning of the passage'}</span>
+                      <span className="reading-note-label font-bold text-[#DE6B58] text-xs tracking-widest uppercase block mb-1">{{ IT: 'Il senso del passaggio', EN: 'The meaning of the passage', FR: 'Le sens du passage', DE: 'Die Bedeutung der Passage', ES: 'El sentido del pasaje', PT: 'O sentido da passagem' }[lingua] || 'The meaning of the passage'}</span>
                       {annotated('bibbia.nota', data.bibbia.nota)}
                     </div>
                   </div>

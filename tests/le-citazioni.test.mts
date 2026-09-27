@@ -4,10 +4,22 @@ import { readFile } from 'node:fs/promises';
 import { fetchLeCitazioniCandidates, parseLeCitazioniAuthorPage } from '../lib/content-verifier/le-citazioni.ts';
 import { prepareEditorialQuoteCandidates, retrieveEarlyEditorialQuotes } from '../lib/editorial-quote-candidates.ts';
 import type { QuoteCandidate } from '../lib/content-verifier/types.ts';
+import { sanitizeQuoteSource } from '../lib/content-verifier/quote-source.ts';
 
 const base = new URL('./fixtures/', import.meta.url);
 const fixture = async (name: string) => readFile(new URL(name, base), 'utf8');
 const response = (body: string, status = 200) => new Response(body, { status, headers: { 'content-type': 'text/html' } });
+
+test('source cleanup preserves bibliography and removes ISBN and DOM data in parsing and final injection', () => {
+  const dirty = 'Origine: Da La fuga in Egitto, Ilisso, Nuoro, 2008, p. 91. ISBN 978-88-6202-041-1 { "target": "#quote-note-343295" }';
+  const expected = 'Da La fuga in Egitto, Ilisso, Nuoro, 2008, p. 91.';
+  assert.equal(sanitizeQuoteSource(dirty), expected);
+  assert.equal(sanitizeQuoteSource(expected), expected);
+  assert.equal(sanitizeQuoteSource('Origine: Opera, Editore, 2008, p. 4. { "meta": { "target": "#quote-note-1" } }'), 'Opera, Editore, 2008, p. 4.');
+  const html = `<h1>Frasi di Grazia Deledda</h1><div class="quote-body"><div class="blockquote"><p class="blockquote-text"><a href="/frasi/1/" data-quote-content>Citazione autentica, integra e sufficientemente lunga.</a></p><p class="blockquote-origin"><a href="/autori/grazia-deledda/">Grazia Deledda</a></p><div class="blockquote-footnote">${dirty}</div></div></div>`;
+  const parsed = parseLeCitazioniAuthorPage(html, 'Grazia Deledda', 'https://le-citazioni.it/autori/grazia-deledda/');
+  assert.equal(parsed.candidates[0].source, expected);
+});
 
 test('parses Samuel Johnson, preserves quote URL/source, filters warnings and exposes limited pagination', async () => {
   const html = await fixture('le-citazioni-samuel-johnson.html');

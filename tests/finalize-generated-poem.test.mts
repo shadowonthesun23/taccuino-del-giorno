@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { finalizeGeneratedPoem } from '../lib/finalize-generated-poem.ts';
 import { retrievePoemFromWikisource } from '../lib/content-verifier/wikisource.ts';
+import { isEligiblePoemIdentity } from '../lib/poem-eligibility.ts';
 
 const route = readFileSync(new URL('../app/api/generate/route.ts', import.meta.url), 'utf8');
 const baseData = {
@@ -35,6 +36,47 @@ test('Gemini poetry with empty testo is the accepted generation contract', () =>
   assert.match(route, /poem\.testo === ''/u);
   assert.match(route, /"poesia": \{ "testo": "",/u);
   assert.match(route, /NON proporre motti, epigrafi, citazioni poetiche o frammenti nel frontespizio/u);
+});
+
+test('Anonimo / Padre Nostro cannot be retrieved or persisted, while a named poet remains eligible', async () => {
+  assert.equal(isEligiblePoemIdentity('Anonimo', 'Padre Nostro'), false);
+  assert.equal(isEligiblePoemIdentity('Grazia Deledda', 'Una poesia spirituale'), true);
+  const pages = [
+    { pageid: 1, title: 'Padre Nostro', html: poemHtml('Anonimo') },
+    { pageid: 2, title: 'Poesia autentica', html: poemHtml('Poeta reale') },
+  ];
+  const rejected = await retrievePoemFromWikisource({ author: 'Anonimo', source: 'Padre Nostro', theme: 'preghiera', word: '', note: '' }, { fetch: fetchForPages([pages[0]]) });
+  assert.equal(rejected.status, 'unverified');
+  const finalized = await finalizeGeneratedPoem({ ...baseData, poesia: { testo: '', autore: 'Anonimo', fonte: 'Padre Nostro', nota: '' } }, {
+    retrievePoem: async () => ({ status: 'verified', text: 'Padre nostro...', author: 'Anonimo', source: 'Padre Nostro', sourceUrl: 'https://it.wikisource.org/wiki/Padre_Nostro', reason: 'test' }),
+  });
+  assert.deepEqual(finalized.poesia, { testo: '', autore: '', fonte: '', nota: '' });
+  const fallback = await retrievePoemFromWikisource({ author: 'Anonimo', source: 'Padre Nostro', theme: 'memoria', word: '', note: '' }, { fetch: fetchForPages(pages) });
+  assert.equal(fallback.status, 'verified');
+  assert.equal(fallback.author, 'Poeta reale');
+  assert.equal(fallback.source, 'Poesia autentica');
+});
+
+test('liturgical titles are excluded without excluding spiritual poetry', () => {
+  for (const title of ['Padre Nostro', 'Pater Noster', 'Ave Maria', 'Credo', 'Gloria', 'Salve Regina']) {
+    assert.equal(isEligiblePoemIdentity('Poeta reale', title), false);
+  }
+  for (const author of ['anonymous', 'autore sconosciuto', 'tradizionale', 'tradizione popolare', 'tradizione orale', 'vari', 'autori vari']) {
+    assert.equal(isEligiblePoemIdentity(author, 'Poesia'), false);
+  }
+  assert.equal(isEligiblePoemIdentity('Poeta reale', 'Preghiera alla luna'), true);
+});
+
+test('thematic retrieval skips a liturgical title even with a named author', async () => {
+  const result = await retrievePoemFromWikisource(
+    { author: '', source: '', theme: 'memoria', word: '', note: '' },
+    { fetch: fetchForPages([
+      { pageid: 1, title: 'Ave Maria', html: poemHtml('Poeta reale') },
+      { pageid: 2, title: 'Preghiera alla luna', html: poemHtml('Poeta reale') },
+    ]) },
+  );
+  assert.equal(result.status, 'verified');
+  assert.equal(result.source, 'Preghiera alla luna');
 });
 
 test('a structured Wikisource page yields an authentic excerpt and metadata', async () => {
@@ -284,6 +326,13 @@ test('a different authentic work by the proposed author also clears the note', a
 test('zero results fail soft to an empty poem', async () => {
   const result = await finalizeGeneratedPoem(baseData, {
     retrievePoem: async () => ({ status: 'unverified', text: '', author: '', source: '', sourceUrl: null, reason: 'not_found' }),
+  });
+  assert.deepEqual(result.poesia, { testo: '', autore: '', fonte: '', nota: '' });
+});
+
+test('finalization still requires a named author and a nonempty source', async () => {
+  const result = await finalizeGeneratedPoem(baseData, {
+    retrievePoem: async () => ({ status: 'verified', text: 'Versi verificati.', author: 'Poeta reale', source: '', sourceUrl: null, reason: 'test' }),
   });
   assert.deepEqual(result.poesia, { testo: '', autore: '', fonte: '', nota: '' });
 });

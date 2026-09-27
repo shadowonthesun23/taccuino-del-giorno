@@ -1,4 +1,5 @@
 import { retrievePoemFromWikisource, type PoemRetrievalInput, type PoemRetrievalOptions } from './content-verifier/wikisource.ts';
+import { isEligiblePoemIdentity } from './poem-eligibility.ts';
 
 type GeneratedPoem = { testo?: unknown; autore?: unknown; fonte?: unknown; nota?: unknown };
 type GeneratedWithPoem = Record<string, unknown> & {
@@ -56,7 +57,8 @@ export async function finalizeGeneratedPoem<T extends GeneratedWithPoem>(
 
   try {
     const result = await retrieve(retrievalInput, retrievalOptions);
-    if (result.status === 'verified' && result.text && result.author && result.source) {
+    if (result.status === 'verified' && result.text && result.author && result.source
+      && isEligiblePoemIdentity(result.author, result.source)) {
       return {
         ...data,
         poesia: {

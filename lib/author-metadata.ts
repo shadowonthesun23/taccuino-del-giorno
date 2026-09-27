@@ -2,6 +2,7 @@ export type AuthorMetadata = {
   imageUrl: string | null;
   birthDate: string | null;
   deathDate: string | null;
+  gender: 'male' | 'female' | 'unknown';
 };
 
 export type AuthorAnniversary = {
@@ -15,6 +16,7 @@ type WikidataClaim = {
     datavalue?: {
       value?: {
         time?: unknown;
+        id?: unknown;
       };
     };
   };
@@ -37,6 +39,33 @@ function getWikidataClaimDate(claims: unknown): string | null {
   const typedClaims = claims as WikidataClaim[];
   const claim = typedClaims.find((entry) => entry?.rank === 'preferred') ?? typedClaims[0];
   return parseWikidataDate(claim?.mainsnak?.datavalue?.value?.time);
+}
+
+function getWikidataGender(claims: unknown): AuthorMetadata['gender'] {
+  if (!Array.isArray(claims)) return 'unknown';
+  const typedClaims = claims as WikidataClaim[];
+  const claim = typedClaims.find((entry) => entry?.rank === 'preferred') ?? typedClaims[0];
+  const id = claim?.mainsnak?.datavalue?.value?.id;
+  return id === 'Q6581097' ? 'male' : id === 'Q6581072' ? 'female' : 'unknown';
+}
+
+export function validateAuthorAnniversaryDescription(
+  description: string,
+  anniversary: AuthorAnniversary,
+  gender: AuthorMetadata['gender'],
+): string[] {
+  const expected = anniversary.kind === 'birth'
+    ? gender === 'male' ? 'Nato' : gender === 'female' ? 'Nata' : 'Nato/Nata'
+    : gender === 'male' ? 'Scomparso' : gender === 'female' ? 'Scomparsa' : 'Scomparso/Scomparsa';
+  const match = /^(Nato|Nata) in questo giorno nel (\d{4})\s*[,.:—-]/iu.exec(description);
+  const deathMatch = /^(Scomparso|Scomparsa) in questa data nel (\d{4})\s*[,.:—-]/iu.exec(description);
+  const actual = anniversary.kind === 'birth' ? match : deathMatch;
+  const allowed = gender === 'unknown'
+    ? anniversary.kind === 'birth' ? ['nato', 'nata'] : ['scomparso', 'scomparsa']
+    : [expected.toLocaleLowerCase('it-IT')];
+  return actual && actual[2] === anniversary.year && allowed.includes(actual[1].toLocaleLowerCase('it-IT'))
+    ? []
+    : [`la descrizione deve indicare "${expected} ${anniversary.kind === 'birth' ? 'in questo giorno' : 'in questa data'} nel ${anniversary.year}" per l'autore verificato`];
 }
 
 function getSummaryLifeDates(description: unknown, extract: unknown): Pick<AuthorMetadata, 'birthDate' | 'deathDate'> {
@@ -69,7 +98,7 @@ export function getAuthorAnniversary(dataIso: string, metadata: AuthorMetadata):
 }
 
 export async function getAuthorMetadata(nomeAutore: string): Promise<AuthorMetadata> {
-  const emptyMetadata: AuthorMetadata = { imageUrl: null, birthDate: null, deathDate: null };
+  const emptyMetadata: AuthorMetadata = { imageUrl: null, birthDate: null, deathDate: null, gender: 'unknown' };
   if (!nomeAutore.trim()) return emptyMetadata;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), AUTHOR_METADATA_TIMEOUT_MS);
@@ -96,6 +125,7 @@ export async function getAuthorMetadata(nomeAutore: string): Promise<AuthorMetad
     const summaryDates = getSummaryLifeDates(json.description, json.extract);
     let birthDate = summaryDates.birthDate;
     let deathDate = summaryDates.deathDate;
+    let gender: AuthorMetadata['gender'] = 'unknown';
 
     if (typeof json.wikibase_item === 'string' && json.wikibase_item) {
       try {
@@ -114,6 +144,7 @@ export async function getAuthorMetadata(nomeAutore: string): Promise<AuthorMetad
           const claims = wikidataJson.entities?.[json.wikibase_item]?.claims;
           birthDate = getWikidataClaimDate(claims?.P569) ?? birthDate;
           deathDate = getWikidataClaimDate(claims?.P570) ?? deathDate;
+          gender = getWikidataGender(claims?.P21);
         }
       } catch {
         // The Wikipedia summary fallback still gives us the portrait and, when available, the years.
@@ -128,6 +159,7 @@ export async function getAuthorMetadata(nomeAutore: string): Promise<AuthorMetad
           : null,
       birthDate,
       deathDate,
+      gender,
     };
   } catch {
     return emptyMetadata;

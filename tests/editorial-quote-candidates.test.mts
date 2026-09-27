@@ -25,6 +25,15 @@ function words(count: number): string {
   return Array.from({ length: count }, (_, index) => `parola${index + 1}`).join(' ');
 }
 
+test('selected quote source is sanitized at the final injection boundary', () => {
+  const dirty = 'Origine: Da La fuga in Egitto, Ilisso, Nuoro, 2008, p. 91. ISBN 978-88-6202-041-1 { "target": "#quote-note-343295" }';
+  const result = injectSelectedEditorialQuote({ selected_quote_id: 'Q1' },
+    { autore_giorno: 'Grazia Deledda', breve_descrizione: 'Nata in questo giorno nel 1871, scrittrice.' },
+    [{ id: 'Q1', author: 'Grazia Deledda', text: 'Citazione autentica.', source: dirty, sourceUrl: 'https://le-citazioni.it/frasi/1/', provider: 'le-citazioni' }],
+    '2026-09-27');
+  assert.deepEqual(result.citazione, { testo: 'Citazione autentica.', autore: 'Grazia Deledda', fonte: 'Da La fuga in Egitto, Ilisso, Nuoro, 2008, p. 91.' });
+});
+
 function result(author: string, candidates: WikiquoteCandidate[], pageFound = true): WikiquoteRetrievalResult {
   return {
     ok: true,

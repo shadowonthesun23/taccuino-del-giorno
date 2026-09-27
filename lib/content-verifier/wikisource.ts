@@ -11,6 +11,7 @@ import {
 } from './mediawiki.ts';
 import type { PoemVerificationInput, VerificationResult, VerifierOptions } from './types.ts';
 import { isRecentPoemWorkRepeat, type PoemHistoryRecord } from '../poem-history.ts';
+import { isEligiblePoemIdentity } from '../poem-eligibility.ts';
 
 const SOURCE_NAME = 'Wikisource in italiano';
 const ORIGIN = 'https://it.wikisource.org';
@@ -49,7 +50,7 @@ export async function verifyPoemWithWikisource(input: PoemVerificationInput, opt
   const fetcher = options.fetch ?? fetch;
   const timeoutMs = options.timeoutMs ?? 10_000;
   const workTitle = extractPoemWorkTitle(input.source);
-  if (!input.text.trim() || !input.author.trim()) return result('unverified', ORIGIN, null, 'missing_poem_or_author');
+  if (!input.text.trim() || !isEligiblePoemIdentity(input.author, input.source)) return result('unverified', ORIGIN, null, 'missing_or_ineligible_poem');
   const searchUrl = createMediaWikiApiUrl(ORIGIN, {
     action: 'query', generator: 'search', gsrsearch: [workTitle ? `"${workTitle}"` : null, `"${input.author.trim()}"`].filter(Boolean).join(' '),
     gsrnamespace: '0', gsrlimit: '5', prop: 'info',
@@ -89,7 +90,7 @@ export async function retrievePoemFromWikisource(
   input: PoemRetrievalInput,
   options: PoemRetrievalOptions = {},
 ): Promise<PoemRetrievalResult> {
-  const author = input.author.trim();
+  const author = isEligiblePoemIdentity(input.author, input.source) ? input.author.trim() : '';
   const fetcher = options.fetch ?? fetch;
   const timeoutMs = options.timeoutMs ?? 10_000;
   const recentRecords = options.recentRecords ?? null;
@@ -224,6 +225,7 @@ async function searchPoemPages(
     const title = parsed.parse?.title ?? page.title;
     if (strictSource && !matchesWorkTitle(title, strictSource)) continue;
     candidates.push(...parseStructuredPoemPage(parsed.parse?.text ?? '', title, pageUrl, requestedAuthor)
+      .filter((candidate) => isEligiblePoemIdentity(candidate.author, candidate.source))
       .filter((candidate) => !isRecentPoemWorkRepeat(candidate.author, candidate.source, recentRecords)));
   }
   const best = candidates.sort((left, right) => right.score - left.score)[0];

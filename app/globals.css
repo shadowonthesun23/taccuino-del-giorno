@@ -3042,7 +3042,7 @@ body {
   color: #c7c0b9;
 }
 
-.reading-note > span {
+.reading-note-label {
   font-style: normal;
   letter-spacing: 0.14em;
   margin-bottom: 6px;

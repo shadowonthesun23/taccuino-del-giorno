@@ -1,5 +1,6 @@
 import type { QuoteCandidate, QuoteProvider } from './content-verifier/types.ts';
 import type { WikiquoteCandidate, WikiquoteRetrievalResult } from './content-verifier/wikiquote.ts';
+import { sanitizeQuoteSource } from './content-verifier/quote-source.ts';
 
 export const MIN_QUOTE_WORDS = 4;
 export const MIN_QUOTE_CHARACTERS = 18;
@@ -183,7 +184,7 @@ export function injectSelectedEditorialQuote<T extends Record<string, unknown>>(
     citazione: {
       testo: selected.text,
       autore: selected.author,
-      fonte: selected.source ?? `${selected.provider === 'wikiquote' ? 'Wikiquote' : 'le-citazioni.it'} — ${selected.author}`,
+      fonte: sanitizeQuoteSource(selected.source) ?? `${selected.provider === 'wikiquote' ? 'Wikiquote' : 'le-citazioni.it'} — ${selected.author}`,
     },
   };
 }

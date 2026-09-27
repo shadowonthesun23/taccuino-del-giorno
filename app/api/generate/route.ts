@@ -12,7 +12,7 @@ import {
 import { getEditorAuthorization } from '@/lib/editor-auth';
 import { annotationMode, replaceAnnotationSet, validateAutomaticProposals } from '@/lib/annotations';
 import type { DatiTaccuino } from '@/lib/types';
-import { getAuthorAnniversary, getAuthorMetadata } from '@/lib/author-metadata';
+import { getAuthorAnniversary, getAuthorMetadata, validateAuthorAnniversaryDescription } from '@/lib/author-metadata';
 import { generateAuthorSeedWithTechnicalFallback as runAuthorSeedWithTechnicalFallback, generateInitialAuthorSeedWithRecovery, type AuthorSeedAttemptBudget } from '@/lib/author-seed-recovery';
 import { fetchWikiquoteCandidates } from '@/lib/content-verifier/wikiquote';
 import { fetchLeCitazioniCandidates } from '@/lib/content-verifier/le-citazioni';
@@ -559,15 +559,8 @@ async function validateAutomaticAuthor(
     ];
   }
 
-  const issues: string[] = [];
   const description = getGeneratedAuthorDescription(data);
-  const prefix = /^(Nato in questo giorno|Scomparso in questa data)\s+nel\s+(\d{4})\s*[,.:—-]/iu.exec(description);
-  const expectedLabel = anniversary.kind === 'birth' ? 'Nato in questo giorno' : 'Scomparso in questa data';
-  if (!prefix || prefix[1].toLocaleLowerCase('it-IT') !== expectedLabel.toLocaleLowerCase('it-IT') || prefix[2] !== anniversary.year) {
-    issues.push(`la descrizione deve indicare "${expectedLabel} nel ${anniversary.year}" per l'autore verificato`);
-  }
-
-  return issues;
+  return validateAuthorAnniversaryDescription(description, anniversary, metadata.gender);
 }
 
 function isDailyWordIssue(issue: string): boolean {
@@ -594,7 +587,7 @@ Non fermarti alla prima figura valida che ricordi. Prima di scegliere, considera
   return `Scegli soltanto l'autore del giorno per il ${dataDiOggiStr} (${dataIso}).
 
 ${authorRule}
-Per la generazione automatica, breve_descrizione deve iniziare esattamente con "Nato in questo giorno nel [anno]," oppure "Scomparso in questa data nel [anno]," secondo la ricorrenza verificata.
+Per la generazione automatica, breve_descrizione deve iniziare con il prefisso della ricorrenza verificata: nascita "Nato in questo giorno nel [anno]," o "Nata in questo giorno nel [anno],"; morte "Scomparso in questa data nel [anno]," o "Scomparsa in questa data nel [anno],". Rispetta il genere grammaticale quando è noto; non dedurlo dal nome. Il resto della descrizione è libero.
 Non generare tema, citazione, parola, poesia, Bibbia, musica, arte, santi o avvenimenti.
 
 Restituisci esclusivamente un unico oggetto JSON valido con questa forma:

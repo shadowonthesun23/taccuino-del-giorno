@@ -2,13 +2,14 @@ import { load } from 'cheerio';
 import type { Element } from 'domhandler';
 import { fetchText } from './http.ts';
 import type { FetchLike, QuoteCandidate } from './types.ts';
+import { sanitizeQuoteSource } from './quote-source.ts';
 
 const ORIGIN = 'https://le-citazioni.it';
 const SOURCE_NAME = 'le-citazioni.it';
 const MAX_PAGES = 2;
 const DEFAULT_TIMEOUT_MS = 8_000;
 
-export interface LeCitazioniCandidate extends QuoteCandidate {}
+export type LeCitazioniCandidate = QuoteCandidate;
 
 export type LeCitazioniRetrievalResult = {
   ok: true;
@@ -135,7 +136,7 @@ function extractSource($: ReturnType<typeof load>, block: Element): string | nul
   const node = $(block);
   const sourceText = node.find('.readmore-textual, .blockquote-footnote, [class*="quote-note"]').text().trim();
   if (!sourceText) return null;
-  return sourceText;
+  return sanitizeQuoteSource(sourceText);
 }
 
 function hasQualityWarning(value: string): boolean {
