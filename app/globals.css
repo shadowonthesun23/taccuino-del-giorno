@@ -8336,9 +8336,9 @@ body.museum-room-open :is(
 .archive-popover {
   background:
     linear-gradient(145deg, rgba(255,255,255,0.48), transparent 34%),
-    rgba(249, 246, 238, 0.91);
-  backdrop-filter: blur(28px) saturate(120%);
-  -webkit-backdrop-filter: blur(28px) saturate(120%);
+    rgba(249, 246, 238, 0.965);
+  backdrop-filter: blur(30px) saturate(110%);
+  -webkit-backdrop-filter: blur(30px) saturate(110%);
   border: 1px solid rgba(117, 91, 57, 0.22);
   border-radius: 22px 13px 20px 15px;
   box-shadow:
@@ -8358,7 +8358,7 @@ body.museum-room-open :is(
 .archive-popover.is-dark {
   background:
     linear-gradient(145deg, rgba(255,255,255,0.03), transparent 34%),
-    rgba(23, 22, 20, 0.91);
+    rgba(23, 22, 20, 0.96);
   border-color: rgba(255,255,255,0.1);
   box-shadow:
     0 30px 76px -30px rgba(0,0,0,0.9),
