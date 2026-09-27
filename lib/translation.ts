@@ -34,20 +34,55 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
     PT: 'Cada dia traz consigo algo que vale a pena guardar: uma frase, um poema, uma imagem, uma palavra, uma memória, uma passagem de fé. Um espaço tranquilo para recolhê-los, ler devagar e guardá-los no papel ou no coração.'
   },
   contentNotReadyTitle: {
-    IT: 'Il taccuino di oggi è ancora in preparazione.',
-    EN: 'Today’s notebook is still being prepared.',
-    FR: 'Le carnet du jour est encore en préparation.',
-    DE: 'Das Notizbuch für heute wird noch vorbereitet.',
-    ES: 'El cuaderno de hoy todavía se está preparando.',
-    PT: 'O caderno de hoje ainda está a ser preparado.'
+    IT: 'Questa pagina è ancora bianca.',
+    EN: 'This page is still blank.',
+    FR: 'Cette page est encore blanche.',
+    DE: 'Diese Seite ist noch unbeschrieben.',
+    ES: 'Esta página aún está en blanco.',
+    PT: 'Esta página ainda está em branco.'
   },
   contentNotReadyMessage: {
-    IT: 'Torna a trovarci più tardi: il contenuto del giorno sarà qui ad aspettarti.',
-    EN: 'Come back later: today’s content will be waiting for you here.',
-    FR: 'Revenez nous voir plus tard : le contenu du jour vous attendra ici.',
-    DE: 'Komm später wieder vorbei: Der Inhalt des Tages wartet hier auf dich.',
-    ES: 'Vuelve a visitarnos más tarde: el contenido del día te estará esperando aquí.',
-    PT: 'Volta a visitar-nos mais tarde: o conteúdo do dia estará aqui à tua espera.'
+    IT: 'Stiamo raccogliendo parole, immagini e tracce di questo giorno. Torna più tardi: il giorno prenderà forma qui.',
+    EN: 'We’re gathering words, images, and traces of this day. Come back later: the day will take shape here.',
+    FR: 'Nous rassemblons les mots, les images et les traces de cette journée. Revenez plus tard : la journée prendra forme ici.',
+    DE: 'Wir sammeln Worte, Bilder und Spuren dieses Tages. Komm später wieder: Hier nimmt der Tag Gestalt an.',
+    ES: 'Estamos reuniendo palabras, imágenes y huellas de este día. Vuelve más tarde: el día tomará forma aquí.',
+    PT: 'Estamos a reunir palavras, imagens e vestígios deste dia. Volta mais tarde: o dia ganhará forma aqui.'
+  },
+  contentNotReadyKicker: {
+    IT: 'DAY ATLAS', EN: 'DAY ATLAS', FR: 'DAY ATLAS', DE: 'DAY ATLAS', ES: 'DAY ATLAS', PT: 'DAY ATLAS'
+  },
+  contentNotReadyNote: {
+    IT: 'Ci ritroviamo qui, più tardi.',
+    EN: 'We’ll meet here again, later.',
+    FR: 'Retrouvons-nous ici, un peu plus tard.',
+    DE: 'Wir treffen uns später hier wieder.',
+    ES: 'Nos reencontramos aquí, más tarde.',
+    PT: 'Voltamos a encontrar-nos aqui, mais tarde.'
+  },
+  contentNotReadyArchive: {
+    IT: 'Sfoglia i giorni custoditi',
+    EN: 'Browse saved days',
+    FR: 'Parcourir les jours conservés',
+    DE: 'In früheren Tagen blättern',
+    ES: 'Explora los días guardados',
+    PT: 'Folhear os dias guardados'
+  },
+  contentLoadErrorTitle: {
+    IT: 'Non siamo riusciti ad aprire questa pagina.',
+    EN: 'We couldn’t open this page.',
+    FR: 'Impossible d’ouvrir cette page.',
+    DE: 'Diese Seite konnte nicht geöffnet werden.',
+    ES: 'No hemos podido abrir esta página.',
+    PT: 'Não foi possível abrir esta página.'
+  },
+  contentLoadErrorMessage: {
+    IT: 'Riprova tra poco.',
+    EN: 'Please try again shortly.',
+    FR: 'Réessayez dans un instant.',
+    DE: 'Bitte versuche es in Kürze erneut.',
+    ES: 'Vuelve a intentarlo dentro de un momento.',
+    PT: 'Tenta novamente daqui a pouco.'
   },
   correspondencesTitle: {
     IT: 'Per iniziare', EN: 'A place to begin', FR: 'Pour commencer', DE: 'Zum Einstieg', ES: 'Para empezar', PT: 'Para começar'

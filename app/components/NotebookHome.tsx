@@ -33,7 +33,7 @@ import type { SaintArtwork } from '@/lib/saint-artwork';
 import type { LanguageCode, SaintArtworkResult, ApodData, DatiTaccuino, DailyTrace, ArchivioItem, SavedSectionId, SavedCardItem, ReadingMedia, ReadingMediaResult } from '@/lib/types';
 import { DAILY_SEAL_COLORS, TICKET_DOWNLOAD_EVENT, VISITED_ARCHIVE_STORAGE_KEY, DEFAULT_DAILY_ACCENT, SEAL_COLOR_MAP, notebookNavItems } from '@/lib/constants';
 import { t } from '@/lib/translation';
-import { formatDataItaliana, getRomeDateIso, getSavedVisitedDates, getMonthNumber, getDisplayDate, getDayOfYearInfo, getInitials, getSeason, formatExLibrisDate, isSeasonId, getMarginalia, normalizeArchiveText } from '@/lib/date-utils';
+import { formatDataItaliana, formatUtcDate, getRomeDateIso, getSavedVisitedDates, getMonthNumber, getDisplayDate, getDayOfYearInfo, getInitials, getSeason, formatExLibrisDate, isSeasonId, getMarginalia, normalizeArchiveText, parseIsoUtc } from '@/lib/date-utils';
 import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, proxiedImageUrl, type ThemeMode } from '@/lib/browser-utils';
 import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveEntryMark } from '@/lib/archive-utils';
 import { extractTranslatableText, rebuildTranslatedData } from '@/lib/daily-translation';
@@ -72,6 +72,13 @@ const ARCHIVE_POPOVER_MAX_HEIGHT = 480;
 const ARCHIVE_POPOVER_VIEWPORT_MARGIN = 16;
 const ARCHIVE_POPOVER_GAP = 10;
 let latestDayRequestId = 0;
+
+class DayNotFoundError extends Error {
+  constructor() {
+    super('Requested day was not found');
+    this.name = 'DayNotFoundError';
+  }
+}
 
 const DAILY_TRACE_PREVIEW: DailyTrace = {
   enabled: true,
@@ -450,7 +457,7 @@ function NotebookHomeContent({
   const [musicCover, setMusicCover] = useState<string | null>(null);
   const [editorialMedia, setEditorialMedia] = useState<EditorialMediaOverrides>({});
   const [editorialMediaCrops, setEditorialMediaCrops] = useState<EditorialMediaCrops>({});
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<'not-found' | 'unavailable' | null>(null);
   const [loading, setLoading] = useState(true);
   const [isPreloadExiting, setIsPreloadExiting] = useState(false);
   const [dailySurfaceMode, setDailySurfaceMode] = useState<DailySurfaceMode>('postcard');
@@ -464,6 +471,7 @@ function NotebookHomeContent({
   const [visitedArchiveDates, setVisitedArchiveDates] = useState<Set<string>>(getSavedVisitedDates);
   const [archivioQuery, setArchivioQuery] = useState('');
   const [dataSelezionata, setDataSelezionata] = useState<string | null>(null);
+  const [requestedDate, setRequestedDate] = useState<string | null>(null);
   const [lingua, setLingua] = useState<LanguageCode>(initialLang);
   const [traducendo, setTraducendo] = useState(false);
   const [erroreTraduzioni, setErroreTraduzioni] = useState<string | null>(null);
@@ -759,6 +767,7 @@ function NotebookHomeContent({
 
   const caricaGiorno = (dataIso: string | null, usePageTurn = false, targetSection = 'autore') => {
     const requestId = ++latestDayRequestId;
+    setRequestedDate(dataIso ?? getRomeDateIso());
     if (usePageTurn) {
       setIsPreloadExiting(false);
       setIsTurningPage(true);
@@ -774,7 +783,11 @@ function NotebookHomeContent({
       ? new Promise(resolve => window.setTimeout(resolve, 760))
       : Promise.resolve();
     Promise.all([
-      fetch(url).then(res => { if (!res.ok) throw new Error('Nessun contenuto per questa data.'); return res.json(); }),
+      fetch(url).then(res => {
+        if (res.status === 404) throw new DayNotFoundError();
+        if (!res.ok) throw new Error('Day request failed');
+        return res.json();
+      }),
       minimumTurnDelay,
     ])
       .then(([dati]) => {
@@ -908,9 +921,10 @@ function NotebookHomeContent({
           });
         }
       })
-      .catch(err => {
+      .catch((err: unknown) => {
         if (requestId !== latestDayRequestId) return;
-        setError(err.message); setLoading(false); setIsPreloadExiting(false); setIsTurningPage(false); setPageTurnPhase('idle');
+        setError(err instanceof DayNotFoundError ? 'not-found' : 'unavailable');
+        setLoading(false); setIsPreloadExiting(false); setIsTurningPage(false); setPageTurnPhase('idle');
       });
   };
 
@@ -1345,6 +1359,19 @@ function NotebookHomeContent({
     </div>
   ) : null;
 
+  const requestedDay = requestedDate ?? getRomeDateIso();
+  const requestedDayLabel = formatUtcDate(parseIsoUtc(requestedDay), lingua);
+  const pendingDayArchiveAction = archivio.length > 0 ? (
+    <button
+      ref={desktopArchiveTriggerRef}
+      onClick={(event) => toggleArchive(event.currentTarget)}
+      className="notebook-action notebook-action-secondary notebook-missing-archive-action"
+    >
+      <CalendarDays aria-hidden="true" />
+      {t('contentNotReadyArchive', lingua)}
+    </button>
+  ) : null;
+
   if (loading) return (
     <>
       {loadingScreen}
@@ -1353,21 +1380,32 @@ function NotebookHomeContent({
     </>
   );
 
-  if (error) return (
-    <div className={`notebook-missing-state min-h-screen ${themeClasses.bg} flex items-center justify-center ${garamond.className} p-4 relative transition-colors duration-300`}>
-      <div className={`notebook-missing-card ${isDark ? 'bg-[#2A2A2A] border-white/10' : 'bg-[#FDFCF8] border-[#EBE5DB]'} border p-8 max-w-lg text-center rounded-2xl relative z-10 transition-colors duration-300`}>
-        <p className={`${themeClasses.text} text-xl font-medium mb-4`}>{t('contentNotReadyTitle', lingua)}</p>
-        <p className={`text-sm ${themeClasses.textMuted} italic`}>{t('contentNotReadyMessage', lingua)}</p>
-        {archivio.length > 0 && (
-          <button
-            ref={desktopArchiveTriggerRef}
-            onClick={(event) => toggleArchive(event.currentTarget)}
-            className="notebook-action notebook-action-secondary mt-6 inline-flex items-center gap-2 border-2 border-[#DE6B58] text-[#DE6B58] px-6 py-3 rounded-full uppercase tracking-widest text-sm font-bold hover:bg-[#DE6B58] hover:text-white transition-colors"
-          >
-            <CalendarDays className="w-4 h-4" />Vedi giorni precedenti
-          </button>
-        )}
-      </div>
+  if (error === 'unavailable') return (
+    <div className={`notebook-load-error ${isDark ? 'is-dark' : ''} ${garamond.className}`}>
+      <section className="notebook-load-error-paper" role="alert" aria-labelledby="notebook-load-error-title">
+        <h1 id="notebook-load-error-title">{t('contentLoadErrorTitle', lingua)}</h1>
+        <p>{t('contentLoadErrorMessage', lingua)}</p>
+        {pendingDayArchiveAction}
+      </section>
+      {archivioPopover}
+      {savedCardsDrawer}
+    </div>
+  );
+
+  if (error === 'not-found') return (
+    <div className={`notebook-missing-state ${isDark ? 'is-dark' : ''}`}>
+      <section className={`notebook-missing-card ${garamond.className}`} role="status" aria-labelledby="notebook-missing-title">
+        <p className="notebook-missing-kicker">
+          <span>{t('contentNotReadyKicker', lingua)}</span>
+          <span aria-hidden="true"> · </span>
+          <time dateTime={requestedDay}>{requestedDayLabel}</time>
+        </p>
+        <span className="notebook-missing-ink" aria-hidden="true" />
+        <h1 id="notebook-missing-title">{t('contentNotReadyTitle', lingua)}</h1>
+        <p className="notebook-missing-message">{t('contentNotReadyMessage', lingua)}</p>
+        <p className={`notebook-missing-note ${caveat.className}`}>{t('contentNotReadyNote', lingua)}</p>
+        {pendingDayArchiveAction}
+      </section>
       {archivioPopover}
       {savedCardsDrawer}
     </div>

@@ -21642,17 +21642,248 @@ body.museum-room-open :is(
   color: #b8d0ae;
 }
 
+.notebook-missing-state {
+  align-items: center;
+  background:
+    radial-gradient(circle at 16% 18%, rgba(133, 102, 59, 0.08), transparent 28rem),
+    radial-gradient(circle at 85% 82%, rgba(158, 42, 43, 0.045), transparent 24rem),
+    #f8f6f0;
+  box-sizing: border-box;
+  color: #2a2522;
+  display: flex;
+  justify-content: center;
+  min-height: 100svh;
+  padding: clamp(1rem, 5vw, 4rem);
+  position: relative;
+  width: 100%;
+}
+
+.notebook-missing-card {
+  background:
+    linear-gradient(105deg, rgba(255, 255, 255, 0.62), transparent 48%),
+    radial-gradient(ellipse at 18% 22%, rgba(91, 67, 39, 0.055) 0 0.65px, transparent 0.9px) 0 0 / 23px 29px,
+    #fffdf6;
+  border: 1px solid rgba(139, 107, 66, 0.23);
+  border-radius: 3px 6px 4px 5px;
+  box-shadow: 0 28px 80px -48px rgba(42, 37, 34, 0.5), inset 0 1px rgba(255, 255, 255, 0.84);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-width: 46rem;
+  min-height: min(43rem, calc(100svh - 3rem));
+  padding: clamp(2.25rem, 7vw, 5.25rem) clamp(1.75rem, 8vw, 5.5rem) clamp(2rem, 5vw, 3.25rem);
+  position: relative;
+  transform: rotate(-0.2deg);
+  transition: background-color 240ms ease, border-color 240ms ease, box-shadow 240ms ease, color 240ms ease;
+  width: 100%;
+}
+
+.notebook-missing-kicker {
+  color: #9e2a2b;
+  font-family: "IM Fell Double Pica", Georgia, serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1.35;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.notebook-missing-ink {
+  animation: notebook-missing-ink-breathe 5.6s ease-in-out infinite;
+  background: #9e2a2b;
+  border-radius: 99px;
+  display: block;
+  height: 2px;
+  margin: clamp(1.5rem, 5vw, 2.6rem) 0 clamp(1.8rem, 5vw, 2.8rem);
+  opacity: 0.66;
+  transform-origin: left;
+  width: clamp(3rem, 10vw, 4.5rem);
+}
+
+.notebook-missing-card h1 {
+  color: inherit;
+  font-family: "IM Fell Double Pica", Georgia, serif;
+  font-size: clamp(2.5rem, 6vw, 4.8rem);
+  font-weight: 400;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+  margin: 0;
+  max-width: 12ch;
+  text-wrap: balance;
+}
+
+.notebook-missing-message {
+  color: #5f5548;
+  font-family: "IM Fell Double Pica", Georgia, serif;
+  font-size: clamp(1.08rem, 2vw, 1.28rem);
+  line-height: 1.55;
+  margin: clamp(1.55rem, 4vw, 2.1rem) 0 0;
+  max-width: 39rem;
+  text-wrap: pretty;
+}
+
+.notebook-missing-note {
+  color: #40566d;
+  font-size: clamp(1.5rem, 2.8vw, 1.85rem);
+  line-height: 1.2;
+  margin: clamp(1.35rem, 3vw, 1.8rem) 0 0;
+}
+
+.notebook-missing-archive-action {
+  align-self: flex-start;
+  border-radius: 999px !important;
+  font-family: "IM Fell Double Pica", Georgia, serif;
+  font-size: 0.96rem;
+  font-weight: 400;
+  gap: 0.55rem;
+  letter-spacing: 0.015em;
+  line-height: 1.25;
+  margin-top: auto;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0.65rem 1.05rem !important;
+  text-align: start;
+  text-transform: none;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.notebook-missing-archive-action svg {
+  flex: 0 0 auto;
+  height: 1rem;
+  width: 1rem;
+}
+
+.notebook-load-error {
+  align-items: center;
+  background: #f8f6f0;
+  box-sizing: border-box;
+  color: #2a2522;
+  display: flex;
+  justify-content: center;
+  min-height: 100svh;
+  padding: 1.5rem;
+}
+
+.notebook-load-error-paper {
+  border-left: 2px solid rgba(158, 42, 43, 0.62);
+  max-width: 32rem;
+  padding: 0.5rem 0 0.5rem 1.5rem;
+  width: 100%;
+}
+
+.notebook-load-error-paper h1 {
+  font-size: clamp(1.7rem, 4vw, 2.35rem);
+  font-weight: 400;
+  line-height: 1.08;
+  margin: 0;
+}
+
+.notebook-load-error-paper p {
+  color: #655c52;
+  font-size: 1.08rem;
+  line-height: 1.5;
+  margin: 0.9rem 0 0;
+}
+
+.notebook-load-error .notebook-missing-archive-action {
+  margin-top: 1.4rem;
+}
+
+@keyframes notebook-missing-ink-breathe {
+  0%, 100% { opacity: 0.48; transform: scaleX(0.88); }
+  50% { opacity: 0.78; transform: scaleX(1); }
+}
+
+@media (max-width: 600px) {
+  .notebook-missing-state { padding: 0.85rem; }
+
+  .notebook-missing-card {
+    min-height: clamp(32rem, calc(100svh - 1.7rem), 40rem);
+    padding: 2rem 1.35rem 1.55rem;
+    transform: none;
+  }
+
+  .notebook-missing-kicker {
+    font-size: 0.72rem;
+    letter-spacing: 0.13em;
+  }
+
+  .notebook-missing-card h1 {
+    font-size: clamp(2.5rem, 10vw, 3.8rem);
+    max-width: 11ch;
+  }
+
+  .notebook-missing-message { font-size: 1.08rem; }
+  .notebook-missing-archive-action { align-self: stretch; justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notebook-missing-ink { animation: none; }
+}
+
 .dark .notebook-missing-state,
-[data-theme="dark"] .notebook-missing-state {
-  background-color: #171614 !important;
+[data-theme="dark"] .notebook-missing-state,
+.notebook-missing-state.is-dark {
+  background:
+    radial-gradient(circle at 16% 18%, rgba(203, 177, 139, 0.075), transparent 28rem),
+    radial-gradient(circle at 85% 82%, rgba(158, 42, 43, 0.07), transparent 24rem),
+    #171614 !important;
   color: #f0e5d4;
 }
 
 .dark .notebook-missing-card,
-[data-theme="dark"] .notebook-missing-card {
-  background: #2a2722 !important;
+[data-theme="dark"] .notebook-missing-card,
+.notebook-missing-state.is-dark .notebook-missing-card {
+  background:
+    linear-gradient(105deg, rgba(255, 255, 255, 0.035), transparent 48%),
+    radial-gradient(ellipse at 18% 22%, rgba(255, 255, 255, 0.025) 0 0.65px, transparent 0.9px) 0 0 / 23px 29px,
+    #292722 !important;
   border-color: rgba(224, 196, 161, 0.18) !important;
-  box-shadow: 0 24px 70px -52px rgba(0, 0, 0, 0.82);
+  box-shadow: 0 28px 80px -48px rgba(0, 0, 0, 0.9), inset 0 1px rgba(255, 255, 255, 0.05);
+}
+
+.dark .notebook-missing-kicker,
+[data-theme="dark"] .notebook-missing-kicker,
+.notebook-missing-state.is-dark .notebook-missing-kicker {
+  color: #d99483;
+}
+
+.dark .notebook-missing-ink,
+[data-theme="dark"] .notebook-missing-ink,
+.notebook-missing-state.is-dark .notebook-missing-ink {
+  background: #d99483;
+}
+
+.dark .notebook-missing-message,
+[data-theme="dark"] .notebook-missing-message,
+.notebook-missing-state.is-dark .notebook-missing-message {
+  color: #c9bdab;
+}
+
+.dark .notebook-missing-note,
+[data-theme="dark"] .notebook-missing-note,
+.notebook-missing-state.is-dark .notebook-missing-note {
+  color: #b4c2d0;
+}
+
+.dark .notebook-load-error,
+[data-theme="dark"] .notebook-load-error,
+.notebook-load-error.is-dark {
+  background: #171614;
+  color: #f0e5d4;
+}
+
+.dark .notebook-load-error-paper,
+[data-theme="dark"] .notebook-load-error-paper,
+.notebook-load-error.is-dark .notebook-load-error-paper {
+  border-color: rgba(217, 148, 131, 0.72);
+}
+
+.dark .notebook-load-error-paper p,
+[data-theme="dark"] .notebook-load-error-paper p,
+.notebook-load-error.is-dark .notebook-load-error-paper p {
+  color: #c9bdab;
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
