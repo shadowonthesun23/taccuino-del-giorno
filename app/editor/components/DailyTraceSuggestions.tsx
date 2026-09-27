@@ -7,7 +7,7 @@ import { getRenderableDailyTrace } from '@/lib/manual-day';
 import type { DailyTrace, DailyTraceCandidate } from '@/lib/types';
 import styles from '../editorContentPanel.module.css';
 
-type ProviderStatus = 'ok' | 'failed' | 'not-configured' | 'not-searched';
+type ProviderStatus = 'ok' | 'partial' | 'failed' | 'not-configured' | 'not-searched';
 
 type SuggestionsResponse = {
   candidates?: unknown;
@@ -16,7 +16,8 @@ type SuggestionsResponse = {
 
 function providerDiagnostic(provider: string, status: ProviderStatus | undefined, count: number): string {
   const label = provider === 'gallica' ? 'Gallica' : provider === 'europeana' ? 'Europeana' : 'Wikimedia Commons';
-  if (status === 'failed' && count > 0) return `${label}: ${count} ${count === 1 ? 'proposta' : 'proposte'}; ricerca parzialmente non disponibile`;
+  if (status === 'ok') return `${label}: disponibile`;
+  if (status === 'partial') return `${label}: risultati parziali`;
   if (status === 'failed') return `${label}: temporaneamente non disponibile`;
   if (status === 'not-configured') return `${label}: non configurata`;
   if (status === 'not-searched') return `${label}: ricerca non completata`;

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   buildDailyTraceSearchIntents,
@@ -7,6 +8,8 @@ import {
   searchDailyTraceCandidates,
 } from '../lib/server/daily-trace.ts';
 import { normalizeDailyTraceCandidate } from '../lib/daily-trace-candidate.ts';
+
+const dailyTraceSuggestionsSource = readFileSync(new URL('../app/editor/components/DailyTraceSuggestions.tsx', import.meta.url), 'utf8');
 
 const historicalContext = {
   dateIso: '2026-09-27',
@@ -483,6 +486,41 @@ test('provider statuses distinguish zero results, failures, and unconfigured Eur
     assert.equal(result.providers.commons, 'failed');
     assert.equal(result.providers.europeana, 'not-configured');
   });
+});
+
+test('provider status is partial when requests fail and later requests succeed', async () => {
+  let gallicaRequests = 0;
+  let commonsRequests = 0;
+  await withFetch((url) => {
+    if (url.hostname === 'gallica.bnf.fr') {
+      gallicaRequests += 1;
+      return gallicaRequests === 1
+        ? new Response('temporarily unavailable', { status: 503 })
+        : new Response('<records/>');
+    }
+    commonsRequests += 1;
+    if (commonsRequests === 1) return new Response('temporarily unavailable', { status: 503 });
+    return emptyCommons();
+  }, async () => {
+    const result = await searchDailyTraceCandidates({
+      ...historicalContext,
+      events: [historicalContext.events[0]],
+      author: '',
+      theme: '',
+    });
+    assert.equal(result.providers.gallica, 'partial');
+    assert.equal(result.providers.commons, 'partial');
+    assert.equal(result.providers.europeana, 'not-configured');
+  });
+  assert.ok(gallicaRequests > 1, 'a later Gallica request must succeed after the initial failure');
+  assert.ok(commonsRequests > 1, 'a later Commons request must succeed after the initial failure');
+});
+
+test('Editor provider diagnostics name available, partial, failed, and unconfigured states', () => {
+  assert.ok(dailyTraceSuggestionsSource.includes("if (status === 'ok') return `${label}: disponibile`;"));
+  assert.ok(dailyTraceSuggestionsSource.includes("if (status === 'partial') return `${label}: risultati parziali`;"));
+  assert.ok(dailyTraceSuggestionsSource.includes("if (status === 'failed') return `${label}: temporaneamente non disponibile`;"));
+  assert.ok(dailyTraceSuggestionsSource.includes("if (status === 'not-configured') return `${label}: non configurata`;"));
 });
 
 test('bounds the worst-case provider request count across twelve events and all fallbacks', async () => {

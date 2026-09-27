@@ -29,7 +29,7 @@ export type DailyTraceSearchContext = {
   theme: string;
 };
 
-export type DailyTraceProviderStatus = 'ok' | 'failed' | 'not-configured' | 'not-searched';
+export type DailyTraceProviderStatus = 'ok' | 'partial' | 'failed' | 'not-configured' | 'not-searched';
 
 export type DailyTraceSearchResult = {
   candidates: DailyTraceCandidate[];
@@ -777,7 +777,12 @@ function parseGallicaIssueCandidates(
   return candidates;
 }
 
-async function searchGallicaSingle(context: DailyTraceSearchContext, intent: SearchIntent, budget: SearchBudget): Promise<GallicaSearchResult> {
+async function searchGallicaSingle(
+  context: DailyTraceSearchContext,
+  intent: SearchIntent,
+  budget: SearchBudget,
+  providers: Record<DailyTraceProvider, DailyTraceProviderStatus>,
+): Promise<GallicaSearchResult> {
   const result = await searchGallicaQuery(context, intent, budget);
   if (result.issueParentArks.length === 0) return result;
 
@@ -791,7 +796,10 @@ async function searchGallicaSingle(context: DailyTraceSearchContext, intent: Sea
     try {
       issueResults.push(parseGallicaIssueCandidates(await fetchText(url, budget, 'application/xml'), parentArk, intent, context));
     } catch (error) {
-      if (!(error instanceof SearchBudgetExceededError)) console.warn('Daily Trace: Gallica issue lookup failed.');
+      if (!(error instanceof SearchBudgetExceededError)) {
+        recordProviderOutcome(providers, 'gallica', 'failure');
+        console.warn('Daily Trace: Gallica issue lookup failed.');
+      }
     }
   }
   return { candidates: [...result.candidates, ...issueResults.flat()], issueParentArks: result.issueParentArks };
@@ -1010,6 +1018,19 @@ function deduplicateCandidates(candidates: ScoredCandidate[]): DailyTraceCandida
 
 type SearchStage = 'event-date-exact' | 'event-commons' | 'event-europeana' | 'event-broad-all' | 'event-broad-any' | 'author' | 'theme';
 
+function recordProviderOutcome(
+  providers: Record<DailyTraceProvider, DailyTraceProviderStatus>,
+  provider: DailyTraceProvider,
+  outcome: 'success' | 'failure',
+): void {
+  const current = providers[provider];
+  if (current === 'not-configured') return;
+
+  const hasSuccess = current === 'ok' || current === 'partial' || outcome === 'success';
+  const hasFailure = current === 'failed' || current === 'partial' || outcome === 'failure';
+  providers[provider] = hasSuccess && hasFailure ? 'partial' : hasSuccess ? 'ok' : 'failed';
+}
+
 function buildSearchBudget(): SearchBudget {
   return { deadline: Date.now() + MAX_SEARCH_DURATION_MS, requests: 0, issueLookups: 0 };
 }
@@ -1023,11 +1044,11 @@ async function runProviderSearch<T>(
   if (providers[provider] === 'not-configured') return undefined;
   try {
     const result = await search();
-    if (providers[provider] !== 'failed') providers[provider] = 'ok';
+    recordProviderOutcome(providers, provider, 'success');
     return result;
   } catch (error) {
     if (!(error instanceof SearchBudgetExceededError)) {
-      providers[provider] = 'failed';
+      recordProviderOutcome(providers, provider, 'failure');
       console.warn(`Daily Trace provider unavailable (${provider}, ${stage}).`);
     }
     return undefined;
@@ -1071,7 +1092,7 @@ async function searchDailyTraceCandidatesInternal(context: DailyTraceSearchConte
         scope: intent.exactDateVariants?.length ? 'date-exact' as const : 'precise' as const,
         operator: 'all' as const,
       };
-      const gallica = await runProviderSearch('gallica', 'event-date-exact', providers, async () => (await searchGallicaSingle(context, initial, budget)).candidates);
+      const gallica = await runProviderSearch('gallica', 'event-date-exact', providers, async () => (await searchGallicaSingle(context, initial, budget, providers)).candidates);
       if (gallica?.some(({ matchLevel }) => matchLevel !== 'person' && matchLevel !== 'theme')) gallicaEventsWithResults.add(intent.eventIndex ?? -1);
       add(gallica, eventCandidates);
     }));
@@ -1138,7 +1159,7 @@ async function searchDailyTraceCandidatesInternal(context: DailyTraceSearchConte
         weight: intent.weight - 3,
       };
       const result = await runProviderSearch('gallica', 'event-broad-all', providers, async () =>
-        (await searchGallicaSingle(context, queryIntent, budget)).candidates);
+        (await searchGallicaSingle(context, queryIntent, budget, providers)).candidates);
       if (result?.length) gallicaEventsWithResults.add(intent.eventIndex ?? -1);
       add(result, eventCandidates);
     }
@@ -1156,7 +1177,7 @@ async function searchDailyTraceCandidatesInternal(context: DailyTraceSearchConte
         weight: intent.weight - 10,
       };
       const result = await runProviderSearch('gallica', 'event-broad-any', providers, async () =>
-        (await searchGallicaSingle(context, queryIntent, budget)).candidates);
+        (await searchGallicaSingle(context, queryIntent, budget, providers)).candidates);
       if (result?.length) gallicaEventsWithResults.add(intent.eventIndex ?? -1);
       add(result, eventCandidates);
     }
@@ -1168,13 +1189,13 @@ async function searchDailyTraceCandidatesInternal(context: DailyTraceSearchConte
       const isFullNameCreator = index === 0;
       if (isFullNameCreator) {
         const [gallica, commons] = await Promise.all([
-          runProviderSearch('gallica', 'author', providers, async () => (await searchGallicaSingle(context, intent, budget)).candidates),
+          runProviderSearch('gallica', 'author', providers, async () => (await searchGallicaSingle(context, intent, budget, providers)).candidates),
           runProviderSearch('commons', 'author', providers, () => searchCommons({ ...intent, variants: [intent.phrase] }, budget, context)),
         ]);
         add(gallica);
         add(commons);
       } else {
-        const result = await runProviderSearch('gallica', 'author', providers, async () => (await searchGallicaSingle(context, intent, budget)).candidates);
+        const result = await runProviderSearch('gallica', 'author', providers, async () => (await searchGallicaSingle(context, intent, budget, providers)).candidates);
         add(result);
       }
     }
@@ -1182,7 +1203,7 @@ async function searchDailyTraceCandidatesInternal(context: DailyTraceSearchConte
 
   if (themeIntent && authorCandidateCount() < MIN_CONVINCING_EVENT_CANDIDATES && Date.now() < budget.deadline) {
     const result = await runProviderSearch('gallica', 'theme', providers, async () =>
-      (await searchGallicaSingle(context, themeIntent, budget)).candidates);
+      (await searchGallicaSingle(context, themeIntent, budget, providers)).candidates);
     add(result);
   }
 
