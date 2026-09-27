@@ -68,7 +68,6 @@ export interface AuthorCardLayout {
 
 export interface AuthorSocialCardLayout {
   variant: 'airy' | 'balanced' | 'compact';
-  nameLines: string[];
   dateFontSize: number;
   dateWidth: number;
   badgeWidth: number;
@@ -127,103 +126,33 @@ function normalizedAuthorCardText(value: string): string {
   return value.replace(/\s+/g, ' ').trim();
 }
 
-const SOCIAL_CARD_NAME_WIDTH_PER_CHARACTER = 0.17;
-const SOCIAL_CARD_NAME_DESCRIPTION_GAP = 28;
-
-interface SocialNameComposition {
-  lines: string[];
-  fontSize: number;
-  lineHeight: number;
-}
-
-function balancedNameLines(words: string[], lineCount: number): string[] {
-  if (lineCount <= 1) return [words.join(' ')];
-
-  let bestLines: string[] = [];
-  let bestMaximum = Number.POSITIVE_INFINITY;
-  let bestVariance = Number.POSITIVE_INFINITY;
-  const totalLength = words.join(' ').length;
-  const current: string[] = [];
-
-  function visit(start: number) {
-    if (current.length === lineCount - 1) {
-      const finalLine = words.slice(start).join(' ');
-      if (!finalLine) return;
-      const candidate = [...current, finalLine];
-      const lengths = candidate.map((line) => line.length);
-      const maximum = Math.max(...lengths);
-      const average = totalLength / lineCount;
-      const variance = lengths.reduce((sum, length) => sum + (length - average) ** 2, 0);
-
-      if (maximum < bestMaximum || (maximum === bestMaximum && variance < bestVariance)) {
-        bestLines = candidate;
-        bestMaximum = maximum;
-        bestVariance = variance;
-      }
-      return;
-    }
-
-    const linesLeftAfterCurrent = lineCount - current.length - 1;
-    const lastStart = words.length - linesLeftAfterCurrent;
-    for (let end = start + 1; end <= lastStart; end += 1) {
-      current.push(words.slice(start, end).join(' '));
-      visit(end);
-      current.pop();
-    }
-  }
-
-  visit(0);
-  return bestLines.length ? bestLines : [words.join(' ')];
-}
-
-function composeSocialAuthorName(
-  value: string,
-  width: number,
-  nameTop: number,
-  descriptionTop: number,
-): SocialNameComposition {
+/**
+ * Keeps the social-card author lockup on two deliberate levels instead of
+ * leaving the browser to choose an incidental wrap point. For compound names
+ * the split nearest to a balanced measure keeps both levels visually stable.
+ */
+export function splitAuthorNameForSocialCard(value: string): string[] {
   const normalized = normalizedAuthorCardText(value);
-  if (!normalized) return { lines: [], fontSize: 0, lineHeight: 0.9 };
+  if (!normalized) return [];
 
   const words = normalized.split(' ');
-  const nameLength = normalized.length;
-  const targetFontSize = nameLength <= 15
-    ? 210
-    : nameLength <= 20
-      ? 190
-      : nameLength <= 30
-        ? 172
-        : nameLength <= 46
-          ? 156
-          : 142;
-  const candidates = words.length <= 1
-    ? [1]
-    : words.length === 2
-      ? [1, 2]
-      : Array.from({ length: Math.min(4, words.length) }, (_, index) => index + 1);
+  if (words.length <= 1) return words;
 
-  let best: SocialNameComposition | null = null;
+  let bestSplit = 1;
+  let bestImbalance = Number.POSITIVE_INFINITY;
 
-  for (const lineCount of candidates) {
-    const lines = balancedNameLines(words, lineCount);
-    const lineHeight = lineCount === 1 ? 0.98 : lineCount === 2 ? 0.74 : lineCount === 3 ? 0.68 : 0.64;
-    const longestLineLength = Math.max(1, ...lines.map((line) => line.length));
-    const widthFontSize = width / (longestLineLength * SOCIAL_CARD_NAME_WIDTH_PER_CHARACTER);
-    const heightFontSize = (descriptionTop - nameTop - SOCIAL_CARD_NAME_DESCRIPTION_GAP)
-      / (lineHeight * lineCount);
-    const fontSize = Math.floor(Math.min(targetFontSize, widthFontSize, heightFontSize));
-    const candidate = { lines, fontSize, lineHeight };
+  for (let split = 1; split < words.length; split += 1) {
+    const firstLine = words.slice(0, split).join(' ');
+    const secondLine = words.slice(split).join(' ');
+    const imbalance = Math.abs(firstLine.length - secondLine.length);
 
-    if (
-      !best
-      || candidate.fontSize > best.fontSize
-      || (candidate.fontSize === best.fontSize && candidate.lines.length < best.lines.length)
-    ) {
-      best = candidate;
+    if (imbalance < bestImbalance) {
+      bestImbalance = imbalance;
+      bestSplit = split;
     }
   }
 
-  return best ?? { lines: [normalized], fontSize: 148, lineHeight: 0.9 };
+  return [words.slice(0, bestSplit).join(' '), words.slice(bestSplit).join(' ')];
 }
 
 /**
@@ -244,6 +173,7 @@ export function getAuthorSocialCardLayout(
   const authorLength = normalizedAuthorCardText(author).length;
   const descriptionLength = normalizedAuthorCardText(description).length;
   const dateLength = normalizedAuthorCardText(date).length;
+  const authorNameLines = splitAuthorNameForSocialCard(author);
 
   const citationTier = citationLength <= 120 ? 'short' : citationLength <= 250 ? 'medium' : 'long';
   const authorTier = authorLength <= 24 ? 'short' : authorLength <= 38 ? 'medium' : 'long';
@@ -258,13 +188,20 @@ export function getAuthorSocialCardLayout(
   const photoHeight = variant === 'airy' ? 650 : variant === 'balanced' ? 622 : 592;
   const nameTop = variant === 'airy' ? 424 : variant === 'balanced' ? 410 : 392;
   const nameWidth = variant === 'airy' ? 620 : variant === 'balanced' ? 610 : 594;
+  const nameLineHeight = authorLength > 46 ? 0.94 : 0.98;
+  const nameLineCount = Math.max(1, Math.min(2, authorNameLines.length));
   const descriptionTop = variant === 'airy' ? 756 : variant === 'balanced' ? 748 : 730;
-  const nameLeft = 76;
-  const photoRight = 76;
-  const namePhotoGap = 24;
-  const photoLeft = 1080 - photoRight - photoWidth;
-  const nameTextWidth = photoLeft - nameLeft - namePhotoGap;
-  const authorNameComposition = composeSocialAuthorName(author, nameTextWidth, nameTop, descriptionTop);
+  const longestAuthorLineLength = Math.max(
+    1,
+    ...authorNameLines.map((line) => line.length),
+  );
+  const nameFontSizeByWidth = nameWidth / (longestAuthorLineLength * 0.5);
+  const nameFontSizeByHeight = (descriptionTop - nameTop - 24) / (nameLineHeight * nameLineCount);
+  const nameFontSize = clampNumber(
+    Math.floor(Math.min(160, nameFontSizeByWidth, nameFontSizeByHeight)),
+    84,
+    160,
+  );
   const quoteFontSize = citationTier === 'short'
     ? citationLength <= 70 ? 78 : 72
     : citationTier === 'medium'
@@ -280,7 +217,6 @@ export function getAuthorSocialCardLayout(
 
   return {
     variant,
-    nameLines: authorNameComposition.lines,
     dateFontSize: dateLength > 28 ? 42 : dateLength > 18 ? 48 : 54,
     dateWidth: clampNumber(250 + dateLength * 12, 290, 440),
     badgeWidth: 380,
@@ -292,11 +228,11 @@ export function getAuthorSocialCardLayout(
     photoPadding: variant === 'compact' ? 18 : 20,
     photoAngle: hasPhoto ? -2.2 : 1.1,
     nameTop,
-    nameLeft,
+    nameLeft: 76,
     nameWidth,
-    nameFontSize: authorNameComposition.fontSize,
-    nameLineHeight: authorNameComposition.lineHeight,
-    nameMaxLines: authorNameComposition.lines.length,
+    nameFontSize,
+    nameLineHeight,
+    nameMaxLines: authorNameLines.length > 1 ? 2 : 1,
     descriptionTop,
     descriptionLeft: 82,
     descriptionWidth,

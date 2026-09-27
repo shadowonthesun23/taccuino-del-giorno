@@ -22513,6 +22513,10 @@ body.museum-room-open :is(
   text-wrap: balance;
 }
 
+.author-feature .author-social-name {
+  font-size: clamp(3.6rem, 6.9vw, 6.4rem) !important;
+}
+
 .author-feature .author-feature-layout p {
   font-size: clamp(1.08rem, 1.75vw, 1.32rem) !important;
   line-height: 1.58 !important;
@@ -22867,6 +22871,10 @@ body.museum-room-open :is(
 
   .author-feature h2 {
     font-size: clamp(2.4rem, 12vw, 3.55rem) !important;
+  }
+
+  .author-feature .author-social-name {
+    font-size: clamp(3.2rem, 16vw, 4.74rem) !important;
   }
 
   .author-feature .author-feature-layout p {
