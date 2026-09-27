@@ -9,7 +9,7 @@ import type { SkyRegion, VisiblePlanet } from '@/lib/visible-planets';
 import { getMoonPhase } from '@/lib/astronomy';
 import { formatExLibrisDate, getDayOfYearInfo, getInitials } from '@/lib/date-utils';
 import { getImageLoadingProps } from '@/lib/browser-utils';
-import { DEFAULT_DAILY_ACCENT, OPEN_EPHEMERIS_EVENT, SEAL_COLOR_MAP, SITE_WATERMARK, SKY_REGION_STORAGE_KEY } from '@/lib/constants';
+import { OPEN_EPHEMERIS_EVENT, SITE_WATERMARK, SKY_REGION_STORAGE_KEY } from '@/lib/constants';
 import { getAuthorTeaser, sanitizeAuthorDescription } from '@/lib/author-description';
 import { hasDailyTrace } from '@/lib/manual-day';
 import { t } from '@/lib/translation';
@@ -150,7 +150,6 @@ export default function DailyCorrespondences({
   const [visiblePlanets, setVisiblePlanets] = useState<VisiblePlanet[] | null>(null);
   const [completedAuthorIntro, setCompletedAuthorIntro] = useState<string | null>(null);
   const isSocialPresentation = presentation === 'social';
-  const authorIntroColor = SEAL_COLOR_MAP[sealColor]?.color ?? DEFAULT_DAILY_ACCENT;
   const markAuthorIntroComplete = useCallback(() => setCompletedAuthorIntro(data.autore_giorno), [data.autore_giorno]);
   const authorIntroHighlighted = completedAuthorIntro === data.autore_giorno;
   const moon = getMoonPhase(dataIso);
@@ -278,7 +277,7 @@ export default function DailyCorrespondences({
           <div className="daily-correspondences-author-intro" aria-label={`L’autore di oggi è ${data.autore_giorno}`}>
             <p className={`${janeAust.className} jane-aust-wordmark`}>L’autore di oggi è</p>
             <h2>
-              <span className={`daily-correspondences-author-intro-name${authorIntroHighlighted ? ' is-highlighted' : ''}`} style={{ color: authorIntroColor }}>
+              <span className={`daily-correspondences-author-intro-name${authorIntroHighlighted ? ' is-highlighted' : ''}`}>
                 <TypewriterText text={data.autore_giorno} startDelay={360} onComplete={markAuthorIntroComplete} />
               </span>
             </h2>

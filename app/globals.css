@@ -12177,6 +12177,7 @@ body.museum-room-open :is(
 }
 
 .daily-correspondences-author-intro-name {
+  color: var(--daily-accent, #b5956a);
   font-weight: 600;
   isolation: isolate;
   position: relative;
