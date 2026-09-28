@@ -2262,7 +2262,7 @@ function NotebookHomeContent({
               </p>
               <ul className="space-y-4 event-archive-list">
                 {data.avvenimenti.map((evento, idx) => {
-                  const yearAndDetail = evento.match(/^(\d{3,4}):(.*)$/s);
+                  const yearAndDetail = evento.match(/^(\d{3,4}):([\s\S]*)$/);
                   return (
                     <li key={idx} className="event-archive-entry flex gap-4 text-xl font-medium leading-relaxed">
                       <span className="event-archive-bullet text-[#DE6B58] font-bold" aria-hidden="true">•</span>
