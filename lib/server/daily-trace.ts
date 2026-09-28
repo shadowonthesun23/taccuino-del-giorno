@@ -1,6 +1,6 @@
 import { load } from 'cheerio';
 import { isReusableCommonsLicense } from '../daily-trace-candidate.ts';
-import type { DailyTraceCandidate, DailyTraceProvider } from '@/lib/types';
+import type { DailyTraceCandidate, DailyTraceProvider, DailyTraceRelevanceLevel } from '@/lib/types';
 
 const GALLICA_SEARCH_URL = 'https://gallica.bnf.fr/SRU';
 const GALLICA_ISSUES_URL = 'https://gallica.bnf.fr/services/Issues';
@@ -79,7 +79,7 @@ type ScoredCandidate = {
   documentary: boolean;
 };
 
-type DailyTraceMatchLevel = 'exact-date' | 'event' | 'year' | 'person' | 'theme';
+type DailyTraceMatchLevel = DailyTraceRelevanceLevel;
 
 type GallicaRecord = {
   title: string;
@@ -1013,7 +1013,10 @@ function deduplicateScoredCandidates(candidates: ScoredCandidate[]): ScoredCandi
 }
 
 function deduplicateCandidates(candidates: ScoredCandidate[]): DailyTraceCandidate[] {
-  return deduplicateScoredCandidates(candidates).slice(0, MAX_CANDIDATES).map(({ candidate }) => candidate);
+  return deduplicateScoredCandidates(candidates).slice(0, MAX_CANDIDATES).map(({ candidate, matchLevel }) => ({
+    ...candidate,
+    relevanceLevel: matchLevel,
+  }));
 }
 
 type SearchStage = 'event-date-exact' | 'event-commons' | 'event-europeana' | 'event-broad-all' | 'event-broad-any' | 'author' | 'theme';

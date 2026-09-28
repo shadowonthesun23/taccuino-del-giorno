@@ -347,6 +347,32 @@
   padding: 11px;
 }
 
+.suggestionRelevanceNote {
+  margin: -5px 0 0;
+  color: var(--editor-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.suggestionRelevanceBadge {
+  justify-self: start;
+  padding: 3px 7px;
+  border: 1px solid var(--editor-line-strong);
+  border-radius: 3px;
+  background: var(--editor-surface-muted);
+  color: var(--editor-text);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+}
+
+.suggestionRelevanceExact {
+  border-color: color-mix(in srgb, var(--editor-accent) 58%, var(--editor-line));
+  background: var(--editor-accent-soft);
+  color: var(--editor-accent);
+}
+
 .suggestionCard h5 {
   color: var(--editor-text);
   font-family: var(--font-im-fell-double-pica), Georgia, serif;

@@ -1,4 +1,4 @@
-import type { DailyTraceCandidate, DailyTraceProvider } from '@/lib/types';
+import type { DailyTraceCandidate, DailyTraceProvider, DailyTraceRelevanceLevel } from '@/lib/types';
 
 export type DailyTraceCandidateRejection = 'invalid-record' | 'unsupported-provider' | 'missing-title' | 'missing-id' | 'unsafe-image-url' | 'missing-source-page' | 'incompatible-rights';
 
@@ -25,6 +25,12 @@ function safeHttpsUrl(value: unknown): string {
   }
 }
 
+function relevanceLevel(value: unknown): DailyTraceRelevanceLevel | undefined {
+  return value === 'exact-date' || value === 'event' || value === 'year' || value === 'person' || value === 'theme'
+    ? value
+    : undefined;
+}
+
 export function isReusableCommonsLicense(value: string): boolean {
   const normalized = value.normalize('NFKC').toLocaleLowerCase('en').replace(/[–—]/gu, '-');
   if (!normalized || /\b(?:nc|nd)\b|non.?commercial|no.?derivatives|all rights reserved|unknown/u.test(normalized)) return false;
@@ -48,6 +54,7 @@ export function normalizeDailyTraceCandidate(value: unknown): DailyTraceCandidat
   const linkUrl = safeHttpsUrl(value.linkUrl);
   const provenance = safeHttpsUrl(value.provenance);
   const rights = text(value.rights, 320);
+  const normalizedRelevanceLevel = relevanceLevel(value.relevanceLevel);
   if (provider === 'commons') {
     if (!linkUrl || !provenance) return { candidate: null, rejectionReason: 'missing-source-page' };
     if (!isReusableCommonsLicense(rights)) return { candidate: null, rejectionReason: 'incompatible-rights' };
@@ -69,6 +76,7 @@ export function normalizeDailyTraceCandidate(value: unknown): DailyTraceCandidat
       provider,
       rights,
       relevanceReason: text(value.relevanceReason, 320),
+      ...(normalizedRelevanceLevel ? { relevanceLevel: normalizedRelevanceLevel } : {}),
       provenance,
     },
   };

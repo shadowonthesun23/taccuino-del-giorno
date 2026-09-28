@@ -4,7 +4,7 @@ import { RefreshCw, Search } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeDailyTraceCandidate } from '@/lib/daily-trace-candidate';
 import { getRenderableDailyTrace } from '@/lib/manual-day';
-import type { DailyTrace, DailyTraceCandidate } from '@/lib/types';
+import type { DailyTrace, DailyTraceCandidate, DailyTraceRelevanceLevel } from '@/lib/types';
 import styles from '../editorContentPanel.module.css';
 
 type ProviderStatus = 'ok' | 'partial' | 'failed' | 'not-configured' | 'not-searched';
@@ -12,6 +12,14 @@ type ProviderStatus = 'ok' | 'partial' | 'failed' | 'not-configured' | 'not-sear
 type SuggestionsResponse = {
   candidates?: unknown;
   providers?: Partial<Record<'gallica' | 'europeana' | 'commons', ProviderStatus>>;
+};
+
+const RELEVANCE_LABELS: Record<DailyTraceRelevanceLevel, string> = {
+  'exact-date': 'DATA ESATTA',
+  event: 'EVENTO DEL GIORNO',
+  year: 'ANNO DELL’EVENTO',
+  person: 'FIGURA COLLEGATA',
+  theme: 'TEMA DEL GIORNO',
 };
 
 function providerDiagnostic(provider: string, status: ProviderStatus | undefined, count: number): string {
@@ -97,6 +105,7 @@ export function DailyTraceSuggestions({
       </div>
 
       {!manual ? <p className={styles.hint}>Puoi scegliere una proposta ora; per modificarla e pubblicarla, proteggi prima la giornata come manuale.</p> : null}
+      <p className={styles.suggestionRelevanceNote}>La pertinenza indica quanto ogni reperto è legato alla data e agli avvenimenti del giorno.</p>
       {status === 'loading' && candidates.length === 0 ? <p className={styles.hint}>Cerco tracce…</p> : null}
       {status !== 'loading' && message ? <p className={status === 'error' ? styles.error : styles.hint} role="status">{message}</p> : null}
       {status !== 'loading' && providers && Object.keys(providers).length > 0 ? (
@@ -121,6 +130,11 @@ export function DailyTraceSuggestions({
               </div>
               <div className={styles.suggestionCardBody}>
                 <span className={styles.suggestionProvider}>{candidate.provider === 'gallica' ? 'Gallica · BnF' : candidate.provider === 'commons' ? 'Wikimedia Commons' : 'Europeana'}</span>
+                {candidate.relevanceLevel ? (
+                  <span className={`${styles.suggestionRelevanceBadge} ${candidate.relevanceLevel === 'exact-date' ? styles.suggestionRelevanceExact : ''}`}>
+                    {RELEVANCE_LABELS[candidate.relevanceLevel]}
+                  </span>
+                ) : null}
                 <h5>{candidate.title}</h5>
                 <p className={styles.suggestionMeta}>{[candidate.type, candidate.dateLabel, candidate.source].filter(Boolean).join(' · ')}</p>
                 {candidate.relevanceReason ? <p className={styles.suggestionReason}>{candidate.relevanceReason}</p> : null}

@@ -24,12 +24,14 @@ export interface DailyTrace {
 }
 
 export type DailyTraceProvider = 'gallica' | 'europeana' | 'commons';
+export type DailyTraceRelevanceLevel = 'exact-date' | 'event' | 'year' | 'person' | 'theme';
 
 export interface DailyTraceCandidate extends DailyTrace {
   id: string;
   provider: DailyTraceProvider;
   rights?: string;
   relevanceReason?: string;
+  relevanceLevel?: DailyTraceRelevanceLevel;
   provenance?: string;
 }
 

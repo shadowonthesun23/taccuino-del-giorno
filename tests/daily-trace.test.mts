@@ -300,10 +300,13 @@ test('same day, month and event year rank above same-year and wrong-day records'
     assert.match(result.candidates[0]?.title ?? '', /Lettre à M\. Dacier/u);
     assert.match(result.candidates[0]?.relevanceReason ?? '', /27 settembre 1822/u);
     assert.equal(result.candidates[0]?.dateLabel, '27 settembre 1822');
+    assert.equal(result.candidates[0]?.relevanceLevel, 'exact-date');
     assert.ok(result.candidates.some((candidate) => candidate.dateLabel === '26 settembre 1822'));
     const wrongDay = result.candidates.find((candidate) => candidate.dateLabel === '26 settembre 1822');
     assert.equal(wrongDay?.relevanceReason, 'Collegato all’avvenimento del giorno');
+    assert.equal(wrongDay?.relevanceLevel, 'event');
     assert.ok(result.candidates.some((candidate) => candidate.relevanceReason === 'Datato nel 1822, anno dell’avvenimento'));
+    assert.ok(result.candidates.some((candidate) => candidate.relevanceLevel === 'year'));
     assert.equal(result.candidates.some((candidate) => candidate.relevanceReason?.includes('direttamente al 27 settembre 1822')
       && candidate.dateLabel === '26 settembre 1822'), false);
   });
@@ -365,6 +368,7 @@ test('a dated archival trace ranks above a modern Champollion bust and the bust 
     assert.ok(bust, 'a portrait remains available as a lower-priority person match');
     assert.equal(bust?.type, 'Busto o scultura');
     assert.equal(bust?.dateLabel, '', 'modern photo capture metadata is not shown as a historical date');
+    assert.equal(bust?.relevanceLevel, 'person');
     assert.match(bust?.relevanceReason ?? '', /figura di Jean-François Champollion/u);
   });
 });
@@ -469,6 +473,7 @@ test('ranking prefers a dated event match over author and theme matches', async 
     assert.deepEqual(result.candidates.map((candidate) => candidate.title), [
       'Champollion event document', 'Grazia Deledda archive', 'Tempranza archive',
     ]);
+    assert.deepEqual(result.candidates.map((candidate) => candidate.relevanceLevel), ['year', 'person', 'theme']);
   });
 });
 
@@ -521,6 +526,13 @@ test('Editor provider diagnostics name available, partial, failed, and unconfigu
   assert.ok(dailyTraceSuggestionsSource.includes("if (status === 'partial') return `${label}: risultati parziali`;"));
   assert.ok(dailyTraceSuggestionsSource.includes("if (status === 'failed') return `${label}: temporaneamente non disponibile`;"));
   assert.ok(dailyTraceSuggestionsSource.includes("if (status === 'not-configured') return `${label}: non configurata`;"));
+});
+
+test('Editor suggestions expose every relevance level and explain the meaning once', () => {
+  for (const label of ['DATA ESATTA', 'EVENTO DEL GIORNO', 'ANNO DELL’EVENTO', 'FIGURA COLLEGATA', 'TEMA DEL GIORNO']) {
+    assert.ok(dailyTraceSuggestionsSource.includes(label), `missing relevance label: ${label}`);
+  }
+  assert.ok(dailyTraceSuggestionsSource.includes('La pertinenza indica quanto ogni reperto è legato alla data e agli avvenimenti del giorno.'));
 });
 
 test('bounds the worst-case provider request count across twelve events and all fallbacks', async () => {
@@ -611,6 +623,11 @@ test('candidate pipeline accepts a renderable HTTPS alternate image format and r
   const valid = normalizeDailyTraceCandidate(base);
   assert.ok(valid.candidate);
   assert.equal(valid.candidate.imageUrl, base.imageUrl);
+  const validLevel = normalizeDailyTraceCandidate({ ...base, relevanceLevel: 'event' });
+  assert.equal(validLevel.candidate?.relevanceLevel, 'event');
+  const unknownLevel = normalizeDailyTraceCandidate({ ...base, relevanceLevel: 'unexpected' });
+  assert.ok(unknownLevel.candidate);
+  assert.equal('relevanceLevel' in (unknownLevel.candidate ?? {}), false);
   const invalid = normalizeDailyTraceCandidate({ ...base, imageUrl: 'http://upload.wikimedia.org/document.avif' });
   assert.equal(invalid.rejectionReason, 'unsafe-image-url');
 });
