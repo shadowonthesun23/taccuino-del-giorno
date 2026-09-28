@@ -184,44 +184,16 @@ test('Google Books fallback rejects wrong authors, guides, summaries, adaptation
   ]), null);
 });
 
-test('SBN links to a title-only advanced search with encoded title and official HTTPS host', () => {
-  const resource = makeSbnResource(authorName, work);
+test('SBN suggestions use the generic official catalog search', () => {
+  const resource = makeSbnResource();
   const url = new URL(resource.url);
   assert.equal(url.protocol, 'https:');
   assert.equal(url.hostname, 'opac.sbn.it');
-  assert.equal(url.pathname, '/it/risultati-ricerca-avanzata');
-  assert.equal(url.searchParams.get('fieldstruct[1]'), 'ricerca.parole_tutte:4=6');
-  assert.equal(url.searchParams.get('struct:1001'), 'ricerca.parole_almeno_una:@or@');
-  assert.equal(url.searchParams.get('fieldvalue[1]'), 'Moby Dick');
-  assert.equal(url.searchParams.get('fieldaccess[1]'), 'Titolo:4:nocheck');
-  assert.match(url.search, /fieldvalue%5B1%5D=Moby\+Dick/);
+  assert.equal(url.pathname, '/search');
+  assert.equal(url.search, '');
   assert.equal(resource.label, 'Cerca nel catalogo SBN');
-
-  const italianTitle = "L’ombra d'Italia: perché l’acqua è blu?";
-  const italianUrl = new URL(makeSbnResource(authorName, { title: italianTitle }).url);
-  assert.equal(italianUrl.searchParams.get('fieldvalue[1]'), italianTitle);
-  assert.match(italianUrl.search, /fieldvalue%5B1%5D=/);
   assert.equal(sanitizeAuthorWorkResources([resource])[0].label, 'Cerca nel catalogo SBN');
-});
-
-test('SBN falls back to its generic search when the work title is blank', () => {
-  assert.equal(makeSbnResource(authorName, { title: '   ' }).url, 'https://opac.sbn.it/search');
-  assert.equal(makeSbnResource('', { title: '' }).url, 'https://opac.sbn.it/search');
-});
-
-test('accepting a specific SBN title search replaces the old generic SBN resource', () => {
-  const genericSbn = {
-    kind: 'library' as const,
-    provider: 'sbn' as const,
-    label: 'Cerca nel catalogo SBN',
-    url: 'https://opac.sbn.it/search',
-  };
-  const suggested = makeSbnResource(authorName, work);
-  const accepted = acceptAuthorWorkResource([genericSbn], suggested, '2026-09-28T12:00:00.000Z');
-  assert.equal(accepted.length, 1);
-  assert.equal(accepted[0].url, suggested.url);
-  assert.equal(new URL(accepted[0].url).searchParams.get('fieldvalue[1]'), 'Moby Dick');
-  assert.equal(accepted[0].verifiedAt, '2026-09-28T12:00:00.000Z');
+  assert.equal(makeSbnResource().url, 'https://opac.sbn.it/search');
 });
 
 test('one provider failure preserves the others and resources are ordered', async () => {

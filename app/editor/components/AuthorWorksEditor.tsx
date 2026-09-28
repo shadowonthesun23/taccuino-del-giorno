@@ -212,13 +212,9 @@ function WorkResourcesEditor({ authorName, work, onChange }: {
           {visibleSuggestions.length > 0 ? (
             <ul className={styles.resourceRows} aria-label="Accessi suggeriti">
               {visibleSuggestions.map((suggestion) => {
-                const replacesGenericSbn = suggestion.provider === 'sbn'
-                  && suggestion.url !== 'https://opac.sbn.it/search'
-                  && resources.some((resource) => resource.provider === 'sbn' && resource.url === 'https://opac.sbn.it/search');
                 const alreadyPresent = resources.some((resource) => (
                   resource.url === suggestion.url
-                  || (resource.provider === suggestion.provider && resource.kind === suggestion.kind
-                    && !(replacesGenericSbn && resource.provider === 'sbn' && resource.url === 'https://opac.sbn.it/search'))
+                  || (resource.provider === suggestion.provider && resource.kind === suggestion.kind)
                 ));
                 return (
                   <li key={`${suggestion.provider}-${suggestion.kind}-${suggestion.url}`}>

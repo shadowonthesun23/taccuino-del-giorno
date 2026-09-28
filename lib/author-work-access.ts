@@ -143,22 +143,12 @@ export function sortAuthorWorkResources(resources: AuthorWorkResource[]) {
 
 const SBN_SEARCH_URL = 'https://opac.sbn.it/search';
 
-export function makeSbnResource(_authorName: string, work: AccessWork): AuthorWorkResource {
-  const title = work.title.trim();
-  const url = new URL(title ? '/it/risultati-ricerca-avanzata' : '/search', 'https://opac.sbn.it');
-  if (title) {
-    url.search = new URLSearchParams({
-      'fieldstruct[1]': 'ricerca.parole_tutte:4=6',
-      'struct:1001': 'ricerca.parole_almeno_una:@or@',
-      'fieldvalue[1]': title,
-      'fieldaccess[1]': 'Titolo:4:nocheck',
-    }).toString();
-  }
+export function makeSbnResource(): AuthorWorkResource {
   return {
     kind: 'library',
     provider: 'sbn',
     label: 'Cerca nel catalogo SBN',
-    url: title ? url.toString() : SBN_SEARCH_URL,
+    url: SBN_SEARCH_URL,
   };
 }
 
@@ -259,7 +249,7 @@ export async function discoverAuthorWorkAccess(
 ): Promise<AccessSuggestionResult> {
   const warnings: string[] = [];
   const resources: AuthorWorkResource[] = [];
-  const sbn = makeSbnResource(authorName, work);
+  const sbn = makeSbnResource();
   if (sbn) resources.push(sbn);
 
   const [openLibrary, googleBooks] = await Promise.allSettled([
@@ -296,17 +286,10 @@ export function acceptAuthorWorkResource(
   acceptedAt: string,
 ) {
   const existing = sanitizeAuthorWorkResources(current);
-  const replacesGenericSbn = suggestion.provider === 'sbn'
-    && suggestion.url !== SBN_SEARCH_URL
-    && existing.some((resource) => resource.provider === 'sbn' && resource.url === SBN_SEARCH_URL);
-  const retained = replacesGenericSbn
-    ? existing.filter((resource) => resource.provider !== 'sbn' || resource.url !== SBN_SEARCH_URL)
-    : existing;
-  if (retained.some((resource) => resource.url === suggestion.url
+  if (existing.length >= AUTHOR_WORK_RESOURCES_MAX || existing.some((resource) => resource.url === suggestion.url
     || (resource.provider === suggestion.provider && resource.kind === suggestion.kind))) return existing;
-  if (retained.length >= AUTHOR_WORK_RESOURCES_MAX) return existing;
   return sanitizeAuthorWorkResources(sortAuthorWorkResources([
-    ...retained,
+    ...existing,
     { ...suggestion, verifiedAt: acceptedAt },
   ]));
 }
