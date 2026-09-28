@@ -33,7 +33,7 @@ import type { SaintArtwork } from '@/lib/saint-artwork';
 import type { LanguageCode, SaintArtworkResult, ApodData, DatiTaccuino, DailyTrace, ArchivioItem, SavedSectionId, SavedCardItem, ReadingMedia, ReadingMediaResult } from '@/lib/types';
 import { DAILY_SEAL_COLORS, TICKET_DOWNLOAD_EVENT, VISITED_ARCHIVE_STORAGE_KEY, DEFAULT_DAILY_ACCENT, SEAL_COLOR_MAP, notebookNavItems } from '@/lib/constants';
 import { t } from '@/lib/translation';
-import { formatDataItaliana, formatUtcDate, getRomeDateIso, getSavedVisitedDates, getMonthNumber, getDisplayDate, getDayOfYearInfo, getInitials, getSeason, formatExLibrisDate, isSeasonId, getMarginalia, normalizeArchiveText, parseIsoUtc } from '@/lib/date-utils';
+import { formatDataItaliana, formatDataMultilingua, formatUtcDate, getRomeDateIso, getSavedVisitedDates, getMonthNumber, getDisplayDate, getDayOfYearInfo, getInitials, getSeason, formatExLibrisDate, isSeasonId, getMarginalia, normalizeArchiveText, parseIsoUtc } from '@/lib/date-utils';
 import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, proxiedImageUrl, type ThemeMode } from '@/lib/browser-utils';
 import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveEntryMark } from '@/lib/archive-utils';
 import { extractTranslatableText, rebuildTranslatedData } from '@/lib/daily-translation';
@@ -2257,13 +2257,22 @@ function NotebookHomeContent({
               exportDate={formatExLibrisDate(dataExLibris)}
               isSaved={isCardSaved('avvenimenti')}
               onToggleSaved={() => saveCard('avvenimenti', t('eventsCard', lingua), data.avvenimenti[0] ?? '')}>
-              <ul className="space-y-4">
+              <p className="event-archive-date" data-export-ignore>
+                <time dateTime={dataExLibris}>{formatDataMultilingua(dataExLibris, lingua)}</time>
+              </p>
+              <ul className="space-y-4 event-archive-list">
                 {data.avvenimenti.map((evento, idx) => {
-                  const parts = evento.split(':');
+                  const yearAndDetail = evento.match(/^(\d{3,4}):(.*)$/s);
                   return (
-                    <li key={idx} className="card-body-copy flex gap-4 text-xl font-medium leading-relaxed">
-                      <span className="text-[#DE6B58] font-bold">•</span>
-                      <span><AnnotatedText target={`avvenimenti.${idx}`} text={evento} date={dataExLibris} annotations={dailyAnnotations}>{parts.length > 1 ? (<><strong className="font-bold">{parts[0]}:</strong>{parts.slice(1).join(':')}</>) : evento}</AnnotatedText></span>
+                    <li key={idx} className="event-archive-entry flex gap-4 text-xl font-medium leading-relaxed">
+                      <span className="event-archive-bullet text-[#DE6B58] font-bold" aria-hidden="true">•</span>
+                      <span className="event-archive-copy">
+                        <AnnotatedText target={`avvenimenti.${idx}`} text={evento} date={dataExLibris} annotations={dailyAnnotations}>
+                          {yearAndDetail ? (
+                            <><strong className="event-archive-year">{yearAndDetail[1]}:</strong><span className="event-archive-detail">{yearAndDetail[2]}</span></>
+                          ) : <span className="event-archive-detail">{evento}</span>}
+                        </AnnotatedText>
+                      </span>
                     </li>
                   );
                 })}

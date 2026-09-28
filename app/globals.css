@@ -23814,3 +23814,65 @@ body.museum-room-open :is(
     position: static;
   }
 }
+
+#avvenimenti > .editorial-card:not(.social-export-card) .event-archive-date {
+  color: var(--editorial-ink);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  margin: 0 0 1.15rem;
+  opacity: 0.72;
+  text-transform: uppercase;
+}
+
+#avvenimenti > .editorial-card:not(.social-export-card) .event-archive-date::after {
+  background: var(--editorial-rule);
+  content: '';
+  display: block;
+  height: 1px;
+  margin-top: 0.65rem;
+  width: 2.5rem;
+}
+
+#avvenimenti > .editorial-card:not(.social-export-card) .event-archive-list {
+  display: grid;
+  gap: clamp(0.9rem, 1.8vw, 1.35rem);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+#avvenimenti > .editorial-card:not(.social-export-card) .event-archive-entry {
+  border: 0 !important;
+  display: block;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+#avvenimenti > .editorial-card:not(.social-export-card) .event-archive-bullet {
+  display: none;
+}
+
+#avvenimenti > .editorial-card:not(.social-export-card) .event-archive-copy {
+  display: block;
+}
+
+#avvenimenti > .editorial-card:not(.social-export-card) .event-archive-copy > span {
+  display: block;
+}
+
+#avvenimenti > .editorial-card:not(.social-export-card) .event-archive-year {
+  color: var(--editorial-ink);
+  display: block;
+  font-size: clamp(1.55rem, 2.5vw, 2rem);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+#avvenimenti > .editorial-card:not(.social-export-card) .event-archive-detail {
+  display: block;
+  line-height: 1.5;
+  margin-inline-start: clamp(0.4rem, 1.8vw, 1.6rem);
+  min-width: 0;
+}
