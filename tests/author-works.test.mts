@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
+  AUTHOR_WORK_RESOURCES_MAX,
   sanitizeAuthorWorksCollection,
 } from '../lib/author-works.ts';
 import {
@@ -53,6 +54,50 @@ test('persisted Pavese seed keeps six original work years and real cover fallbac
   );
   assert.equal(collection.works.filter((work) => work.cover).length, 4);
   assert.ok(collection.works.every((work) => work.openLibraryWorkId));
+  assert.ok(collection.works.every((work) => work.resources === undefined));
+});
+
+test('valid reading resources survive collection sanitization', () => {
+  const collection = sanitizeAuthorWorksCollection({
+    authorName: 'Test Author',
+    works: [{
+      id: 'work', title: 'Work', resources: [
+        { kind: 'read', provider: 'wikisource', url: 'https://it.wikisource.org/wiki/Opera', label: 'Testo integrale', verifiedAt: '2026-09-28' },
+        { kind: 'audio', provider: 'librivox', url: 'https://librivox.org/work' },
+      ],
+    }],
+  });
+  assert.ok(collection);
+  assert.deepEqual(collection.works[0].resources, [
+    { kind: 'read', provider: 'wikisource', url: 'https://it.wikisource.org/wiki/Opera', label: 'Testo integrale', verifiedAt: '2026-09-28' },
+    { kind: 'audio', provider: 'librivox', url: 'https://librivox.org/work', label: undefined, verifiedAt: undefined },
+  ]);
+});
+
+test('invalid resources are discarded without rejecting their work', () => {
+  const collection = sanitizeAuthorWorksCollection({
+    authorName: 'Test Author',
+    works: [{ id: 'work', title: 'Work', resources: [
+      { kind: 'read', provider: 'wikisource', url: 'http://example.org/work' },
+      { kind: 'purchase', provider: 'wikisource', url: 'https://example.org/work' },
+      { kind: 'read', provider: 'unknown', url: 'https://example.org/work' },
+    ] }],
+  });
+  assert.ok(collection);
+  assert.equal(collection.works[0].resources, undefined);
+});
+
+test('resources are deduplicated by provider, kind and URL and capped at eight', () => {
+  const resources = Array.from({ length: AUTHOR_WORK_RESOURCES_MAX + 3 }, (_, index) => ({
+    kind: 'preview', provider: 'googlebooks', url: `https://books.google.com/${index}`,
+  }));
+  resources.splice(1, 0, { ...resources[0] });
+  const collection = sanitizeAuthorWorksCollection({
+    authorName: 'Test Author', works: [{ id: 'work', title: 'Work', resources }],
+  });
+  assert.ok(collection);
+  assert.equal(collection.works[0].resources?.length, AUTHOR_WORK_RESOURCES_MAX);
+  assert.equal(collection.works[0].resources?.[1].url, 'https://books.google.com/1');
 });
 
 test('sanitizer preserves provenance but rejects unsafe cover URLs', () => {

@@ -2,11 +2,36 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BookOpen, X } from 'lucide-react';
-import type { AuthorWork, AuthorWorksCollection } from '@/lib/author-works';
+import { ArrowUpRight, BookMarked, BookOpen, Eye, Headphones, Library, X } from 'lucide-react';
+import { normalizeAuthorWorksName, sanitizeAuthorWorkResources, type AuthorWork, type AuthorWorkResourceKind, type AuthorWorksCollection } from '@/lib/author-works';
 import { getRenderableImageUrl } from '@/lib/editorial-media';
 import { garamond, janeAust } from '@/lib/fonts';
 import styles from './AuthorWorksDialog.module.css';
+
+const resourceLabels: Record<AuthorWorkResourceKind, string> = {
+  read: 'Leggi online',
+  preview: 'Sfoglia un’anteprima',
+  borrow: 'Prendilo in prestito',
+  library: 'Trova in biblioteca',
+  audio: 'Ascolta',
+};
+
+const providerLabels = {
+  googlebooks: 'Google Books',
+  openlibrary: 'Open Library',
+  sbn: 'SBN',
+  wikisource: 'Wikisource',
+  gutenberg: 'Project Gutenberg',
+  librivox: 'LibriVox',
+} as const;
+
+const resourceIcons = {
+  read: BookOpen,
+  preview: Eye,
+  borrow: BookMarked,
+  library: Library,
+  audio: Headphones,
+} as const;
 
 type AuthorWorksDialogProps = {
   collection: AuthorWorksCollection;
@@ -43,13 +68,11 @@ function WorkCover({
   return (
     <div
       className={`${styles.cover} ${thumbnail ? styles.thumbnail : ''}`}
-      data-work={work.id}
       role="img"
       aria-label={`Copertina editoriale segnaposto di ${work.title}`}
     >
       <span className={styles.coverAuthor}>{authorName}</span>
       <span className={styles.coverTitle}>{work.title}</span>
-      <span className={styles.coverArtwork} aria-hidden="true" />
       <span className={styles.coverMark}>Day Atlas</span>
     </div>
   );
@@ -69,11 +92,14 @@ export default function AuthorWorksDialog({
   const dialogRef = useRef<HTMLElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const workTitleRef = useRef<HTMLHeadingElement>(null);
 
   const selectedWork = useMemo(
     () => collection.works.find((work) => work.id === selectedWorkId) ?? collection.works[0],
     [collection.works, selectedWorkId],
   );
+  const otherWorks = collection.works.filter((work) => work.id !== selectedWork?.id);
+  const resources = sanitizeAuthorWorkResources(selectedWork?.resources);
 
   useEffect(() => {
     const mountedTimer = window.setTimeout(() => setIsMounted(true), 0);
@@ -140,10 +166,16 @@ export default function AuthorWorksDialog({
     window.requestAnimationFrame(() => triggerRef.current?.focus());
   };
 
+  const selectWork = (workId: string) => {
+    setSelectedWorkId(workId);
+    window.requestAnimationFrame(() => workTitleRef.current?.focus());
+  };
+
   const dialog = isMounted && selectedWork ? createPortal(
     <div
       className={`${styles.overlay} ${isOpen ? styles.overlayOpen : ''} ${isDark ? styles.overlayDark : ''} ${garamond.className}`}
       aria-hidden={!isOpen}
+      inert={!isOpen}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) closeDialog();
       }}
@@ -161,18 +193,16 @@ export default function AuthorWorksDialog({
           type="button"
           className={styles.close}
           onClick={closeDialog}
-          aria-label="Chiudi le opere dell’autore"
+          aria-label="Chiudi la biblioteca dell’autore"
         >
           <X className={styles.closeIcon} strokeWidth={1.35} aria-hidden="true" />
         </button>
 
-          <div ref={scrollAreaRef} className={`${styles.scrollArea} ${hasMoreScroll ? styles.scrollAreaHasMore : ''}`}>
+        <div ref={scrollAreaRef} className={`${styles.scrollArea} ${hasMoreScroll ? styles.scrollAreaHasMore : ''}`}>
           <header className={styles.header}>
-            <p className={styles.breadcrumb}>
-              Autori <span aria-hidden="true">/</span> {collection.authorName}
-            </p>
+            <p className={styles.kicker}>Biblioteca dell’autore</p>
             <h2 id="author-works-title" className={styles.title}>
-              Le opere di {collection.authorName}
+              {collection.authorName}
             </h2>
             {collection.subtitle ? (
               <p id="author-works-subtitle" className={`${styles.subtitle} ${janeAust.className}`}>
@@ -187,7 +217,10 @@ export default function AuthorWorksDialog({
             </div>
 
             <article className={`${styles.details} ${styles.workSwap}`} key={`details-${selectedWork.id}`}>
-              <h3 className={styles.workTitle}>{selectedWork.title}</h3>
+              <h3 ref={workTitleRef} className={styles.workTitle} tabIndex={-1}>{selectedWork.title}</h3>
+              {selectedWork.originalTitle && normalizeAuthorWorksName(selectedWork.originalTitle) !== normalizeAuthorWorksName(selectedWork.title) ? (
+                <p className={styles.originalTitle}>Titolo originale · {selectedWork.originalTitle}</p>
+              ) : null}
               {(selectedWork.year || selectedWork.type) ? (
                 <p className={styles.metadata}>
                   {selectedWork.year ? <span>{selectedWork.year}</span> : null}
@@ -197,37 +230,64 @@ export default function AuthorWorksDialog({
               <div className={styles.rule} aria-hidden="true" />
               {selectedWork.description ? <p className={styles.description}>{selectedWork.description}</p> : null}
               {selectedWork.note ? <p className={styles.note}>“{selectedWork.note}”</p> : null}
+              {resources.length > 0 ? (
+                <section className={styles.resources} aria-label={`Continua la lettura di ${selectedWork.title}`}>
+                  <h4 className={styles.resourcesTitle}>Continua la lettura</h4>
+                  <div className={styles.resourceList}>
+                    {resources.map((resource) => {
+                      const Icon = resourceIcons[resource.kind];
+                      const label = resource.label ?? resourceLabels[resource.kind];
+                      const provider = providerLabels[resource.provider];
+                      return (
+                        <a
+                          key={`${resource.provider}-${resource.kind}-${resource.url}`}
+                          className={styles.resourceLink}
+                          href={resource.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`${label}, ${provider} (si apre in una nuova scheda)`}
+                        >
+                          <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
+                          <span className={styles.resourceLabel}>{label}</span>
+                          <span className={styles.resourceProvider}>{provider}</span>
+                          <ArrowUpRight size={15} strokeWidth={1.4} aria-hidden="true" />
+                        </a>
+                      );
+                    })}
+                  </div>
+                </section>
+              ) : null}
             </article>
           </div>
 
-          <nav className={styles.selector} aria-label={`Opere di ${collection.authorName}`}>
-            <p className={styles.selectorLabel}>Sfoglia la selezione</p>
-            <div className={styles.worksList}>
-              {collection.works.map((work) => {
-                const isSelected = work.id === selectedWork.id;
-                return (
+          {otherWorks.length > 0 ? (
+            <nav className={styles.selector} aria-label={`Altre opere di ${collection.authorName}`}>
+              <p className={styles.selectorLabel}>Le altre opere</p>
+              <div className={styles.worksList}>
+                {otherWorks.map((work) => (
                   <button
                     key={work.id}
                     type="button"
-                    className={`${styles.workButton} ${isSelected ? styles.workButtonSelected : ''}`}
-                    onClick={() => setSelectedWorkId(work.id)}
-                    aria-pressed={isSelected}
+                    className={styles.workButton}
+                    onClick={() => selectWork(work.id)}
                     aria-label={`Mostra ${work.title}`}
                   >
                     <WorkCover work={work} authorName={collection.authorName} thumbnail />
                     <span className={styles.workButtonTitle}>{work.title}</span>
                   </button>
-                );
-              })}
-            </div>
-          </nav>
+                ))}
+              </div>
+            </nav>
+          ) : null}
 
-          <footer className={styles.footer}>
-            <p className={styles.footerLine}>{collection.quote ?? 'Letture che restano.'}</p>
-            <p className={`${styles.footerSignature} ${janeAust.className}`}>Day Atlas</p>
-          </footer>
-          </div>
-        </section>
+          {collection.quote ? (
+            <footer className={styles.footer}>
+              <p className={styles.footerLine}>{collection.quote}</p>
+              <p className={`${styles.footerSignature} ${janeAust.className}`}>Day Atlas</p>
+            </footer>
+          ) : null}
+        </div>
+      </section>
     </div>,
     document.body,
   ) : null;

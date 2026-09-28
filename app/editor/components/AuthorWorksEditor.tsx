@@ -3,12 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpen, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react';
 import {
+  AUTHOR_WORK_RESOURCES_MAX,
   normalizeAuthorWorksName,
   sanitizeAuthorWorksCollection,
+  sanitizeAuthorWorkResources,
   type AuthorWork,
+  type AuthorWorkResource,
+  type AuthorWorkResourceKind,
+  type AuthorWorkResourceProvider,
   type AuthorWorksCollection,
 } from '@/lib/author-works';
 import type { BibliographicWorkCandidate } from '@/lib/author-works-bibliography';
+import { acceptAuthorWorkResource } from '@/lib/author-work-access';
 import { getRenderableImageUrl } from '@/lib/editorial-media';
 import styles from './AuthorWorksEditor.module.css';
 
@@ -27,6 +33,11 @@ type CollectionResponse = {
 
 type DescriptionResponse = {
   descriptions?: Array<{ id?: string; description?: string }>;
+  warnings?: string[];
+};
+
+type AccessResponse = {
+  resources?: AuthorWorkResource[];
   warnings?: string[];
 };
 
@@ -83,6 +94,20 @@ function requestDescriptions(works: AuthorWork[]) {
   });
 }
 
+async function requestWorkAccess(authorName: string, work: AuthorWork) {
+  const { title, originalTitle, localizedTitle, isbn10, isbn13, openLibraryWorkId, googleBooksId } = work;
+  const response = await fetch('/api/editor/author-works/access', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      authorName,
+      work: { title, originalTitle, localizedTitle, isbn10, isbn13, openLibraryWorkId, googleBooksId },
+    }),
+  });
+  if (!response.ok) throw new Error(await response.text() || 'Ricerca accessi non riuscita.');
+  return response.json() as Promise<AccessResponse>;
+}
+
 function sameWork(left: AuthorWork, right: AuthorWork) {
   if (left.openLibraryWorkId && left.openLibraryWorkId === right.openLibraryWorkId) return true;
   if (left.googleBooksId && left.googleBooksId === right.googleBooksId) return true;
@@ -103,6 +128,133 @@ function CoverPreview({ work, compact = false }: { work: AuthorWork; compact?: b
     />
   ) : (
     <span className={compact ? styles.compactFallback : styles.coverFallback}>Nessuna copertina</span>
+  );
+}
+
+const resourceKinds: Array<[AuthorWorkResourceKind, string]> = [
+  ['read', 'Leggi online'], ['preview', 'Sfoglia un’anteprima'], ['borrow', 'Prendilo in prestito'],
+  ['library', 'Trova in biblioteca'], ['audio', 'Ascolta'],
+];
+const resourceProviders: Array<[AuthorWorkResourceProvider, string]> = [
+  ['googlebooks', 'Google Books'], ['openlibrary', 'Open Library'], ['sbn', 'SBN'],
+  ['wikisource', 'Wikisource'], ['gutenberg', 'Project Gutenberg'], ['librivox', 'LibriVox'],
+];
+
+function WorkResourcesEditor({ authorName, work, onChange }: {
+  authorName: string;
+  work: AuthorWork;
+  onChange: (resources: AuthorWorkResource[]) => void;
+}) {
+  const [kind, setKind] = useState<AuthorWorkResourceKind>('read');
+  const [provider, setProvider] = useState<AuthorWorkResourceProvider>('wikisource');
+  const [url, setUrl] = useState('');
+  const [error, setError] = useState('');
+  const [searchingAccess, setSearchingAccess] = useState(false);
+  const [accessSuggestions, setAccessSuggestions] = useState<{
+    identity: string;
+    resources: AuthorWorkResource[];
+    warnings: string[];
+  } | null>(null);
+  const [ignoredAccessUrls, setIgnoredAccessUrls] = useState<string[]>([]);
+  const resources = work.resources ?? [];
+  const accessIdentity = JSON.stringify([
+    authorName, work.title, work.originalTitle, work.localizedTitle,
+    work.isbn10, work.isbn13, work.openLibraryWorkId, work.googleBooksId,
+  ]);
+  const visibleSuggestions = accessSuggestions?.identity === accessIdentity
+    ? accessSuggestions.resources.filter((resource) => !ignoredAccessUrls.includes(resource.url))
+    : [];
+
+  async function searchAccess() {
+    const identity = accessIdentity;
+    setSearchingAccess(true);
+    setError('');
+    setIgnoredAccessUrls([]);
+    try {
+      const result = await requestWorkAccess(authorName, work);
+      setAccessSuggestions({
+        identity,
+        resources: sanitizeAuthorWorkResources(result.resources),
+        warnings: Array.isArray(result.warnings) ? result.warnings : [],
+      });
+    } catch (cause) {
+      setAccessSuggestions({ identity, resources: [], warnings: [] });
+      setError(cause instanceof Error ? cause.message : 'Ricerca accessi non riuscita.');
+    } finally {
+      setSearchingAccess(false);
+    }
+  }
+
+  function addResource() {
+    const next = sanitizeAuthorWorkResources([{ kind, provider, url }]);
+    if (!next.length) {
+      setError('Inserisci un URL HTTPS valido.');
+      return;
+    }
+    const combined = sanitizeAuthorWorkResources([...resources, ...next]);
+    if (combined.length === resources.length) {
+      setError(resources.length >= AUTHOR_WORK_RESOURCES_MAX ? 'Limite di 8 risorse raggiunto.' : 'Risorsa già presente.');
+      return;
+    }
+    onChange(combined);
+    setUrl('');
+    setError('');
+  }
+
+  return (
+    <div className={styles.resourcesEditor}>
+      <strong>Risorse di lettura</strong>
+      <button type="button" className={styles.accessButton} disabled={searchingAccess} onClick={() => void searchAccess()}>
+        {searchingAccess ? 'Ricerca…' : 'Cerca accessi'}
+      </button>
+      {accessSuggestions?.identity === accessIdentity ? (
+        <>
+          {visibleSuggestions.length > 0 ? (
+            <ul className={styles.resourceRows} aria-label="Accessi suggeriti">
+              {visibleSuggestions.map((suggestion) => {
+                const replacesGenericSbn = suggestion.provider === 'sbn'
+                  && suggestion.url !== 'https://opac.sbn.it/search'
+                  && resources.some((resource) => resource.provider === 'sbn' && resource.url === 'https://opac.sbn.it/search');
+                const alreadyPresent = resources.some((resource) => (
+                  resource.url === suggestion.url
+                  || (resource.provider === suggestion.provider && resource.kind === suggestion.kind
+                    && !(replacesGenericSbn && resource.provider === 'sbn' && resource.url === 'https://opac.sbn.it/search'))
+                ));
+                return (
+                  <li key={`${suggestion.provider}-${suggestion.kind}-${suggestion.url}`}>
+                    <span>{suggestion.label} · <small>{resourceProviders.find(([providerName]) => providerName === suggestion.provider)?.[1]}</small></span>
+                    <a href={suggestion.url} target="_blank" rel="noopener noreferrer">{suggestion.url}</a>
+                    <button type="button" disabled={alreadyPresent || resources.length >= AUTHOR_WORK_RESOURCES_MAX} onClick={() => onChange(acceptAuthorWorkResource(resources, suggestion, new Date().toISOString()))}>
+                      {alreadyPresent ? 'Già presente' : 'Aggiungi'}
+                    </button>
+                    <button type="button" onClick={() => setIgnoredAccessUrls((current) => [...current, suggestion.url])}>Ignora</button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className={styles.resourceError}>Nessun nuovo accesso suggerito.</p>}
+          {accessSuggestions.warnings.map((warning) => <p className={styles.resourceError} key={warning}>{warning}</p>)}
+        </>
+      ) : null}
+      {resources.length > 0 ? (
+        <ul className={styles.resourceRows}>
+          {resources.map((resource, index) => (
+            <li key={`${resource.provider}-${resource.kind}-${resource.url}`}>
+              <span>{resourceKinds.find(([value]) => value === resource.kind)?.[1]} · {resourceProviders.find(([value]) => value === resource.provider)?.[1]}</span>
+              <a href={resource.url} target="_blank" rel="noopener noreferrer" aria-label={`Apri la risorsa ${index + 1} in una nuova scheda`}>{resource.url}</a>
+              <button type="button" onClick={() => onChange(resources.filter((_, resourceIndex) => resourceIndex !== index))} aria-label={`Rimuovi la risorsa ${index + 1}`}>Rimuovi</button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className={styles.resourceForm}>
+        <label><span>Tipo</span><select value={kind} onChange={(event) => setKind(event.target.value as AuthorWorkResourceKind)}>{resourceKinds.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label><span>Provider</span><select value={provider} onChange={(event) => setProvider(event.target.value as AuthorWorkResourceProvider)}>{resourceProviders.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label className={styles.resourceUrl}><span>URL HTTPS</span><input type="url" value={url} placeholder="https://…" onChange={(event) => { setUrl(event.target.value); setError(''); }} /></label>
+        <button type="button" disabled={resources.length >= AUTHOR_WORK_RESOURCES_MAX} onClick={addResource}>Aggiungi</button>
+      </div>
+      {error ? <p className={styles.resourceError} role="status">{error}</p> : null}
+    </div>
   );
 }
 
@@ -464,6 +616,7 @@ export function AuthorWorksEditor({
                       </label>
                     </div>
                     {work.cover ? <button type="button" className={styles.noCoverButton} onClick={() => updateWork(index, { cover: undefined })}>Nessuna copertina / fallback Day Atlas</button> : null}
+                    <WorkResourcesEditor key={work.id} authorName={authorName} work={work} onChange={(resources) => updateWork(index, { resources })} />
                     {work.sourceDescription ? (
                       <details className={styles.sourceDescription}>
                         <summary>Descrizione sorgente, solo come riferimento</summary>

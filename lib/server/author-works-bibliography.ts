@@ -13,8 +13,8 @@ import {
   type OpenLibraryWorkEvidence,
 } from '@/lib/author-works-bibliography';
 
-const OPEN_LIBRARY_API = 'https://openlibrary.org';
-const GOOGLE_BOOKS_API = 'https://www.googleapis.com/books/v1';
+export const OPEN_LIBRARY_API = 'https://openlibrary.org';
+export const GOOGLE_BOOKS_API = 'https://www.googleapis.com/books/v1';
 const DEFAULT_TIMEOUT_MS = 8_000;
 
 type OpenLibraryAuthorDocument = {
@@ -26,7 +26,7 @@ type OpenLibraryAuthorDocument = {
   work_count?: number;
 };
 
-type GoogleBooksVolume = {
+export type GoogleBooksVolume = {
   id?: string;
   volumeInfo?: {
     title?: string;
@@ -36,7 +36,12 @@ type GoogleBooksVolume = {
     industryIdentifiers?: Array<{ type?: string; identifier?: string }>;
     imageLinks?: Record<string, string>;
     language?: string;
+    previewLink?: string;
     categories?: string[];
+  };
+  accessInfo?: {
+    viewability?: string;
+    webReaderLink?: string;
   };
 };
 
@@ -74,7 +79,7 @@ function inferWorkType(categories: string[] | undefined) {
   return undefined;
 }
 
-async function fetchJson<T>(url: URL, headers?: HeadersInit): Promise<T> {
+export async function fetchJson<T>(url: URL, headers?: HeadersInit): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
 
@@ -91,7 +96,7 @@ async function fetchJson<T>(url: URL, headers?: HeadersInit): Promise<T> {
   }
 }
 
-function openLibraryHeaders() {
+export function openLibraryHeaders() {
   return { Accept: 'application/json', 'User-Agent': bibliographyUserAgent() };
 }
 

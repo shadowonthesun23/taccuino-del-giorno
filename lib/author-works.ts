@@ -1,3 +1,14 @@
+export type AuthorWorkResourceKind = 'read' | 'preview' | 'borrow' | 'library' | 'audio';
+export type AuthorWorkResourceProvider = 'googlebooks' | 'openlibrary' | 'sbn' | 'wikisource' | 'gutenberg' | 'librivox';
+
+export type AuthorWorkResource = {
+  kind: AuthorWorkResourceKind;
+  provider: AuthorWorkResourceProvider;
+  url: string;
+  label?: string;
+  verifiedAt?: string;
+};
+
 export type AuthorWork = {
   id: string;
   title: string;
@@ -15,6 +26,7 @@ export type AuthorWork = {
   isbn13?: string;
   googleBooksId?: string;
   source?: 'openlibrary' | 'googlebooks' | 'manual';
+  resources?: AuthorWorkResource[];
 };
 
 export type AuthorWorksCollection = {
@@ -26,6 +38,12 @@ export type AuthorWorksCollection = {
 };
 
 export const AUTHOR_WORKS_MAX_WORKS = 12;
+export const AUTHOR_WORK_RESOURCES_MAX = 8;
+
+const resourceKinds = new Set<AuthorWorkResourceKind>(['read', 'preview', 'borrow', 'library', 'audio']);
+const resourceProviders = new Set<AuthorWorkResourceProvider>([
+  'googlebooks', 'openlibrary', 'sbn', 'wikisource', 'gutenberg', 'librivox',
+]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -57,6 +75,44 @@ function positiveInteger(value: unknown) {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
+function resourceText(value: unknown, maxLength: number) {
+  return optionalText(value, maxLength)?.replace(/[\u0000-\u001f\u007f<>]/gu, '').trim() || undefined;
+}
+
+export function sanitizeAuthorWorkResources(value: unknown): AuthorWorkResource[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const resources: AuthorWorkResource[] = [];
+  for (const entry of value) {
+    if (!isRecord(entry)) continue;
+    if (!resourceKinds.has(entry.kind as AuthorWorkResourceKind)
+      || !resourceProviders.has(entry.provider as AuthorWorkResourceProvider)) continue;
+    const rawUrl = typeof entry.url === 'string' ? entry.url.trim() : '';
+    if (!rawUrl.startsWith('https://') || rawUrl.length > 2_000 || /[\u0000-\u001f\u007f]/u.test(rawUrl)) continue;
+    let url: URL;
+    try {
+      url = new URL(rawUrl);
+    } catch {
+      continue;
+    }
+    if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) continue;
+    const kind = entry.kind as AuthorWorkResourceKind;
+    const provider = entry.provider as AuthorWorkResourceProvider;
+    const key = `${provider}\u0000${kind}\u0000${url.toString()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    resources.push({
+      kind,
+      provider,
+      url: url.toString(),
+      label: resourceText(entry.label, 120),
+      verifiedAt: resourceText(entry.verifiedAt, 80),
+    });
+    if (resources.length === AUTHOR_WORK_RESOURCES_MAX) break;
+  }
+  return resources;
+}
+
 function sanitizeAuthorWork(value: unknown): AuthorWork | null {
   if (!isRecord(value)) return null;
   const id = text(value.id, 160);
@@ -67,6 +123,7 @@ function sanitizeAuthorWork(value: unknown): AuthorWork | null {
     ? value.source
     : undefined;
 
+  const resources = sanitizeAuthorWorkResources(value.resources);
   return {
     id,
     title,
@@ -84,6 +141,7 @@ function sanitizeAuthorWork(value: unknown): AuthorWork | null {
     isbn13: optionalText(value.isbn13, 20),
     googleBooksId: optionalText(value.googleBooksId, 160),
     source,
+    resources: resources.length ? resources : undefined,
   };
 }
 
