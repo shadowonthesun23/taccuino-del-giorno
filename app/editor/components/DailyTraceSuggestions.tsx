@@ -51,9 +51,10 @@ export function DailyTraceSuggestions({
   const [candidates, setCandidates] = useState<DailyTraceCandidate[]>([]);
   const [message, setMessage] = useState('');
   const [providers, setProviders] = useState<SuggestionsResponse['providers']>({});
+  const [alternativesDate, setAlternativesDate] = useState('');
   const hasApprovedTrace = Boolean(getRenderableDailyTrace(trace));
 
-  const loadSuggestions = useCallback(async (force = false) => {
+  const loadSuggestions = useCallback(async (force = false, includeApproved = hasApprovedTrace) => {
     const dataIso = date.trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dataIso)) return;
     if (!force && requestedDateRef.current === dataIso) return;
@@ -63,7 +64,9 @@ export function DailyTraceSuggestions({
     setMessage('');
     setProviders({});
     try {
-      const response = await fetch(`/api/editor/daily-trace-suggestions?data=${encodeURIComponent(dataIso)}`, { cache: 'no-store' });
+      const query = new URLSearchParams({ data: dataIso });
+      if (includeApproved) query.set('includeApproved', '1');
+      const response = await fetch(`/api/editor/daily-trace-suggestions?${query.toString()}`, { cache: 'no-store' });
       if (!response.ok) throw new Error('Impossibile cercare suggerimenti.');
       const result = await response.json() as SuggestionsResponse;
       const normalized = Array.isArray(result.candidates) ? result.candidates.map(normalizeDailyTraceCandidate) : [];
@@ -82,14 +85,32 @@ export function DailyTraceSuggestions({
       setCandidates([]);
       setMessage('Suggerimenti non disponibili al momento.');
     }
-  }, [date]);
+  }, [date, hasApprovedTrace]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the selected date starts one bounded remote search
     if (!hasApprovedTrace) void loadSuggestions();
   }, [date, hasApprovedTrace, loadSuggestions]);
 
-  if (hasApprovedTrace) return null;
+  let refreshLabel = hasApprovedTrace ? 'Aggiorna alternative' : 'Aggiorna suggerimenti';
+  if (status === 'loading') refreshLabel = hasApprovedTrace ? 'Cerco alternative…' : 'Cerco tracce…';
+
+  if (hasApprovedTrace && alternativesDate !== date) {
+    return (
+      <div className={styles.suggestionPanel}>
+        <div className={styles.approvedTraceNotice}>
+          <p>Hai già una Traccia per questa giornata.</p>
+          <button type="button" className={styles.secondaryButton} onClick={() => {
+            setAlternativesDate(date);
+            void loadSuggestions(true, true);
+          }} disabled={status === 'loading'}>
+            {status === 'loading' ? <Search aria-hidden="true" /> : null}
+            {status === 'loading' ? 'Cerco alternative…' : 'Cerca alternative'}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.suggestionPanel}>
@@ -100,7 +121,7 @@ export function DailyTraceSuggestions({
         </div>
         <button type="button" className={styles.secondaryButton} onClick={() => void loadSuggestions(true)} disabled={status === 'loading'}>
           {status === 'loading' ? <Search aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
-          {status === 'loading' ? 'Cerco tracce…' : 'Aggiorna suggerimenti'}
+          {refreshLabel}
         </button>
       </div>
 

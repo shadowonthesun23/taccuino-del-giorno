@@ -283,6 +283,19 @@
   gap: 14px;
 }
 
+.approvedTraceNotice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.approvedTraceNotice p {
+  margin: 0;
+  color: var(--editor-muted);
+  font-size: 13px;
+}
+
 .suggestionKicker,
 .suggestionTitle,
 .suggestionCard h5,

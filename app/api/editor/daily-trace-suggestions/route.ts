@@ -24,7 +24,9 @@ export async function GET(request: Request) {
   const authorization = await getEditorAuthorization(request);
   if (!authorization.ok) return new Response(authorization.message, { status: authorization.status });
 
-  const dataIso = new URL(request.url).searchParams.get('data')?.trim() ?? '';
+  const requestUrl = new URL(request.url);
+  const dataIso = requestUrl.searchParams.get('data')?.trim() ?? '';
+  const includeApproved = requestUrl.searchParams.get('includeApproved') === '1';
   if (!isValidIsoDate(dataIso)) return new Response('Data non valida.', { status: 400 });
 
   const supabase = createAdminClient();
@@ -45,7 +47,7 @@ export async function GET(request: Request) {
     baseContent as DatiTaccuino,
     sanitizeEditorialContentOverrides(overrides.data?.overrides),
   );
-  if (hasDailyTrace(effectiveContent.traccia_giorno)) {
+  if (hasDailyTrace(effectiveContent.traccia_giorno) && !includeApproved) {
     return NextResponse.json({ candidates: [], approved: true, providers: { gallica: 'not-searched', europeana: 'not-configured', commons: 'not-searched' } });
   }
 

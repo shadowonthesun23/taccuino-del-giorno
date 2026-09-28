@@ -10,6 +10,8 @@ import {
 import { normalizeDailyTraceCandidate } from '../lib/daily-trace-candidate.ts';
 
 const dailyTraceSuggestionsSource = readFileSync(new URL('../app/editor/components/DailyTraceSuggestions.tsx', import.meta.url), 'utf8');
+const dailyTraceSuggestionsRouteSource = readFileSync(new URL('../app/api/editor/daily-trace-suggestions/route.ts', import.meta.url), 'utf8');
+const editorContentPanelSource = readFileSync(new URL('../app/editor/components/EditorContentPanel.tsx', import.meta.url), 'utf8');
 
 const historicalContext = {
   dateIso: '2026-09-27',
@@ -533,6 +535,21 @@ test('Editor suggestions expose every relevance level and explain the meaning on
     assert.ok(dailyTraceSuggestionsSource.includes(label), `missing relevance label: ${label}`);
   }
   assert.ok(dailyTraceSuggestionsSource.includes('La pertinenza indica quanto ogni reperto è legato alla data e agli avvenimenti del giorno.'));
+});
+
+test('approved traces remain protected by default and can be searched explicitly as alternatives', () => {
+  assert.ok(dailyTraceSuggestionsRouteSource.includes("requestUrl.searchParams.get('includeApproved') === '1'"));
+  assert.ok(dailyTraceSuggestionsRouteSource.includes('hasDailyTrace(effectiveContent.traccia_giorno) && !includeApproved'));
+  assert.ok(dailyTraceSuggestionsRouteSource.includes('candidates: [], approved: true'));
+  assert.ok(dailyTraceSuggestionsRouteSource.includes('searchDailyTraceCandidates({'));
+  assert.ok(dailyTraceSuggestionsRouteSource.includes('author: effectiveContent.autore_giorno'));
+  assert.ok(dailyTraceSuggestionsSource.includes('if (!hasApprovedTrace) void loadSuggestions();'));
+  assert.ok(dailyTraceSuggestionsSource.includes('Hai già una Traccia per questa giornata.'));
+  assert.ok(dailyTraceSuggestionsSource.includes('Cerca alternative'));
+  assert.ok(dailyTraceSuggestionsSource.includes("query.set('includeApproved', '1')"));
+  assert.ok(dailyTraceSuggestionsSource.includes('Aggiorna alternative'));
+  assert.doesNotMatch(dailyTraceSuggestionsSource, /if \(hasApprovedTrace\) return null/u);
+  assert.ok(editorContentPanelSource.includes('<DailyTraceSuggestions\n              key={date}'));
 });
 
 test('bounds the worst-case provider request count across twelve events and all fallbacks', async () => {
