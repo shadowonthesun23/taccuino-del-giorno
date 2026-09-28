@@ -16,6 +16,7 @@ const TRUSTED_IMAGE_HOST_SUFFIXES = [
   'openlibrary.org',
   'books.google.com',
   'googleusercontent.com',
+  'si.edu',
 ];
 
 export const MAX_REMOTE_IMAGE_BYTES = 10 * 1024 * 1024;

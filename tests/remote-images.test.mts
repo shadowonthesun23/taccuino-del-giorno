@@ -8,6 +8,7 @@ test('accepts only trusted HTTPS image hosts', () => {
   assert.equal(trustedImageUrl('https://covers.openlibrary.org/b/id/8019310-L.jpg')?.hostname, 'covers.openlibrary.org');
   assert.equal(trustedImageUrl('https://books.google.com/books/content?id=example')?.hostname, 'books.google.com');
   assert.equal(trustedImageUrl('https://books.googleusercontent.com/books/content?id=example')?.hostname, 'books.googleusercontent.com');
+  assert.equal(trustedImageUrl('https://ids.si.edu/ids/deliveryService?id=NMAH-2006-3855&max_w=800')?.hostname, 'ids.si.edu');
   assert.equal(trustedImageUrl('https://example.com/image.jpg'), null);
   assert.equal(trustedImageUrl('http://images.metmuseum.org/image.jpg'), null);
   assert.equal(trustedImageUrl('https://images.metmuseum.org@evil.example/image.jpg'), null);
