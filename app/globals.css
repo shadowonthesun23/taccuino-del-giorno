@@ -2272,11 +2272,16 @@ body {
   text-transform: uppercase;
 }
 
-.daily-trace-heading h3 {
+.daily-trace-title {
   color: var(--editorial-ink, #2a2522);
   font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-size: clamp(2rem, 2.55vw, 2.65rem);
+  font-weight: 600;
+  letter-spacing: -0.018em;
+  line-height: 1.04;
   margin: 0;
-  max-width: 15ch;
+  max-width: 18ch;
+  overflow-wrap: anywhere;
   text-wrap: balance;
 }
 
@@ -2336,8 +2341,8 @@ body {
   box-shadow: 0 20px 38px -24px rgba(0, 0, 0, 0.9);
 }
 
-[data-theme="dark"] .daily-trace-heading h3,
-.dark .daily-trace-heading h3,
+[data-theme="dark"] .daily-trace-title,
+.dark .daily-trace-title,
 [data-theme="dark"] .daily-trace-description,
 .dark .daily-trace-description { color: #eee5d4; }
 
@@ -2381,6 +2386,12 @@ body {
     max-width: none;
     padding-inline-start: 0;
     padding-top: 1.35rem;
+  }
+
+  .daily-trace-title {
+    font-size: clamp(1.8rem, 7.5vw, 2.2rem);
+    line-height: 1.08;
+    max-width: none;
   }
 
   .daily-trace-description {
@@ -23649,7 +23660,7 @@ body.museum-room-open :is(
 
 .author-feature .author-feature-layout h2,
 .editorial-card-stack .card-primary-title,
-.editorial-card-stack .daily-trace-heading h3 {
+.editorial-card-stack .daily-trace-title {
   padding-bottom: 0.18em;
 }
 
