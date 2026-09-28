@@ -201,7 +201,7 @@ export default function AuthorWorksDialog({
         <div ref={scrollAreaRef} className={`${styles.scrollArea} ${hasMoreScroll ? styles.scrollAreaHasMore : ''}`}>
           <header className={styles.header}>
             <p className={styles.kicker}>Biblioteca dell’autore</p>
-            <h2 id="author-works-title" className={styles.title}>
+            <h2 id="author-works-title" className={`${styles.title} ${janeAust.className}`}>
               {collection.authorName}
             </h2>
             {collection.subtitle ? (
