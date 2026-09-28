@@ -531,10 +531,10 @@ test('Editor provider diagnostics name available, partial, failed, and unconfigu
 });
 
 test('Editor suggestions expose every relevance level and explain the meaning once', () => {
-  for (const label of ['DATA ESATTA', 'EVENTO DEL GIORNO', 'ANNO DELL’EVENTO', 'FIGURA COLLEGATA', 'TEMA DEL GIORNO']) {
+  for (const label of ['DATA ESATTA', 'COLLEGATO ALL’EVENTO', 'STESSO ANNO DELL’EVENTO', 'FIGURA COLLEGATA', 'TEMA COLLEGATO']) {
     assert.ok(dailyTraceSuggestionsSource.includes(label), `missing relevance label: ${label}`);
   }
-  assert.ok(dailyTraceSuggestionsSource.includes('La pertinenza indica quanto ogni reperto è legato alla data e agli avvenimenti del giorno.'));
+  assert.ok(dailyTraceSuggestionsSource.includes('Solo “DATA ESATTA” indica una corrispondenza con giorno, mese e anno dell’avvenimento; gli altri badge segnalano legami progressivamente meno diretti.'));
 });
 
 test('approved traces remain protected by default and can be searched explicitly as alternatives', () => {

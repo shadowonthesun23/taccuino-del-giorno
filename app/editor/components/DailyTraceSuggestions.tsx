@@ -16,10 +16,10 @@ type SuggestionsResponse = {
 
 const RELEVANCE_LABELS: Record<DailyTraceRelevanceLevel, string> = {
   'exact-date': 'DATA ESATTA',
-  event: 'EVENTO DEL GIORNO',
-  year: 'ANNO DELL’EVENTO',
+  event: 'COLLEGATO ALL’EVENTO',
+  year: 'STESSO ANNO DELL’EVENTO',
   person: 'FIGURA COLLEGATA',
-  theme: 'TEMA DEL GIORNO',
+  theme: 'TEMA COLLEGATO',
 };
 
 function providerDiagnostic(provider: string, status: ProviderStatus | undefined, count: number): string {
@@ -126,7 +126,7 @@ export function DailyTraceSuggestions({
       </div>
 
       {!manual ? <p className={styles.hint}>Puoi scegliere una proposta ora; per modificarla e pubblicarla, proteggi prima la giornata come manuale.</p> : null}
-      <p className={styles.suggestionRelevanceNote}>La pertinenza indica quanto ogni reperto è legato alla data e agli avvenimenti del giorno.</p>
+      <p className={styles.suggestionRelevanceNote}>Solo “DATA ESATTA” indica una corrispondenza con giorno, mese e anno dell’avvenimento; gli altri badge segnalano legami progressivamente meno diretti.</p>
       {status === 'loading' && candidates.length === 0 ? <p className={styles.hint}>Cerco tracce…</p> : null}
       {status !== 'loading' && message ? <p className={status === 'error' ? styles.error : styles.hint} role="status">{message}</p> : null}
       {status !== 'loading' && providers && Object.keys(providers).length > 0 ? (
