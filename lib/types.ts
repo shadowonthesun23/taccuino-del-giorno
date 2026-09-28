@@ -55,9 +55,12 @@ export interface ReadingMediaResult {
 export interface ApodData {
   date: string;
   media_type: 'image' | 'video' | string;
+  /** Image URL retained for existing UI consumers; never a page URL. */
   url: string;
   hdurl?: string;
   thumbnail_url?: string;
+  permalink?: string;
+  alt?: string;
   title_en: string;
   explanation_en: string;
   title_it: string;

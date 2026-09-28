@@ -89,7 +89,7 @@ export default function DailyTraceCard({
             {trace.type || trace.dateLabel || trace.source ? (
               <span className="daily-trace-eyebrow">{trace.type || trace.dateLabel || trace.source}</span>
             ) : null}
-            <h3>{trace.title}</h3>
+            <h3 className="card-primary-title font-bold">{trace.title}</h3>
           </div>
           {metadata.length ? <p className="daily-trace-metadata">{metadata.join(' · ')}</p> : null}
           {trace.description ? <p className="daily-trace-description"><AnnotatedText target="traccia_giorno.description" text={trace.description} date={dateIso} annotations={annotations} /></p> : null}

@@ -52,6 +52,7 @@ import {
 } from '@/lib/seasonal-artwork';
 import { getWordSocialCardLayout } from '@/app/lib/wordCardDesign';
 import { normalizeBibleReference } from '@/app/lib/readingCardDesign';
+import { getApodOriginalResolutionUrl } from '@/lib/apod';
 import { useTheme } from './ThemeProvider';
 import type { EditorialMediaCrops, EditorialMediaOverrides } from '@/lib/editorial-media';
 import type { SceneDraft, SceneViewport } from '@/lib/scene-draft';
@@ -2421,13 +2422,15 @@ function NotebookHomeContent({
                               </div>
                             </div>
                           ) : (
-                            <img
-                              draggable={false}
-                              src={editorialMedia.apod || `/api/image-proxy?url=${encodeURIComponent(apod.url)}`}
-                              alt={lingua === 'IT' ? apod.title_it : apod.title_en}
-                              className="apod-image"
-                              {...lazyImageProps}
-                            />
+                            editorialMedia.apod || apod.url ? (
+                              <img
+                                draggable={false}
+                                src={editorialMedia.apod || `/api/image-proxy?url=${encodeURIComponent(apod.url)}`}
+                                alt={apod.alt || (lingua === 'IT' ? apod.title_it : apod.title_en)}
+                                className="apod-image"
+                                {...lazyImageProps}
+                              />
+                            ) : null
                           )}
                           <span className="apod-postcard-source-label">
                             NASA APOD · {lingua === 'IT' ? apod.title_it : apod.title_en} · {getDisplayDate(data, lingua, dataSelezionata)}
@@ -2475,7 +2478,7 @@ function NotebookHomeContent({
 
                         <div className="apod-link-actions flex gap-4 mt-6" data-export-ignore>
                           <a
-                            href={apod.hdurl || apod.url}
+                            href={getApodOriginalResolutionUrl(apod)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className={`editorial-link-button notebook-action notebook-action-secondary ${isDark ? 'is-dark' : ''}`}

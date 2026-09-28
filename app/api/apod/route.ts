@@ -1,16 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
-
-type NasaApod = {
-  date?: string;
-  media_type?: string;
-  url?: string;
-  hdurl?: string;
-  thumbnail_url?: string;
-  copyright?: string;
-  title?: string;
-  explanation?: string;
-};
+import { buildNasaApodRequestUrl, mapNasaApodPayload, type NasaApodPayload } from '@/lib/apod';
 
 type ApodResponse = {
   date: string;
@@ -18,6 +8,8 @@ type ApodResponse = {
   url: string;
   hdurl?: string;
   thumbnail_url?: string;
+  permalink?: string;
+  alt?: string;
   copyright?: string;
   title_en: string;
   explanation_en: string;
@@ -122,9 +114,10 @@ Respond with a JSON object of this structure:
   return [json.title_it || '', json.explanation_it || ''];
 }
 
-async function processApod(apodJson: NasaApod): Promise<ApodResponse> {
-  const title_en = apodJson.title || '';
-  const explanation_en = apodJson.explanation || '';
+async function processApod(payload: NasaApodPayload): Promise<ApodResponse> {
+  const apodJson = mapNasaApodPayload(payload);
+  const title_en = apodJson.title;
+  const explanation_en = apodJson.explanation;
   let title_it = title_en;
   let explanation_it = explanation_en;
 
@@ -170,6 +163,8 @@ async function processApod(apodJson: NasaApod): Promise<ApodResponse> {
     url: apodJson.url ?? '',
     hdurl: apodJson.hdurl,
     thumbnail_url: apodJson.thumbnail_url,
+    permalink: apodJson.permalink,
+    alt: apodJson.alt,
     copyright: apodJson.copyright,
     title_en,
     explanation_en,
@@ -201,8 +196,8 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const apiKey = process.env.NASA_API_KEY || 'DEMO_KEY';
-    const nasaUrl = `https://api.nasa.gov/planetary/apod?api_key=${apiKey}&date=${dataIso}&thumbs=true`;
+    const apiKey = process.env.NASA_API_KEY;
+    const nasaUrl = buildNasaApodRequestUrl(dataIso, apiKey);
 
     const nasaRes = await fetch(nasaUrl, {
       next: { revalidate: 86400 },
@@ -229,14 +224,14 @@ export async function GET(request: NextRequest) {
           });
         }
 
-        const fallbackUrl = `https://api.nasa.gov/planetary/apod?api_key=${apiKey}&date=${yesterdayIso}&thumbs=true`;
+        const fallbackUrl = buildNasaApodRequestUrl(yesterdayIso, apiKey);
         const fallbackRes = await fetch(fallbackUrl, {
           next: { revalidate: 86400 },
           signal: AbortSignal.timeout(6_000),
         });
 
         if (fallbackRes.ok) {
-          const apodJson = await fallbackRes.json() as NasaApod;
+          const apodJson = await fallbackRes.json() as NasaApodPayload;
           const result = await processApod(apodJson);
           memoryCache.set(dataIso, result);
           memoryCache.set(yesterdayIso, result);
@@ -254,7 +249,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const apodJson = await nasaRes.json() as NasaApod;
+    const apodJson = await nasaRes.json() as NasaApodPayload;
     const result = await processApod(apodJson);
     memoryCache.set(dataIso, result);
 

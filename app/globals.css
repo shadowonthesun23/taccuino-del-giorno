@@ -2275,9 +2275,6 @@ body {
 .daily-trace-heading h3 {
   color: var(--editorial-ink, #2a2522);
   font-family: var(--font-im-fell-double-pica), Georgia, serif;
-  font-size: clamp(1.95rem, 3.25vw, 3.25rem);
-  font-weight: 600;
-  line-height: 1.02;
   margin: 0;
   max-width: 15ch;
   text-wrap: balance;
@@ -2384,10 +2381,6 @@ body {
     max-width: none;
     padding-inline-start: 0;
     padding-top: 1.35rem;
-  }
-
-  .daily-trace-heading h3 {
-    font-size: clamp(2rem, 10vw, 3rem);
   }
 
   .daily-trace-description {
