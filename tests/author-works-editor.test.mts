@@ -87,7 +87,9 @@ test('an author without a collection preloads suggestions without persisting the
   );
 
   assert.match(preloadEffect, /if \(!savedCollection\) await loadSuggestions\(targetAuthor\)/);
-  assert.match(editor, /setSuggestions\(Array\.isArray\(result\.works\)/);
+  assert.match(editor, /const nextSuggestions = Array\.isArray\(result\.works\) \? result\.works : \[\]/);
+  assert.match(editor, /setSuggestions\(nextSuggestions\)/);
+  assert.match(editor, /setDraftWorks\(\(current\) => mergeLocalizedAuthorWorkSuggestions\(current, nextSuggestions\)\)/);
   assert.match(editor, /Cerco le opere di \{authorName\}…/);
   assert.doesNotMatch(preloadEffect, /method: 'PUT'|saveCollection\(/);
 });

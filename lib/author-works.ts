@@ -154,6 +154,47 @@ export function normalizeAuthorWorksName(value: string) {
     .trim();
 }
 
+type AuthorWorkTitleSuggestion = Pick<
+  AuthorWork,
+  'title' | 'originalTitle' | 'localizedTitle' | 'openLibraryWorkId' | 'googleBooksId'
+>;
+
+function sameAuthorWorkIdentity(work: AuthorWork, suggestion: AuthorWorkTitleSuggestion) {
+  if (work.openLibraryWorkId && suggestion.openLibraryWorkId) {
+    return work.openLibraryWorkId === suggestion.openLibraryWorkId;
+  }
+  if (work.googleBooksId && suggestion.googleBooksId) {
+    return work.googleBooksId === suggestion.googleBooksId;
+  }
+  return normalizeAuthorWorksName(work.originalTitle ?? work.title)
+    === normalizeAuthorWorksName(suggestion.originalTitle ?? suggestion.title);
+}
+
+export function mergeLocalizedAuthorWorkSuggestions(
+  works: AuthorWork[],
+  suggestions: readonly AuthorWorkTitleSuggestion[],
+): AuthorWork[] {
+  return works.map((work) => {
+    if (work.source === 'manual') return work;
+    const suggestion = suggestions.find((candidate) => sameAuthorWorkIdentity(work, candidate));
+    const localizedTitle = optionalText(suggestion?.localizedTitle, 300);
+    if (!suggestion || !localizedTitle) return work;
+
+    const currentTitle = normalizeAuthorWorksName(work.title);
+    const knownTitles = [work.originalTitle, work.localizedTitle, suggestion.originalTitle]
+      .map((title) => normalizeAuthorWorksName(title ?? ''))
+      .filter(Boolean);
+    if (!knownTitles.includes(currentTitle)) return work;
+
+    return {
+      ...work,
+      title: localizedTitle,
+      originalTitle: optionalText(suggestion.originalTitle, 300) ?? work.originalTitle,
+      localizedTitle,
+    };
+  });
+}
+
 export function sanitizeAuthorWorksCollection(
   value: unknown,
   expectedAuthorName?: string,

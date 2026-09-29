@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpen, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react';
 import {
   AUTHOR_WORK_RESOURCES_MAX,
+  mergeLocalizedAuthorWorkSuggestions,
   normalizeAuthorWorksName,
   sanitizeAuthorWorksCollection,
   sanitizeAuthorWorkResources,
@@ -282,7 +283,9 @@ export function AuthorWorksEditor({
     try {
       const result = await requestSuggestions(targetAuthor);
       if (activeAuthorRef.current !== targetAuthor) return;
-      setSuggestions(Array.isArray(result.works) ? result.works : []);
+      const nextSuggestions = Array.isArray(result.works) ? result.works : [];
+      setSuggestions(nextSuggestions);
+      setDraftWorks((current) => mergeLocalizedAuthorWorkSuggestions(current, nextSuggestions));
       setWarnings(Array.isArray(result.warnings) ? result.warnings : []);
       if (!result.works?.length) setMessage({ tone: 'error', text: 'Nessuna opera affidabile trovata.' });
     } catch (error) {

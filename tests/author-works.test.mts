@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   AUTHOR_WORK_RESOURCES_MAX,
+  mergeLocalizedAuthorWorkSuggestions,
   sanitizeAuthorWorksCollection,
 } from '../lib/author-works.ts';
 import {
@@ -119,6 +120,59 @@ test('sanitizer preserves provenance but rejects unsafe cover URLs', () => {
   assert.equal(collection.works[0].originalTitle, 'Original Work');
   assert.equal(collection.works[0].localizedTitle, 'Opera');
   assert.equal(collection.works[0].source, 'openlibrary');
+});
+
+test('Editor refresh replaces stale canonical draft titles with verified localizations', () => {
+  const draftWorks = [
+    {
+      id: 'north-south', title: 'North and South', originalTitle: 'North and South',
+      openLibraryWorkId: 'OL41059468W', source: 'openlibrary' as const, description: 'Curated description',
+    },
+    {
+      id: 'cousin-phillis', title: 'Cousin Phillis', originalTitle: 'Cousin Phillis',
+      openLibraryWorkId: 'OL1103198W', source: 'openlibrary' as const,
+    },
+    {
+      id: 'cranford', title: 'Cranford', originalTitle: 'Cranford',
+      openLibraryWorkId: 'OL1103093W', source: 'openlibrary' as const,
+    },
+  ];
+  const serverSuggestions = [
+    {
+      title: 'Nord e Sud', originalTitle: 'North and South', localizedTitle: 'Nord e Sud',
+      openLibraryWorkId: 'OL41059468W',
+    },
+    {
+      title: 'La cugina Phillis', originalTitle: 'Cousin Phillis', localizedTitle: 'La cugina Phillis',
+      openLibraryWorkId: 'OL1103198W',
+    },
+    { title: 'Cranford', originalTitle: 'Cranford', openLibraryWorkId: 'OL1103093W' },
+  ];
+
+  const refreshed = mergeLocalizedAuthorWorkSuggestions(draftWorks, serverSuggestions);
+  const collection = sanitizeAuthorWorksCollection({ authorName: 'Elizabeth Gaskell', works: refreshed });
+  assert.ok(collection);
+  assert.deepEqual(collection.works.map(({ title, originalTitle, localizedTitle }) => (
+    { title, originalTitle, localizedTitle }
+  )), [
+    { title: 'Nord e Sud', originalTitle: 'North and South', localizedTitle: 'Nord e Sud' },
+    { title: 'La cugina Phillis', originalTitle: 'Cousin Phillis', localizedTitle: 'La cugina Phillis' },
+    { title: 'Cranford', originalTitle: 'Cranford', localizedTitle: undefined },
+  ]);
+  assert.equal(collection.works[0].description, 'Curated description');
+});
+
+test('collection sanitizer preserves the server title instead of substituting the original title', () => {
+  const collection = sanitizeAuthorWorksCollection({
+    authorName: 'Elizabeth Gaskell',
+    works: [{
+      id: 'north-south', title: 'Nord e Sud', originalTitle: 'North and South',
+      localizedTitle: 'Nord e Sud', openLibraryWorkId: 'OL41059468W',
+    }],
+  }, 'Elizabeth Gaskell');
+  assert.equal(collection?.works[0].title, 'Nord e Sud');
+  assert.equal(collection?.works[0].originalTitle, 'North and South');
+  assert.equal(collection?.works[0].localizedTitle, 'Nord e Sud');
 });
 
 test('Open Library Italian edition leads while foreign-only works remain fallback', () => {
