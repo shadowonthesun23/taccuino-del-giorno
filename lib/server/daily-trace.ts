@@ -1,19 +1,19 @@
 import { load } from 'cheerio';
-import { isReusableCommonsLicense } from '../daily-trace-candidate.ts';
-import type { DailyTraceCandidate, DailyTraceProvider, DailyTraceRelevanceLevel } from '@/lib/types';
+import { isPreviewableTraceImage, isReusableCommonsLicense } from '../daily-trace-candidate.ts';
+import type { DailyTraceCandidate, DailyTraceEditorialTier, DailyTraceMatchSignals, DailyTraceProvider, DailyTraceRelevanceLevel, DailyTraceScoreBreakdown } from '@/lib/types';
 
 const GALLICA_SEARCH_URL = 'https://gallica.bnf.fr/SRU';
 const GALLICA_ISSUES_URL = 'https://gallica.bnf.fr/services/Issues';
 const EUROPEANA_SEARCH_URL = 'https://api.europeana.eu/record/v2/search.json';
 const COMMONS_API_URL = 'https://commons.wikimedia.org/w/api.php';
-const MAX_CANDIDATES = 10;
+const MAX_CANDIDATES = 4;
 const MAX_RESULTS_PER_QUERY = 8;
 const MAX_COMMONS_RESULTS_PER_QUERY = 5;
 const MAX_COMMONS_QUERY_PHRASES = 12;
 const MAX_DAILY_EVENTS = 12;
 export const MAX_DAILY_TRACE_REMOTE_REQUESTS = 24;
 const MAX_ISSUE_LOOKUPS = 1;
-const MAX_COMMONS_EVENT_FALLBACKS = 2;
+const MAX_COMMONS_EVENT_FALLBACKS = 3;
 const MAX_EUROPEANA_EVENT_FALLBACKS = 1;
 const MAX_GALLICA_EVENT_BROAD_ALL_FALLBACKS = 1;
 const MAX_GALLICA_EVENT_BROAD_ANY_FALLBACKS = 1;
@@ -27,6 +27,7 @@ export type DailyTraceSearchContext = {
   author: string;
   events: string[];
   theme: string;
+  diagnostics?: { excludedGenericMaps: number; excludedLocationOnly: number; deduplicated: number };
 };
 
 export type DailyTraceProviderStatus = 'ok' | 'partial' | 'failed' | 'not-configured' | 'not-searched';
@@ -34,6 +35,17 @@ export type DailyTraceProviderStatus = 'ok' | 'partial' | 'failed' | 'not-config
 export type DailyTraceSearchResult = {
   candidates: DailyTraceCandidate[];
   providers: Record<DailyTraceProvider, DailyTraceProviderStatus>;
+  diagnostics?: { requestsByProvider: Record<DailyTraceProvider, number>; queries: string[]; found: number; excludedGenericMaps: number; excludedLocationOnly: number; deduplicated: number; elapsedMs: number };
+};
+
+export type DailyTraceEventSignature = {
+  date: string;
+  year?: string;
+  people: string[];
+  organizations: string[];
+  locations: string[];
+  eventTerms: string[];
+  alternateNames: string[];
 };
 
 type SearchIntent = {
@@ -56,12 +68,15 @@ type SearchIntent = {
   calendarYear?: number;
   distinctive?: string[];
   specificTerms?: string[];
+  signature?: DailyTraceEventSignature;
 };
 
 type SearchBudget = {
   deadline: number;
   requests: number;
   issueLookups: number;
+  requestsByProvider: Record<DailyTraceProvider, number>;
+  queries: string[];
 };
 
 class SearchBudgetExceededError extends Error {
@@ -77,6 +92,7 @@ type ScoredCandidate = {
   matchLevel: DailyTraceMatchLevel;
   personKey: string;
   documentary: boolean;
+  eventIndex?: number;
 };
 
 type DailyTraceMatchLevel = DailyTraceRelevanceLevel;
@@ -108,7 +124,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function firstString(...values: unknown[]): string {
   for (const value of values) {
-    const normalized = normalize(value);
+    const normalized = Array.isArray(value) ? asStringArray(value)[0] ?? '' : normalize(value);
     if (normalized) return normalized;
   }
   return '';
@@ -274,6 +290,53 @@ function eventSearchParts(rawEvent: string): EventSearchParts {
   };
 }
 
+// Small, controlled equivalence groups. They augment entities found in the event; they never create an entity.
+const ENTITY_ALIASES = [
+  ['kyiv', 'kiev'], ['babyn yar', 'babi yar'], ['munich', 'munchen', 'münchen', 'monaco'],
+  ['thessaloniki', 'salonika', 'salonique', 'salonicco'],
+  ['bulgaria', 'bulgarian', 'bulgarie', 'bulgaro'],
+];
+const EVENT_ALIASES = [
+  ['armistizio', 'armistice', 'surrender', 'arrende', 'capitulation'], ['massacro', 'massacre'], ['accordo', 'agreement'],
+  ['battaglia', 'battle'], ['offensiva', 'offensive'], ['resa', 'surrender'],
+];
+const LOCATION_WORDS = /\b(?:a|ad|di|del|della|in|at|of|from|near|presso)\s+([\p{Lu}][\p{L}]+(?:\s+[\p{Lu}][\p{L}]+)?)/gu;
+
+export function buildDailyTraceEventSignature(dateIso: string, rawEvent: string): DailyTraceEventSignature {
+  const parts = eventSearchParts(rawEvent);
+  const normalized = normalizedForMatch(rawEvent);
+  const aliases = [...ENTITY_ALIASES, ...EVENT_ALIASES]
+    .filter((group) => group.some((name) => normalized.includes(normalizedForMatch(name))))
+    .flatMap((group) => group);
+  const locations = [...rawEvent.matchAll(LOCATION_WORDS)].map((match) => match[1]);
+  for (const group of ENTITY_ALIASES) {
+    if (group.some((name) => normalized.includes(normalizedForMatch(name)))) locations.push(...group);
+  }
+  const eventTerms = parts.distinctive.filter((term) => !locations.some((location) => normalizedForMatch(location) === normalizedForMatch(term)));
+  return {
+    date: dateIso,
+    year: parts.year || undefined,
+    people: parts.personLabel.split(/\s+/u).length >= 2 && !locations.some((location) => normalizedForMatch(location) === normalizedForMatch(parts.personLabel)) ? [parts.personLabel] : [],
+    organizations: [],
+    locations: [...new Set(locations)],
+    eventTerms,
+    alternateNames: [...new Set(aliases)],
+  };
+}
+
+function multilingualEventQueries(rawEvent: string, signature: DailyTraceEventSignature): string[] {
+  const normalized = normalizedForMatch(rawEvent);
+  const eventGroup = EVENT_ALIASES.find((group) => group.some((name) => normalized.includes(normalizedForMatch(name))));
+  const placeAliases = ENTITY_ALIASES
+    .filter((group) => group.some((name) => normalized.includes(normalizedForMatch(name))))
+    .map((group) => group.find((name) => !normalized.includes(normalizedForMatch(name))) ?? group[0])
+    .sort((a, b) => b.length - a.length);
+  return eventGroup ? placeAliases.slice(0, 2).flatMap((place) => [
+    `${place} ${eventGroup[1]} ${signature.year ?? ''}`.trim(),
+    `${signature.year ?? ''} ${eventGroup[1]} ${place}`.trim(),
+  ]) : [];
+}
+
 function authorSearchIntents(authorInput: string): SearchIntent[] {
   const fullName = normalizeSearchPhrase(authorInput);
   const words = fullName.split(' ').filter(Boolean);
@@ -296,10 +359,15 @@ export function buildDailyTraceSearchIntents(context: DailyTraceSearchContext): 
     const parts = eventSearchParts(event);
     const variants = parts.variants.filter((phrase) => phrase.length >= 3);
     if (variants.length === 0) return [];
-    const exactDateVariants = exactDateSearchVariants(calendar.day, calendar.month, parts.year, parts.anchor, parts.distinctive);
+    const signature = buildDailyTraceEventSignature(context.dateIso, event);
+    const multilingual = multilingualEventQueries(event, signature);
+    const exactDateVariants = [...new Set([
+      ...multilingual.map((query) => `${calendar.day} ${MONTH_NAMES[calendar.month - 1]?.en ?? ''} ${query}`),
+      ...exactDateSearchVariants(calendar.day, calendar.month, parts.year, parts.anchor, parts.distinctive),
+    ])].slice(0, 6);
     return [{
       phrase: variants[0],
-      variants,
+      variants: [...new Set([...multilingual, ...variants])],
       exactDateVariants,
       reason: 'Collegato a un avvenimento della giornata',
       weight: 120 - eventIndex,
@@ -315,6 +383,7 @@ export function buildDailyTraceSearchIntents(context: DailyTraceSearchContext): 
       calendarYear: calendar.year,
       distinctive: parts.distinctive,
       specificTerms: parts.specificTerms,
+      signature,
     }];
   });
   const authors = authorSearchIntents(context.author).map((intent) => ({
@@ -389,6 +458,7 @@ type CandidateEvidence = {
   subject?: string;
   categories?: string[];
   type?: string;
+  modernCapture?: boolean;
 };
 
 type CandidateAssessment = {
@@ -397,6 +467,11 @@ type CandidateAssessment = {
   personKey: string;
   reason: string;
   score: number;
+  tier: DailyTraceEditorialTier;
+  signals: DailyTraceMatchSignals;
+  breakdown: DailyTraceScoreBreakdown;
+  selectionReason: string;
+  documentType: string;
 };
 
 const EVENT_TERM_ALIASES: Record<string, string[]> = {
@@ -469,6 +544,27 @@ function matchingTerms(searchable: string, terms: string[]): number {
 const DOCUMENTARY_PATTERN = /\b(?:letters?|lettres?|manuscripts?|manoscrit\w*|rapports?|reports?|treat(?:y|ies)|trattat\w*|telegrams?|manifestos?|newspapers?|journals?|giornal\w*|periodicals?|archiv\w*|documents?|facsimiles?|editions?|edizion\w*|first page|prima pagina|maps?|mappe?|cartes?|spartit\w*|scores?|posters?|affiches?|locandine?|articles?|articol\w*|book page|pagina di libro|original print|incunabol\w*|fascicol\w*|actes?|decrees?|decreti?|proclamations?|proclami?|contracts?|contratti?|bulletins?|signatures?|autographs?|autographes?|autografi?|firma|firme|signed)\b/iu;
 const PUBLICATION_PATTERN = /\b(?:dictionnaires?|dictionary|dictionaries|dizionario|dizionari|grammaires?|grammar|grammars)\b/iu;
 const BIOGRAPHICAL_PATTERN = /portrait|ritratto|buste|bust|busto|statue|statua|sculpture|scultura|tomb|tomba|house|maison|casa|bed|lit de|personal object|oggetto personale|museum photograph|photo de musée|foto di museo/iu;
+const MAP_PATTERN = /\b(?:map|maps|mappa|mappe|carte(?! postale)|plan|atlas|atlante|cartina|carta geografica)\b/iu;
+const GENERIC_MAP_PATTERN = /\b(?:atlas|atlante|administrative|political|physical|geographical|general|country|region|politique|physique|amministrativ|politica|fisica|generale|confini)\b/iu;
+const MODERN_IMAGE_PATTERN = /\b(?:modern|today|tourist|touristic|contemporary view|panorama|odierno|turistic|attuale)\b/iu;
+
+function editorialDocumentType(type: string, title: string, description = '', eventSpecificMap = false): string {
+  const value = `${type} ${title} ${description}`;
+  if (MAP_PATTERN.test(value)) return eventSpecificMap ? 'Mappa dell’evento' : 'Carta geografica';
+  if (/\b(?:bust|busto|statue|statua|sculpture|scultura)\b/iu.test(`${type} ${title}`)) return 'Oggetto';
+  if (/\b(?:newspaper|journal|giornale|quotidien|periodical|periodico)\b/iu.test(value)) return 'Pagina di giornale';
+  if (/\b(?:ticket|draft|treaty|agreement|accordo|telegram|proclamation|document|documento|act|atto|pass|passaporto)\b/iu.test(`${type} ${title}`)) return 'Documento';
+  if (/\b(?:photographs?|photographies|fotografi[ae]|photographic|photos?|foto)\b/iu.test(value)) return 'Fotografia';
+  if (/\b(?:portrait|ritratto)\b/iu.test(value)) return 'Ritratto';
+  if (/\b(?:poster|manifesto|affiche|locandina)\b/iu.test(value)) return 'Manifesto';
+  if (/\b(?:engraving|incisione|gravure|etching)\b/iu.test(value)) return 'Incisione';
+  if (/\b(?:drawing|disegno|dessin|sketch)\b/iu.test(value)) return 'Disegno';
+  if (/\b(?:manuscript|manoscritto|manuscrit|letter|lettre|lettera)\b/iu.test(value)) return 'Manoscritto';
+  if (/\b(?:book|libro|livre|page|pagina)\b/iu.test(value)) return 'Pagina di libro';
+  if (/\b(?:object|objet|oggetto|artefact|artifact|manufatto)\b/iu.test(value)) return 'Oggetto';
+  if (DOCUMENTARY_PATTERN.test(value)) return 'Documento';
+  return 'Altro';
+}
 
 function assessCandidate(intent: SearchIntent, context: DailyTraceSearchContext, evidence: CandidateEvidence): CandidateAssessment | null {
   const descriptiveText = [evidence.title, evidence.description, evidence.creator, evidence.subject, ...(evidence.categories ?? [])]
@@ -485,20 +581,44 @@ function assessCandidate(intent: SearchIntent, context: DailyTraceSearchContext,
       .some((term) => new RegExp(`\\b${escapedRegex(normalizedForMatch(term))}\\b`, 'u').test(normalizedDescription));
   const distinctiveMatches = matchingTerms(descriptiveText, intent.distinctive ?? []);
   const specificMatches = matchingTerms(descriptiveText, intent.specificTerms ?? []);
-  const eventMatch = intent.kind === 'event'
-    && (specificMatches >= 2 || (specificMatches >= 1 && anchorMatch && distinctiveMatches >= 1));
+  const signature = intent.signature;
+  const eventTerms = [...(signature?.eventTerms ?? []), ...(signature?.alternateNames ?? []).filter((name) => EVENT_ALIASES.some((group) => group.includes(name)))];
+  const eventTermMatch = matchingTerms(descriptiveText, eventTerms) > 0;
+  const locationMatch = matchingTerms(descriptiveText, signature?.locations ?? []) > 0;
+  const personMatch = matchingTerms(descriptiveText, signature?.people ?? []) > 0 || (intent.kind === 'author' && nameMatch);
+  const map = MAP_PATTERN.test(`${evidence.type ?? ''} ${evidence.title}`);
+  const eventSpecificMap = map && eventTermMatch && (Boolean(intent.year && containsYear(historicalText, intent.year)) || locationMatch || specificMatches >= 2);
+  const genericMap = map && (!eventSpecificMap || GENERIC_MAP_PATTERN.test(evidence.title) && !eventTermMatch);
+  const metadataYears = historicalYearsFromText(evidence.dateText ?? '');
+  const sameYearInEvidence = Boolean(intent.year && containsYear(historicalText, intent.year)
+    && (!metadataYears.length || metadataYears.includes(intent.year)));
+  const eventMatch = intent.kind === 'event' && !genericMap
+    && (!PUBLICATION_PATTERN.test(`${evidence.type ?? ''} ${evidence.title}`) || sameYearInEvidence)
+    && (eventTermMatch && (locationMatch || personMatch) && (sameYearInEvidence || matchingTerms(evidence.title, eventTerms) >= 2)
+      || (specificMatches >= 2 && !locationMatch && sameYearInEvidence)
+      || (specificMatches >= 1 && anchorMatch && distinctiveMatches >= 1 && !locationMatch && sameYearInEvidence));
   const exactDate = intent.kind === 'event'
+    && !evidence.modernCapture
     && matchesExactEventDate(historicalText, intent)
     && (eventMatch || (anchorMatch && documentary));
   const yearMatch = intent.kind === 'event'
     && Boolean(intent.year && containsYear(historicalText, intent.year))
     && (eventMatch || (anchorMatch && documentary));
+  const locationOnlyMatch = intent.kind === 'event' && locationMatch && !eventMatch && !personMatch && !exactDate;
+  if (genericMap) {
+    if (context.diagnostics) context.diagnostics.excludedGenericMaps += 1;
+    return null;
+  }
+  if (locationOnlyMatch) {
+    if (context.diagnostics) context.diagnostics.excludedLocationOnly += 1;
+    return null;
+  }
   let level: DailyTraceMatchLevel;
 
   if (exactDate) level = 'exact-date';
   else if (eventMatch) level = 'event';
   else if (yearMatch) level = 'year';
-  else if (anchorMatch || nameMatch) level = 'person';
+  else if (personMatch || (anchorMatch && !locationMatch)) level = 'person';
   else if (intent.kind === 'theme' && matchingTerms(descriptiveText, intent.phrase.split(/\s+/u)) > 0) level = 'theme';
   else return null;
 
@@ -512,15 +632,42 @@ function assessCandidate(intent: SearchIntent, context: DailyTraceSearchContext,
         : level === 'person'
           ? `Collegato alla figura di ${personText || 'una persona dell’avvenimento'}`
           : 'Collegato al tema della giornata';
-  const tierScore = level === 'exact-date' ? 5_000 : level === 'event' ? 4_000 : level === 'year' ? 3_000 : level === 'person' ? 2_000 : 1_000;
-  const documentaryScore = documentary ? 300 : BIOGRAPHICAL_PATTERN.test(`${evidence.type ?? ''} ${evidence.title}`) ? -300 : 0;
-  const score = tierScore + documentaryScore + intent.weight + (exactDate ? 100 : 0) + (yearMatch ? 20 : 0);
+  const documentType = editorialDocumentType(evidence.type ?? '', evidence.title, [evidence.description, ...(evidence.categories ?? [])].join(' '), eventSpecificMap);
+  const tier: DailyTraceEditorialTier = exactDate && !map ? 'A'
+    : eventMatch && !map && (!evidence.modernCapture || documentType === 'Documento' || documentType === 'Pagina di giornale') ? 'B'
+      : eventSpecificMap ? 'C' : level === 'year' && documentary && !evidence.modernCapture ? 'B'
+        : level === 'person' && !MODERN_IMAGE_PATTERN.test(descriptiveText) ? 'B' : 'D';
+  const breakdown: DailyTraceScoreBreakdown = {
+    tierBase: tier === 'A' ? 5000 : tier === 'B' ? 4000 : tier === 'C' ? 3000 : 1000,
+    exactDate: exactDate ? 400 : 0,
+    event: eventMatch ? 350 : 0,
+    year: yearMatch ? 120 : 0,
+    person: personMatch ? 100 : 0,
+    location: locationMatch ? 20 : 0,
+    documentType: documentType === 'Altro' ? 0 : map ? 25 : documentary ? 100 : 50,
+    penalties: (MODERN_IMAGE_PATTERN.test(descriptiveText) || evidence.modernCapture ? -200 : 0) + (documentType === 'Altro' ? -80 : 0),
+    intent: intent.weight,
+    provider: 0,
+  };
+  const score = Object.values(breakdown).reduce((sum, value) => sum + value, 0);
+  const selectionReason = evidence.modernCapture && eventMatch ? 'Riproduzione moderna di reperto dell’evento'
+    : exactDate && eventMatch ? 'Data esatta + evento'
+    : eventSpecificMap ? 'Mappa specifica dell’evento'
+      : eventMatch && yearMatch ? 'Evento + anno'
+        : eventMatch ? 'Documento collegato all’evento'
+          : personMatch && yearMatch ? 'Persona protagonista + anno'
+            : level === 'person' ? 'Persona protagonista' : 'Tema specifico';
   return {
     level,
     documentary,
     personKey: normalizedForMatch(personText || intent.anchor || intent.phrase),
     reason,
     score,
+    tier,
+    signals: { exactDayMatch: exactDate, exactYearMatch: yearMatch, eventPhraseMatch: eventMatch, personMatch, locationOnlyMatch, themeOnlyMatch: level === 'theme' },
+    breakdown,
+    selectionReason,
+    documentType,
   };
 }
 
@@ -555,6 +702,28 @@ function inferTraceType(type: string, title: string): string {
   if (/object|objet|oggetto/u.test(value)) return 'Oggetto storico';
   if (/museum|musée|museo/u.test(value)) return 'Materiale museale';
   return 'Materiale storico';
+}
+
+function scoredCandidate(candidate: DailyTraceCandidate, assessment: CandidateAssessment, providerBonus = 0, eventIndex?: number): ScoredCandidate {
+  return {
+    candidate: {
+      ...candidate,
+      type: assessment.documentType,
+      sourcePageUrl: candidate.linkUrl,
+      thumbnailUrl: candidate.thumbnailUrl || candidate.imageUrl,
+      previewable: true,
+      selectionReason: assessment.selectionReason,
+      editorialTier: assessment.tier,
+      score: assessment.score + providerBonus,
+      scoreBreakdown: { ...assessment.breakdown, provider: providerBonus },
+      matchSignals: assessment.signals,
+    },
+    score: assessment.score + providerBonus,
+    matchLevel: assessment.level,
+    personKey: assessment.personKey,
+    documentary: assessment.documentary,
+    eventIndex,
+  };
 }
 
 function readableHistoricalDate(value: string): string {
@@ -634,7 +803,7 @@ function mapGallicaRecord(record: GallicaRecord, intent: SearchIntent, context: 
     type: inferTraceType(record.type, record.title),
     dateLabel,
     source: record.source || 'Gallica · Bibliothèque nationale de France',
-    description: '',
+    description: record.description,
     imageUrl: gallicaImageUrl(documentUrl),
     linkUrl: documentUrl,
     linkLabel: 'Apri il documento',
@@ -644,7 +813,7 @@ function mapGallicaRecord(record: GallicaRecord, intent: SearchIntent, context: 
     relevanceReason: assessment.reason,
     provenance: documentUrl,
   };
-  return { candidate, score: assessment.score + (record.rights ? 8 : 0) + 8, matchLevel: assessment.level, personKey: assessment.personKey, documentary: assessment.documentary };
+  return scoredCandidate(candidate, assessment, (record.rights ? 8 : 0) + 8, intent.eventIndex);
 }
 
 function parseGallicaRecords(xml: string): { records: GallicaRecord[]; issueParentArks: string[] } {
@@ -680,6 +849,9 @@ async function fetchText(url: URL, budget: SearchBudget, accept = 'application/j
   const remainingMs = budget.deadline - Date.now();
   if (remainingMs <= 0) throw new SearchBudgetExceededError('time-limit');
   budget.requests += 1;
+  const provider: DailyTraceProvider = url.hostname === 'commons.wikimedia.org' ? 'commons' : url.hostname === 'api.europeana.eu' ? 'europeana' : 'gallica';
+  budget.requestsByProvider[provider] += 1;
+  budget.queries.push(`${provider}: ${url.searchParams.get('query') ?? url.searchParams.get('gsrsearch') ?? url.searchParams.get('ark') ?? ''}`.slice(0, 500));
   const response = await fetch(url, {
     cache: 'no-store',
     headers: {
@@ -739,7 +911,7 @@ function parseGallicaIssueCandidates(
     const dateMatch = label.match(/(\d{4})\/(\d{2})\/(\d{2})/u);
     if (!ark || !dateMatch) return;
     const sameDay = Number(dateMatch[2]) === month && Number(dateMatch[3]) === day;
-    if (!sameDay && candidates.length >= 3) return;
+    if (!sameDay || dateMatch[1] !== intent.year) return;
     const issueArk = ark.startsWith('ark:/') ? ark : `ark:/12148/${ark}`;
     const documentUrl = `https://gallica.bnf.fr/${issueArk}`;
     const dateLabel = `${dateMatch[3]}/${dateMatch[2]}/${dateMatch[1]}`;
@@ -747,7 +919,7 @@ function parseGallicaIssueCandidates(
       id: `gallica:issue:${issueArk}`,
       enabled: true,
       title: `Fascicolo del ${dateLabel}`,
-      type: 'Fascicolo di periodico',
+      type: 'Pagina di giornale',
       dateLabel,
       source: 'Gallica · fascicolo storico',
       description: '',
@@ -759,19 +931,24 @@ function parseGallicaIssueCandidates(
       rights: 'Condizioni d’uso Gallica da verificare',
       relevanceReason: sameDay ? intent.reason : 'Fascicolo storico della stessa testata',
       provenance: `${GALLICA_ISSUES_URL}?ark=${encodeURIComponent(parentArk)}`,
+      sourcePageUrl: documentUrl,
+      thumbnailUrl: gallicaImageUrl(documentUrl),
+      previewable: true,
+      editorialTier: 'D',
+      selectionReason: 'Fascicolo del giorno, contenuto da verificare',
+      score: 1120 + intent.weight,
+      scoreBreakdown: { tierBase: 1000, exactDate: 0, event: 0, year: 120, person: 0, location: 0, documentType: 0, penalties: 0, intent: intent.weight, provider: 0 },
+      matchSignals: { exactDayMatch: false, exactYearMatch: true, eventPhraseMatch: false, personMatch: false, locationOnlyMatch: false, themeOnlyMatch: false },
     };
-    const exactDate = sameDay && dateMatch[1] === intent.year;
-    const matchLevel: DailyTraceMatchLevel = exactDate ? 'exact-date' : 'event';
     const personKey = normalizedForMatch(intent.personLabel ?? intent.anchor ?? intent.phrase);
-    candidate.relevanceReason = exactDate
-      ? `Documento collegato direttamente al ${formatItalianDate(day, month, dateMatch[1])}`
-      : 'Collegato all’avvenimento del giorno';
+    candidate.relevanceReason = 'Fascicolo pubblicato nello stesso giorno; contenuto non verificato';
     candidates.push({
       candidate,
-      score: (exactDate ? 5_000 : 4_000) + (sameDay ? 300 : 0) + intent.weight,
-      matchLevel,
+      score: candidate.score ?? 0,
+      matchLevel: 'year',
       personKey,
       documentary: true,
+      eventIndex: intent.eventIndex,
     });
   });
   return candidates;
@@ -805,16 +982,16 @@ async function searchGallicaSingle(
   return { candidates: [...result.candidates, ...issueResults.flat()], issueParentArks: result.issueParentArks };
 }
 
-function europeanaImage(item: Record<string, unknown>): string {
+function europeanaMedia(item: Record<string, unknown>): { imageUrl: string; thumbnailUrl: string } {
   const shownBy = item.edmIsShownBy;
   const shownByValue = shownBy && typeof shownBy === 'object' && !Array.isArray(shownBy)
     ? (shownBy as Record<string, unknown>).id
     : shownBy;
-  return safeHttpsUrl(
-    ...asStringArray(item.edmPreview),
-    ...asStringArray(shownByValue),
-    ...asStringArray(item.edmHasView),
-  );
+  const validImage = (values: unknown[]) => values.map((value) => safeHttpsUrl(value))
+    .find((value) => isPreviewableTraceImage(value, 'europeana')) ?? '';
+  const thumbnailUrl = validImage(asStringArray(item.edmPreview));
+  const imageUrl = validImage([...asStringArray(shownByValue), ...asStringArray(item.edmHasView)]) || thumbnailUrl;
+  return { imageUrl, thumbnailUrl: thumbnailUrl || imageUrl };
 }
 
 function europeanaLink(item: Record<string, unknown>, id: string): string {
@@ -827,7 +1004,7 @@ function europeanaLink(item: Record<string, unknown>, id: string): string {
 function mapEuropeanaItem(item: Record<string, unknown>, intent: SearchIntent, context: DailyTraceSearchContext): ScoredCandidate | null {
   const id = normalize(item.id, 400);
   const title = firstString(item.title, item.dcTitle, item.dcTitleLangAware);
-  const imageUrl = europeanaImage(item);
+  const { imageUrl, thumbnailUrl } = europeanaMedia(item);
   const linkUrl = europeanaLink(item, id);
   const rights = firstString(item.rights, item.edmRights);
   const description = firstString(item.dcDescription, item.edmDescription, item.dcSubject);
@@ -852,6 +1029,7 @@ function mapEuropeanaItem(item: Record<string, unknown>, intent: SearchIntent, c
     source,
     description,
     imageUrl,
+    thumbnailUrl,
     linkUrl,
     linkLabel: 'Apri il documento',
     credit: `${source} · Europeana`,
@@ -860,7 +1038,7 @@ function mapEuropeanaItem(item: Record<string, unknown>, intent: SearchIntent, c
     relevanceReason: assessment.reason,
     provenance: `https://www.europeana.eu/item${id}`,
   };
-  return { candidate, score: assessment.score + 15 + (rights ? 8 : 0), matchLevel: assessment.level, personKey: assessment.personKey, documentary: assessment.documentary };
+  return scoredCandidate(candidate, assessment, 15 + (rights ? 8 : 0), intent.eventIndex);
 }
 
 async function searchEuropeana(context: DailyTraceSearchContext, intent: SearchIntent, budget: SearchBudget): Promise<ScoredCandidate[]> {
@@ -909,7 +1087,10 @@ function mapCommonsPage(page: CommonsPage, intent: SearchIntent, context: DailyT
   const title = normalize(page.title, 240);
   if (!title) return { candidate: null, reason: 'missing-title' };
   const imageInfo = Array.isArray(page.imageinfo) && isRecord(page.imageinfo[0]) ? page.imageinfo[0] : {};
-  const imageUrl = safeHttpsUrl(imageInfo.thumburl, imageInfo.url);
+  const thumbnailUrl = safeHttpsUrl(imageInfo.thumburl);
+  const originalUrl = safeHttpsUrl(imageInfo.url);
+  const imageUrl = isPreviewableTraceImage(originalUrl, 'commons') ? originalUrl
+    : isPreviewableTraceImage(thumbnailUrl, 'commons') ? thumbnailUrl : '';
   if (!imageUrl) return { candidate: null, reason: 'missing-image' };
   const pageUrl = safeHttpsUrl(imageInfo.descriptionurl, page.fullurl);
   if (!pageUrl) return { candidate: null, reason: 'missing-page' };
@@ -923,6 +1104,10 @@ function mapCommonsPage(page: CommonsPage, intent: SearchIntent, context: DailyT
     ? page.categories.filter(isRecord).map((category) => normalize(category.title, 200)).filter(Boolean)
     : [];
   const originalDate = commonsMetadataText(metadata.DateTimeOriginal, 160);
+  const recentThreshold = (intent.calendarYear ?? new Date().getFullYear()) - 20;
+  const modernYearInTitle = historicalYearsFromText(title).some((year) => Number(year) >= recentThreshold && Number(year) !== Number(intent.year));
+  const modernCapture = modernYearInTitle && /museum|museo|photo|foto|photograph/iu.test(title)
+    || MODERN_IMAGE_PATTERN.test(description) && historicalYearsFromText(originalDate).some((year) => Number(year) >= recentThreshold);
   const historicDate = commonsHistoricalDate(title, description, categories, originalDate, intent);
   const assessment = assessCandidate(intent, context, {
     title,
@@ -930,6 +1115,7 @@ function mapCommonsPage(page: CommonsPage, intent: SearchIntent, context: DailyT
     creator: artist,
     categories,
     historicalDateText: historicDate.evidence,
+    modernCapture,
   });
   if (!assessment) return { candidate: null, reason: 'irrelevant' };
   const dateLabel = historicDate.label;
@@ -943,6 +1129,7 @@ function mapCommonsPage(page: CommonsPage, intent: SearchIntent, context: DailyT
     source,
     description,
     imageUrl,
+    thumbnailUrl: isPreviewableTraceImage(thumbnailUrl, 'commons') ? thumbnailUrl : imageUrl,
     linkUrl: pageUrl,
     linkLabel: 'Apri la pagina del file',
     credit: artist ? `${artist} · Wikimedia Commons` : source,
@@ -951,22 +1138,24 @@ function mapCommonsPage(page: CommonsPage, intent: SearchIntent, context: DailyT
     relevanceReason: assessment.reason,
     provenance: pageUrl,
   };
-  return { candidate: { candidate, score: assessment.score + 20, matchLevel: assessment.level, personKey: assessment.personKey, documentary: assessment.documentary } };
+  return { candidate: scoredCandidate(candidate, assessment, 20, intent.eventIndex) };
 }
 
 async function searchCommons(intentInput: SearchIntent | SearchIntent[], budget: SearchBudget, context: DailyTraceSearchContext): Promise<ScoredCandidate[]> {
   const intents = Array.isArray(intentInput) ? intentInput : [intentInput];
-  const queryPhrases = [...new Set(intents.flatMap((intent) => intent.scope === 'date-exact'
+  const broadEvent = intents.length === 1 && intents[0].scope === 'broad' && intents[0].kind === 'event';
+  const queryPhrases = [...new Set(intents.flatMap((intent) => (intent.scope === 'date-exact'
     ? intent.exactDateVariants ?? []
-    : intent.variants?.length ? intent.variants : [intent.phrase]))]
+    : intent.variants?.length ? intent.variants : [intent.phrase]).slice(0, broadEvent ? 1 : 3)))]
     .slice(0, MAX_COMMONS_QUERY_PHRASES);
   const url = new URL(COMMONS_API_URL);
   url.searchParams.set('action', 'query');
   url.searchParams.set('generator', 'search');
-  url.searchParams.set('gsrsearch', queryPhrases.map((phrase) => `"${quotePhrase(phrase)}"`).join(' OR '));
+  url.searchParams.set('gsrsearch', broadEvent ? quotePhrase(queryPhrases[0] ?? '') : queryPhrases.map((phrase) => `"${quotePhrase(phrase)}"`).join(' OR '));
   url.searchParams.set('gsrnamespace', '6');
   url.searchParams.set('gsrlimit', String(MAX_COMMONS_RESULTS_PER_QUERY));
   url.searchParams.set('prop', 'imageinfo|info|categories');
+  url.searchParams.set('cllimit', 'max');
   url.searchParams.set('inprop', 'url');
   url.searchParams.set('iiprop', 'url|extmetadata');
   url.searchParams.set('iiurlwidth', '640');
@@ -988,7 +1177,9 @@ async function searchCommons(intentInput: SearchIntent | SearchIntent[], budget:
   if (process.env.NODE_ENV !== 'production' && skipped.size) {
     console.debug('Daily Trace Commons skipped candidates:', [...skipped].join(', '));
   }
-  return deduplicateScoredCandidates(candidates);
+  const unique = deduplicateScoredCandidates(candidates);
+  if (context.diagnostics) context.diagnostics.deduplicated += candidates.length - unique.length;
+  return unique;
 }
 
 function deduplicateScoredCandidates(candidates: ScoredCandidate[]): ScoredCandidate[] {
@@ -997,9 +1188,15 @@ function deduplicateScoredCandidates(candidates: ScoredCandidate[]): ScoredCandi
   const biographicalCounts = new Map<string, number>();
   for (const item of [...candidates].sort((a, b) => b.score - a.score)) {
     const imageKey = normalizedForMatch((item.candidate.imageUrl ?? '').split('?')[0]);
-    const title = normalizedForMatch(item.candidate.title ?? '').replace(/\s+(?:jpg|jpeg|png|tif|tiff|pdf|djvu|webp)$/u, '');
+    const title = normalizedForMatch(item.candidate.title ?? '')
+      .replace(/\b(?:\d{2,4}px|\d{2,4}x\d{2,4}|thumbnail|thumb|small|large)\b/gu, '')
+      .replace(/\s+(?:jpg|jpeg|png|tif|tiff|pdf|djvu|webp)$/u, '')
+      .replace(/\s+/gu, ' ').trim();
     const date = normalizedForMatch(item.candidate.dateLabel ?? '').match(/\b(?:1[0-9]\d{2}|20\d{2})\b/u)?.[0] ?? '';
     const keys = [imageKey ? `image:${imageKey}` : ''];
+    const source = item.candidate.sourcePageUrl ?? item.candidate.linkUrl ?? '';
+    if (source) keys.push(`source:${source.replace(/[?#].*$/u, '').replace(/\/f\d+$/u, '')}`);
+    if (item.candidate.id) keys.push(`id:${item.candidate.id}`);
     if (title.length >= 12) keys.push(`title:${title}|${date}`);
     if (keys.some((key) => key && seen.has(key))) continue;
     const isBiographicalFallback = item.matchLevel === 'person' && !item.documentary;
@@ -1013,9 +1210,28 @@ function deduplicateScoredCandidates(candidates: ScoredCandidate[]): ScoredCandi
 }
 
 function deduplicateCandidates(candidates: ScoredCandidate[]): DailyTraceCandidate[] {
-  return deduplicateScoredCandidates(candidates).slice(0, MAX_CANDIDATES).map(({ candidate, matchLevel }) => ({
+  const unique = deduplicateScoredCandidates(candidates);
+  const usable = unique.filter((item) => item.candidate.editorialTier !== 'D');
+  const pool = usable.length ? usable : unique;
+  const selected: ScoredCandidate[] = [];
+  const categoryCounts = new Map<string, number>();
+  const eventCounts = new Map<number, number>();
+  for (const item of pool) {
+    const category = item.candidate.type ?? 'Altro';
+    if ((categoryCounts.get(category) ?? 0) >= 2 || (item.eventIndex !== undefined && (eventCounts.get(item.eventIndex) ?? 0) >= 2)) continue;
+    selected.push(item);
+    categoryCounts.set(category, (categoryCounts.get(category) ?? 0) + 1);
+    if (item.eventIndex !== undefined) eventCounts.set(item.eventIndex, (eventCounts.get(item.eventIndex) ?? 0) + 1);
+    if (selected.length >= MAX_CANDIDATES) break;
+  }
+  for (const item of pool) {
+    if (selected.length >= MAX_CANDIDATES) break;
+    if (!selected.includes(item)) selected.push(item);
+  }
+  return selected.map(({ candidate, matchLevel }) => ({
     ...candidate,
     relevanceLevel: matchLevel,
+    ...(candidate.editorialTier === 'D' ? { selectionReason: `${candidate.selectionReason || 'Contesto debole'} · verifica editoriale necessaria` } : {}),
   }));
 }
 
@@ -1035,7 +1251,7 @@ function recordProviderOutcome(
 }
 
 function buildSearchBudget(): SearchBudget {
-  return { deadline: Date.now() + MAX_SEARCH_DURATION_MS, requests: 0, issueLookups: 0 };
+  return { deadline: Date.now() + MAX_SEARCH_DURATION_MS, requests: 0, issueLookups: 0, requestsByProvider: { gallica: 0, commons: 0, europeana: 0 }, queries: [] };
 }
 
 async function runProviderSearch<T>(
@@ -1059,6 +1275,8 @@ async function runProviderSearch<T>(
 }
 
 async function searchDailyTraceCandidatesInternal(context: DailyTraceSearchContext): Promise<DailyTraceSearchResult> {
+  const rejectionCounts = { excludedGenericMaps: 0, excludedLocationOnly: 0, deduplicated: 0 };
+  context = { ...context, diagnostics: rejectionCounts };
   const intents = buildDailyTraceSearchIntents(context);
   const eventIntents = intents.filter((intent) => intent.kind === 'event');
   const authorIntents = intents.filter((intent) => intent.kind === 'author');
@@ -1079,8 +1297,10 @@ async function searchDailyTraceCandidatesInternal(context: DailyTraceSearchConte
       if (destination !== candidates) candidates.push(...items);
     }
   };
-  const eventComplete = () => deduplicateScoredCandidates(eventCandidates)
-    .filter(({ matchLevel }) => matchLevel === 'exact-date' || matchLevel === 'event' || matchLevel === 'year').length >= MIN_CONVINCING_EVENT_CANDIDATES;
+  const strongEventCandidates = () => deduplicateScoredCandidates(eventCandidates)
+    .filter(({ candidate }) => candidate.editorialTier === 'A' || candidate.editorialTier === 'B' && (candidate.matchSignals?.eventPhraseMatch || candidate.matchSignals?.exactDayMatch));
+  const eventComplete = () => strongEventCandidates().length >= MIN_CONVINCING_EVENT_CANDIDATES
+    && new Set(strongEventCandidates().map((item) => item.eventIndex)).size >= Math.min(2, eventIntents.length);
 
   // Search exact calendar dates before event-only terms; batches preserve priority and stop on convincing matches.
   for (let offset = 0; offset < eventIntents.length && !eventComplete(); offset += EVENT_SEARCH_CONCURRENCY) {
@@ -1111,9 +1331,11 @@ async function searchDailyTraceCandidatesInternal(context: DailyTraceSearchConte
       ...intent,
       scope: intent.exactDateVariants?.length ? 'date-exact' as const : intent.scope,
     }));
-    const result = await runProviderSearch('commons', 'event-commons', providers, () =>
-      searchCommons(exactDateIntents, budget, context));
-    add(result, eventCandidates);
+    await Promise.all(exactDateIntents.map(async (intent) => {
+      const result = await runProviderSearch('commons', 'event-commons', providers, () =>
+        searchCommons(intent, budget, context));
+      add(result, eventCandidates);
+    }));
   }
 
   // Europeana gets one precise event query; its key is optional and status remains explicit when absent.
@@ -1133,25 +1355,29 @@ async function searchDailyTraceCandidatesInternal(context: DailyTraceSearchConte
   // After exact-date searches, use the same Commons request budget for event-only terms.
   if (!eventComplete() && MAX_COMMONS_EVENT_FALLBACKS > 1 && commonsFallbackIntents.length > 0 && Date.now() < budget.deadline) {
     const eventOnlyIntents = commonsFallbackIntents.map((intent) => {
-      const variants = [...new Set([intent.anchor, ...(intent.variants ?? [])].filter((value): value is string => Boolean(value)))];
+      const eventWords = [...(intent.signature?.eventTerms ?? []), ...(intent.signature?.alternateNames ?? []).filter((name) => EVENT_ALIASES.some((group) => group.includes(name)))];
+      const variants = [...new Set((intent.variants ?? []).filter((value) => value.split(/\s+/u).length >= 2 && matchingTerms(value, eventWords) > 0))];
       return {
         ...intent,
-        phrase: intent.anchor || intent.phrase,
+        phrase: variants[0] || intent.phrase,
         variants,
         exactDateVariants: [],
         scope: 'broad' as const,
         operator: 'all' as const,
       };
     });
-    const result = await runProviderSearch('commons', 'event-commons', providers, () =>
-      searchCommons(eventOnlyIntents, budget, context));
-    add(result, eventCandidates);
+    await Promise.all(eventOnlyIntents.map(async (intent) => {
+      const result = await runProviderSearch('commons', 'event-commons', providers, () =>
+        searchCommons(intent, budget, context));
+      add(result, eventCandidates);
+    }));
   }
 
   // Broaden Gallica only for the leading unresolved event, preserving all-before-any ordering.
   if (!eventComplete() && MAX_GALLICA_EVENT_BROAD_ALL_FALLBACKS > 0 && Date.now() < budget.deadline) {
     const intent = missingGallicaEvents()[0] ?? eventIntents[0];
-    const phraseVariants = intent?.variants?.slice(1).filter(Boolean) ?? [];
+    const eventWords = [...(intent?.signature?.eventTerms ?? []), ...(intent?.signature?.alternateNames ?? []).filter((name) => EVENT_ALIASES.some((group) => group.includes(name)))];
+    const phraseVariants = intent?.variants?.slice(1).filter((value) => matchingTerms(value, eventWords) > 0) ?? [];
     if (intent && phraseVariants.length) {
       const queryIntent: SearchIntent = {
         ...intent,
@@ -1186,7 +1412,7 @@ async function searchDailyTraceCandidatesInternal(context: DailyTraceSearchConte
     }
   }
 
-  if (authorCandidateCount() < MIN_CONVINCING_EVENT_CANDIDATES && Date.now() < budget.deadline) {
+  if (!eventComplete() && authorCandidateCount() < MIN_CONVINCING_EVENT_CANDIDATES && Date.now() < budget.deadline) {
     for (let index = 0; index < authorIntents.length && authorCandidateCount() < MIN_CONVINCING_EVENT_CANDIDATES; index += 1) {
       const intent = authorIntents[index];
       const isFullNameCreator = index === 0;
@@ -1210,7 +1436,16 @@ async function searchDailyTraceCandidatesInternal(context: DailyTraceSearchConte
     add(result);
   }
 
-  return { candidates: deduplicateCandidates(candidates), providers };
+  const selected = deduplicateCandidates(candidates);
+  return { candidates: selected, providers, diagnostics: {
+    requestsByProvider: budget.requestsByProvider,
+    queries: budget.queries,
+    found: candidates.length,
+    excludedGenericMaps: rejectionCounts.excludedGenericMaps,
+    excludedLocationOnly: rejectionCounts.excludedLocationOnly,
+    deduplicated: rejectionCounts.deduplicated + candidates.length - deduplicateScoredCandidates(candidates).length,
+    elapsedMs: MAX_SEARCH_DURATION_MS - Math.max(0, budget.deadline - Date.now()),
+  } };
 }
 
 export async function searchDailyTraceCandidates(context: DailyTraceSearchContext): Promise<DailyTraceSearchResult> {

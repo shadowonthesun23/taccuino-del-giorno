@@ -25,6 +25,18 @@ function safeHttpsUrl(value: unknown): string {
   }
 }
 
+export function isPreviewableTraceImage(value: unknown, provider: DailyTraceProvider): boolean {
+  const safe = safeHttpsUrl(value);
+  if (!safe) return false;
+  const url = new URL(safe);
+  if (/\.(?:html?|php|aspx?|json|xml|pdf|djvu)(?:$|[?#])/iu.test(url.pathname)) return false;
+  if (provider === 'commons') return url.hostname === 'upload.wikimedia.org' && /\.(?:jpe?g|png|webp|gif|avif|svg|tiff?)(?:$|[?#])/iu.test(url.pathname);
+  if (provider === 'gallica') return url.hostname === 'gallica.bnf.fr' && /\/iiif\/.*\/(?:full|pct:).*\.(?:jpe?g|png|webp)$/iu.test(url.pathname);
+  if (url.hostname === 'www.europeana.eu') return false;
+  if (url.hostname === 'api.europeana.eu') return /\/thumbnail\//u.test(url.pathname);
+  return /\.(?:jpe?g|png|webp|gif|avif|tiff?)(?:$|[?#])/iu.test(url.pathname) || /\b(?:image|iiif|thumbnail|preview)\b/iu.test(url.pathname);
+}
+
 function relevanceLevel(value: unknown): DailyTraceRelevanceLevel | undefined {
   return value === 'exact-date' || value === 'event' || value === 'year' || value === 'person' || value === 'theme'
     ? value
@@ -50,7 +62,9 @@ export function normalizeDailyTraceCandidate(value: unknown): DailyTraceCandidat
   const id = text(value.id, 400);
   if (!id) return { candidate: null, rejectionReason: 'missing-id' };
   const imageUrl = safeHttpsUrl(value.imageUrl);
-  if (!imageUrl) return { candidate: null, rejectionReason: 'unsafe-image-url' };
+  const thumbnailUrl = safeHttpsUrl(value.thumbnailUrl);
+  const previewUrl = isPreviewableTraceImage(thumbnailUrl, provider) ? thumbnailUrl : imageUrl;
+  if (!isPreviewableTraceImage(previewUrl, provider)) return { candidate: null, rejectionReason: 'unsafe-image-url' };
   const linkUrl = safeHttpsUrl(value.linkUrl);
   const provenance = safeHttpsUrl(value.provenance);
   const rights = text(value.rights, 320);
@@ -64,11 +78,14 @@ export function normalizeDailyTraceCandidate(value: unknown): DailyTraceCandidat
     candidate: {
       enabled: true,
       title,
-      type: text(value.type, 120),
+      type: /^(?:figure|figura|illustration|plate|tavola|carte|map)$/iu.test(text(value.type, 120)) ? 'Altro' : text(value.type, 120),
       dateLabel: text(value.dateLabel, 120),
       source: text(value.source, 240),
       description: text(value.description, 1_000),
-      imageUrl,
+      imageUrl: isPreviewableTraceImage(imageUrl, provider) ? imageUrl : previewUrl,
+      thumbnailUrl: isPreviewableTraceImage(thumbnailUrl, provider) ? thumbnailUrl : undefined,
+      sourcePageUrl: safeHttpsUrl(value.sourcePageUrl) || linkUrl,
+      previewable: true,
       linkUrl,
       linkLabel: text(value.linkLabel, 120),
       credit: text(value.credit, 240),
@@ -78,6 +95,11 @@ export function normalizeDailyTraceCandidate(value: unknown): DailyTraceCandidat
       relevanceReason: text(value.relevanceReason, 320),
       ...(normalizedRelevanceLevel ? { relevanceLevel: normalizedRelevanceLevel } : {}),
       provenance,
+      selectionReason: text(value.selectionReason, 180),
+      editorialTier: value.editorialTier === 'A' || value.editorialTier === 'B' || value.editorialTier === 'C' || value.editorialTier === 'D' ? value.editorialTier : undefined,
+      score: typeof value.score === 'number' && Number.isFinite(value.score) ? value.score : undefined,
+      scoreBreakdown: record(value.scoreBreakdown) ? value.scoreBreakdown as DailyTraceCandidate['scoreBreakdown'] : undefined,
+      matchSignals: record(value.matchSignals) ? value.matchSignals as DailyTraceCandidate['matchSignals'] : undefined,
     },
   };
 }

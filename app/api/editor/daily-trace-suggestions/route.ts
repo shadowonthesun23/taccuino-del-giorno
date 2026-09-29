@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getEditorAuthorization } from '@/lib/editor-auth';
 import { applyEditorialContentOverrides, sanitizeEditorialContentOverrides } from '@/lib/editorial-content';
-import { hasDailyTrace, isValidIsoDate, sanitizeManualDayContent } from '@/lib/manual-day';
+import { isValidIsoDate, sanitizeManualDayContent } from '@/lib/manual-day';
 import { searchDailyTraceCandidates } from '@/lib/server/daily-trace';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { DatiTaccuino } from '@/lib/types';
@@ -26,7 +26,6 @@ export async function GET(request: Request) {
 
   const requestUrl = new URL(request.url);
   const dataIso = requestUrl.searchParams.get('data')?.trim() ?? '';
-  const includeApproved = requestUrl.searchParams.get('includeApproved') === '1';
   if (!isValidIsoDate(dataIso)) return new Response('Data non valida.', { status: 400 });
 
   const supabase = createAdminClient();
@@ -47,9 +46,6 @@ export async function GET(request: Request) {
     baseContent as DatiTaccuino,
     sanitizeEditorialContentOverrides(overrides.data?.overrides),
   );
-  if (hasDailyTrace(effectiveContent.traccia_giorno) && !includeApproved) {
-    return NextResponse.json({ candidates: [], approved: true, providers: { gallica: 'not-searched', europeana: 'not-configured', commons: 'not-searched' } });
-  }
 
   const result = await searchDailyTraceCandidates({
     dateIso: dataIso,
@@ -57,5 +53,5 @@ export async function GET(request: Request) {
     events: effectiveContent.avvenimenti,
     theme: effectiveContent.parola_giorno.parola,
   });
-  return NextResponse.json({ ...result, approved: false });
+  return NextResponse.json(result);
 }

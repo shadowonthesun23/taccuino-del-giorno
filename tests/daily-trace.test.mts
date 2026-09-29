@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
+  buildDailyTraceEventSignature,
   buildDailyTraceSearchIntents,
   buildGallicaQuery,
   MAX_DAILY_TRACE_REMOTE_REQUESTS,
   searchDailyTraceCandidates,
 } from '../lib/server/daily-trace.ts';
-import { normalizeDailyTraceCandidate } from '../lib/daily-trace-candidate.ts';
+import { isPreviewableTraceImage, normalizeDailyTraceCandidate } from '../lib/daily-trace-candidate.ts';
 
 const dailyTraceSuggestionsSource = readFileSync(new URL('../app/editor/components/DailyTraceSuggestions.tsx', import.meta.url), 'utf8');
 const dailyTraceSuggestionsRouteSource = readFileSync(new URL('../app/api/editor/daily-trace-suggestions/route.ts', import.meta.url), 'utf8');
@@ -48,13 +49,13 @@ function commonsPage(options: {
   return {
     pageid,
     title: options.title ?? 'File:Lettre à M. Dacier relative à l’alphabet des hiéroglyphes phonétiques.jpg',
-    fullurl: options.page ?? 'https://commons.wikimedia.org/wiki/File:Lettre_a_M_Dacier.jpg',
+    fullurl: options.page ?? `https://commons.wikimedia.org/wiki/File:Document_${pageid}.jpg`,
     categories: (options.categories ?? []).map((title) => ({ title: `Category:${title}` })),
     imageinfo: [{
       thumburl: image,
       url: image,
       timestamp: options.timestamp ?? '2021-09-27T12:00:00Z',
-      descriptionurl: options.page ?? 'https://commons.wikimedia.org/wiki/File:Lettre_a_M_Dacier.jpg',
+      descriptionurl: options.page ?? `https://commons.wikimedia.org/wiki/File:Document_${pageid}.jpg`,
       extmetadata: {
         LicenseShortName: { value: options.license ?? 'Public domain' },
         Artist: { value: options.artist ?? 'Jean-François Champollion' },
@@ -188,11 +189,11 @@ test('Commons progresses from exact-date searches to event-only fallbacks', asyn
     assert.match(result.candidates[0]?.relevanceReason ?? '', /figura di Jean-François Champollion/u);
     assert.doesNotMatch(result.candidates[0]?.relevanceReason ?? '', /27 settembre/u);
   });
-  assert.equal(commonsQueries.length, 2);
+  assert.equal(commonsQueries.length, 4);
   assert.match(commonsQueries[0], /27 september 1822/u);
-  assert.match(commonsQueries[0], /27 september 1905/u);
-  assert.match(commonsQueries[1], /Champollion/u);
-  assert.match(commonsQueries[1], /Einstein/u);
+  assert.match(commonsQueries[1], /27 september 1905/u);
+  assert.match(commonsQueries[2], /Champollion/u);
+  assert.match(commonsQueries[3], /Einstein/u);
   assert.doesNotMatch(commonsQueries[1], /27 september 1822/u);
 });
 
@@ -328,7 +329,7 @@ test('shared topic terms do not overstate a later work as direct evidence of the
       author: '',
       theme: '',
     });
-    assert.equal(result.candidates[0]?.type, 'Libro storico');
+    assert.equal(result.candidates[0]?.type, 'Altro');
     assert.equal(result.candidates[0]?.dateLabel, '1841');
     assert.equal(result.candidates[0]?.relevanceReason, 'Collegato alla figura di Jean-François Champollion');
   });
@@ -363,15 +364,11 @@ test('a dated archival trace ranks above a modern Champollion bust and the bust 
     });
     assert.equal(result.candidates[0]?.provider, 'commons');
     assert.match(result.candidates[0]?.title ?? '', /Lettre à M\. Dacier/u);
-    assert.match(result.candidates[0]?.type ?? '', /lettera/u);
+    assert.equal(result.candidates[0]?.type, 'Manoscritto');
     assert.equal(result.candidates[0]?.dateLabel, '27 settembre 1822');
     assert.match(result.candidates[0]?.relevanceReason ?? '', /direttamente al 27 settembre 1822/u);
     const bust = result.candidates.find((candidate) => candidate.title.includes('Bust of'));
-    assert.ok(bust, 'a portrait remains available as a lower-priority person match');
-    assert.equal(bust?.type, 'Busto o scultura');
-    assert.equal(bust?.dateLabel, '', 'modern photo capture metadata is not shown as a historical date');
-    assert.equal(bust?.relevanceLevel, 'person');
-    assert.match(bust?.relevanceReason ?? '', /figura di Jean-François Champollion/u);
+    assert.equal(bust, undefined, 'weak modern context is omitted when an archival trace exists');
   });
 });
 
@@ -414,7 +411,7 @@ test('Commons dates come from interpretable historical text, not technical or up
     assert.equal(manuscript?.dateLabel, '27 settembre 1822');
     assert.equal(bust?.dateLabel, '');
     assert.doesNotMatch(bust?.dateLabel ?? '', /QS|2021|Copyright|upload/iu);
-    assert.equal(itinerary?.type, 'Materiale storico', 'the word expedition is not documentary evidence');
+    assert.equal(itinerary?.type, 'Altro', 'the word expedition is not documentary evidence');
   });
 });
 
@@ -473,9 +470,9 @@ test('ranking prefers a dated event match over author and theme matches', async 
       events: [historicalContext.events[0]],
     });
     assert.deepEqual(result.candidates.map((candidate) => candidate.title), [
-      'Champollion event document', 'Grazia Deledda archive', 'Tempranza archive',
+      'Champollion event document', 'Grazia Deledda archive',
     ]);
-    assert.deepEqual(result.candidates.map((candidate) => candidate.relevanceLevel), ['year', 'person', 'theme']);
+    assert.deepEqual(result.candidates.map((candidate) => candidate.relevanceLevel), ['year', 'person']);
   });
 });
 
@@ -537,19 +534,15 @@ test('Editor suggestions expose every relevance level and explain the meaning on
   assert.ok(dailyTraceSuggestionsSource.includes('Solo “DATA ESATTA” indica una corrispondenza con giorno, mese e anno dell’avvenimento; gli altri badge segnalano legami progressivamente meno diretti.'));
 });
 
-test('approved traces remain protected by default and can be searched explicitly as alternatives', () => {
-  assert.ok(dailyTraceSuggestionsRouteSource.includes("requestUrl.searchParams.get('includeApproved') === '1'"));
-  assert.ok(dailyTraceSuggestionsRouteSource.includes('hasDailyTrace(effectiveContent.traccia_giorno) && !includeApproved'));
-  assert.ok(dailyTraceSuggestionsRouteSource.includes('candidates: [], approved: true'));
+test('active traces and suggestions stay independent', () => {
+  assert.doesNotMatch(dailyTraceSuggestionsRouteSource, /hasDailyTrace\(effectiveContent\.traccia_giorno\)/u);
   assert.ok(dailyTraceSuggestionsRouteSource.includes('searchDailyTraceCandidates({'));
   assert.ok(dailyTraceSuggestionsRouteSource.includes('author: effectiveContent.autore_giorno'));
-  assert.ok(dailyTraceSuggestionsSource.includes('if (!hasApprovedTrace) void loadSuggestions();'));
-  assert.ok(dailyTraceSuggestionsSource.includes('Hai già una Traccia per questa giornata.'));
-  assert.ok(dailyTraceSuggestionsSource.includes('Cerca alternative'));
-  assert.ok(dailyTraceSuggestionsSource.includes("query.set('includeApproved', '1')"));
+  assert.ok(dailyTraceSuggestionsSource.includes('void loadSuggestions();'));
+  assert.ok(dailyTraceSuggestionsSource.includes('La Traccia attiva resta pubblicata.'));
+  assert.doesNotMatch(dailyTraceSuggestionsSource, /setCandidates\(\[\]\)/u);
   assert.ok(dailyTraceSuggestionsSource.includes('Aggiorna alternative'));
-  assert.doesNotMatch(dailyTraceSuggestionsSource, /if \(hasApprovedTrace\) return null/u);
-  assert.ok(editorContentPanelSource.includes('<DailyTraceSuggestions\n              key={date}'));
+  assert.ok(editorContentPanelSource.includes('<DailyTraceSuggestions\n              key={[date, value.autore_giorno, value.avvenimenti.join'));
 });
 
 test('bounds the worst-case provider request count across twelve events and all fallbacks', async () => {
@@ -590,17 +583,17 @@ test('early stop prevents provider and fallback requests once enough event candi
   await withFetch((url) => {
     requestCount += 1;
     if (url.hostname !== 'gallica.bnf.fr') return emptyCommons();
-    const records = Array.from({ length: 3 }, (_, index) => sruRecord(`bpt6kEarly${index}`, `Champollion Rosetta archival record ${index + 1}`, {
-      date: '1822', creator: 'Jean-François Champollion',
+    const records = Array.from({ length: 3 }, (_, index) => sruRecord(`bpt6kEarly${index}`, `Letter by Champollion about Rosetta and hieroglyphs ${index + 1}`, {
+      date: '27 September 1822', creator: 'Jean-François Champollion',
     })).join('');
     return new Response(`<records>${records}</records>`);
   }, async () => {
-    const events = [historicalContext.events[0], ...Array.from({ length: 11 }, (_, index) => `${1900 + index}: Nome storico ${index + 1} evento distintivo`)];
+    const events = [historicalContext.events[0]];
     const result = await searchDailyTraceCandidates({ ...historicalContext, events });
     assert.equal(result.candidates.length, 3);
     assert.equal(result.providers.commons, 'not-searched');
   });
-  assert.equal(requestCount, 4, 'the first bounded batch is the only in-flight batch at the early-stop point');
+  assert.equal(requestCount, 1, 'three strong documents stop the search before another provider is queried');
 });
 
 test('real-date fixture preserves Champollion and later event queries without author contamination', async () => {
@@ -647,4 +640,96 @@ test('candidate pipeline accepts a renderable HTTPS alternate image format and r
   assert.equal('relevanceLevel' in (unknownLevel.candidate ?? {}), false);
   const invalid = normalizeDailyTraceCandidate({ ...base, imageUrl: 'http://upload.wikimedia.org/document.avif' });
   assert.equal(invalid.rejectionReason, 'unsafe-image-url');
+});
+
+test('event signature derives bounded multilingual aliases from event entities', () => {
+  const signature = buildDailyTraceEventSignature('2026-09-29', '1941: Massacro di Babyn Yar a Kyiv');
+  assert.equal(signature.year, '1941');
+  assert.ok(signature.locations.includes('babi yar'));
+  assert.ok(signature.locations.includes('kiev'));
+  assert.ok(signature.alternateNames.includes('massacre'));
+});
+
+test('generic country maps lose to dated event evidence and specific operation maps remain', async () => {
+  const context = {
+    dateIso: '2026-09-29', author: '', theme: '',
+    events: ['1918: Armistizio di Salonicco e resa della Bulgaria'],
+  };
+  const pages = [
+    commonsPage({ pageid: 101, title: 'File:Map of Bulgaria.jpg', description: 'Political map of Bulgaria', artist: '' }),
+    commonsPage({ pageid: 102, title: 'File:Bulgarian armistice delegation, 29 September 1918.jpg', description: 'Photograph of the Bulgarian armistice delegation at Salonika, 29 September 1918.', artist: '' }),
+    commonsPage({ pageid: 103, title: 'File:Map of the Vardar Offensive, September 1918.jpg', description: 'Map of the Vardar offensive leading to the armistice of Salonika.', artist: '' }),
+  ];
+  await withFetch((url) => url.hostname === 'commons.wikimedia.org'
+    ? new Response(JSON.stringify({ query: { pages } })) : new Response('<records/>'), async () => {
+    const result = await searchDailyTraceCandidates(context);
+    assert.equal(result.candidates[0]?.id, 'commons:102');
+    assert.equal(result.candidates.some((candidate) => candidate.id === 'commons:101'), false);
+    assert.equal(result.candidates.find((candidate) => candidate.id === 'commons:103')?.type, 'Mappa dell’evento');
+    assert.ok((result.diagnostics?.excludedGenericMaps ?? 0) > 0);
+  });
+});
+
+test('Babyn Yar evidence beats a Kyiv map', async () => {
+  const pages = [
+    commonsPage({ pageid: 201, title: 'File:Map of Kyiv.jpg', description: 'Map of Kiev', artist: '' }),
+    commonsPage({ pageid: 202, title: 'File:Babi Yar massacre, 29 September 1941.jpg', description: 'Archival photograph of the Babi Yar massacre at Kyiv.', artist: '' }),
+  ];
+  await withFetch((url) => url.hostname === 'commons.wikimedia.org'
+    ? new Response(JSON.stringify({ query: { pages } })) : new Response('<records/>'), async () => {
+    const result = await searchDailyTraceCandidates({ dateIso: '2026-09-29', author: '', theme: '', events: ['1941: Massacro di Babyn Yar a Kyiv'] });
+    assert.equal(result.candidates[0]?.id, 'commons:202');
+    assert.equal(result.candidates.some((candidate) => candidate.id === 'commons:201'), false);
+  });
+});
+
+test('figure metadata is normalized and HTML source pages are never previews', () => {
+  const base = { id: 'commons:12', provider: 'commons', title: 'Photograph of delegation', type: 'Fotografia',
+    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/ab/photo.jpg',
+    thumbnailUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/photo.jpg',
+    sourcePageUrl: 'https://commons.wikimedia.org/wiki/File:photo.jpg',
+    linkUrl: 'https://commons.wikimedia.org/wiki/File:photo.jpg', provenance: 'https://commons.wikimedia.org/wiki/File:photo.jpg', rights: 'Public domain' };
+  const candidate = normalizeDailyTraceCandidate(base).candidate;
+  assert.equal(candidate?.imageUrl, base.imageUrl);
+  assert.equal(candidate?.thumbnailUrl, base.thumbnailUrl);
+  assert.equal(normalizeDailyTraceCandidate({ ...base, type: 'figure' }).candidate?.type, 'Altro');
+  assert.equal(candidate?.sourcePageUrl, base.sourcePageUrl);
+  assert.equal(isPreviewableTraceImage(base.sourcePageUrl, 'commons'), false);
+  assert.equal(normalizeDailyTraceCandidate({ ...base, imageUrl: base.sourcePageUrl, thumbnailUrl: '' }).candidate, null);
+});
+
+test('Europeana figure with photographic metadata becomes Fotografia and keeps a real thumbnail', async () => {
+  await withFetch((url) => {
+    if (url.hostname === 'api.europeana.eu') return new Response(JSON.stringify({ items: [{
+      id: '/9200000/photo-babi-yar', title: ['Photograph of Babi Yar massacre, 1941'],
+      type: ['figure'], dcDescription: ['Archival photograph of the Babi Yar massacre in Kyiv, 1941'],
+      year: ['1941'], rights: ['http://creativecommons.org/publicdomain/mark/1.0/'],
+      edmPreview: ['https://api.europeana.eu/thumbnail/v3/photo-babi-yar'],
+      edmIsShownAt: ['https://www.europeana.eu/item/9200000/photo-babi-yar'],
+    }] }));
+    return url.hostname === 'commons.wikimedia.org' ? emptyCommons() : new Response('<records/>');
+  }, async () => {
+    const result = await searchDailyTraceCandidates({ dateIso: '2026-09-29', author: '', theme: '', events: ['1941: Massacro di Babi Yar a Kiev'] });
+    const candidate = result.candidates.find((item) => item.provider === 'europeana');
+    assert.equal(candidate?.type, 'Fotografia');
+    assert.equal(candidate?.thumbnailUrl, 'https://api.europeana.eu/thumbnail/v3/photo-babi-yar');
+    assert.equal(candidate?.sourcePageUrl, 'https://www.europeana.eu/item/9200000/photo-babi-yar');
+  }, true);
+});
+
+test('three size variants of the same event map become one candidate', async () => {
+  const pages = [600, 900, 1200].map((size) => commonsPage({
+    pageid: size,
+    title: `File:Map of the Vardar Offensive ${size}px.jpg`,
+    description: 'Map of the Vardar Offensive in September 1918.',
+    artist: '',
+  }));
+  await withFetch((url) => url.hostname === 'commons.wikimedia.org'
+    ? new Response(JSON.stringify({ query: { pages } })) : new Response('<records/>'), async () => {
+    const result = await searchDailyTraceCandidates({ dateIso: '2026-09-29', author: '', theme: '', events: ['1918: Offensiva del Vardar'] });
+    assert.equal(result.candidates.filter((candidate) => candidate.type === 'Mappa dell’evento').length, 1);
+    assert.ok((result.diagnostics?.deduplicated ?? 0) >= 2);
+    const score = result.candidates[0]?.scoreBreakdown;
+    assert.equal(Object.values(score ?? {}).reduce((sum, value) => sum + value, 0), result.candidates[0]?.score);
+  });
 });

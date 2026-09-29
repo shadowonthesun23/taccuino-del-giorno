@@ -440,7 +440,7 @@ export function EditorContentPanel({
             <Field label="Credit (facoltativo)"><input disabled={!manual} value={trace.credit ?? ''} onChange={(event) => emitTrace('credit', event.target.value)} /></Field>
             {!manual ? <p className={styles.hint}>La Traccia del giorno V1 è editoriale/manuale: crea o riapri la giornata manuale per modificarla.</p> : null}
             <DailyTraceSuggestions
-              key={date}
+              key={[date, value.autore_giorno, value.avvenimenti.join('|'), value.parola_giorno.parola].join('::')}
               date={date}
               trace={value.traccia_giorno}
               manual={manual}

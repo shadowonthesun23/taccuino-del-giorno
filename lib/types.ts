@@ -25,6 +25,27 @@ export interface DailyTrace {
 
 export type DailyTraceProvider = 'gallica' | 'europeana' | 'commons';
 export type DailyTraceRelevanceLevel = 'exact-date' | 'event' | 'year' | 'person' | 'theme';
+export type DailyTraceEditorialTier = 'A' | 'B' | 'C' | 'D';
+export type DailyTraceMatchSignals = {
+  exactDayMatch: boolean;
+  exactYearMatch: boolean;
+  eventPhraseMatch: boolean;
+  personMatch: boolean;
+  locationOnlyMatch: boolean;
+  themeOnlyMatch: boolean;
+};
+export type DailyTraceScoreBreakdown = {
+  tierBase: number;
+  exactDate: number;
+  event: number;
+  year: number;
+  person: number;
+  location: number;
+  documentType: number;
+  penalties: number;
+  intent: number;
+  provider: number;
+};
 
 export interface DailyTraceCandidate extends DailyTrace {
   id: string;
@@ -33,6 +54,14 @@ export interface DailyTraceCandidate extends DailyTrace {
   relevanceReason?: string;
   relevanceLevel?: DailyTraceRelevanceLevel;
   provenance?: string;
+  sourcePageUrl?: string;
+  thumbnailUrl?: string;
+  previewable?: boolean;
+  selectionReason?: string;
+  editorialTier?: DailyTraceEditorialTier;
+  score?: number;
+  scoreBreakdown?: DailyTraceScoreBreakdown;
+  matchSignals?: DailyTraceMatchSignals;
 }
 
 export type ReadingMediaSource = 'wikimedia' | 'wikipedia';

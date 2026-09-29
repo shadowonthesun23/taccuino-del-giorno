@@ -3,8 +3,8 @@
 import { RefreshCw, Search } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeDailyTraceCandidate } from '@/lib/daily-trace-candidate';
-import { getRenderableDailyTrace } from '@/lib/manual-day';
 import type { DailyTrace, DailyTraceCandidate, DailyTraceRelevanceLevel } from '@/lib/types';
+import { formatDailyTraceSuggestionDescription, formatDailyTraceSuggestionMetadata, formatDailyTraceSuggestionTitle, showDailyTraceRelevanceReason } from './daily-trace-suggestion-copy';
 import styles from '../editorContentPanel.module.css';
 
 type ProviderStatus = 'ok' | 'partial' | 'failed' | 'not-configured' | 'not-searched';
@@ -51,21 +51,18 @@ export function DailyTraceSuggestions({
   const [candidates, setCandidates] = useState<DailyTraceCandidate[]>([]);
   const [message, setMessage] = useState('');
   const [providers, setProviders] = useState<SuggestionsResponse['providers']>({});
-  const [alternativesDate, setAlternativesDate] = useState('');
-  const hasApprovedTrace = Boolean(getRenderableDailyTrace(trace));
+  const hasApprovedTrace = trace?.enabled === true && Boolean(trace.title);
 
-  const loadSuggestions = useCallback(async (force = false, includeApproved = hasApprovedTrace) => {
+  const loadSuggestions = useCallback(async (force = false) => {
     const dataIso = date.trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dataIso)) return;
     if (!force && requestedDateRef.current === dataIso) return;
     requestedDateRef.current = dataIso;
-    setCandidates([]);
     setStatus('loading');
     setMessage('');
     setProviders({});
     try {
       const query = new URLSearchParams({ data: dataIso });
-      if (includeApproved) query.set('includeApproved', '1');
       const response = await fetch(`/api/editor/daily-trace-suggestions?${query.toString()}`, { cache: 'no-store' });
       if (!response.ok) throw new Error('Impossibile cercare suggerimenti.');
       const result = await response.json() as SuggestionsResponse;
@@ -82,35 +79,17 @@ export function DailyTraceSuggestions({
       if (nextCandidates.length === 0) setMessage('Nessuna traccia convincente trovata.');
     } catch {
       setStatus('error');
-      setCandidates([]);
       setMessage('Suggerimenti non disponibili al momento.');
     }
-  }, [date, hasApprovedTrace]);
+  }, [date]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the selected date starts one bounded remote search
-    if (!hasApprovedTrace) void loadSuggestions();
-  }, [date, hasApprovedTrace, loadSuggestions]);
+    void loadSuggestions();
+  }, [date, loadSuggestions]);
 
   let refreshLabel = hasApprovedTrace ? 'Aggiorna alternative' : 'Aggiorna suggerimenti';
   if (status === 'loading') refreshLabel = hasApprovedTrace ? 'Cerco alternative…' : 'Cerco tracce…';
-
-  if (hasApprovedTrace && alternativesDate !== date) {
-    return (
-      <div className={styles.suggestionPanel}>
-        <div className={styles.approvedTraceNotice}>
-          <p>Hai già una Traccia per questa giornata.</p>
-          <button type="button" className={styles.secondaryButton} onClick={() => {
-            setAlternativesDate(date);
-            void loadSuggestions(true, true);
-          }} disabled={status === 'loading'}>
-            {status === 'loading' ? <Search aria-hidden="true" /> : null}
-            {status === 'loading' ? 'Cerco alternative…' : 'Cerca alternative'}
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className={styles.suggestionPanel}>
@@ -126,6 +105,7 @@ export function DailyTraceSuggestions({
       </div>
 
       {!manual ? <p className={styles.hint}>Puoi scegliere una proposta ora; per modificarla e pubblicarla, proteggi prima la giornata come manuale.</p> : null}
+      {hasApprovedTrace ? <p className={styles.hint}>La Traccia attiva resta pubblicata. Puoi scegliere un’altra proposta senza rifare la ricerca.</p> : null}
       <p className={styles.suggestionRelevanceNote}>Solo “DATA ESATTA” indica una corrispondenza con giorno, mese e anno dell’avvenimento; gli altri badge segnalano legami progressivamente meno diretti.</p>
       {status === 'loading' && candidates.length === 0 ? <p className={styles.hint}>Cerco tracce…</p> : null}
       {status !== 'loading' && message ? <p className={status === 'error' ? styles.error : styles.hint} role="status">{message}</p> : null}
@@ -144,7 +124,7 @@ export function DailyTraceSuggestions({
             <article className={styles.suggestionCard} key={candidate.id}>
               <div className={styles.suggestionImageWrap}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- candidate previews are server-sanitized external archival media */}
-                <img src={candidate.imageUrl} alt="" loading="lazy" onError={(event) => {
+                <img src={candidate.thumbnailUrl || candidate.imageUrl} alt="" loading="lazy" onError={(event) => {
                   event.currentTarget.closest('article')?.classList.add(styles.suggestionImageFailed);
                   if (process.env.NODE_ENV !== 'production') console.debug('Daily Trace preview image failed to render.');
                 }} />
@@ -156,9 +136,13 @@ export function DailyTraceSuggestions({
                     {RELEVANCE_LABELS[candidate.relevanceLevel]}
                   </span>
                 ) : null}
-                <h5>{candidate.title}</h5>
-                <p className={styles.suggestionMeta}>{[candidate.type, candidate.dateLabel, candidate.source].filter(Boolean).join(' · ')}</p>
-                {candidate.relevanceReason ? <p className={styles.suggestionReason}>{candidate.relevanceReason}</p> : null}
+                <h5>{formatDailyTraceSuggestionTitle(candidate.title)}</h5>
+                <p className={styles.suggestionMeta}>{formatDailyTraceSuggestionMetadata(candidate.type, candidate.dateLabel)}</p>
+                {formatDailyTraceSuggestionDescription(candidate.description ?? '') ? <p className={styles.suggestionReason}>{formatDailyTraceSuggestionDescription(candidate.description ?? '').slice(0, 180)}</p> : null}
+                {candidate.selectionReason ? <p className={styles.suggestionReason}>Perché: {candidate.selectionReason}</p> : null}
+                {candidate.editorialTier === 'D' ? <p className={styles.suggestionReason}>Contesto debole: verifica prima di pubblicare.</p> : null}
+                {showDailyTraceRelevanceReason(candidate.relevanceReason, candidate.relevanceLevel, candidate.selectionReason) ? <p className={styles.suggestionReason}>{candidate.relevanceReason}</p> : null}
+                {candidate.sourcePageUrl ? <a href={candidate.sourcePageUrl} target="_blank" rel="noopener noreferrer">Fonte originale</a> : null}
                 {candidate.rights ? <small className={styles.suggestionRights}>{candidate.rights}</small> : null}
                 <button type="button" className={styles.primaryButton} onClick={() => onUse(candidate)}>Usa questa traccia</button>
               </div>
