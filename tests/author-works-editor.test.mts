@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { mergeLocalizedAuthorWorkSuggestions, sanitizeAuthorWorksCollection } from '../lib/author-works.ts';
 
 const persistenceRoute = readFileSync(
   new URL('../app/api/editor/author-works/route.ts', import.meta.url),
@@ -78,6 +79,41 @@ test('saved author works are loaded before deciding whether to preload suggestio
   assert.ok(collectionRead >= 0);
   assert.ok(conditionalPreload > collectionRead);
   assert.match(editor, /setDraftWorks\(savedCollection\?\.works \?\? \[\]\)/);
+});
+
+test('editing a saved collection refreshes only the localized draft', () => {
+  const savedCollection = sanitizeAuthorWorksCollection({
+    authorName: 'Elizabeth Gaskell',
+    works: [{
+      id: 'north-south', title: 'North and South', originalTitle: 'North and South',
+      openLibraryWorkId: 'OL41059468W', source: 'openlibrary',
+    }],
+  }, 'Elizabeth Gaskell');
+  assert.ok(savedCollection);
+
+  const editButton = editor.slice(
+    editor.lastIndexOf('<button', editor.indexOf('Modifica selezione')),
+    editor.indexOf('</button>', editor.indexOf('Modifica selezione')),
+  );
+  const loadStart = editor.indexOf('const loadSuggestions = useCallback');
+  const loadEnd = editor.indexOf('}, []);', loadStart);
+  const loadSuggestions = editor.slice(loadStart, loadEnd);
+
+  assert.match(editButton, /onClick=\{\(\) => void loadSuggestions\(authorName\.trim\(\)\)\}/);
+  assert.match(loadSuggestions, /setEditorOpen\(true\)/);
+  assert.match(loadSuggestions, /requestSuggestions\(targetAuthor\)/);
+  assert.match(loadSuggestions, /setDraftWorks\(\(current\) => mergeLocalizedAuthorWorkSuggestions\(current, nextSuggestions\)\)/);
+  assert.doesNotMatch(loadSuggestions, /setCollection|saveCollection\(|method:\s*'PUT'/);
+
+  const nextSuggestions = [{
+    title: 'Nord e Sud', originalTitle: 'North and South', localizedTitle: 'Nord e Sud',
+    openLibraryWorkId: 'OL41059468W',
+  }];
+  const draftWorks = mergeLocalizedAuthorWorkSuggestions(savedCollection.works, nextSuggestions);
+
+  assert.equal(draftWorks[0].title, 'Nord e Sud');
+  assert.equal(draftWorks[0].localizedTitle, 'Nord e Sud');
+  assert.equal(savedCollection.works[0].title, 'North and South');
 });
 
 test('an author without a collection preloads suggestions without persisting them', () => {

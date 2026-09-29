@@ -521,7 +521,7 @@ export function AuthorWorksEditor({
         </div>
         <div className={styles.headingActions}>
           {collection ? (
-            <button type="button" onClick={() => setEditorOpen(true)} disabled={loading || saving}>Modifica selezione</button>
+            <button type="button" onClick={() => void loadSuggestions(authorName.trim())} disabled={loading || saving}>Modifica selezione</button>
           ) : null}
           <button type="button" onClick={() => void searchWorks()} disabled={loading || searching || saving}>
             {collection || suggestions.length > 0 ? <RefreshCw aria-hidden="true" /> : <Search aria-hidden="true" />}
