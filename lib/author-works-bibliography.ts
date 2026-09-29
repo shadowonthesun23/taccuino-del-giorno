@@ -6,6 +6,8 @@ export type BibliographicSource = 'openlibrary' | 'googlebooks';
 export type BibliographicWorkCandidate = AuthorWork & {
   authorNames: string[];
   source: BibliographicSource;
+  localizationSource?: 'cache' | 'live' | 'none';
+  wikidataWorkId?: string;
   identityIsbns?: string[];
   titleAliases?: string[];
   editionCount?: number;

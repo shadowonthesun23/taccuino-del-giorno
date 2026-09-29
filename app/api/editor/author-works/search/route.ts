@@ -26,5 +26,6 @@ export async function POST(request: Request) {
     authorName: result.authorName,
     works: result.works.slice(0, AUTHOR_WORKS_MAX_WORKS),
     warnings: result.warnings,
+    diagnostics: result.diagnostics,
   });
 }

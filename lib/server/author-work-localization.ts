@@ -4,6 +4,10 @@ import {
   type BibliographicWorkCandidate,
 } from '@/lib/author-works-bibliography';
 import { AUTHOR_WORKS_MAX_WORKS } from '@/lib/author-works';
+import type {
+  AuthorWorkLocalizationCacheRecord,
+  AuthorWorkLocalizationCacheStore,
+} from '@/lib/server/author-work-localization-cache';
 
 const WIKIDATA_API = 'https://www.wikidata.org/w/api.php';
 const WIKIDATA_API_URL = new URL(WIKIDATA_API);
@@ -13,8 +17,8 @@ const WIKIDATA_SPARQL_API = 'https://query.wikidata.org/sparql';
 const WIKIDATA_SPARQL_URL = new URL(WIKIDATA_SPARQL_API);
 const GOOGLE_BOOKS_API = 'https://www.googleapis.com/books/v1';
 const WIKIDATA_ITALIAN_LANGUAGE = 'Q652';
-const LOCALIZATION_CACHE_TTL_MS = 6 * 60 * 60 * 1_000;
-const LOCALIZATION_CACHE_MAX_ENTRIES = 300;
+const PROVIDER_RESPONSE_CACHE_TTL_MS = 6 * 60 * 60 * 1_000;
+const PROVIDER_RESPONSE_CACHE_MAX_ENTRIES = 300;
 const LOCALIZATION_TIMEOUT_MS = 5_000;
 const LOCALIZATION_BUDGET_MS = 10_000;
 const LOCALIZATION_CONCURRENCY = 3;
@@ -67,6 +71,7 @@ export type WorkLocalizationEvidence = {
   googleBooksId?: string;
   isbn10?: string;
   isbn13?: string;
+  localizationSource: 'cache' | 'live' | 'none';
   status: 'localized' | 'original-fallback';
   reason: string;
 };
@@ -79,6 +84,12 @@ export type ItalianLocalizationResult = {
     wikidata: number;
     googleBooks: number;
     cacheHits: number;
+    responseCacheHits: number;
+    liveLocalizationAttempts: number;
+    liveLocalizationsPersisted: number;
+    originalFallbacks: number;
+    cacheReadErrors: number;
+    cacheWriteErrors: number;
     durationMs: number;
   };
 };
@@ -111,7 +122,7 @@ async function reserveWikidataRequestSlot(deadlineAt: number) {
   }
 }
 
-export function clearAuthorWorkLocalizationCache() {
+export function clearAuthorWorkProviderResponseCache() {
   responseCache.clear();
 }
 
@@ -374,8 +385,8 @@ async function cachedJson<T>(url: URL, budget: RequestBudget): Promise<{ value: 
     });
     if (!response.ok) throw new Error(`Localization provider failed with ${response.status}`);
     const value = await response.json() as T;
-    responseCache.set(key, { value, expiresAt: Date.now() + LOCALIZATION_CACHE_TTL_MS });
-    if (responseCache.size > LOCALIZATION_CACHE_MAX_ENTRIES) {
+    responseCache.set(key, { value, expiresAt: Date.now() + PROVIDER_RESPONSE_CACHE_TTL_MS });
+    if (responseCache.size > PROVIDER_RESPONSE_CACHE_MAX_ENTRIES) {
       const oldestKey = responseCache.keys().next().value;
       if (oldestKey) responseCache.delete(oldestKey);
     }
@@ -627,10 +638,42 @@ function fallbackEvidence(work: BibliographicWorkCandidate, reason: string): Wor
     title: work.localizedTitle ?? originalTitle,
     localizedTitle: work.localizedTitle,
     openLibraryWorkId: work.openLibraryWorkId,
+    wikidataWorkId: work.wikidataWorkId,
     googleBooksId: work.googleBooksId,
+    localizationSource: work.localizationSource ?? (work.localizedTitle ? 'live' : 'none'),
     status: work.localizedTitle ? 'localized' : 'original-fallback',
     reason,
   };
+}
+
+function authorCacheIdentityMatches(recordName: string, expectedNames: string[]) {
+  return expectedNames.some((expectedName) => {
+    if (bibliographicAuthorsMatch(expectedName, recordName)) return true;
+    const expected = normalizeBibliographicText(expectedName).split(' ').filter(Boolean);
+    const actual = normalizeBibliographicText(recordName).split(' ').filter(Boolean);
+    return expected.length >= 2 && actual.length >= 2
+      && expected[0] === actual[0]
+      && expected.at(-1) === actual.at(-1);
+  });
+}
+
+function isVerifiedBibliographicLocalizationSource(source: string | null | undefined) {
+  return (source ?? '').toLocaleLowerCase('en').replace(/[^a-z0-9]/gu, '') === 'wikidatagooglebooks';
+}
+
+function isVerifiedCacheRecord(
+  record: AuthorWorkLocalizationCacheRecord,
+  work: BibliographicWorkCandidate,
+  acceptedAuthorNames: string[],
+) {
+  return Boolean(work.openLibraryWorkId)
+    && record.openLibraryWorkId === work.openLibraryWorkId
+    && normalizeBibliographicText(record.originalTitle) === normalizeBibliographicText(work.originalTitle ?? work.title)
+    && ['it', 'ita'].includes(record.language.toLocaleLowerCase('en'))
+    && isVerifiedBibliographicLocalizationSource(record.source)
+    && record.confidence === 'verified'
+    && Boolean(record.localizedTitle.trim())
+    && (!record.authorName || authorCacheIdentityMatches(record.authorName, acceptedAuthorNames));
 }
 
 function itemHasExpectedYear(entity: WikidataEntity, work: BibliographicWorkCandidate) {
@@ -686,6 +729,7 @@ export async function localizeAuthorWorksInItalian(
   authorName: string,
   authorAliases: string[] = [],
   openLibraryAuthorId?: string,
+  options: { cacheStore?: AuthorWorkLocalizationCacheStore } = {},
 ): Promise<ItalianLocalizationResult> {
   const startedAt = Date.now();
   const budget = { deadlineAt: startedAt + LOCALIZATION_BUDGET_MS };
@@ -697,31 +741,115 @@ export async function localizeAuthorWorksInItalian(
       && tokens.at(-1) === canonicalAuthorTokens.at(-1);
   });
   const googleAuthorName = simpleAuthorName ?? authorName;
-  const requests = { openLibrary: 0, wikidata: 0, googleBooks: 0, cacheHits: 0, durationMs: 0 };
+  const requests = {
+    openLibrary: 0,
+    wikidata: 0,
+    googleBooks: 0,
+    cacheHits: 0,
+    responseCacheHits: 0,
+    liveLocalizationAttempts: 0,
+    liveLocalizationsPersisted: 0,
+    originalFallbacks: 0,
+    cacheReadErrors: 0,
+    cacheWriteErrors: 0,
+    durationMs: 0,
+  };
   const evidence = new Map<string, WorkLocalizationEvidence>();
-  const limitedWorks = works.slice(0, AUTHOR_WORKS_MAX_WORKS);
-  const fallbackWorks = limitedWorks.filter((work) => !work.localizedTitle);
-  for (const work of limitedWorks.filter((entry) => entry.localizedTitle)) {
-    evidence.set(work.id, fallbackEvidence(work, 'Titolo italiano già collegato all’opera da Open Library.'));
+  let resultWorks = works.slice(0, AUTHOR_WORKS_MAX_WORKS);
+
+  const cacheableIds = [...new Set(resultWorks.flatMap((work) => (
+    work.openLibraryWorkId ? [work.openLibraryWorkId] : []
+  )))];
+  let cacheStore = options.cacheStore;
+  if (!cacheStore && cacheableIds.length && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    try {
+      const cacheModule = await import('./author-work-localization-cache');
+      cacheStore = {
+        read: cacheModule.readAuthorWorkLocalizations,
+        saveOrGet: cacheModule.saveOrGetAuthorWorkLocalization,
+      };
+    } catch {
+      requests.cacheReadErrors += 1;
+    }
   }
-  if (fallbackWorks.length === 0) {
+
+  if (cacheStore && cacheableIds.length) {
+    try {
+      const records = await cacheStore.read(cacheableIds);
+      const recordByWorkId = new Map(records.map((record) => [record.openLibraryWorkId, record]));
+      resultWorks = resultWorks.map((work) => {
+        const record = work.openLibraryWorkId ? recordByWorkId.get(work.openLibraryWorkId) : undefined;
+        if (!record || !isVerifiedCacheRecord(record, work, acceptedAuthorNames)) return work;
+
+        requests.cacheHits += 1;
+        const localizedWork: BibliographicWorkCandidate = {
+          ...work,
+          title: record.localizedTitle,
+          originalTitle: record.originalTitle,
+          localizedTitle: record.localizedTitle,
+          googleBooksId: record.googleBooksId ?? work.googleBooksId,
+          wikidataWorkId: record.wikidataId ?? undefined,
+          localizationSource: 'cache',
+        };
+        evidence.set(work.id, {
+          originalTitle: record.originalTitle,
+          title: record.localizedTitle,
+          localizedTitle: record.localizedTitle,
+          openLibraryWorkId: record.openLibraryWorkId,
+          wikidataWorkId: record.wikidataId ?? undefined,
+          googleBooksId: record.googleBooksId ?? undefined,
+          isbn10: record.isbn10 ?? undefined,
+          isbn13: record.isbn13 ?? undefined,
+          localizationSource: 'cache',
+          status: 'localized',
+          reason: `Localizzazione bibliografica persistita e verificata (${record.source}; ${record.confidence}).`,
+        });
+        return localizedWork;
+      });
+    } catch {
+      requests.cacheReadErrors += 1;
+    }
+  }
+
+  resultWorks = resultWorks.map((work) => {
+    if (work.localizationSource === 'cache') return work;
+    const source = work.localizationSource ?? (work.localizedTitle ? 'live' : 'none');
+    const taggedWork = { ...work, localizationSource: source };
+    if (taggedWork.localizedTitle && !evidence.has(taggedWork.id)) {
+      evidence.set(taggedWork.id, fallbackEvidence(taggedWork, 'Titolo italiano già collegato all’opera da Open Library.'));
+    }
+    return taggedWork;
+  });
+
+  const fallbackWorks = resultWorks.filter((work) => !work.localizedTitle);
+  function finish() {
+    requests.originalFallbacks = resultWorks.filter((work) => work.localizationSource === 'none').length;
     requests.durationMs = Date.now() - startedAt;
-    return { works: limitedWorks, evidence: limitedWorks.map((work) => evidence.get(work.id) as WorkLocalizationEvidence), requests };
+    return {
+      works: resultWorks,
+      evidence: resultWorks.map((work) => ({
+        ...(evidence.get(work.id) ?? fallbackEvidence(work, 'Nessuna localizzazione italiana verificata; titolo originale preservato.')),
+        localizationSource: work.localizationSource ?? 'none',
+      })),
+      requests,
+    };
   }
+
+  if (fallbackWorks.length === 0) return finish();
 
   const apiKey = process.env.GOOGLE_BOOKS_API_KEY?.trim();
   if (!apiKey) {
     for (const work of fallbackWorks) evidence.set(work.id, fallbackEvidence(work, 'Google Books non configurato: titolo originale preservato.'));
-    requests.durationMs = Date.now() - startedAt;
-    return { works: limitedWorks, evidence: limitedWorks.map((work) => evidence.get(work.id) as WorkLocalizationEvidence), requests };
+    return finish();
   }
+  requests.liveLocalizationAttempts += fallbackWorks.length;
   let wikidataAuthorId: string | undefined;
   if (openLibraryAuthorId) {
     try {
       const authorLookup = await findOpenLibraryWikidataAuthorId(openLibraryAuthorId, budget);
       if (authorLookup) {
         requests.openLibrary += Number(!authorLookup.cacheHit);
-        requests.cacheHits += Number(authorLookup.cacheHit);
+        requests.responseCacheHits += Number(authorLookup.cacheHit);
         wikidataAuthorId = authorLookup.id;
       }
     } catch (error) {
@@ -735,11 +863,10 @@ export async function localizeAuthorWorksInItalian(
   });
   if (!wikidataLookup) {
     for (const work of fallbackWorks) evidence.set(work.id, fallbackEvidence(work, 'Wikidata non disponibile: titolo originale preservato.'));
-    requests.durationMs = Date.now() - startedAt;
-    return { works: limitedWorks, evidence: limitedWorks.map((work) => evidence.get(work.id) as WorkLocalizationEvidence), requests };
+    return finish();
   }
   requests.wikidata += Number(!wikidataLookup.cacheHit);
-  requests.cacheHits += Number(wikidataLookup.cacheHit);
+  requests.responseCacheHits += Number(wikidataLookup.cacheHit);
   const { authors: matchedAuthors, hitsByWork: searchHitsByWork } = getWikidataAuthorAndWorkHits(
     wikidataLookup.value.results?.bindings ?? [],
     fallbackWorks,
@@ -751,8 +878,7 @@ export async function localizeAuthorWorksInItalian(
       ? 'Wikidata non ha identificato l’autore con certezza.'
       : 'Wikidata restituisce più identità compatibili per l’autore.';
     for (const work of fallbackWorks) evidence.set(work.id, fallbackEvidence(work, reason));
-    requests.durationMs = Date.now() - startedAt;
-    return { works: limitedWorks, evidence: limitedWorks.map((work) => evidence.get(work.id) as WorkLocalizationEvidence), requests };
+    return finish();
   }
   const authorId = matchedAuthors.keys().next().value as string;
   const authorSearchName = matchedAuthors.get(authorId) as string;
@@ -773,15 +899,14 @@ export async function localizeAuthorWorksInItalian(
     failedRequests: 1,
   }));
   requests.wikidata += entityResult.requests;
-  requests.cacheHits += entityResult.cacheHits;
+  requests.responseCacheHits += entityResult.cacheHits;
   const authorEntity = entityResult.entities[authorId];
   if (!authorEntity || !isAuthorItem(authorEntity, acceptedAuthorNames, authorSearchName, wikidataAuthorId)) {
     const reason = !authorEntity && entityResult.failedRequests > 0
       ? 'Wikidata non disponibile per la verifica dell’autore: titolo originale preservato.'
       : 'L’item Wikidata dell’autore non supera la verifica di identità.';
     for (const work of fallbackWorks) evidence.set(work.id, fallbackEvidence(work, reason));
-    requests.durationMs = Date.now() - startedAt;
-    return { works: limitedWorks, evidence: limitedWorks.map((work) => evidence.get(work.id) as WorkLocalizationEvidence), requests };
+    return finish();
   }
 
   const validated = new Map<string, { root: WikidataEntity; titleSearchEntities: WikidataEntity[] }>();
@@ -811,7 +936,7 @@ export async function localizeAuthorWorksInItalian(
     { entities: {} as Record<string, WikidataEntity>, cacheHits: 0, requests: 0 }
   ));
   requests.wikidata += editionResult.requests;
-  requests.cacheHits += editionResult.cacheHits;
+  requests.responseCacheHits += editionResult.cacheHits;
 
   let googleLookupAttempts = 0;
   async function budgetedGoogleLookup<T>(lookup: () => Promise<{ value: T; cacheHit: boolean }>) {
@@ -820,7 +945,7 @@ export async function localizeAuthorWorksInItalian(
     try {
       const result = await lookup();
       requests.googleBooks += Number(!result.cacheHit);
-      requests.cacheHits += Number(result.cacheHit);
+      requests.responseCacheHits += Number(result.cacheHit);
       return result;
     } catch (error) {
       requests.googleBooks += Number(!(error instanceof LocalizationBudgetExceeded));
@@ -830,7 +955,7 @@ export async function localizeAuthorWorksInItalian(
 
   const localizedResults = await withConcurrency(fallbackWorks, LOCALIZATION_CONCURRENCY, async (work) => {
     const rootEvidence = validated.get(work.id);
-    if (!rootEvidence) return { work, localizedTitle: undefined, google: undefined, reason: evidence.get(work.id)?.reason };
+    if (!rootEvidence) return { work, localizedTitle: undefined, google: undefined, localizationSource: 'none' as const, reason: evidence.get(work.id)?.reason };
     const candidates = getItalianEditionCandidates(
       rootEvidence.root,
       rootEvidence.titleSearchEntities,
@@ -838,10 +963,10 @@ export async function localizeAuthorWorksInItalian(
       work.originalTitle ?? work.title,
     );
     if (candidates.length === 0) {
-      return { work, localizedTitle: undefined, google: undefined, reason: 'L’item Wikidata è verificato ma non espone un titolo italiano collegato all’opera.' };
+      return { work, localizedTitle: undefined, google: undefined, localizationSource: 'none' as const, reason: 'L’item Wikidata è verificato ma non espone un titolo italiano collegato all’opera.' };
     }
     if (!apiKey) {
-      return { work, localizedTitle: undefined, google: undefined, reason: 'Google Books non configurato: titolo originale preservato.' };
+      return { work, localizedTitle: undefined, google: undefined, localizationSource: 'none' as const, reason: 'Google Books non configurato: titolo originale preservato.' };
     }
     for (const candidate of candidates) {
       const titleSearch = await budgetedGoogleLookup(() => googleVolumesByTitle(googleAuthorName, candidate.title, apiKey, budget));
@@ -856,14 +981,54 @@ export async function localizeAuthorWorksInItalian(
       }
       if (!volume?.id || !volume.volumeInfo?.title) continue;
       if (exactTitleMatch(volume.volumeInfo.title, work.originalTitle ?? work.title)) {
-        return { work, localizedTitle: undefined, google: volume, reason: 'L’edizione italiana mantiene lo stesso titolo dell’originale.' };
+        return { work, localizedTitle: undefined, google: volume, localizationSource: 'none' as const, reason: 'L’edizione italiana mantiene lo stesso titolo dell’originale.' };
       }
-      return { work, localizedTitle: volume.volumeInfo.title.trim(), google: volume, candidate, reason: undefined };
+      const proposedRecord: AuthorWorkLocalizationCacheRecord | undefined = work.openLibraryWorkId ? {
+        openLibraryWorkId: work.openLibraryWorkId,
+        originalTitle: work.originalTitle ?? work.title,
+        localizedTitle: volume.volumeInfo.title.trim(),
+        language: 'it',
+        authorName,
+        wikidataId: rootEvidence.root.id,
+        googleBooksId: volume.id,
+        isbn10: localizedIsbn(volume, 'ISBN_10'),
+        isbn13: localizedIsbn(volume, 'ISBN_13'),
+        source: 'wikidata_google_books',
+        confidence: 'verified',
+        verifiedAt: new Date().toISOString(),
+        evidence: {
+          wikidataWorkId: rootEvidence.root.id,
+          wikidataEditionId: candidate.editionId,
+          googleBooksId: volume.id,
+          isbn10: localizedIsbn(volume, 'ISBN_10'),
+          isbn13: localizedIsbn(volume, 'ISBN_13'),
+        },
+      } : undefined;
+      let localizedTitle = proposedRecord?.localizedTitle;
+      let localizationSource: 'cache' | 'live' | 'none' = 'live';
+      if (proposedRecord) {
+        if (!cacheStore) {
+          requests.cacheWriteErrors += 1;
+        } else {
+          try {
+            const saved = await cacheStore.saveOrGet(proposedRecord);
+            if (saved.inserted) requests.liveLocalizationsPersisted += 1;
+            else if (isVerifiedCacheRecord(saved.record, work, acceptedAuthorNames)) {
+              requests.cacheHits += 1;
+              localizedTitle = saved.record.localizedTitle;
+              localizationSource = 'cache';
+            } else requests.cacheWriteErrors += 1;
+          } catch {
+            requests.cacheWriteErrors += 1;
+          }
+        }
+      }
+      return { work, localizedTitle, google: volume, candidate, localizationSource, reason: undefined };
     }
-    return { work, localizedTitle: undefined, google: undefined, reason: 'Nessun volume Google Books soddisfa insieme titolo, autore e lingua italiana.' };
+    return { work, localizedTitle: undefined, google: undefined, localizationSource: 'none' as const, reason: 'Nessun volume Google Books soddisfa insieme titolo, autore e lingua italiana.' };
   });
 
-  const resultWorks = limitedWorks.map((work) => {
+  resultWorks = resultWorks.map((work) => {
     const result = localizedResults.find((entry) => entry.work.id === work.id);
     if (!result?.localizedTitle || !result.google) return work;
     evidence.set(work.id, {
@@ -876,6 +1041,7 @@ export async function localizeAuthorWorksInItalian(
       googleBooksId: result.google.id,
       isbn10: localizedIsbn(result.google, 'ISBN_10'),
       isbn13: localizedIsbn(result.google, 'ISBN_13'),
+      localizationSource: result.localizationSource,
       status: 'localized',
       reason: `Wikidata ${validated.get(work.id)?.root.id} identifica l’opera; Google Books ${result.google.id} conferma titolo, autore e lingua it${result.candidate?.editionId ? ` sull’edizione Wikidata ${result.candidate.editionId}` : ''}.`,
     });
@@ -883,6 +1049,9 @@ export async function localizeAuthorWorksInItalian(
       ...work,
       title: result.localizedTitle,
       localizedTitle: result.localizedTitle,
+      googleBooksId: result.google.id,
+      wikidataWorkId: validated.get(work.id)?.root.id,
+      localizationSource: result.localizationSource,
     };
   });
 
@@ -893,15 +1062,11 @@ export async function localizeAuthorWorksInItalian(
       ...fallbackEvidence(result.work, reason),
       wikidataWorkId: validated.get(result.work.id)?.root.id,
       googleBooksId: result.google?.id,
+      localizationSource: 'none',
       isbn10: result.google ? localizedIsbn(result.google, 'ISBN_10') : undefined,
       isbn13: result.google ? localizedIsbn(result.google, 'ISBN_13') : undefined,
     });
   }
 
-  requests.durationMs = Date.now() - startedAt;
-  return {
-    works: resultWorks,
-    evidence: limitedWorks.map((work) => evidence.get(work.id) as WorkLocalizationEvidence),
-    requests,
-  };
+  return finish();
 }

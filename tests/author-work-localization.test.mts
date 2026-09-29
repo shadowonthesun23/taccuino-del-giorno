@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import test, { afterEach, beforeEach } from 'node:test';
+import { mergeLocalizedAuthorWorkSuggestions } from '../lib/author-works.ts';
 import { rankBibliographicWorks, type BibliographicWorkCandidate } from '../lib/author-works-bibliography.ts';
+import type { AuthorWorkLocalizationCacheRecord } from '../lib/server/author-work-localization-cache.ts';
 
 const require = createRequire(import.meta.url);
 const { registerHooks } = require('node:module') as {
@@ -20,7 +23,7 @@ registerHooks({
 });
 
 const {
-  clearAuthorWorkLocalizationCache,
+  clearAuthorWorkProviderResponseCache,
   localizeAuthorWorksInItalian,
 } = await import('../lib/server/author-work-localization.ts');
 
@@ -81,6 +84,48 @@ BibliographicWorkCandidate {
     authorNames: [authorName],
     authorCount: 1,
     source: 'openlibrary',
+  };
+}
+
+function verifiedCacheRecord(overrides: Partial<AuthorWorkLocalizationCacheRecord> = {}): AuthorWorkLocalizationCacheRecord {
+  return {
+    openLibraryWorkId: 'OL41059468W',
+    originalTitle: 'North and South',
+    localizedTitle: 'Nord e Sud',
+    language: 'it',
+    authorName: 'Elizabeth Gaskell',
+    wikidataId: 'Q1853142',
+    googleBooksId: 'RoTPDwAAQBAJ',
+    isbn13: '9788869939716',
+    source: 'wikidata_google_books',
+    confidence: 'verified',
+    verifiedAt: '2026-09-29T00:00:00.000Z',
+    evidence: { wikidataWorkId: 'Q1853142', googleBooksId: 'RoTPDwAAQBAJ', isbn13: '9788869939716' },
+    ...overrides,
+  };
+}
+
+function memoryLocalizationCache(initialRecords: AuthorWorkLocalizationCacheRecord[] = []) {
+  const records = [...initialRecords];
+  let reads = 0;
+  let saves = 0;
+  return {
+    records,
+    get reads() { return reads; },
+    get saves() { return saves; },
+    store: {
+      read: async () => {
+        reads += 1;
+        return records;
+      },
+      saveOrGet: async (record: AuthorWorkLocalizationCacheRecord) => {
+        saves += 1;
+        const existing = records.find((entry) => entry.openLibraryWorkId === record.openLibraryWorkId);
+        if (existing) return { record: existing, inserted: false };
+        records.push(record);
+        return { record, inserted: true };
+      },
+    },
   };
 }
 
@@ -245,11 +290,12 @@ function mockProviders(options: MockOptions = {}) {
 
 const originalGoogleKey = process.env.GOOGLE_BOOKS_API_KEY;
 beforeEach(() => {
-  clearAuthorWorkLocalizationCache();
+  clearAuthorWorkProviderResponseCache();
   process.env.GOOGLE_BOOKS_API_KEY = 'test-google-books-key';
 });
 afterEach(() => {
-  clearAuthorWorkLocalizationCache();
+  clearAuthorWorkProviderResponseCache();
+  globalThis.fetch = originalFetch;
   if (originalGoogleKey === undefined) delete process.env.GOOGLE_BOOKS_API_KEY;
   else process.env.GOOGLE_BOOKS_API_KEY = originalGoogleKey;
 });
@@ -529,7 +575,7 @@ test('selects the same verified Google Books edition when provider result order 
   const fixture = gaskellFixtures[0];
   const selectedVolumeIds: string[] = [];
   for (const googleVolumeOrder of ['matching-first', 'other-first'] as const) {
-    clearAuthorWorkLocalizationCache();
+    clearAuthorWorkProviderResponseCache();
     const restore = mockProviders({ fixture, googleVolumeOrder });
     try {
       const result = await localizeAuthorWorksInItalian(
@@ -553,7 +599,7 @@ test('prioritizes an exact Open Library work ID before the Wikidata candidate ca
     title: fixture.originalTitle,
   }));
   for (const extraWorkHits of [unrelatedHits, [...unrelatedHits].reverse()]) {
-    clearAuthorWorkLocalizationCache();
+    clearAuthorWorkProviderResponseCache();
     const restore = mockProviders({ fixture, extraWorkHits });
     try {
       const result = await localizeAuthorWorksInItalian(
@@ -577,7 +623,7 @@ test('uses the response cache and never localizes more than the ranked 12 works'
     assert.ok(first.requests.wikidata > 0 && first.requests.googleBooks > 0);
     assert.equal(second.requests.wikidata, 0);
     assert.equal(second.requests.googleBooks, 0);
-    assert.ok(second.requests.cacheHits > 0);
+    assert.ok(second.requests.responseCacheHits > 0);
 
     const capped = await localizeAuthorWorksInItalian(Array.from({ length: 13 }, (_, index) =>
       workCandidate(`Unmapped ${index}`, '1855', `OL${index}W`)), authorName);
@@ -585,6 +631,247 @@ test('uses the response cache and never localizes more than the ranked 12 works'
     assert.equal(capped.evidence.length, 12);
   } finally {
     restore();
+  }
+});
+
+test('verified database cache hit localizes without calling any provider', async () => {
+  const store = memoryLocalizationCache([verifiedCacheRecord()]);
+  let providerCalls = 0;
+  globalThis.fetch = (async () => {
+    providerCalls += 1;
+    throw new Error('Provider must not be called on a verified cache hit.');
+  }) as typeof fetch;
+
+  const result = await localizeAuthorWorksInItalian(
+    [workCandidate('North and South', '1854', 'OL41059468W')],
+    authorName,
+    ['Elizabeth Gaskell'],
+    undefined,
+    { cacheStore: store.store },
+  );
+
+  assert.equal(providerCalls, 0);
+  assert.equal(result.works[0].title, 'Nord e Sud');
+  assert.equal(result.works[0].localizationSource, 'cache');
+  assert.equal(result.evidence[0].wikidataWorkId, 'Q1853142');
+  assert.equal(result.requests.cacheHits, 1);
+  assert.equal(result.requests.liveLocalizationAttempts, 0);
+});
+
+test('accepts equivalent separators in a verified cache source label', async () => {
+  const store = memoryLocalizationCache([verifiedCacheRecord({ source: 'wikidata+googlebooks' })]);
+  globalThis.fetch = (async () => {
+    throw new Error('Provider must not be called on a verified cache hit.');
+  }) as typeof fetch;
+
+  const result = await localizeAuthorWorksInItalian(
+    [workCandidate('North and South', '1854', 'OL41059468W')],
+    authorName,
+    ['Elizabeth Gaskell'],
+    undefined,
+    { cacheStore: store.store },
+  );
+
+  assert.equal(result.works[0].title, 'Nord e Sud');
+  assert.equal(result.works[0].localizationSource, 'cache');
+  assert.equal(result.requests.cacheHits, 1);
+  assert.equal(result.requests.liveLocalizationAttempts, 0);
+});
+
+test('verified database cache remains authoritative during provider outage', async () => {
+  const store = memoryLocalizationCache([verifiedCacheRecord()]);
+  globalThis.fetch = (async () => { throw new Error('Provider outage'); }) as typeof fetch;
+
+  const result = await localizeAuthorWorksInItalian(
+    [workCandidate('North and South', '1854', 'OL41059468W')],
+    authorName,
+    ['Elizabeth Gaskell'],
+    undefined,
+    { cacheStore: store.store },
+  );
+
+  assert.equal(result.works[0].title, 'Nord e Sud');
+  assert.equal(result.evidence[0].localizationSource, 'cache');
+  assert.equal(result.requests.wikidata, 0);
+  assert.equal(result.requests.googleBooks, 0);
+});
+
+test('verified live localization is immediately persisted with bibliographic evidence', async () => {
+  const fixture = gaskellFixtures[0];
+  const store = memoryLocalizationCache();
+  const restore = mockProviders({ fixture });
+  try {
+    const result = await localizeAuthorWorksInItalian(
+      [workCandidate(fixture.originalTitle, fixture.year, fixture.openLibraryWorkId)],
+      authorName,
+      ['Elizabeth Gaskell'],
+      undefined,
+      { cacheStore: store.store },
+    );
+    assert.equal(result.works[0].title, 'Nord e Sud');
+    assert.equal(result.works[0].localizationSource, 'live');
+    assert.equal(result.requests.liveLocalizationAttempts, 1);
+    assert.equal(result.requests.liveLocalizationsPersisted, 1);
+    assert.equal(store.saves, 1);
+    assert.equal(store.records[0].openLibraryWorkId, 'OL41059468W');
+    assert.equal(store.records[0].wikidataId, 'Q1853142');
+    assert.equal(store.records[0].googleBooksId, 'RoTPDwAAQBAJ');
+    assert.equal(store.records[0].isbn13, '9788869939716');
+  } finally {
+    restore();
+  }
+});
+
+test('a live provider miss keeps the original title and creates no negative cache record', async () => {
+  const fixture = gaskellFixtures[0];
+  const store = memoryLocalizationCache();
+  const restore = mockProviders({ fixture, googleResult: 'empty' });
+  try {
+    const result = await localizeAuthorWorksInItalian(
+      [workCandidate(fixture.originalTitle, fixture.year, fixture.openLibraryWorkId)],
+      authorName,
+      ['Elizabeth Gaskell'],
+      undefined,
+      { cacheStore: store.store },
+    );
+    assert.equal(result.works[0].title, 'North and South');
+    assert.equal(result.works[0].localizationSource, 'none');
+    assert.equal(result.requests.originalFallbacks, 1);
+    assert.equal(store.records.length, 0);
+    assert.equal(store.saves, 0);
+  } finally {
+    restore();
+  }
+});
+
+test('a later provider outage cannot undo a localization persisted on the previous run', async () => {
+  const fixture = gaskellFixtures[0];
+  const store = memoryLocalizationCache();
+  const restore = mockProviders({ fixture });
+  try {
+    const first = await localizeAuthorWorksInItalian(
+      [workCandidate(fixture.originalTitle, fixture.year, fixture.openLibraryWorkId)],
+      authorName,
+      ['Elizabeth Gaskell'],
+      undefined,
+      { cacheStore: store.store },
+    );
+    assert.equal(first.works[0].title, 'Nord e Sud');
+  } finally {
+    restore();
+  }
+
+  clearAuthorWorkProviderResponseCache();
+  let providerCalls = 0;
+  globalThis.fetch = (async () => {
+    providerCalls += 1;
+    throw new Error('Provider result changed after the successful run.');
+  }) as typeof fetch;
+  const second = await localizeAuthorWorksInItalian(
+    [workCandidate(fixture.originalTitle, fixture.year, fixture.openLibraryWorkId)],
+    authorName,
+    ['Elizabeth Gaskell'],
+    undefined,
+    { cacheStore: store.store },
+  );
+
+  assert.equal(providerCalls, 0);
+  assert.equal(second.works[0].title, 'Nord e Sud');
+  assert.equal(second.works[0].localizationSource, 'cache');
+  assert.equal(second.requests.cacheHits, 1);
+  assert.equal(second.requests.liveLocalizationAttempts, 0);
+});
+
+test('a localization keyed to a different Open Library work is rejected', async () => {
+  const store = memoryLocalizationCache([verifiedCacheRecord({ openLibraryWorkId: 'OL_WRONGW' })]);
+  const googleKey = process.env.GOOGLE_BOOKS_API_KEY;
+  delete process.env.GOOGLE_BOOKS_API_KEY;
+  globalThis.fetch = (async () => { throw new Error('Provider must not be called without configuration.'); }) as typeof fetch;
+  try {
+    const result = await localizeAuthorWorksInItalian(
+      [workCandidate('North and South', '1854', 'OL41059468W')],
+      authorName,
+      ['Elizabeth Gaskell'],
+      undefined,
+      { cacheStore: store.store },
+    );
+    assert.equal(result.works[0].title, 'North and South');
+    assert.equal(result.works[0].localizationSource, 'none');
+    assert.equal(result.requests.cacheHits, 0);
+  } finally {
+    if (googleKey === undefined) delete process.env.GOOGLE_BOOKS_API_KEY;
+    else process.env.GOOGLE_BOOKS_API_KEY = googleKey;
+  }
+});
+
+test('cached suggestions refresh an old English draft but preserve a manually curated title', async () => {
+  const store = memoryLocalizationCache([verifiedCacheRecord()]);
+  const result = await localizeAuthorWorksInItalian(
+    [workCandidate('North and South', '1854', 'OL41059468W')],
+    authorName,
+    ['Elizabeth Gaskell'],
+    undefined,
+    { cacheStore: store.store },
+  );
+  const oldDraft = [{
+    id: 'north-and-south', title: 'North and South', originalTitle: 'North and South',
+    openLibraryWorkId: 'OL41059468W', source: 'openlibrary' as const,
+  }];
+  const refreshed = mergeLocalizedAuthorWorkSuggestions(oldDraft, result.works);
+  assert.equal(refreshed[0].title, 'Nord e Sud');
+
+  const curated = [{
+    ...oldDraft[0], title: 'La mia edizione preferita', localizedTitle: 'La mia edizione preferita', source: 'manual' as const,
+  }];
+  const unchanged = mergeLocalizedAuthorWorkSuggestions(curated, result.works);
+  assert.equal(unchanged[0].title, 'La mia edizione preferita');
+});
+
+test('localization cache migration is private and bootstraps only verified title mappings', () => {
+  const migration = readFileSync(
+    new URL('../supabase/migrations/20260929134659_create_author_work_localizations.sql', import.meta.url),
+    'utf8',
+  );
+  assert.match(migration, /create table if not exists public\.author_work_localizations/);
+  assert.match(migration, /open_library_work_id text primary key/);
+  assert.match(migration, /enable row level security/);
+  assert.match(migration, /revoke all on table public\.author_work_localizations from public, anon, authenticated/);
+  assert.match(migration, /grant select, insert on table public\.author_work_localizations to service_role/);
+  assert.match(migration, /'OL41059468W'[\s\S]*?'Nord e Sud'[\s\S]*?'Q1853142'[\s\S]*?'RoTPDwAAQBAJ'[\s\S]*?'9788869939716'/);
+  assert.match(migration, /'OL1103198W'[\s\S]*?'La cugina Phillis'[\s\S]*?'Q3821985'[\s\S]*?'rTFlEQAAQBAJ'[\s\S]*?'9788854984608'/);
+  assert.match(migration, /on conflict \(open_library_work_id\) do nothing/);
+});
+
+test('the Editor search route exposes structured per-work localization diagnostics', () => {
+  const route = readFileSync(
+    new URL('../app/api/editor/author-works/search/route.ts', import.meta.url),
+    'utf8',
+  );
+  const bibliography = readFileSync(
+    new URL('../lib/server/author-works-bibliography.ts', import.meta.url),
+    'utf8',
+  );
+  const localization = readFileSync(
+    new URL('../lib/server/author-work-localization.ts', import.meta.url),
+    'utf8',
+  );
+  assert.match(route, /diagnostics: result\.diagnostics/);
+  for (const field of ['localizationSource', 'openLibraryWorkId', 'wikidataWorkId', 'googleBooksId']) {
+    assert.ok(localization.includes(field), `Missing per-work diagnostic field ${field}.`);
+  }
+  for (const metric of ['cacheHits', 'liveLocalizationAttempts', 'liveLocalizationsPersisted', 'originalFallbacks', 'responseCacheHits']) {
+    assert.ok(bibliography.includes(metric), `Missing diagnostics field ${metric}.`);
+  }
+});
+
+test('production localization code contains no author or title mapping constants', () => {
+  const productionFiles = [
+    readFileSync(new URL('../lib/server/author-work-localization.ts', import.meta.url), 'utf8'),
+    readFileSync(new URL('../lib/server/author-work-localization-cache.ts', import.meta.url), 'utf8'),
+    readFileSync(new URL('../lib/server/author-works-bibliography.ts', import.meta.url), 'utf8'),
+  ].join('\n');
+  for (const value of ['Elizabeth Gaskell', 'North and South', 'Nord e Sud', 'Cousin Phillis', 'La cugina Phillis']) {
+    assert.equal(productionFiles.includes(value), false, `Production code must not hardcode ${value}.`);
   }
 });
 

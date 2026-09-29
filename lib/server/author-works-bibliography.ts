@@ -77,6 +77,12 @@ export type AuthorWorksSuggestionResult = {
       wikidataRequests: number;
       googleBooksRequests: number;
       cacheHits: number;
+      responseCacheHits: number;
+      liveLocalizationAttempts: number;
+      liveLocalizationsPersisted: number;
+      originalFallbacks: number;
+      cacheReadErrors: number;
+      cacheWriteErrors: number;
       durationMs: number;
       evidence: WorkLocalizationEvidence[];
     };
@@ -361,6 +367,12 @@ export async function suggestAuthorWorks(
       wikidataRequests: localized.requests.wikidata,
       googleBooksRequests: localized.requests.googleBooks,
       cacheHits: localized.requests.cacheHits,
+      responseCacheHits: localized.requests.responseCacheHits,
+      liveLocalizationAttempts: localized.requests.liveLocalizationAttempts,
+      liveLocalizationsPersisted: localized.requests.liveLocalizationsPersisted,
+      originalFallbacks: localized.requests.originalFallbacks,
+      cacheReadErrors: localized.requests.cacheReadErrors,
+      cacheWriteErrors: localized.requests.cacheWriteErrors,
       durationMs: localized.requests.durationMs,
       evidence: localized.evidence,
     },
