@@ -5,6 +5,8 @@ import { getRenderableDailyTrace, sanitizeDailyTrace, type ManualDayContent } fr
 import { isValidResolvedSaintList } from './editorial-saint-guards.ts';
 import { getAuthorAnniversary, validateAuthorAnniversaryDescription, type AuthorMetadata } from './author-metadata.ts';
 import type { GenerationMode } from './generation-control';
+import { evaluateMusicHistory, musicHistoryWindowStart, normalizeEditorialMusicIdentity, type RecentMusicHistoryEntry } from './music-history.ts';
+export { normalizeEditorialMusicIdentity } from './music-history.ts';
 
 export type EditorialQualitySeverity = 'ok' | 'warning' | 'error' | 'incomplete';
 export type EditorialQualityIssue = {
@@ -24,7 +26,7 @@ export type DailyEditorialQuality = {
   sections: EditorialSectionQuality[];
   totals: Record<EditorialQualitySeverity, number>;
 };
-export type RecentEditorialMusic = { date: string; title: string; author: string };
+export type RecentEditorialMusic = RecentMusicHistoryEntry;
 export type EditorialQualityContext = {
   date: string;
   mode?: GenerationMode;
@@ -37,16 +39,8 @@ const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 const words = (value: string) => value.match(/\S+/gu)?.length ?? 0;
 const lines = (value: string) => value.split(/\r?\n/u).filter((line) => line.trim()).length;
 
-// Exact identities only: punctuation/accents vary, initials and aliases stay distinct.
-export function normalizeEditorialMusicIdentity(value: string) {
-  return value.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase('it')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-}
-
 export function editorialQualityWindowStart(date: string) {
-  const day = new Date(`${date}T00:00:00Z`);
-  day.setUTCDate(day.getUTCDate() - 90);
-  return day.toISOString().slice(0, 10);
+  return musicHistoryWindowStart(date);
 }
 
 export function editorialQualityStatus(issues: EditorialQualityIssue[]): EditorialQualitySeverity {
@@ -168,19 +162,12 @@ export function evaluateDailyEditorialQuality(content: ManualDayContent, context
 
   required('music', 'music_missing_track', content.musica?.brano, 'Manca il brano musicale.', 'musica.brano');
   required('music', 'music_missing_author', content.musica?.autore, 'Manca l’autore o compositore.', 'musica.autore');
-  const musicTitle = normalizeEditorialMusicIdentity(text(content.musica?.brano));
-  const musicAuthor = normalizeEditorialMusicIdentity(text(content.musica?.autore));
   if (context.musicHistoryStatus === 'unavailable') add('music', 'music_history_unavailable', 'warning', 'Lo storico musicale non è disponibile; il controllo delle ripetizioni non è stato eseguito.');
-  const today = Date.parse(`${context.date}T00:00:00Z`);
-  const history = (context.recentMusic ?? []).map((entry) => ({ ...entry, days: (today - Date.parse(`${entry.date}T00:00:00Z`)) / 86_400_000 }))
-    .filter((entry) => Number.isInteger(entry.days) && entry.days > 0 && entry.days <= 90);
-  if (musicAuthor) {
-    const sameAuthor = history.filter((entry) => normalizeEditorialMusicIdentity(entry.author) === musicAuthor);
-    const sameTrack = musicTitle ? sameAuthor.filter((entry) => normalizeEditorialMusicIdentity(entry.title) === musicTitle).sort((a, b) => a.days - b.days) : [];
-    if (sameTrack.length) add('music', 'music_recent_track', 'warning', `Questo brano dello stesso autore è già stato usato ${sameTrack[0].days} ${sameTrack[0].days === 1 ? 'giorno' : 'giorni'} fa.`, 'musica.brano');
-    const month = sameAuthor.filter((entry) => entry.days <= 30);
-    if (month.length) add('music', 'music_recent_composer', 'warning', `Lo stesso compositore/autore è comparso ${month.length} ${month.length === 1 ? 'volta' : 'volte'} negli ultimi 30 giorni.`, 'musica.autore');
-    if (sameAuthor.length >= 4) add('music', 'music_frequent_composer', 'warning', `Lo stesso compositore/autore ricorre ${sameAuthor.length} volte negli ultimi 90 giorni.`, 'musica.autore');
+  for (const issue of evaluateMusicHistory({
+    brano: text(content.musica?.brano),
+    autore: text(content.musica?.autore),
+  }, context.recentMusic ?? [], context.date)) {
+    add('music', issue.code, 'warning', issue.message, issue.code === 'music_recent_track' ? 'musica.brano' : 'musica.autore');
   }
 
   if (context.mode === 'manual') required('art', 'art_missing_keyword', content.keyword_arte_en, 'Manca la keyword richiesta per cercare l’opera del giorno nella giornata manuale.', 'keyword_arte_en');

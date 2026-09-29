@@ -33,6 +33,7 @@ import {
 } from '@/lib/generation-control';
 import { isValidGeneratedSaintPayload, isValidResolvedSaintList, resolveGeneratedSaints } from '@/lib/editorial-saint-guards';
 import { formatRecentPoemExclusions } from '@/lib/poem-history';
+import { getRecentMusicHistory, musicHistoryWindowStart, repairMusicOnly, validateGeneratedMusic, type MusicHistoryIssue, type RecentMusicHistoryEntry } from '@/lib/music-history';
 import { fetchVaticanSaints, type VaticanSaintCandidate } from '@/lib/vatican-saints';
 
 export const maxDuration = 180;
@@ -422,6 +423,7 @@ function parseGeneratedDailyWord(responseText: string): GeneratedDailyWord {
 }
 
 type RecentContentRecord = {
+  data?: unknown;
   autore_giorno?: unknown;
   musica: {
     brano?: unknown;
@@ -445,6 +447,7 @@ const GENERIC_DAILY_WORDS = new Set([
 ]);
 
 const DAILY_WORD_EDITORIAL_RULES = `PAROLA DEL GIORNO: scegli un lemma italiano preciso, colto ma realmente attestato, capace di aprire una sfumatura inattesa del tema. NON usare il semplice nome astratto del tema e non proporre parole generiche come libertà, responsabilità, amore, speranza, fede, verità, vita, memoria, anima, coscienza, scelta, identità, tempo o solitudine. Privilegia termini lessicalmente interessanti, con un'etimologia verificabile e una definizione comprensibile. Non ripetere parole recenti.`;
+const DAILY_MUSIC_EDITORIAL_RULES = `Scegli un consiglio musicale coerente con il tema, non commerciale e non trap. Non rifugiarti automaticamente nella classica; usala solo quando è davvero la scelta più forte. Cerca varietà fra jazz, folk, cantautorato non mainstream, ambient/minimal, elettronica, post-rock, soul, blues, world music, colonne sonore d'autore, sperimentale accessibile, musica sacra non ovvia e indie. Evita brani e artisti troppo ovvi, radiofonici o da classifica. Rispetta integralmente la blacklist recente. In "chiave_ricerca" inserisci soltanto artista e titolo esatti, senza genere o commenti.`;
 
 type GeneratedDailyWord = {
   parola: string;
@@ -467,22 +470,28 @@ function normalizeEditorialValue(value: string): string {
     .trim();
 }
 
-function formatRecentMusicExclusions(records: RecentContentRecord[] | null): string {
-  const unique = new Set<string>();
+function getRecentMusicEntries(records: RecentContentRecord[] | null, date: string): RecentMusicHistoryEntry[] {
+  const entries = (records ?? []).flatMap((record) => {
+    const music = record.musica;
+    if (typeof record.data !== 'string' || !music) return [];
+    return [{
+      date: record.data,
+      title: typeof music.brano === 'string' ? music.brano.trim() : '',
+      author: typeof music.autore === 'string' ? music.autore.trim() : '',
+    }];
+  });
+  return getRecentMusicHistory(entries, date);
+}
 
-  for (const record of records ?? []) {
-    const title = typeof record.musica?.brano === 'string' ? record.musica.brano.trim() : '';
-    const artist = typeof record.musica?.autore === 'string' ? record.musica.autore.trim() : '';
-    const genre = typeof record.musica?.genere === 'string' ? record.musica.genere.trim() : '';
-
-    if (!title && !artist) {
-      continue;
-    }
-
-    unique.add([title, artist, genre].filter(Boolean).join(' - '));
-  }
-
-  return [...unique].slice(0, 35).map((item) => `- ${item}`).join('\n');
+function formatRecentMusicExclusions(records: RecentContentRecord[] | null, date: string): string {
+  return getRecentMusicEntries(records, date)
+    .filter((entry) => entry.title || entry.author)
+    .map((entry) => {
+      const record = records?.find((candidate) => candidate.data === entry.date);
+      const genre = typeof record?.musica?.genere === 'string' ? record.musica.genere.trim() : '';
+      return `- ${entry.date}: ${entry.title || '(titolo assente)'} — ${entry.author || '(autore assente)'}${genre ? ` [${genre}]` : ''}`;
+    })
+    .join('\n');
 }
 
 function formatRecentWordExclusions(records: RecentContentRecord[] | null): string {
@@ -839,6 +848,59 @@ async function regenerateDailyWord(
     : new Error('Nessuna parola sostitutiva ricevuta dal modello.');
 }
 
+function buildDailyMusicRepairPrompt(
+  candidateData: GeneratedDailyData,
+  rejectedProposal: unknown,
+  recentMusic: RecentMusicHistoryEntry[],
+  issues: MusicHistoryIssue[],
+): string {
+  const context = {
+    tema_guida: candidateData.tema_guida,
+    autore_giorno: candidateData.autore_giorno,
+    citazione: candidateData.citazione,
+    parola_giorno: candidateData.parola_giorno,
+  };
+  const blacklist = recentMusic.length
+    ? recentMusic.map(({ date, title, author }) => `- ${date}: ${title || '(titolo assente)'} — ${author || '(autore assente)'}`).join('\n')
+    : '- Storico recente vuoto.';
+  return `La giornata è già stata generata e tutti gli altri contenuti sono validi. Ripara esclusivamente musica; non riscrivere né restituire altri campi.\n\nCONTESTO EDITORIALE (immutabile):\n${JSON.stringify(context, null, 2)}\n\nPROPOSTA MUSICALE RIFIUTATA:\n${JSON.stringify(rejectedProposal, null, 2)}\n\nMOTIVI DEL RIFIUTO:\n${issues.map(({ message }) => `- ${message}`).join('\n') || '- La proposta precedente non ha superato la validazione musicale.'}\n\nBLACKLIST ESPLICITA DEGLI ULTIMI 90 GIORNI (data: brano — autore):\n${blacklist}\n\nREGOLE MUSICALI:\n${DAILY_MUSIC_EDITORIAL_RULES}\nNon proporre la stessa coppia brano + autore della blacklist; non proporre autori usati negli ultimi 30 giorni né autori presenti almeno 4 volte negli ultimi 90 giorni.\n\nRestituisci soltanto un oggetto JSON con esattamente questi cinque campi testuali:\n{\n  "brano": "...",\n  "autore": "...",\n  "genere": "...",\n  "motivo": "...",\n  "chiave_ricerca": "..."\n}`;
+}
+
+async function regenerateDailyMusic(
+  model: GenerativeModel,
+  modelName: string,
+  candidateData: GeneratedDailyData,
+  recentRows: RecentContentRecord[] | null,
+  recentMusicIssues: MusicHistoryIssue[],
+  dataIso: string,
+  startedAt: number,
+): Promise<GeneratedDailyData> {
+  const recentMusic = getRecentMusicEntries(recentRows, dataIso);
+  const repaired = await repairMusicOnly(candidateData, {
+    date: dataIso,
+    history: recentMusic,
+    initialIssues: recentMusicIssues,
+    generateProposal: async ({ attempt, rejectedProposal, issues }) => {
+      const repairPrompt = buildDailyMusicRepairPrompt(candidateData, rejectedProposal, recentMusic, issues);
+      const result = await generateWithBudget(
+        model,
+        modelName,
+        repairPrompt,
+        startedAt,
+        `Rigenerazione mirata musica (${attempt}/2)...`,
+      );
+      try {
+        return parseGeneratedJson(getGeneratedResponseText(result));
+      } catch (error) {
+        if (error instanceof InvalidGeneratedJsonError) return {};
+        throw error;
+      }
+    },
+  });
+  console.info(`Musica sostitutiva accettata (${repaired.musica.brano.trim()} — ${repaired.musica.autore.trim()}); ${getGenerationTiming(startedAt)}.`);
+  return repaired;
+}
+
 async function handleGenerate(request: Request, allowEditorRequest: boolean) {
   const generationStartedAt = Date.now();
 
@@ -919,18 +981,21 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
 
     const { data: recentContentRows, error: recentContentError } = await supabase
       .from('contenuti_giornalieri')
-      .select('autore_giorno, musica, parola_giorno, poesia')
+      .select('data, autore_giorno, musica, parola_giorno, poesia')
+      .gte('data', musicHistoryWindowStart(dataIso))
       .lt('data', dataIso)
       .order('data', { ascending: false })
       .limit(90);
 
     if (recentContentError) {
       console.warn('Impossibile leggere lo storico editoriale recente:', recentContentError.message);
+      throw new EditorialQualityError(['lo storico musicale non è disponibile e la ripetizione non può essere validata']);
     }
 
     const recentRows = recentContentRows as RecentContentRecord[] | null;
     const recentMusicExclusions = formatRecentMusicExclusions(
-      recentRows
+      recentRows,
+      dataIso,
     );
     const recentWordExclusions = formatRecentWordExclusions(recentRows);
     const recentPoemExclusions = formatRecentPoemExclusions(recentRows);
@@ -1057,7 +1122,7 @@ REGOLE DI CURATELA:
 5. BIBBIA: scegli soltanto fonte/riferimento e nota; "testo" deve essere "" perché il server recupererà la CEI 2008. Scegli un passaggio collegato al tema derivato dalla citazione, non per sola somiglianza lessicale con la parola, attingendo all'intero arco dei libri sapienziali e profetici, non soltanto ai Salmi: Giobbe, Proverbi, Qoelet, Cantico dei Cantici, Sapienza, Siracide, Isaia, Geremia, Baruc, Ezechiele, Daniele e i Dodici Profeti. Varia le fonti nel tempo. La nota deve essere impersonale o in terza persona.
 6. ${DAILY_WORD_EDITORIAL_RULES}
 7. POESIA: scegli una poesia reale di un poeta reale, coerente con il tema. In "fonte" inserisci il titolo preciso della poesia effettivamente attribuita al poeta indicato in "autore": NON il titolo di un romanzo, un'opera in prosa, una traduzione, un volume generico o un libro che contenga incidentalmente versi. NON proporre motti, epigrafi, citazioni poetiche o frammenti nel frontespizio di un'altra opera. NON generare, citare o ricordare versi: il campo "testo" deve essere SEMPRE "". In "nota" spiega il collegamento editoriale al tema. Varia radicalmente il repertorio e non ripetere la stessa coppia autore + fonte comparsa negli ultimi 45 giorni. Lo stesso poeta può tornare con un'opera diversa. Esplora autori italiani meno prevedibili e diverse epoche, correnti e forme; Montale, Leopardi, Ungaretti e Pascoli non sono scelte predefinite. Se l'autore è straniero, indica una traduzione d'autore ufficiale se pertinente. Scrivi la nota in forma impersonale o terza persona, senza mai usare la prima persona ("ho scelto", "mi sembra", ecc.). Il server recupererà da Wikisource un estratto autentico di 5-10 versi consecutivi.
-8. MUSICA: Scegli un consiglio musicale non commerciale e non trap, legato al tema del giorno. NON privilegiare la classica: usala solo quando è davvero la scelta più forte. Varia tra jazz, folk, cantautorato non mainstream, elettronica ambient/minimal, post-rock, soul, blues, world music, colonne sonore d'autore, sperimentale accessibile, musica sacra non ovvia, indie non commerciale. Evita brani/artisti troppo ovvi, radiofonici o da classifica. Non ripetere brani o artisti già usati di recente. In "chiave_ricerca" inserisci soltanto artista e titolo esatti, senza genere o commenti aggiuntivi.
+8. MUSICA: ${DAILY_MUSIC_EDITORIAL_RULES}
 9. KEYWORD_ARTE_EN: Una singola parola o breve frase in INGLESE (max 2 parole) che rappresenti il tema concettuale del giorno per una ricerca nel Metropolitan Museum of Art. Deve essere un concetto visivo evocativo (es. "solitude", "divine light", "triumph", "contemplation", "vanity"). NON usare nomi propri di persone.
 10. ANNOTAZIONI: scegli 4-6 passaggi significativi lungo la home, o meno se il materiale non lo consente. Massimo una annotazione per sezione, evita sezioni consecutive se possibile, massimo 2 highlight; le altre underline. Scegli parole o espressioni di 2-4 parole che seguano il tema guida, non nomi, date o parole generiche. Copia letteralmente il testo esistente; target può essere breve_descrizione, citazione.testo, avvenimenti.0 (o altro indice), parola_giorno.definizione/etimologia/esempio/nota, santi.0.biografia (o altro indice), poesia.nota, bibbia.nota, musica.motivo. Non proporre poesia.testo o bibbia.testo: saranno recuperati dopo. Restituisci occurrence zero-based se il passaggio ricorre più volte. Una proposta non valida sarà semplicemente scartata dal server.
 
@@ -1133,35 +1198,62 @@ Restituisci questo JSON:
           santi: resolveGeneratedSaints(editorialData.santi, vaticanSaints, vaticanSourceAvailable),
         };
         const qualityIssues = validateEditorialQuality(acceptedCandidate, recentRows, forcedAuthor, vaticanSourceAvailable);
+        const musicIssues = validateGeneratedMusic(acceptedCandidate.musica, getRecentMusicEntries(recentRows, dataIso), dataIso);
+        const allQualityIssues = [...qualityIssues, ...musicIssues.map(({ message }) => message)];
 
-        if (qualityIssues.length > 0) {
-          console.warn(`Rifiuto editoriale: ${qualityIssues.join('; ')}; ${getGenerationTiming(generationStartedAt)}.`);
+        if (allQualityIssues.length > 0) {
+          console.warn(`Rifiuto editoriale: ${allQualityIssues.join('; ')}; ${getGenerationTiming(generationStartedAt)}.`);
 
-          if (isWordOnlyQualityIssue(qualityIssues)) {
+          if (qualityIssues.length === 0 || isWordOnlyQualityIssue(qualityIssues)) {
             try {
-              generatedData = await regenerateDailyWord(
-                model,
-                modelName,
-                acceptedCandidate,
-                dataDiOggiStr,
-                recentWordExclusions,
-                recentRows,
-                forcedAuthor,
-                vaticanSourceAvailable,
-                typeof acceptedCandidate.parola_giorno?.parola === 'string'
-                  ? acceptedCandidate.parola_giorno.parola.trim()
-                  : '',
-                generationStartedAt,
-              );
+              let repairedCandidate = acceptedCandidate;
+              if (qualityIssues.length > 0) {
+                repairedCandidate = await regenerateDailyWord(
+                  model,
+                  modelName,
+                  repairedCandidate,
+                  dataDiOggiStr,
+                  recentWordExclusions,
+                  recentRows,
+                  forcedAuthor,
+                  vaticanSourceAvailable,
+                  typeof repairedCandidate.parola_giorno?.parola === 'string'
+                    ? repairedCandidate.parola_giorno.parola.trim()
+                    : '',
+                  generationStartedAt,
+                );
+                const postWordQualityIssues = validateEditorialQuality(repairedCandidate, recentRows, forcedAuthor, vaticanSourceAvailable);
+                if (postWordQualityIssues.length > 0) {
+                  throw new EditorialQualityError(postWordQualityIssues);
+                }
+              }
+              const currentMusicIssues = validateGeneratedMusic(repairedCandidate.musica, getRecentMusicEntries(recentRows, dataIso), dataIso);
+              if (currentMusicIssues.length > 0) {
+                repairedCandidate = await regenerateDailyMusic(
+                  model,
+                  modelName,
+                  repairedCandidate,
+                  recentRows,
+                  currentMusicIssues,
+                  dataIso,
+                  generationStartedAt,
+                );
+              }
+              const finalQualityIssues = validateEditorialQuality(repairedCandidate, recentRows, forcedAuthor, vaticanSourceAvailable);
+              const finalMusicIssues = validateGeneratedMusic(repairedCandidate.musica, getRecentMusicEntries(recentRows, dataIso), dataIso);
+              if (finalQualityIssues.length || finalMusicIssues.length) {
+                throw new EditorialQualityError([...finalQualityIssues, ...finalMusicIssues.map(({ message }) => message)]);
+              }
+              generatedData = repairedCandidate;
             } catch (error) {
               lastGenerationError = error;
               break;
             }
-            console.info(`Contenuto completo mantenuto con parola_giorno sostitutiva; ${getGenerationTiming(generationStartedAt)}.`);
+            console.info(`Contenuto completo mantenuto con le riparazioni mirate necessarie; ${getGenerationTiming(generationStartedAt)}.`);
             break;
           }
 
-          lastGenerationError = new EditorialQualityError(qualityIssues);
+          lastGenerationError = new EditorialQualityError(allQualityIssues);
           if (
             fullGenerationAttempts >= MAX_FULL_GENERATION_ATTEMPTS
             || getGeminiAttemptTimeout(generationStartedAt) === null
@@ -1169,7 +1261,7 @@ Restituisci questo JSON:
             break;
           }
 
-          qualityFeedback = `\n\nLa proposta precedente è stata rifiutata perché ${qualityIssues.join('; ')}. `
+          qualityFeedback = `\n\nLa proposta precedente è stata rifiutata perché ${allQualityIssues.join('; ')}. `
             + 'Rigenera l’intero JSON correggendo rigorosamente questi problemi.';
           await waitBeforeRetry(generationStartedAt);
           continue;
