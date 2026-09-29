@@ -1,3 +1,5 @@
+import { normalizeAuthorWorkIsbn } from './author-work-isbn.ts';
+
 export type AuthorWorkResourceKind = 'read' | 'preview' | 'borrow' | 'library' | 'audio';
 export type AuthorWorkResourceProvider = 'googlebooks' | 'openlibrary' | 'sbn' | 'wikisource' | 'gutenberg' | 'librivox';
 
@@ -39,6 +41,10 @@ export type AuthorWorksCollection = {
 
 export const AUTHOR_WORKS_MAX_WORKS = 12;
 export const AUTHOR_WORK_RESOURCES_MAX = 8;
+
+export function createManualAuthorWork(): AuthorWork {
+  return { id: `manual-${crypto.randomUUID()}`, title: '', source: 'manual' };
+}
 
 const resourceKinds = new Set<AuthorWorkResourceKind>(['read', 'preview', 'borrow', 'library', 'audio']);
 const resourceProviders = new Set<AuthorWorkResourceProvider>([
@@ -137,8 +143,8 @@ function sanitizeAuthorWork(value: unknown): AuthorWork | null {
     sourceDescription: optionalText(value.sourceDescription, 8_000),
     openLibraryWorkId: optionalText(value.openLibraryWorkId, 80),
     openLibraryCoverId: positiveInteger(value.openLibraryCoverId),
-    isbn10: optionalText(value.isbn10, 20),
-    isbn13: optionalText(value.isbn13, 20),
+    isbn10: normalizeAuthorWorkIsbn(value.isbn10, 'isbn10'),
+    isbn13: normalizeAuthorWorkIsbn(value.isbn13, 'isbn13'),
     googleBooksId: optionalText(value.googleBooksId, 160),
     source,
     resources: resources.length ? resources : undefined,

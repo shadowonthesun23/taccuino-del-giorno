@@ -4,6 +4,7 @@ import {
   sanitizeAuthorWorksCollection,
 } from '@/lib/author-works';
 import { getEditorAuthorization } from '@/lib/editor-auth';
+import { hasInvalidAuthorWorkIsbn } from '@/lib/author-work-isbn';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 type AuthorWorksPayload = {
@@ -47,6 +48,11 @@ export async function PUT(request: Request) {
 
   const payload = await request.json().catch(() => null) as AuthorWorksPayload | null;
   const authorName = validAuthorName(payload?.authorName);
+  const submittedWorks = payload?.collection && typeof payload.collection === 'object'
+    && 'works' in payload.collection ? payload.collection.works : undefined;
+  if (Array.isArray(submittedWorks) && hasInvalidAuthorWorkIsbn(submittedWorks)) {
+    return new Response('ISBN-10 o ISBN-13 non valido.', { status: 400 });
+  }
   const collection = sanitizeAuthorWorksCollection(payload?.collection, authorName);
   if (!authorName || !collection) return new Response('Raccolta non valida.', { status: 400 });
 

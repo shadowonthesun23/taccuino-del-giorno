@@ -661,6 +661,26 @@ function isVerifiedBibliographicLocalizationSource(source: string | null | undef
   return (source ?? '').toLocaleLowerCase('en').replace(/[^a-z0-9]/gu, '') === 'wikidatagooglebooks';
 }
 
+function isEditorVerifiedLocalization(record: AuthorWorkLocalizationCacheRecord, work: BibliographicWorkCandidate) {
+  return record.source === 'editor_google_books'
+    && record.confidence === 'editor_verified'
+    && record.evidence?.editorConfirmed === true
+    && record.evidence?.isbnVerified === true
+    && Boolean(record.googleBooksId && (record.isbn10 || record.isbn13))
+    && record.evidence?.canonicalWorkId === work.openLibraryWorkId;
+}
+
+function isDirectTitleVerifiedLocalization(record: AuthorWorkLocalizationCacheRecord, work: BibliographicWorkCandidate) {
+  return record.source === 'openlibrary_google_books_title'
+    && record.confidence === 'verified'
+    && record.evidence?.canonicalWorkId === work.openLibraryWorkId
+    && record.evidence?.originalTitleInEditionTitle === true
+    && record.evidence?.isbnVerified === true
+    && Boolean(record.googleBooksId && (record.isbn10 || record.isbn13))
+    && normalizeBibliographicText(record.localizedTitle)
+      .startsWith(`${normalizeBibliographicText(record.originalTitle)} `);
+}
+
 function isVerifiedCacheRecord(
   record: AuthorWorkLocalizationCacheRecord,
   work: BibliographicWorkCandidate,
@@ -670,8 +690,9 @@ function isVerifiedCacheRecord(
     && record.openLibraryWorkId === work.openLibraryWorkId
     && normalizeBibliographicText(record.originalTitle) === normalizeBibliographicText(work.originalTitle ?? work.title)
     && ['it', 'ita'].includes(record.language.toLocaleLowerCase('en'))
-    && isVerifiedBibliographicLocalizationSource(record.source)
-    && record.confidence === 'verified'
+    && ((isVerifiedBibliographicLocalizationSource(record.source) && record.confidence === 'verified')
+      || isEditorVerifiedLocalization(record, work)
+      || isDirectTitleVerifiedLocalization(record, work))
     && Boolean(record.localizedTitle.trim())
     && (!record.authorName || authorCacheIdentityMatches(record.authorName, acceptedAuthorNames));
 }
@@ -983,6 +1004,17 @@ export async function localizeAuthorWorksInItalian(
       if (exactTitleMatch(volume.volumeInfo.title, work.originalTitle ?? work.title)) {
         return { work, localizedTitle: undefined, google: volume, localizationSource: 'none' as const, reason: 'L’edizione italiana mantiene lo stesso titolo dell’originale.' };
       }
+      const volumeIsbn = localizedIsbn(volume, 'ISBN_13') ?? localizedIsbn(volume, 'ISBN_10');
+      if (!volumeIsbn) continue;
+      const isbnLookup = await budgetedGoogleLookup(() => googleVolumesByIsbn(volumeIsbn, apiKey, budget));
+      const isbnVerified = isbnLookup?.value.items?.some((item) => (
+        item.id === volume.id
+        && item.volumeInfo?.industryIdentifiers?.some((identifier) => normalizeIsbn(identifier.identifier) === volumeIsbn)
+        && ['it', 'ita'].includes(item.volumeInfo?.language?.toLocaleLowerCase('en') ?? '')
+        && googleAuthorsMatch(item, normalizedAuthorNames(acceptedAuthorNames, authorEntity, work))
+        && localizedTitleMatches(volume.volumeInfo!.title!, item.volumeInfo?.title ?? '')
+      ));
+      if (!isbnVerified) continue;
       const proposedRecord: AuthorWorkLocalizationCacheRecord | undefined = work.openLibraryWorkId ? {
         openLibraryWorkId: work.openLibraryWorkId,
         originalTitle: work.originalTitle ?? work.title,
@@ -1002,6 +1034,7 @@ export async function localizeAuthorWorksInItalian(
           googleBooksId: volume.id,
           isbn10: localizedIsbn(volume, 'ISBN_10'),
           isbn13: localizedIsbn(volume, 'ISBN_13'),
+          isbnVerified: true,
         },
       } : undefined;
       let localizedTitle = proposedRecord?.localizedTitle;

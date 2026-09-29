@@ -1,9 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, BookOpen, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, Plus, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react';
 import {
+  AUTHOR_WORKS_MAX_WORKS,
   AUTHOR_WORK_RESOURCES_MAX,
+  createManualAuthorWork,
   mergeLocalizedAuthorWorkSuggestions,
   normalizeAuthorWorksName,
   sanitizeAuthorWorksCollection,
@@ -14,7 +16,9 @@ import {
   type AuthorWorkResourceProvider,
   type AuthorWorksCollection,
 } from '@/lib/author-works';
+import { hasInvalidAuthorWorkIsbn, normalizeAuthorWorkIsbn } from '@/lib/author-work-isbn';
 import type { BibliographicWorkCandidate } from '@/lib/author-works-bibliography';
+import type { MediumItalianEditionSuggestion } from '@/lib/server/author-work-medium';
 import { acceptAuthorWorkResource } from '@/lib/author-work-access';
 import { getRenderableImageUrl } from '@/lib/editorial-media';
 import styles from './AuthorWorksEditor.module.css';
@@ -25,6 +29,7 @@ const COVER_DATA_URL_MAX_LENGTH = 700_000;
 
 type SearchResponse = {
   works?: BibliographicWorkCandidate[];
+  mediumSuggestions?: MediumItalianEditionSuggestion[];
   warnings?: string[];
 };
 
@@ -110,6 +115,7 @@ async function requestWorkAccess(authorName: string, work: AuthorWork) {
 }
 
 function sameWork(left: AuthorWork, right: AuthorWork) {
+  if (left.source === 'manual' || right.source === 'manual') return left.id === right.id;
   if (left.openLibraryWorkId && left.openLibraryWorkId === right.openLibraryWorkId) return true;
   if (left.googleBooksId && left.googleBooksId === right.googleBooksId) return true;
   return normalizeAuthorWorksName(left.title) === normalizeAuthorWorksName(right.title);
@@ -265,6 +271,9 @@ export function AuthorWorksEditor({
   const [collection, setCollection] = useState<AuthorWorksCollection | null>(null);
   const [draftWorks, setDraftWorks] = useState<AuthorWork[]>([]);
   const [suggestions, setSuggestions] = useState<BibliographicWorkCandidate[]>([]);
+  const [mediumSuggestions, setMediumSuggestions] = useState<MediumItalianEditionSuggestion[]>([]);
+  const [ignoredMedium, setIgnoredMedium] = useState<string[]>([]);
+  const [confirmingMedium, setConfirmingMedium] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [editorOpen, setEditorOpen] = useState(false);
   const [loading, setLoading] = useState(Boolean(authorName.trim()));
@@ -285,6 +294,7 @@ export function AuthorWorksEditor({
       if (activeAuthorRef.current !== targetAuthor) return;
       const nextSuggestions = Array.isArray(result.works) ? result.works : [];
       setSuggestions(nextSuggestions);
+      setMediumSuggestions(Array.isArray(result.mediumSuggestions) ? result.mediumSuggestions : []);
       setDraftWorks((current) => mergeLocalizedAuthorWorkSuggestions(current, nextSuggestions));
       setWarnings(Array.isArray(result.warnings) ? result.warnings : []);
       if (!result.works?.length) setMessage({ tone: 'error', text: 'Nessuna opera affidabile trovata.' });
@@ -367,8 +377,15 @@ export function AuthorWorksEditor({
       const selected = current.some((work) => sameWork(work, suggestion));
       return selected
         ? current.filter((work) => !sameWork(work, suggestion))
-        : [...current, suggestion];
+        : current.length < AUTHOR_WORKS_MAX_WORKS ? [...current, suggestion] : current;
     });
+    setMessage(null);
+  }
+
+  function addManualWork() {
+    if (draftWorks.length >= AUTHOR_WORKS_MAX_WORKS) return;
+    setDraftWorks((current) => current.length < AUTHOR_WORKS_MAX_WORKS ? [...current, createManualAuthorWork()] : current);
+    setEditorOpen(true);
     setMessage(null);
   }
 
@@ -377,6 +394,49 @@ export function AuthorWorksEditor({
       workIndex === index ? { ...work, ...change } : work
     )));
     setMessage(null);
+  }
+
+  async function confirmMedium(suggestion: MediumItalianEditionSuggestion) {
+    const canonical = suggestions.find((work) => work.id === suggestion.workId
+      && work.openLibraryWorkId === suggestion.openLibraryWorkId
+      && normalizeAuthorWorksName(work.originalTitle ?? work.title) === normalizeAuthorWorksName(suggestion.originalTitle));
+    if (!canonical || canonical.source !== 'openlibrary') {
+      setMessage({ tone: 'error', text: 'L’opera canonica non è più disponibile fra i suggerimenti. Aggiorna la ricerca.' });
+      return;
+    }
+    if (!draftWorks.some((work) => work.id === canonical.id) && draftWorks.length >= AUTHOR_WORKS_MAX_WORKS) {
+      setMessage({ tone: 'error', text: 'Rimuovi un’opera prima di confermare questa edizione.' });
+      return;
+    }
+    const isbn = suggestion.isbn13 ?? suggestion.isbn10;
+    if (!window.confirm(`Confermi che “${suggestion.title}” (ISBN ${isbn}) è un’edizione italiana di “${suggestion.originalTitle}”? La relazione sarà salvata nella cache verificata.`)) return;
+    const key = `${suggestion.workId}:${suggestion.googleBooksId}`;
+    setConfirmingMedium(key);
+    setMessage(null);
+    try {
+      const response = await fetch('/api/editor/author-works/confirm-localization', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ authorName, suggestion }),
+      });
+      if (!response.ok) throw new Error(await response.text() || 'Conferma non riuscita.');
+      const confirmed = await response.json() as { workId: string; openLibraryWorkId: string; localizedTitle: string; googleBooksId?: string };
+      if (confirmed.workId !== canonical.id || confirmed.openLibraryWorkId !== canonical.openLibraryWorkId) {
+        throw new Error('La risposta non corrisponde all’opera selezionata.');
+      }
+      setDraftWorks((current) => {
+        const next = current.some((work) => work.id === canonical.id) ? current : [...current, canonical];
+        return next.map((work) => work.id === canonical.id && work.source !== 'manual'
+          ? { ...work, title: confirmed.localizedTitle, localizedTitle: confirmed.localizedTitle, googleBooksId: confirmed.googleBooksId ?? work.googleBooksId }
+          : work);
+      });
+      setMediumSuggestions((current) => current.filter((item) => item.workId !== canonical.id));
+      setMessage({ tone: 'success', text: 'Edizione confermata e salvata nella cache. Salva la raccolta per pubblicarla.' });
+    } catch (error) {
+      setMessage({ tone: 'error', text: error instanceof Error ? error.message : 'Conferma non riuscita.' });
+    } finally {
+      setConfirmingMedium(null);
+    }
   }
 
   async function uploadCover(index: number, file: File) {
@@ -442,6 +502,14 @@ export function AuthorWorksEditor({
   }
 
   async function saveCollection() {
+    if (draftWorks.some((work) => !work.title.trim())) {
+      setMessage({ tone: 'error', text: 'Inserisci un titolo pubblico per ogni opera selezionata.' });
+      return;
+    }
+    if (hasInvalidAuthorWorkIsbn(draftWorks)) {
+      setMessage({ tone: 'error', text: 'Correggi gli ISBN non validi prima di salvare.' });
+      return;
+    }
     const nextCollection = sanitizeAuthorWorksCollection({
       authorName,
       subtitle: collection?.subtitle,
@@ -493,6 +561,7 @@ export function AuthorWorksEditor({
       setCollection(null);
       setDraftWorks([]);
       setSuggestions([]);
+      setMediumSuggestions([]);
       setEditorOpen(false);
       setMessage({ tone: 'success', text: 'Raccolta rimossa dalla home.' });
       onSaved?.(null);
@@ -520,6 +589,9 @@ export function AuthorWorksEditor({
           </h4>
         </div>
         <div className={styles.headingActions}>
+          <button type="button" onClick={addManualWork} disabled={loading || saving || draftWorks.length >= AUTHOR_WORKS_MAX_WORKS} title={draftWorks.length >= AUTHOR_WORKS_MAX_WORKS ? 'Rimuovi un’opera per aggiungerne una nuova.' : undefined}>
+            <Plus aria-hidden="true" /> Aggiungi opera manualmente
+          </button>
           {collection ? (
             <button type="button" onClick={() => void loadSuggestions(authorName.trim())} disabled={loading || saving}>Modifica selezione</button>
           ) : null}
@@ -561,7 +633,7 @@ export function AuthorWorksEditor({
                 const selected = draftWorks.some((work) => sameWork(work, suggestion));
                 return (
                   <label className={styles.suggestion} key={suggestion.id}>
-                    <input type="checkbox" checked={selected} onChange={() => toggleSuggestion(suggestion)} />
+                    <input type="checkbox" checked={selected} disabled={!selected && draftWorks.length >= AUTHOR_WORKS_MAX_WORKS} onChange={() => toggleSuggestion(suggestion)} />
                     <CoverPreview work={suggestion} compact />
                     <span>
                       <strong>{suggestion.title}</strong>
@@ -576,6 +648,24 @@ export function AuthorWorksEditor({
                     </span>
                   </label>
                 );
+              })}
+            </div>
+          ) : null}
+          {!searching && mediumSuggestions.some((item) => !ignoredMedium.includes(`${item.workId}:${item.googleBooksId}`)) ? (
+            <div className={styles.mediumSuggestions} aria-label="Possibili edizioni italiane">
+              <strong>Possibili edizioni italiane da confermare</strong>
+              <p>Controlla l’associazione con l’opera originale prima di confermare.</p>
+              {mediumSuggestions.filter((item) => !ignoredMedium.includes(`${item.workId}:${item.googleBooksId}`)).map((item) => {
+                const key = `${item.workId}:${item.googleBooksId}`;
+                const canonical = suggestions.find((work) => work.id === item.workId && work.openLibraryWorkId === item.openLibraryWorkId);
+                const full = draftWorks.length >= AUTHOR_WORKS_MAX_WORKS && !draftWorks.some((work) => work.id === item.workId);
+                return <div className={styles.mediumItem} key={key}>
+                  <div><small>Possibile edizione italiana di {item.originalTitle}</small><strong>{item.title}</strong><span>{[item.publisher, item.year].filter(Boolean).join(' · ') || 'Editore e anno non disponibili'}</span><span>ISBN {item.isbn13 ?? item.isbn10} · Google Books {item.googleBooksId}</span><em>Confidenza media · {item.reason}</em></div>
+                  <div className={styles.mediumActions}>
+                    <button type="button" disabled={!canonical || full || confirmingMedium !== null || saving} onClick={() => void confirmMedium(item)}>{confirmingMedium === key ? 'Confermo…' : 'Conferma'}</button>
+                    <button type="button" disabled={confirmingMedium !== null} onClick={() => setIgnoredMedium((current) => [...current, key])}>Ignora</button>
+                  </div>
+                </div>;
               })}
             </div>
           ) : null}
@@ -599,14 +689,21 @@ export function AuthorWorksEditor({
                   </div>
 
                   <div className={styles.fields}>
-                    <label><span>Titolo pubblico</span><input value={work.title} onChange={(event) => updateWork(index, { title: event.target.value })} /></label>
+                    <label><span>Titolo pubblico *</span><input value={work.title} required maxLength={300} onChange={(event) => updateWork(index, { title: event.target.value })} /></label>
+                    <label><span>Titolo originale</span><input value={work.originalTitle ?? ''} maxLength={300} onChange={(event) => updateWork(index, { originalTitle: event.target.value })} /></label>
                     <div className={styles.twoColumns}>
                       <label><span>Anno</span><input value={work.year ?? ''} onChange={(event) => updateWork(index, { year: event.target.value })} /></label>
                       <label><span>Tipologia</span><input value={work.type ?? ''} onChange={(event) => updateWork(index, { type: event.target.value })} /></label>
                     </div>
                     <label><span>Descrizione Day Atlas</span><textarea rows={4} value={work.description ?? ''} onChange={(event) => updateWork(index, { description: event.target.value })} /></label>
                     <label><span>Nota</span><textarea rows={2} value={work.note ?? ''} onChange={(event) => updateWork(index, { note: event.target.value })} /></label>
-                    <label><span>Copertina</span><input type="url" value={work.cover?.startsWith('data:') ? '' : work.cover ?? ''} placeholder="https://… oppure vuoto per il fallback" onChange={(event) => updateWork(index, { cover: event.target.value || undefined, source: event.target.value ? work.source : undefined })} /></label>
+                    <div className={styles.twoColumns}>
+                      {(['isbn10', 'isbn13'] as const).map((kind) => {
+                        const invalid = Boolean(work[kind]?.trim() && !normalizeAuthorWorkIsbn(work[kind], kind));
+                        return <label key={kind}><span>{kind === 'isbn10' ? 'ISBN-10' : 'ISBN-13'}</span><input value={work[kind] ?? ''} inputMode="text" aria-invalid={invalid} aria-describedby={invalid ? `${work.id}-${kind}-error` : undefined} onChange={(event) => updateWork(index, { [kind]: event.target.value })} />{invalid ? <small id={`${work.id}-${kind}-error`} className={styles.fieldError}>ISBN non valido: controlla cifre e checksum.</small> : null}</label>;
+                      })}
+                    </div>
+                    <label><span>Copertina</span><input type="url" value={work.cover?.startsWith('data:') ? '' : work.cover ?? ''} placeholder="https://… oppure vuoto per il fallback" onChange={(event) => updateWork(index, { cover: event.target.value || undefined })} /></label>
                     <div className={styles.coverActions}>
                       <label className={styles.uploadButton}>
                         <Upload aria-hidden="true" />
@@ -626,7 +723,9 @@ export function AuthorWorksEditor({
                 </article>
               ))}
             </div>
-          ) : <p className={styles.empty}>Seleziona almeno un’opera dai suggerimenti.</p>}
+          ) : <p className={styles.empty}>Seleziona un’opera o aggiungila manualmente.</p>}
+
+          {draftWorks.length >= AUTHOR_WORKS_MAX_WORKS ? <p className={styles.warning}>Limite di 12 opere: rimuovine una per aggiungerne un’altra.</p> : null}
 
           <div className={styles.editorActions}>
             {collection ? <button type="button" className={styles.removeButton} disabled={saving} onClick={() => void removeCollection()}>Rimuovi selezione</button> : <span />}

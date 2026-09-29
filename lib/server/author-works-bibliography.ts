@@ -19,6 +19,12 @@ import {
   localizeAuthorWorksInItalian,
   type WorkLocalizationEvidence,
 } from '@/lib/server/author-work-localization';
+import {
+  discoverItalianEditionCandidates,
+  hasDirectOriginalTitleEvidence,
+  type MediumItalianEditionSuggestion,
+} from '@/lib/server/author-work-medium';
+import { saveOrGetAuthorWorkLocalization } from '@/lib/server/author-work-localization-cache';
 
 export const OPEN_LIBRARY_API = 'https://openlibrary.org';
 export const GOOGLE_BOOKS_API = 'https://www.googleapis.com/books/v1';
@@ -65,6 +71,7 @@ export type AuthorWorksSuggestionResult = {
   authorName: string;
   authors: OpenLibraryAuthorCandidate[];
   works: BibliographicWorkCandidate[];
+  mediumSuggestions: MediumItalianEditionSuggestion[];
   warnings: string[];
   diagnostics: {
     openLibraryAuthorWorks: number;
@@ -349,14 +356,67 @@ export async function suggestAuthorWorks(
     })
     : deduplicated;
   const rankedWorks = rankBibliographicWorks(matching, authors[0]?.deathDate);
-  const localized = await localizeAuthorWorksInItalian(
-    rankedWorks,
-    authors[0]?.name ?? authorName,
-    authors[0]?.alternateNames ?? [],
-    authors[0]?.key,
-  );
+  const [localized, mediumSuggestions] = await Promise.all([
+    localizeAuthorWorksInItalian(
+      rankedWorks,
+      authors[0]?.name ?? authorName,
+      authors[0]?.alternateNames ?? [],
+      authors[0]?.key,
+    ),
+    discoverItalianEditionCandidates(rankedWorks, authors[0]?.name ?? authorName),
+  ]);
+  const highPersistenceStartedAt = Date.now();
+  for (const suggestion of mediumSuggestions.filter((item) => item.confidence === 'high' && hasDirectOriginalTitleEvidence(item))) {
+    const work = localized.works.find((entry) => entry.id === suggestion.workId
+      && entry.openLibraryWorkId === suggestion.openLibraryWorkId && !entry.localizedTitle);
+    if (!work) continue;
+    const record = {
+      openLibraryWorkId: suggestion.openLibraryWorkId,
+      originalTitle: suggestion.originalTitle,
+      localizedTitle: suggestion.title,
+      language: 'it',
+      authorName,
+      googleBooksId: suggestion.googleBooksId,
+      isbn10: suggestion.isbn10,
+      isbn13: suggestion.isbn13,
+      source: 'openlibrary_google_books_title',
+      confidence: 'verified',
+      verifiedAt: new Date().toISOString(),
+      evidence: {
+        canonicalWorkId: suggestion.openLibraryWorkId,
+        googleBooksId: suggestion.googleBooksId,
+        isbn10: suggestion.isbn10,
+        isbn13: suggestion.isbn13,
+        isbnVerified: true,
+        originalTitleInEditionTitle: true,
+      },
+    };
+    try {
+      const saved = await saveOrGetAuthorWorkLocalization(record);
+      if (saved.record.localizedTitle !== suggestion.title) continue;
+      localized.requests.liveLocalizationsPersisted += Number(saved.inserted);
+    } catch {
+      localized.requests.cacheWriteErrors += 1;
+    }
+    work.title = suggestion.title;
+    work.localizedTitle = suggestion.title;
+    work.googleBooksId = suggestion.googleBooksId;
+    work.localizationSource = 'live';
+    localized.evidence = localized.evidence.map((item) => item.openLibraryWorkId === suggestion.openLibraryWorkId
+      ? { ...item, title: suggestion.title, localizedTitle: suggestion.title, googleBooksId: suggestion.googleBooksId,
+        isbn10: suggestion.isbn10, isbn13: suggestion.isbn13, localizationSource: 'live', status: 'localized',
+        reason: 'Titolo dell’opera canonica presente nel titolo dell’edizione italiana; autore, lingua e ISBN riverificati.' }
+      : item);
+  }
+  localized.requests.originalFallbacks = localized.works.filter((work) => !work.localizedTitle).length;
+  localized.requests.durationMs += Date.now() - highPersistenceStartedAt;
+  const unresolvedWorkIds = new Set(localized.works.filter((work) => !work.localizedTitle).map((work) => work.id));
 
-  return { authorName, authors, works: localized.works, warnings, diagnostics: {
+  return { authorName, authors, works: localized.works,
+    mediumSuggestions: mediumSuggestions.filter((suggestion): suggestion is MediumItalianEditionSuggestion => (
+      suggestion.confidence === 'medium' && unresolvedWorkIds.has(suggestion.workId)
+    )),
+    warnings, diagnostics: {
     openLibraryAuthorWorks: authorWorks.length,
     openLibrarySearch: searchWorks.length,
     googleBooks: googleBooksWorks.length,

@@ -25,6 +25,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     authorName: result.authorName,
     works: result.works.slice(0, AUTHOR_WORKS_MAX_WORKS),
+    mediumSuggestions: result.mediumSuggestions,
     warnings: result.warnings,
     diagnostics: result.diagnostics,
   });

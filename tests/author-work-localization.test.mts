@@ -696,6 +696,54 @@ test('verified database cache remains authoritative during provider outage', asy
   assert.equal(result.requests.googleBooks, 0);
 });
 
+test('editor verified MEDIUM becomes a durable cache hit for its exact canonical work', async () => {
+  const editorRecord = verifiedCacheRecord({
+    source: 'editor_google_books', confidence: 'editor_verified', wikidataId: null,
+    evidence: { canonicalWorkId: 'OL41059468W', googleBooksId: 'RoTPDwAAQBAJ',
+      isbnVerified: true, editorConfirmed: true },
+  });
+  const store = memoryLocalizationCache([editorRecord]);
+  globalThis.fetch = (async () => { throw new Error('Providers unavailable'); }) as typeof fetch;
+  const matching = await localizeAuthorWorksInItalian(
+    [workCandidate('North and South', '1854', 'OL41059468W')],
+    authorName, ['Elizabeth Gaskell'], undefined, { cacheStore: store.store },
+  );
+  assert.equal(matching.works[0].title, 'Nord e Sud');
+  assert.equal(matching.requests.cacheHits, 1);
+  assert.equal(matching.requests.googleBooks, 0);
+  const wrongWork = await localizeAuthorWorksInItalian(
+    [workCandidate('North and South', '1854', 'OL999999W')],
+    authorName, ['Elizabeth Gaskell'], undefined, { cacheStore: store.store },
+  );
+  assert.equal(wrongWork.works[0].title, 'North and South');
+  assert.equal(wrongWork.requests.cacheHits, 0);
+});
+
+test('a HIGH title and ISBN relation is accepted from cache only with its evidence', async () => {
+  const record = verifiedCacheRecord({
+    source: 'openlibrary_google_books_title',
+    localizedTitle: 'North and South. Testo originale a fronte',
+    evidence: { canonicalWorkId: 'OL41059468W', originalTitleInEditionTitle: true, isbnVerified: true },
+  });
+  const accepted = await localizeAuthorWorksInItalian(
+    [workCandidate('North and South', '1854', 'OL41059468W')],
+    authorName, ['Elizabeth Gaskell'], undefined,
+    { cacheStore: memoryLocalizationCache([record]).store },
+  );
+  assert.equal(accepted.requests.cacheHits, 1);
+  delete process.env.GOOGLE_BOOKS_API_KEY;
+  try {
+    const rejected = await localizeAuthorWorksInItalian(
+      [workCandidate('North and South', '1854', 'OL41059468W')],
+      authorName, ['Elizabeth Gaskell'], undefined,
+      { cacheStore: memoryLocalizationCache([{ ...record, evidence: { canonicalWorkId: 'OL41059468W' } }]).store },
+    );
+    assert.equal(rejected.requests.cacheHits, 0);
+  } finally {
+    process.env.GOOGLE_BOOKS_API_KEY = 'test-google-books-key';
+  }
+});
+
 test('verified live localization is immediately persisted with bibliographic evidence', async () => {
   const fixture = gaskellFixtures[0];
   const store = memoryLocalizationCache();
@@ -717,6 +765,31 @@ test('verified live localization is immediately persisted with bibliographic evi
     assert.equal(store.records[0].wikidataId, 'Q1853142');
     assert.equal(store.records[0].googleBooksId, 'RoTPDwAAQBAJ');
     assert.equal(store.records[0].isbn13, '9788869939716');
+    assert.equal(store.records[0].evidence?.isbnVerified, true);
+  } finally {
+    restore();
+  }
+});
+
+test('HIGH cannot persist when the edition ISBN lookup does not reverify the volume', async () => {
+  const fixture = gaskellFixtures[0];
+  const store = memoryLocalizationCache();
+  const restore = mockProviders({ fixture });
+  const mocked = globalThis.fetch;
+  globalThis.fetch = (async (input, init) => {
+    const url = new URL(String(input));
+    if (url.origin === 'https://www.googleapis.com' && (url.searchParams.get('q') ?? '').startsWith('isbn:')) {
+      return Response.json({ items: [] });
+    }
+    return mocked(input, init);
+  }) as typeof fetch;
+  try {
+    const result = await localizeAuthorWorksInItalian(
+      [workCandidate(fixture.originalTitle, fixture.year, fixture.openLibraryWorkId)],
+      authorName, ['Elizabeth Gaskell'], undefined, { cacheStore: store.store },
+    );
+    assert.equal(result.works[0].title, fixture.originalTitle);
+    assert.equal(store.saves, 0);
   } finally {
     restore();
   }

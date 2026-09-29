@@ -12,6 +12,9 @@ registerHooks({
     if (specifier.startsWith('@/')) {
       return nextResolve(pathToFileURL(`${root}/${specifier.slice(2)}.ts`).href, context);
     }
+    if (specifier === './author-work-localization-cache') {
+      return nextResolve(new URL('./author-work-localization-cache.ts', context.parentURL).href, context);
+    }
     return nextResolve(specifier, context);
   },
 });
@@ -33,7 +36,10 @@ console.log(JSON.stringify({
   authorIds: result.authors.map((author) => author.key),
   diagnostics: result.diagnostics,
   warnings: result.warnings,
+  mediumSuggestions: result.mediumSuggestions,
   works: result.works.map((work, index) => ({
+    id: work.id,
+    openLibraryWorkId: work.openLibraryWorkId,
     title: work.title,
     year: work.year,
     originalTitle: work.originalTitle,
