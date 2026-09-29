@@ -146,6 +146,31 @@ test('the parser excludes headings, notes, navigation and verse numbers', async 
   }
 });
 
+test('the CEI reference parser accepts partial final verses and edition suffixes', () => {
+  const validReferences = [
+    '1 Corinzi 13,4-8a',
+    '1 Corinzi 13,4–8a',
+    '1 Corinzi 13,4-8b',
+    '1 Corinzi 13,4-8a — CEI',
+    '1 Corinzi 13,4-8a — CEI 2008',
+    '1 Corinzi 13,4-8a (CEI 2008)',
+    '1 Corinzi 13,4-8a CEI 2008',
+  ];
+  for (const reference of validReferences) {
+    assert.deepEqual(parseCei2008Reference(reference), {
+      testament: 'nt', slug: '1Cor', name: '1 Corinzi', chapter: 13, verseStart: 4, verseEnd: 8,
+    }, reference);
+  }
+  for (const reference of [
+    '1 Corinzi 13,4-8x nonsense',
+    '1 Corinzi zero,4-8a',
+    '1 Corinzi 13,8-4a',
+    'Un libro inventato 13,4-8a — CEI',
+  ]) {
+    assert.equal(parseCei2008Reference(reference), null, reference);
+  }
+});
+
 test('the route finalizes CEI after Gemini and before the only upsert', async () => {
   const route = await readFile(
     new URL('../app/api/generate/route.ts', import.meta.url),

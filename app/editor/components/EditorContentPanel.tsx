@@ -25,6 +25,8 @@ import { DailyTraceSuggestions } from './DailyTraceSuggestions';
 import type { DailyTraceCandidate } from '@/lib/types';
 import { addEditorialSaint, removeEditorialSaint, updateEditorialSaint } from '@/lib/editorial-saint-draft';
 import { getRenderableImageUrl } from '@/lib/editorial-media';
+import { EDITORIAL_SECTIONS, type EditorialSectionId } from '@/lib/editorial-order';
+import { evaluateDailyEditorialQuality, editorialQualityStateLabel, type EditorialQualityContext } from '@/lib/editorial-quality';
 
 export type EditorContentChange =
   | { section: 'root'; field: 'autore_giorno' | 'breve_descrizione' | 'keyword_arte_en'; value: string }
@@ -37,39 +39,7 @@ export type EditorContentChange =
   | { section: 'avvenimenti'; value: string[] }
   | { section: 'santi'; value: ManualDayContent['santi'] };
 
-type SectionId = 'author' | 'quote' | 'events' | 'word' | 'saints' | 'bible' | 'poem' | 'music' | 'art' | 'trace';
-
-const SECTION_LABELS: Array<{ id: SectionId; label: string }> = [
-  { id: 'author', label: 'Autore' },
-  { id: 'quote', label: 'Citazione' },
-  { id: 'events', label: 'Avvenimenti' },
-  { id: 'word', label: 'Parola' },
-  { id: 'saints', label: 'Santo' },
-  { id: 'bible', label: 'Bibbia' },
-  { id: 'poem', label: 'Poesia' },
-  { id: 'music', label: 'Musica' },
-  { id: 'art', label: 'Arte' },
-  { id: 'trace', label: 'TRACCIA DEL GIORNO' },
-];
-
-function hasText(...values: string[]) {
-  return values.every((value) => value.trim().length > 0);
-}
-
-function isComplete(section: SectionId, value: ManualDayContent) {
-  switch (section) {
-    case 'author': return hasText(value.autore_giorno, value.breve_descrizione);
-    case 'quote': return hasText(value.citazione.testo, value.citazione.autore, value.citazione.fonte);
-    case 'events': return value.avvenimenti.some((event) => event.trim());
-    case 'word': return hasText(value.parola_giorno.parola, value.parola_giorno.definizione);
-    case 'saints': return value.santi.some((saint) => saint.nome.trim() && saint.biografia.trim());
-    case 'bible': return hasText(value.bibbia.testo, value.bibbia.fonte);
-    case 'poem': return hasText(value.poesia.testo, value.poesia.autore);
-    case 'music': return hasText(value.musica.brano, value.musica.autore);
-    case 'art': return Boolean(value.keyword_arte_en?.trim());
-    case 'trace': return value.traccia_giorno?.enabled === true && Boolean(value.traccia_giorno.title.trim());
-  }
-}
+type SectionId = EditorialSectionId;
 
 type SelectionAction = (target: string, source: string, start: number, end: number, style: AnnotationStyle) => void;
 
@@ -126,6 +96,7 @@ export function EditorContentPanel({
   onUseTrace,
   onInsertTraceManually,
   dayExists,
+  qualityContext,
 }: {
   date: string;
   mode: GenerationMode;
@@ -140,6 +111,7 @@ export function EditorContentPanel({
   onUseTrace: (candidate: DailyTraceCandidate) => void;
   onInsertTraceManually: () => void;
   dayExists: boolean;
+  qualityContext: EditorialQualityContext;
 }) {
   const [openSection, setOpenSection] = useState<SectionId>(() => (
     getRenderableDailyTrace(value.traccia_giorno) ? 'author' : 'trace'
@@ -149,6 +121,7 @@ export function EditorContentPanel({
   const [traceUploadState, setTraceUploadState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [traceUploadMessage, setTraceUploadMessage] = useState('');
   const manual = mode === 'manual';
+  const quality = evaluateDailyEditorialQuality(value, { ...qualityContext, date, mode });
   const events = value.avvenimenti.length ? value.avvenimenti : [''];
   const [annotationMode, setAnnotationMode] = useState<AnnotationMode>('off');
   const [annotationSets, setAnnotationSets] = useState<DailyAnnotationSets>({ auto: [], manual: [] });
@@ -502,10 +475,18 @@ export function EditorContentPanel({
         </div>
       </section>
 
+      <section className={styles.qualitySummary} aria-label="Revisione editoriale">
+        <strong>Revisione editoriale</strong>
+        <p>{quality.totals.ok === EDITORIAL_SECTIONS.length
+          ? qualityContext.musicHistoryStatus === 'loading' ? 'Controlli locali superati.' : 'Tutti i controlli essenziali sono superati.'
+          : [quality.totals.ok ? `${quality.totals.ok} OK` : '', quality.totals.warning ? `${quality.totals.warning} da controllare` : '', quality.totals.error ? `${quality.totals.error} con errori` : '', quality.totals.incomplete ? `${quality.totals.incomplete} incomplete` : ''].filter(Boolean).join(' · ')}</p>
+        {qualityContext.musicHistoryStatus === 'loading' ? <small>Controllo dello storico musicale in corso…</small> : null}
+      </section>
+
       <div className={styles.accordion}>
-        {SECTION_LABELS.map(({ id, label }) => {
+        {EDITORIAL_SECTIONS.map(({ id, label }, index) => {
           const open = openSection === id;
-          const complete = isComplete(id, value);
+          const sectionQuality = quality.sections[index];
           return (
             <section className={styles.section} key={id}>
               <button
@@ -516,10 +497,18 @@ export function EditorContentPanel({
                 onClick={() => setOpenSection(id)}
               >
                 <span>{label}</span>
-                <span className={styles.sectionState}>{complete ? '✓ completo' : '○ vuoto'}</span>
+                <span className={styles.sectionState} data-quality={sectionQuality.status}>{editorialQualityStateLabel(sectionQuality)}</span>
                 <ChevronDown className={open ? styles.chevronOpen : styles.chevron} aria-hidden="true" />
               </button>
-              {open ? <div className={styles.sectionBody} id={`editor-content-${id}`}>{renderSection(id)}</div> : null}
+              {open ? <div className={styles.sectionBody} id={`editor-content-${id}`}>
+                {sectionQuality.issues.length ? <aside className={styles.qualityDetails} aria-label="Controllo editoriale">
+                  <strong>Controllo editoriale</strong>
+                  <ul>{sectionQuality.issues.map((issue, issueIndex) => <li key={`${issue.code}:${issue.field ?? issueIndex}`} data-quality={issue.severity}>
+                    <span aria-hidden="true">{issue.severity === 'error' ? '!' : issue.severity === 'warning' ? '⚠' : '○'}</span> {issue.message}
+                  </li>)}</ul>
+                </aside> : null}
+                {renderSection(id)}
+              </div> : null}
             </section>
           );
         })}

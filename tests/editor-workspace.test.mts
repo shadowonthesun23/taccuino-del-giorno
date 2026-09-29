@@ -27,14 +27,15 @@ test('header reports day mode, selected date and global automation state', () =>
   assert.match(shellSource, /Automazione/);
 });
 
-test('content workspace uses accessible single-section accordions and completeness states', () => {
+test('content workspace uses accessible accordions and the shared editorial quality model', () => {
   assert.match(contentSource, /aria-expanded=\{open\}/);
   assert.match(contentSource, /setOpenSection\(id\)/);
-  assert.match(contentSource, /✓ completo/);
-  assert.match(contentSource, /○ vuoto/);
-  for (const label of ['Autore', 'Citazione', 'Avvenimenti', 'Parola', 'Santo', 'Bibbia', 'Poesia', 'Musica', 'Arte']) {
-    assert.match(contentSource, new RegExp(`label: '${label}'`));
-  }
+  assert.match(contentSource, /EDITORIAL_SECTIONS\.map/u);
+  assert.match(contentSource, /evaluateDailyEditorialQuality\(value,/u);
+  assert.match(contentSource, /editorialQualityStateLabel\(sectionQuality\)/u);
+  assert.match(contentSource, /Controllo editoriale/u);
+  assert.match(contentSource, /Revisione editoriale/u);
+  assert.match(editorSource, /const MEDIA_FIELDS = EDITORIAL_MEDIA_FIELDS/u);
 });
 
 test('manual editing includes unsaved state, compact save, dynamic events and saints', () => {

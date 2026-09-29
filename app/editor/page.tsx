@@ -14,6 +14,8 @@ import { EditorContentPanel, type EditorContentChange } from './components/Edito
 import { EditorPanelHeader, EditorShell, type EditorArea } from './components/EditorShell';
 import SeasonalArtworkEditor from './components/SeasonalArtworkEditor';
 import workspaceStyles from './editorWorkspace.module.css';
+import { EDITORIAL_MEDIA_FIELDS } from '@/lib/editorial-order';
+import type { EditorialQualityContext, RecentEditorialMusic } from '@/lib/editorial-quality';
 import {
   clearEditorialMediaOverrides,
   DEFAULT_EDITORIAL_MEDIA_CROP,
@@ -59,17 +61,7 @@ type EditorPreviewData = DatiTaccuino & {
   editorial_content?: unknown;
 };
 
-const MEDIA_FIELDS: Array<{
-  id: EditorialMediaFieldId;
-  label: string;
-  hint: string;
-}> = [
-  { id: 'autore', label: 'Autore del giorno', hint: 'Ritratto o fotografia d’archivio.' },
-  { id: 'santi', label: 'Santi', hint: 'Icona, dipinto o immagine del santo.' },
-  { id: 'opera', label: 'Opera del giorno', hint: 'Immagine dell’opera da usare nella tavola.' },
-  { id: 'musica', label: 'Musica', hint: 'Copertina dell’album o del brano.' },
-  { id: 'apod', label: 'Foto astronomica', hint: 'Un’immagine astronomica alternativa.' },
-];
+const MEDIA_FIELDS = EDITORIAL_MEDIA_FIELDS;
 
 function mediaSearchQuery(id: EditorialMediaFieldId, preview: EditorPreviewData | null, author: string, date: string) {
   const currentAuthor = preview?.autore_giorno?.trim() || author.trim() || 'autore del giorno';
@@ -278,6 +270,7 @@ export default function EditorPage() {
   const [message, setMessage] = useState('');
   const [hasSnapshot, setHasSnapshot] = useState(false);
   const [previewData, setPreviewData] = useState<EditorPreviewData | null>(null);
+  const [qualityContext, setQualityContext] = useState<EditorialQualityContext>({ date: '', recentMusic: [], musicHistoryStatus: 'loading' });
   const [previewLoading, setPreviewLoading] = useState(false);
   const [mediaOverrides, setMediaOverrides] = useState<EditorialMediaOverrides>({});
   const [mediaCrops, setMediaCrops] = useState<EditorialMediaCrops>({});
@@ -307,6 +300,26 @@ export default function EditorPage() {
   const [automaticContentDirty, setAutomaticContentDirty] = useState(false);
   const previewSaintName = previewData?.santi?.[0]?.nome?.trim() ?? '';
   const previewPoetName = previewData?.poesia?.autore?.trim() ?? '';
+
+  useEffect(() => {
+    if (!/^\d{4}-\d{2}-\d{2}$/u.test(date)) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 10_000);
+    let cancelled = false;
+    fetch(`/api/editor/editorial-quality-context?data=${encodeURIComponent(date)}`, { cache: 'no-store', signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Storico musicale non disponibile.');
+        return response.json() as Promise<{ date: string; recentMusic: RecentEditorialMusic[] }>;
+      })
+      .then((result) => {
+        if (!cancelled && result.date === date) setQualityContext({ date, recentMusic: result.recentMusic, musicHistoryStatus: 'available' });
+      })
+      .catch(() => {
+        if (!cancelled) setQualityContext({ date, recentMusic: [], musicHistoryStatus: 'unavailable' });
+      })
+      .finally(() => window.clearTimeout(timeout));
+    return () => { cancelled = true; window.clearTimeout(timeout); controller.abort(); };
+  }, [date]);
 
   useEffect(() => {
     // Remove the legacy secret that older editor versions stored in localStorage.
@@ -1282,7 +1295,7 @@ export default function EditorPage() {
                     <div className="editor-grid-section-heading">
                       <p className="editor-grid-section-kicker">Immagini di supporto</p>
                       <h3>Altri elementi visivi</h3>
-                      <p>Santi, opera, musica e foto astronomica possono essere sostituiti singolarmente.</p>
+                      <p>Santi, musica, foto astronomica e opera del giorno possono essere sostituiti singolarmente.</p>
                     </div>
                   ) : null}
                   <fieldset className={`editor-media-field ${field.id === 'autore' ? 'editor-media-author-field' : ''}`}>
@@ -1457,6 +1470,12 @@ export default function EditorPage() {
           dayExists={dayExists}
           mode={generationMode}
           value={editorContentValue}
+          qualityContext={{
+            ...(qualityContext.date === date ? qualityContext : { date, recentMusic: [], musicHistoryStatus: 'loading' }),
+            ...(previewData?.autore_giorno === editorContentValue.autore_giorno ? {
+              authorMetadata: { imageUrl: null, birthDate: previewData.autore_data_nascita ?? null, deathDate: previewData.autore_data_decesso ?? null, gender: 'unknown' },
+            } : {}),
+          }}
           onChange={handleEditorContentChange}
           onSave={() => void (generationMode === 'manual' ? handleSaveManualDay() : handleSaveContent())}
           onResetAutomatic={generationMode === 'automatic' ? () => void handleClearContent() : undefined}
