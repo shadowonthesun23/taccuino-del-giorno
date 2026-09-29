@@ -1,4 +1,5 @@
-import type { AuthorWork } from './author-works';
+import type { AuthorWork } from './author-works.ts';
+import { AUTHOR_WORKS_MAX_WORKS } from './author-works.ts';
 
 export type BibliographicSource = 'openlibrary' | 'googlebooks';
 
@@ -7,6 +8,8 @@ export type BibliographicWorkCandidate = AuthorWork & {
   source: BibliographicSource;
   identityIsbns?: string[];
   titleAliases?: string[];
+  editionCount?: number;
+  authorCount?: number;
 };
 
 export function hasItalianEdition(candidate: BibliographicWorkCandidate): boolean {
@@ -33,20 +36,35 @@ export type OpenLibraryWorkEvidence = {
   cover_i?: number;
   isbn?: string[];
   editions?: { docs?: OpenLibraryEditionEvidence[] };
+  edition_count?: number;
+};
+
+export type OpenLibraryAuthorWorkEvidence = {
+  key?: string;
+  title?: string;
+  first_publish_date?: string;
+  covers?: number[];
+  authors?: Array<{ author?: { key?: string } }>;
 };
 
 const NON_PRIMARY_WORK_TERMS = [
   'audiobook',
   'audio book',
+  'annotated',
   'critical essays',
   'critical perspective',
   'critical study',
   'critica',
+  ' complete',
   'guida alla lettura',
+  'illustrated',
   'riassunto',
   'study guide',
   'summary',
   'sparknotes',
+  'volume i',
+  'volume ii',
+  'volume iii',
 ];
 
 const TITLE_IDENTITY_STOPWORDS = new Set([
@@ -68,7 +86,7 @@ function titleCaseCatalogueTitle(value: string) {
 }
 
 export function canonicalizeBibliographicTitle(value: string, languageCodes: string[] = []) {
-  const trimmed = value.trim();
+  const trimmed = value.trim().replace(/\\'/gu, '’').replace(/\s*\.{3,}$/u, '');
   const trailingArticle = trimmed.match(/^(.+),\s*(the|a|an)$/i);
   if (trailingArticle) {
     const article = trailingArticle[2].charAt(0).toLocaleUpperCase('en')
@@ -267,7 +285,25 @@ export function normalizeOpenLibraryWork(
       ...editions.map((edition) => edition.title?.trim()).filter((title): title is string => Boolean(title)),
     ])],
     source: 'openlibrary',
+    editionCount: document.edition_count,
+    authorCount: document.author_key?.length,
   };
+}
+
+export function normalizeOpenLibraryAuthorWork(
+  document: OpenLibraryAuthorWorkEvidence,
+  authorName: string,
+  birthDate?: string,
+) {
+  const year = document.first_publish_date?.match(/\b\d{4}\b/u)?.[0];
+  return normalizeOpenLibraryWork({
+    key: document.key,
+    title: document.title,
+    author_name: [authorName],
+    first_publish_year: year ? Number(year) : undefined,
+    cover_i: document.covers?.find((cover) => Number.isInteger(cover) && cover > 0),
+    author_key: document.authors?.map((entry) => entry.author?.key?.replace('/authors/', '') ?? '').filter(Boolean),
+  }, birthDate);
 }
 
 function publicationYear(candidate: BibliographicWorkCandidate) {
@@ -292,6 +328,8 @@ function enrichCandidate(
     : primary.localizedTitle ?? supplement.localizedTitle;
   const originalTitle = primary.originalTitle ?? supplement.originalTitle;
   const supplementHasPreferredItalianEdition = Boolean(supplement.localizedTitle && !primary.localizedTitle);
+  const authorCounts = [primary.authorCount, supplement.authorCount]
+    .filter((count): count is number => typeof count === 'number' && Number.isFinite(count) && count > 0);
   return {
     ...primary,
     title: localizedTitle ?? originalTitle ?? primary.title,
@@ -303,6 +341,8 @@ function enrichCandidate(
     isbn10: supplementHasPreferredItalianEdition ? supplement.isbn10 ?? primary.isbn10 : primary.isbn10 ?? supplement.isbn10,
     isbn13: supplementHasPreferredItalianEdition ? supplement.isbn13 ?? primary.isbn13 : primary.isbn13 ?? supplement.isbn13,
     googleBooksId: primary.googleBooksId ?? supplement.googleBooksId,
+    editionCount: Math.max(primary.editionCount ?? 0, supplement.editionCount ?? 0) || undefined,
+    authorCount: authorCounts.length ? Math.min(...authorCounts) : undefined,
     identityIsbns: [...new Set([
       ...(primary.identityIsbns ?? []),
       ...(supplement.identityIsbns ?? []),
@@ -436,6 +476,28 @@ export function removeRedundantOmnibusWorks(candidates: BibliographicWorkCandida
     });
     return earlierWorks.length < 3;
   });
+}
+
+export function rankBibliographicWorks(candidates: BibliographicWorkCandidate[], deathDate?: string) {
+  // Bibliographic works survive without a cover, ISBN or reading resources.
+  const unique = removeRedundantOmnibusWorks(deduplicateBibliographicWorks(
+    candidates.filter((work) => isLikelyPrimaryWork(work.originalTitle ?? work.title)),
+  ));
+  const deathYear = Number.parseInt(deathDate?.match(/\d{4}/u)?.[0] ?? '', 10);
+  const score = (work: BibliographicWorkCandidate) => (
+    Math.log2(1 + Math.min(work.editionCount ?? 0, 30)) * 8
+    + (work.year ? 6 : 0)
+    - (work.year && Number.isFinite(deathYear) && Number(work.year) > deathYear + 5 ? 25 : 0)
+    - ((work.authorCount ?? 1) > 1 ? 30 : 0)
+    + (hasItalianEdition(work) ? 2 : 0)
+    + (work.openLibraryWorkId ? 2 : 0)
+    + (work.cover ? 0.25 : 0)
+  );
+  return unique.sort((left, right) => (
+    score(right) - score(left)
+    || publicationYear(left) - publicationYear(right)
+    || left.title.localeCompare(right.title, 'it')
+  )).slice(0, AUTHOR_WORKS_MAX_WORKS);
 }
 
 function candidateTitleScore(expected: string, candidate: BibliographicWorkCandidate) {

@@ -6,11 +6,14 @@ import {
   isPlausiblePublicationYear,
   isLikelyPrimaryWork,
   normalizeOpenLibraryWork,
+  normalizeOpenLibraryAuthorWork,
   normalizeBibliographicText,
+  rankBibliographicWorks,
   removeRedundantOmnibusWorks,
   selectBestBibliographicMatch,
   type BibliographicWorkCandidate,
   type OpenLibraryWorkEvidence,
+  type OpenLibraryAuthorWorkEvidence,
 } from '@/lib/author-works-bibliography';
 
 export const OPEN_LIBRARY_API = 'https://openlibrary.org';
@@ -59,6 +62,7 @@ export type AuthorWorksSuggestionResult = {
   authors: OpenLibraryAuthorCandidate[];
   works: BibliographicWorkCandidate[];
   warnings: string[];
+  diagnostics: { openLibraryAuthorWorks: number; openLibrarySearch: number; googleBooks: number; normalized: number; deduplicated: number };
 };
 
 function bibliographyUserAgent() {
@@ -193,7 +197,7 @@ export async function fetchOpenLibraryWorks(
     'fields',
     [
       'key', 'title', 'author_name', 'author_key', 'first_publish_year',
-      'publish_year', 'publish_date', 'cover_i', 'isbn',
+      'publish_year', 'publish_date', 'cover_i', 'isbn', 'edition_count',
       'editions', 'editions.key', 'editions.title', 'editions.language',
       'editions.cover_i', 'editions.isbn',
     ].join(','),
@@ -212,6 +216,28 @@ export async function fetchOpenLibraryWorks(
       )),
   ));
   return works.sort((left, right) => Number(hasItalianEdition(right)) - Number(hasItalianEdition(left)));
+}
+
+export async function fetchOpenLibraryAuthorWorks(author: OpenLibraryAuthorCandidate) {
+  const pageSize = 500;
+  const maxPages = 4;
+  const fetchPage = (offset: number) => {
+    const url = new URL(`/authors/${encodeURIComponent(author.key)}/works.json`, OPEN_LIBRARY_API);
+    url.searchParams.set('limit', String(pageSize));
+    url.searchParams.set('offset', String(offset));
+    return fetchJson<{ entries?: OpenLibraryAuthorWorkEvidence[]; size?: number }>(url, openLibraryHeaders());
+  };
+  const first = await fetchPage(0);
+  const pageCount = Math.min(maxPages, Math.ceil((first.size ?? first.entries?.length ?? 0) / pageSize));
+  const remaining = await Promise.allSettled(
+    Array.from({ length: Math.max(0, pageCount - 1) }, (_, index) => fetchPage((index + 1) * pageSize)),
+  );
+  const entries = [
+    ...(first.entries ?? []),
+    ...remaining.flatMap((page) => page.status === 'fulfilled' ? page.value.entries ?? [] : []),
+  ];
+  return entries.map((entry) => normalizeOpenLibraryAuthorWork(entry, author.name, author.birthDate))
+    .filter((work): work is BibliographicWorkCandidate => Boolean(work));
 }
 
 export async function searchGoogleBooksByAuthor(authorName: string) {
@@ -251,42 +277,31 @@ export async function suggestAuthorWorks(
 ): Promise<AuthorWorksSuggestionResult> {
   const warnings: string[] = [];
   let authors: OpenLibraryAuthorCandidate[] = [];
-  let openLibraryWorks: BibliographicWorkCandidate[] = [];
+  let authorWorks: BibliographicWorkCandidate[] = [];
+  let searchWorks: BibliographicWorkCandidate[] = [];
 
   try {
     authors = await searchOpenLibraryAuthors(authorName);
     if (authors.length === 0) warnings.push('Nessun autore Open Library verificabile trovato.');
     else {
       const primaryAuthor = authors[0];
-      const fetchedWorks = await fetchOpenLibraryWorks(
-        authorName,
-        [primaryAuthor.key],
-        primaryAuthor.birthDate,
-      );
-      const birthDates = primaryAuthor.birthDate ? [primaryAuthor.birthDate] : [];
-      openLibraryWorks = fetchedWorks.filter((work) => (
-        birthDates.length === 0
-        || birthDates.some((birthDate) => isPlausiblePublicationYear(work.year, birthDate))
-      ));
+      try {
+        authorWorks = await fetchOpenLibraryAuthorWorks(primaryAuthor);
+      } catch (error) {
+        warnings.push(error instanceof Error ? error.message : 'Bibliografia Open Library non disponibile.');
+      }
+      try {
+        searchWorks = await fetchOpenLibraryWorks(authorName, [primaryAuthor.key], primaryAuthor.birthDate);
+      } catch (error) {
+        warnings.push(error instanceof Error ? error.message : 'Ricerca Open Library non disponibile.');
+      }
     }
   } catch (error) {
     warnings.push(error instanceof Error ? error.message : 'Open Library non disponibile.');
   }
 
-  const openLibrarySelection = selectedTitles.length > 0
-    ? selectedTitles.flatMap((title) => {
-      const match = selectBestBibliographicMatch(title, authorName, openLibraryWorks);
-      return match ? [match] : [];
-    })
-    : openLibraryWorks;
-
-  const missingMetadata = openLibrarySelection.length === 0
-    || openLibrarySelection.length < selectedTitles.length
-    || openLibrarySelection.some(
-    (work) => !work.cover || !work.year || !work.sourceDescription,
-  );
   let googleBooksWorks: BibliographicWorkCandidate[] = [];
-  if (missingMetadata && process.env.GOOGLE_BOOKS_API_KEY) {
+  if (process.env.GOOGLE_BOOKS_API_KEY) {
     try {
       googleBooksWorks = await searchGoogleBooksByAuthor(authorName);
     } catch (error) {
@@ -294,28 +309,28 @@ export async function suggestAuthorWorks(
     }
   }
 
-  const targetTitles = selectedTitles.length > 0
-    ? selectedTitles
-    : openLibrarySelection.map((work) => work.title);
-  const enrichedWorks = targetTitles.flatMap((title) => {
-    const work = selectBestBibliographicMatch(title, authorName, openLibrarySelection);
-    const fallback = selectBestBibliographicMatch(title, authorName, googleBooksWorks);
-    if (!work) return fallback ? [fallback] : [];
-    if (!fallback) return [work];
-    return [{
-      ...work,
-      cover: work.cover ?? fallback.cover,
-      year: work.year ?? fallback.year,
-      sourceDescription: work.sourceDescription ?? fallback.sourceDescription,
-      isbn10: work.isbn10 ?? fallback.isbn10,
-      isbn13: work.isbn13 ?? fallback.isbn13,
-      googleBooksId: fallback.googleBooksId,
-    }];
-  });
+  const candidates = [...authorWorks, ...searchWorks, ...googleBooksWorks]
+    .filter((work) => work.authorNames.some((name) => (
+      normalizeBibliographicText(name) === normalizeBibliographicText(authorName)
+      || authors.some((author) => normalizeBibliographicText(name) === normalizeBibliographicText(author.name))
+    )))
+    .filter((work) => !authors[0]?.birthDate || isPlausiblePublicationYear(work.year, authors[0].birthDate));
+  const deduplicated = removeRedundantOmnibusWorks(deduplicateBibliographicWorks(
+    candidates.filter((work) => isLikelyPrimaryWork(work.originalTitle ?? work.title)),
+  ));
+  const matching = selectedTitles.length > 0
+    ? selectedTitles.flatMap((title) => {
+      const match = selectBestBibliographicMatch(title, authors[0]?.name ?? authorName, deduplicated);
+      return match ? [match] : [];
+    })
+    : deduplicated;
+  const works = rankBibliographicWorks(matching, authors[0]?.deathDate);
 
-  const works = selectedTitles.length === 0 && openLibrarySelection.length === 0
-    ? deduplicateBibliographicWorks(googleBooksWorks)
-    : deduplicateBibliographicWorks(enrichedWorks);
-
-  return { authorName, authors, works, warnings };
+  return { authorName, authors, works, warnings, diagnostics: {
+    openLibraryAuthorWorks: authorWorks.length,
+    openLibrarySearch: searchWorks.length,
+    googleBooks: googleBooksWorks.length,
+    normalized: candidates.length,
+    deduplicated: deduplicated.length,
+  } };
 }

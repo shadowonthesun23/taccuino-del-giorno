@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getEditorAuthorization } from '@/lib/editor-auth';
+import { AUTHOR_WORKS_MAX_WORKS } from '@/lib/author-works';
 import { suggestAuthorWorks } from '@/lib/server/author-works-bibliography';
 
 export const maxDuration = 30;
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
   const result = await suggestAuthorWorks(authorName);
   return NextResponse.json({
     authorName: result.authorName,
-    works: result.works.slice(0, 18),
+    works: result.works.slice(0, AUTHOR_WORKS_MAX_WORKS),
     warnings: result.warnings,
   });
 }
