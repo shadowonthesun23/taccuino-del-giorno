@@ -15,6 +15,10 @@ import {
   type OpenLibraryWorkEvidence,
   type OpenLibraryAuthorWorkEvidence,
 } from '@/lib/author-works-bibliography';
+import {
+  localizeAuthorWorksInItalian,
+  type WorkLocalizationEvidence,
+} from '@/lib/server/author-work-localization';
 
 export const OPEN_LIBRARY_API = 'https://openlibrary.org';
 export const GOOGLE_BOOKS_API = 'https://www.googleapis.com/books/v1';
@@ -62,7 +66,21 @@ export type AuthorWorksSuggestionResult = {
   authors: OpenLibraryAuthorCandidate[];
   works: BibliographicWorkCandidate[];
   warnings: string[];
-  diagnostics: { openLibraryAuthorWorks: number; openLibrarySearch: number; googleBooks: number; normalized: number; deduplicated: number };
+  diagnostics: {
+    openLibraryAuthorWorks: number;
+    openLibrarySearch: number;
+    googleBooks: number;
+    normalized: number;
+    deduplicated: number;
+    localization: {
+      openLibraryRequests: number;
+      wikidataRequests: number;
+      googleBooksRequests: number;
+      cacheHits: number;
+      durationMs: number;
+      evidence: WorkLocalizationEvidence[];
+    };
+  };
 };
 
 function bibliographyUserAgent() {
@@ -324,13 +342,27 @@ export async function suggestAuthorWorks(
       return match ? [match] : [];
     })
     : deduplicated;
-  const works = rankBibliographicWorks(matching, authors[0]?.deathDate);
+  const rankedWorks = rankBibliographicWorks(matching, authors[0]?.deathDate);
+  const localized = await localizeAuthorWorksInItalian(
+    rankedWorks,
+    authors[0]?.name ?? authorName,
+    authors[0]?.alternateNames ?? [],
+    authors[0]?.key,
+  );
 
-  return { authorName, authors, works, warnings, diagnostics: {
+  return { authorName, authors, works: localized.works, warnings, diagnostics: {
     openLibraryAuthorWorks: authorWorks.length,
     openLibrarySearch: searchWorks.length,
     googleBooks: googleBooksWorks.length,
     normalized: candidates.length,
     deduplicated: deduplicated.length,
+    localization: {
+      openLibraryRequests: localized.requests.openLibrary,
+      wikidataRequests: localized.requests.wikidata,
+      googleBooksRequests: localized.requests.googleBooks,
+      cacheHits: localized.requests.cacheHits,
+      durationMs: localized.requests.durationMs,
+      evidence: localized.evidence,
+    },
   } };
 }
