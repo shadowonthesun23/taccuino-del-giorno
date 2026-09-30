@@ -119,11 +119,11 @@ export function sanitizeAuthorWorkResources(value: unknown): AuthorWorkResource[
   return resources;
 }
 
-function sanitizeAuthorWork(value: unknown): AuthorWork | null {
+export function sanitizeAuthorWork(value: unknown, allowEmptyTitle = false): AuthorWork | null {
   if (!isRecord(value)) return null;
   const id = text(value.id, 160);
   const title = text(value.title, 300);
-  if (!id || !title) return null;
+  if (!id || (!title && !allowEmptyTitle)) return null;
 
   const source = value.source === 'openlibrary' || value.source === 'googlebooks' || value.source === 'manual'
     ? value.source
@@ -215,7 +215,7 @@ export function sanitizeAuthorWorksCollection(
 
   const seenIds = new Set<string>();
   const works = (Array.isArray(value.works) ? value.works : [])
-    .map(sanitizeAuthorWork)
+    .map((work) => sanitizeAuthorWork(work))
     .filter((work): work is AuthorWork => Boolean(work))
     .filter((work) => {
       if (seenIds.has(work.id)) return false;

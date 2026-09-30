@@ -17,6 +17,8 @@ import {
   type AuthorWorksCollection,
 } from '@/lib/author-works';
 import { hasInvalidAuthorWorkIsbn, normalizeAuthorWorkIsbn } from '@/lib/author-work-isbn';
+import { canCompleteAuthorWork, mergeAuthorWorkCatalogCompletion } from '@/lib/author-work-catalog-completion';
+import { sanitizeAuthorWork } from '@/lib/author-works';
 import type { BibliographicWorkCandidate } from '@/lib/author-works-bibliography';
 import type { MediumItalianEditionSuggestion } from '@/lib/server/author-work-medium';
 import { acceptAuthorWorkResource } from '@/lib/author-work-access';
@@ -280,6 +282,8 @@ export function AuthorWorksEditor({
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [preparingDescriptions, setPreparingDescriptions] = useState(false);
+  const [completingWorkId, setCompletingWorkId] = useState<string | null>(null);
+  const [completionMessages, setCompletionMessages] = useState<Record<string, string>>({});
   const [uploadingCoverIndex, setUploadingCoverIndex] = useState<number | null>(null);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const activeAuthorRef = useRef('');
@@ -394,6 +398,34 @@ export function AuthorWorksEditor({
       workIndex === index ? { ...work, ...change } : work
     )));
     setMessage(null);
+  }
+
+  async function completeWork(work: AuthorWork) {
+    const targetAuthor = authorName;
+    setCompletingWorkId(work.id);
+    setCompletionMessages(current => ({ ...current, [work.id]: '' }));
+    try {
+      const response = await fetch('/api/editor/author-works/complete', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ authorName: targetAuthor, work }),
+      });
+      if (!response.ok) throw new Error(await response.text() || 'Ricerca non riuscita.');
+      const result = await response.json();
+      if (activeAuthorRef.current !== targetAuthor) return;
+      const completed = sanitizeAuthorWork(result.work, true);
+      if (result.matchedProvider && completed?.id === work.id && completed.source === 'manual') {
+        setDraftWorks(current => current.map(item => {
+          if (item.id !== work.id) return item;
+          if (['title', 'originalTitle', 'isbn10', 'isbn13'].some(key => item[key as keyof AuthorWork] !== work[key as keyof AuthorWork])) return item;
+          return mergeAuthorWorkCatalogCompletion(item, completed);
+        }));
+      }
+      setCompletionMessages(current => ({ ...current, [work.id]: result.matchedProvider
+        ? `Cataloghi completati · ${result.matchedProvider}${result.warnings?.length ? ` · ${result.warnings.join(' ')}` : ''}`
+        : 'Nessuna corrispondenza affidabile trovata.' }));
+    } catch (error) {
+      if (activeAuthorRef.current === targetAuthor) setCompletionMessages(current => ({ ...current, [work.id]: error instanceof Error ? error.message : 'Ricerca non riuscita.' }));
+    } finally { setCompletingWorkId(null); }
   }
 
   async function confirmMedium(suggestion: MediumItalianEditionSuggestion) {
@@ -689,8 +721,14 @@ export function AuthorWorksEditor({
                   </div>
 
                   <div className={styles.fields}>
-                    <label><span>Titolo pubblico *</span><input value={work.title} required maxLength={300} onChange={(event) => updateWork(index, { title: event.target.value })} /></label>
-                    <label><span>Titolo originale</span><input value={work.originalTitle ?? ''} maxLength={300} onChange={(event) => updateWork(index, { originalTitle: event.target.value })} /></label>
+                    {work.source === 'manual' ? <div>
+                      <button type="button" className={styles.noCoverButton} disabled={!canCompleteAuthorWork(work) || completingWorkId !== null || saving || preparingDescriptions} onClick={() => void completeWork(work)}>
+                        {completingWorkId === work.id ? 'Cerco nei cataloghi…' : 'Completa dai cataloghi'}
+                      </button>
+                      {completionMessages[work.id] ? <p className={styles.warning} role="status">{completionMessages[work.id]}</p> : null}
+                    </div> : null}
+                    <label><span>Titolo pubblico *</span><input value={work.title} disabled={completingWorkId === work.id} required maxLength={300} onChange={(event) => updateWork(index, { title: event.target.value })} /></label>
+                    <label><span>Titolo originale</span><input value={work.originalTitle ?? ''} disabled={completingWorkId === work.id} maxLength={300} onChange={(event) => updateWork(index, { originalTitle: event.target.value })} /></label>
                     <div className={styles.twoColumns}>
                       <label><span>Anno</span><input value={work.year ?? ''} onChange={(event) => updateWork(index, { year: event.target.value })} /></label>
                       <label><span>Tipologia</span><input value={work.type ?? ''} onChange={(event) => updateWork(index, { type: event.target.value })} /></label>
@@ -700,7 +738,7 @@ export function AuthorWorksEditor({
                     <div className={styles.twoColumns}>
                       {(['isbn10', 'isbn13'] as const).map((kind) => {
                         const invalid = Boolean(work[kind]?.trim() && !normalizeAuthorWorkIsbn(work[kind], kind));
-                        return <label key={kind}><span>{kind === 'isbn10' ? 'ISBN-10' : 'ISBN-13'}</span><input value={work[kind] ?? ''} inputMode="text" aria-invalid={invalid} aria-describedby={invalid ? `${work.id}-${kind}-error` : undefined} onChange={(event) => updateWork(index, { [kind]: event.target.value })} />{invalid ? <small id={`${work.id}-${kind}-error`} className={styles.fieldError}>ISBN non valido: controlla cifre e checksum.</small> : null}</label>;
+                        return <label key={kind}><span>{kind === 'isbn10' ? 'ISBN-10' : 'ISBN-13'}</span><input value={work[kind] ?? ''} disabled={completingWorkId === work.id} inputMode="text" aria-invalid={invalid} aria-describedby={invalid ? `${work.id}-${kind}-error` : undefined} onChange={(event) => updateWork(index, { [kind]: event.target.value })} />{invalid ? <small id={`${work.id}-${kind}-error`} className={styles.fieldError}>ISBN non valido: controlla cifre e checksum.</small> : null}</label>;
                       })}
                     </div>
                     <label><span>Copertina</span><input type="url" value={work.cover?.startsWith('data:') ? '' : work.cover ?? ''} placeholder="https://… oppure vuoto per il fallback" onChange={(event) => updateWork(index, { cover: event.target.value || undefined })} /></label>
@@ -729,10 +767,10 @@ export function AuthorWorksEditor({
 
           <div className={styles.editorActions}>
             {collection ? <button type="button" className={styles.removeButton} disabled={saving} onClick={() => void removeCollection()}>Rimuovi selezione</button> : <span />}
-            <button type="button" className={styles.noCoverButton} disabled={saving || preparingDescriptions || !draftWorks.some((work) => !work.description?.trim() && (work.sourceDescription?.trim() || work.openLibraryWorkId))} onClick={() => void prepareDescriptions()}>
+            <button type="button" className={styles.noCoverButton} disabled={saving || preparingDescriptions || completingWorkId !== null || !draftWorks.some((work) => !work.description?.trim() && (work.sourceDescription?.trim() || work.openLibraryWorkId))} onClick={() => void prepareDescriptions()}>
               {preparingDescriptions ? 'Preparo descrizioni…' : 'Prepara descrizioni'}
             </button>
-            <button type="button" className={styles.saveButton} disabled={saving || draftWorks.length === 0} onClick={() => void saveCollection()}>
+            <button type="button" className={styles.saveButton} disabled={saving || completingWorkId !== null || draftWorks.length === 0} onClick={() => void saveCollection()}>
               {saving ? 'Salvataggio…' : 'Salva raccolta'}
             </button>
           </div>
