@@ -9982,6 +9982,16 @@ body.museum-room-open :is(
   }
 }
 
+/* Match the existing language/theme menu corners without changing those menus. */
+@media screen and (min-width: 761px) {
+  .archive-days-panel,
+  .saved-cards-drawer {
+    box-sizing: border-box;
+    border-radius: 22px 13px 20px 15px;
+    transform-origin: top right;
+  }
+}
+
 @media screen and (max-width: 760px) {
   .archive-popover,
   .saved-cards-drawer {

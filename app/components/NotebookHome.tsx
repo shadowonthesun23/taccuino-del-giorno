@@ -1019,6 +1019,8 @@ function NotebookHomeContent({
     if (!trigger) return;
 
     const rect = trigger.getBoundingClientRect();
+    // Fixed panels use the layout viewport, excluding classic scrollbars.
+    const viewportWidth = document.documentElement.clientWidth;
     const availableAbove = Math.max(
       0,
       rect.top - ARCHIVE_POPOVER_VIEWPORT_MARGIN - ARCHIVE_POPOVER_GAP,
@@ -1048,12 +1050,12 @@ function NotebookHomeContent({
       );
     const panelWidth = Math.min(
       360,
-      Math.max(1, window.innerWidth - ARCHIVE_POPOVER_VIEWPORT_MARGIN * 2),
+      Math.max(1, viewportWidth - ARCHIVE_POPOVER_VIEWPORT_MARGIN * 2),
     );
-    const desiredRight = window.innerWidth - rect.right;
+    const desiredRight = viewportWidth - rect.right;
     const maxRight = Math.max(
       ARCHIVE_POPOVER_VIEWPORT_MARGIN,
-      window.innerWidth - ARCHIVE_POPOVER_VIEWPORT_MARGIN - panelWidth,
+      viewportWidth - ARCHIVE_POPOVER_VIEWPORT_MARGIN - panelWidth,
     );
 
     setArchivePopoverMaxHeight(maxHeight);
@@ -1078,7 +1080,7 @@ function NotebookHomeContent({
       const rect = trigger.getBoundingClientRect();
       setSavedDrawerPos({
         top: rect.bottom + 10,
-        right: window.innerWidth - rect.right,
+        right: document.documentElement.clientWidth - rect.right,
       });
     }
     setSavedDrawerOpen((current) => !current);
@@ -1193,7 +1195,7 @@ function NotebookHomeContent({
       role="dialog"
       aria-modal="false"
       aria-label="Archivio dei giorni"
-      className={`archive-popover ${popoverOpen ? 'is-open' : ''} ${isDark ? 'is-dark' : ''} fixed z-[9999] flex flex-col overflow-hidden ${garamond.className}`}
+      className={`archive-popover archive-days-panel ${popoverOpen ? 'is-open' : ''} ${isDark ? 'is-dark' : ''} fixed z-[9999] flex flex-col overflow-hidden ${garamond.className}`}
       style={{
         top: `${popoverPos.top}px`,
         right: `${popoverPos.right}px`,
