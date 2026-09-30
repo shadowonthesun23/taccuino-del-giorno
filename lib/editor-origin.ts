@@ -1,48 +1,38 @@
-const DEVELOPMENT_LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1']);
+/** Next may put the bind address in request.url. HTTP headers retain the host the browser used. */
+function requestOrigin(requestUrl: string, headers?: Headers) {
+  const url = new URL(requestUrl);
+  const forwardedProto = headers?.get('x-forwarded-proto');
+  const protocol = forwardedProto == null ? url.protocol : `${forwardedProto.trim().toLowerCase()}:`;
+  if (protocol !== 'http:' && protocol !== 'https:') return null;
 
-function effectivePort(url: URL) {
-  if (url.port) return url.port;
-  if (url.protocol === 'http:') return '80';
-  if (url.protocol === 'https:') return '443';
-  return '';
-}
-
-function isHttpProtocol(url: URL) {
-  return url.protocol === 'http:' || url.protocol === 'https:';
-}
-
-function isAllowedDevelopmentLoopbackAlias(originUrl: URL, requestUrl: URL) {
-  if (!isHttpProtocol(originUrl) || !isHttpProtocol(requestUrl)) return false;
-  if (originUrl.protocol !== requestUrl.protocol) return false;
-  if (effectivePort(originUrl) !== effectivePort(requestUrl)) return false;
-
-  const originHost = originUrl.hostname.toLowerCase();
-  const requestHost = requestUrl.hostname.toLowerCase();
-
-  return (
-    originHost !== requestHost &&
-    DEVELOPMENT_LOOPBACK_HOSTS.has(originHost) &&
-    DEVELOPMENT_LOOPBACK_HOSTS.has(requestHost)
-  );
+  const parseHost = (value: string | null | undefined) => {
+    if (value == null) return null;
+    const host = value.trim();
+    // Reject credentials, paths, multiple/ambiguous forwarded values and malformed authorities.
+    if (!host || /[\s,/@\\?#]/u.test(host)) throw new Error('Host non valido.');
+    return new URL(`${protocol}//${host}`);
+  };
+  const host = parseHost(headers?.get('host'));
+  const forwardedHost = parseHost(headers?.get('x-forwarded-host'));
+  // A supplied forwarding header must not override a contradictory actual Host.
+  if (host && forwardedHost && host.origin !== forwardedHost.origin) return null;
+  return host ?? forwardedHost ?? new URL(`${protocol}//${url.host}`);
 }
 
 export function isSameOriginRequest(
   origin: string | null,
   requestUrl: string,
-  nodeEnv = process.env.NODE_ENV,
+  headers?: Headers,
 ) {
   if (!origin) return true;
 
   try {
     const originUrl = new URL(origin);
-    const requestUrlObject = new URL(requestUrl);
-
-    if (originUrl.origin === requestUrlObject.origin) return true;
-
-    return (
-      nodeEnv === 'development' &&
-      isAllowedDevelopmentLoopbackAlias(originUrl, requestUrlObject)
-    );
+    const effectiveOrigin = requestOrigin(requestUrl, headers);
+    return Boolean(effectiveOrigin
+      && !originUrl.username && !originUrl.password
+      && originUrl.pathname === '/' && !originUrl.search && !originUrl.hash
+      && originUrl.origin === effectiveOrigin.origin);
   } catch {
     return false;
   }

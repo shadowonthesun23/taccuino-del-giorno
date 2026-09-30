@@ -1,10 +1,8 @@
 'use client';
 
-import { type FormEvent, useState } from 'react';
+import { useState } from 'react';
 import { IM_Fell_Double_Pica } from 'next/font/google';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { createClient } from '@/lib/supabase/client';
 import ThemeModeControl from '@/app/components/ThemeModeControl';
 
 const garamond = IM_Fell_Double_Pica({
@@ -14,37 +12,8 @@ const garamond = IM_Fell_Double_Pica({
   display: 'swap',
 });
 
-export default function LoginForm({ nextPath }: { nextPath: string }) {
-  const router = useRouter();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+export default function LoginForm({ nextPath, message = '' }: { nextPath: string; message?: string }) {
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState('');
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPending(true);
-    setMessage('');
-
-    try {
-      const { error } = await createClient().auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-
-      if (error) {
-        setPending(false);
-        setMessage('Email o password non valide.');
-        return;
-      }
-
-      router.replace(nextPath);
-      router.refresh();
-    } catch {
-      setPending(false);
-      setMessage('Impossibile completare l’accesso. Riprova tra poco.');
-    }
-  }
 
   return (
     <main className={`${garamond.className} login-page min-h-screen bg-[#f8f6f0] px-5 py-10 text-[#2a2522]`}>
@@ -58,14 +27,14 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
           La direzione curatoriale del giorno è accessibile solo all’account autorizzato.
         </p>
 
-        <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
+        <form className="mt-8 space-y-5" action="/auth/login" method="post" onSubmit={() => setPending(true)}>
+          <input type="hidden" name="next" value={nextPath} />
           <label className="block">
             <span className="login-label mb-2 block text-sm font-bold uppercase tracking-[0.16em] text-[#6f614d]">Email</span>
             <input
               className="login-input w-full rounded-xl border border-[#b5956a]/35 bg-[#f8f1df] px-4 py-3 text-lg outline-none transition focus:border-[#9e2a2b]"
               type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              name="email"
               autoComplete="username"
               autoFocus
               required
@@ -77,8 +46,7 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
             <input
               className="login-input w-full rounded-xl border border-[#b5956a]/35 bg-[#f8f1df] px-4 py-3 text-lg outline-none transition focus:border-[#9e2a2b]"
               type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              name="password"
               autoComplete="current-password"
               required
             />
@@ -89,7 +57,7 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
             type="submit"
             disabled={pending}
           >
-            {pending ? 'Verifico…' : 'Entra nell’editor'}
+            {pending ? 'Verifico…' : 'Accedi'}
           </button>
         </form>
 

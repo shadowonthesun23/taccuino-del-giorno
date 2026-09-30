@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import LoginForm from './LoginForm';
+import { LOGIN_MESSAGES, safeNextPath } from '@/lib/login';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,17 +12,12 @@ export const metadata: Metadata = {
   },
 };
 
-function safeNextPath(value: string | string[] | undefined) {
-  const nextPath = Array.isArray(value) ? value[0] : value;
-  return nextPath?.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '/editor';
-}
-
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[]; error?: string }>;
 }) {
   const params = await searchParams;
 
-  return <LoginForm nextPath={safeNextPath(params.next)} />;
+  return <LoginForm nextPath={safeNextPath(params.next)} message={params.error && Object.hasOwn(LOGIN_MESSAGES, params.error) ? LOGIN_MESSAGES[params.error] : ''} />;
 }
