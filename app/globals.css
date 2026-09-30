@@ -11935,6 +11935,18 @@ body.museum-room-open :is(
   }
 }
 
+@media (min-width: 768px) {
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-author-intro h2 {
+    font-size: clamp(2.53rem, 4.25vw, 3.6rem);
+  }
+
+  .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-author-intro-name::after {
+    bottom: 0.15em;
+    height: auto;
+    top: 0.15em;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .daily-correspondences-author-intro-name::after {
     transform: scaleX(1);
