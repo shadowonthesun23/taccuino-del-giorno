@@ -45,7 +45,7 @@ function waitForImage(image: HTMLImageElement) {
   });
 }
 
-function waitForImages(root: HTMLElement) {
+export function waitForImages(root: HTMLElement) {
   return Promise.all(Array.from(root.querySelectorAll('img')).map(waitForImage));
 }
 
@@ -98,7 +98,7 @@ async function fetchImageDataUrl(source: string) {
   }
 }
 
-async function inlineCloneImages(root: HTMLElement, sourceRoot: HTMLElement) {
+export async function inlineCloneImages(root: HTMLElement, sourceRoot: HTMLElement) {
   const dataUrlCache = new Map<string, Promise<string | null>>();
   const images = Array.from(root.querySelectorAll<HTMLImageElement>('img'));
   const useMobileRaster = isMobileBrowser();
@@ -139,13 +139,13 @@ function revealTypewriterClone(root: HTMLElement) {
   });
 }
 
-function isMobileBrowser() {
+export function isMobileBrowser() {
   const userAgent = navigator.userAgent || '';
   return /Android|iPhone|iPad|iPod|Mobile/iu.test(userAgent)
     || (navigator.maxTouchPoints > 1 && /Macintosh/iu.test(userAgent));
 }
 
-function waitForNextPaint() {
+export function waitForNextPaint() {
   return new Promise<void>((resolve) => {
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => resolve());
@@ -153,10 +153,10 @@ function waitForNextPaint() {
   });
 }
 
-function canShareFiles(files: File[]) {
+export function canShareFiles(files: File[], mobileOnly = true) {
   const shareNavigator = navigator as ShareNavigator;
   if (
-    !isMobileBrowser()
+    (mobileOnly && !isMobileBrowser())
     || typeof shareNavigator.share !== 'function'
     || typeof shareNavigator.canShare !== 'function'
   ) return false;
@@ -172,7 +172,7 @@ function toStoryFile(blob: Blob, filename: string) {
   return new File([blob], filename, { type: blob.type || 'image/png' });
 }
 
-function triggerBlobDownload(file: File) {
+export function triggerBlobDownload(file: File) {
   const objectUrl = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.download = file.name;

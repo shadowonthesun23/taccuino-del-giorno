@@ -6,11 +6,13 @@ import { getRomeDateIso } from '@/lib/date-utils';
 import { isValidIsoDate } from '@/lib/manual-day';
 import { garamond, janeAust } from '@/lib/fonts';
 import type { InstagramDay } from '@/lib/social/instagram';
+import { instagramStoryIdentity } from '@/lib/social/instagram-story';
 import { SOCIAL_OPEN_ERROR, socialClientLog, startSocialClientLoad } from '@/lib/social/client-day-load';
 import { markSocialClientMounted } from '@/lib/social/client-bootstrap';
 import ThemeModeControl from '@/app/components/ThemeModeControl';
 import InstagramCarousel from './InstagramCarousel';
 import InstagramCaption from './InstagramCaption';
+import InstagramStory from './InstagramStory';
 import styles from './social.module.css';
 
 function adjacentDate(date: string, delta: number) {
@@ -63,8 +65,6 @@ export default function SocialClient({ initialDate }: { initialDate: string }) {
       <p>{SOCIAL_OPEN_ERROR}</p><a href={`/social?data=${date}`}>Riprova</a>
     </div>
     {error ? <div className={styles.error} role="alert"><p>{error}</p><button type="button" onClick={() => { setLoading(true); setError(''); setRetry((value) => value + 1); }}>Riprova</button></div> : null}
-    {day && day.date === date && !loading ? <div key={date}><InstagramCarousel day={day} /><InstagramCaption day={day} /></div> : null}
-    {/* Independent sections let the existing SocialStories/export modules be mounted here in tranche two. */}
-    <section className={`${styles.section} ${styles.future}`} aria-labelledby="stories-heading"><div className={styles.sectionHeading}><span>03</span><h2 id="stories-heading">Stories</h2><small>In preparazione</small></div><p>Le Stories del giorno arriveranno qui nella prossima tranche.</p></section>
+    {day && day.date === date && !loading ? <div key={date}><InstagramCarousel day={day} /><InstagramCaption day={day} /><InstagramStory key={instagramStoryIdentity(day)} day={day} /></div> : null}
   </main>;
 }
