@@ -1,18 +1,11 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getSupabasePublicConfig } from './config';
-import { isConfiguredEditorUser } from '../editor-access';
-
-function isProtectedEditorPath(pathname: string) {
-  return (
-    pathname === '/editor' ||
-    pathname.startsWith('/editor/') ||
-    pathname === '/studio' ||
-    pathname.startsWith('/studio/')
-  );
-}
+import { isConfiguredEditorUser, isProtectedEditorPath } from '../editor-access';
 
 export async function updateSession(request: NextRequest) {
+  const incomingCookieNames = request.cookies.getAll().map(({ name }) => name)
+    .filter((name) => /^sb-.*-auth-token(?:\.\d+)?$/u.test(name));
   let supabaseResponse = NextResponse.next({ request });
   const { url, key } = getSupabasePublicConfig();
 
@@ -38,10 +31,17 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const { data } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
   const userId = typeof data?.claims?.sub === 'string' ? data.claims.sub : null;
   const protectedEditorPath = isProtectedEditorPath(request.nextUrl.pathname);
   const authorizedEditor = isConfiguredEditorUser(userId);
+
+  if (protectedEditorPath) {
+    console.info('[auth/proxy]', {
+      cookieNames: incomingCookieNames,
+      claimsSuccess: !error, subPresent: Boolean(userId), editorMatch: authorizedEditor,
+    });
+  }
 
   if (protectedEditorPath && !authorizedEditor) {
     const loginUrl = new URL('/login', request.url);

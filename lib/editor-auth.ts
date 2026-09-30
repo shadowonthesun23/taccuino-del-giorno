@@ -16,7 +16,7 @@ export type EditorAuthorization =
 
 function isSameOriginRequest(request: Request) {
   const origin = request.headers.get('origin');
-  return isAllowedSameOriginRequest(origin, request.url);
+  return isAllowedSameOriginRequest(origin, request.url, request.headers);
 }
 
 export async function getEditorAuthorization(request?: Request): Promise<EditorAuthorization> {

@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import Link from 'next/link';
 import { CalendarDays, Eye, FileText, Image, Palette, Settings } from 'lucide-react';
 import ThemeModeControl from '@/app/components/ThemeModeControl';
 import type { GenerationMode } from '@/lib/generation-control';
@@ -53,6 +54,7 @@ export function EditorShell({
           </span>
         </div>
         <div className={styles.headerActions}>
+          <Link className={styles.logout} href="/social" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, textDecoration: 'none' }}>Social</Link>
           <span className={styles.automationState}>
             Automazione <span aria-hidden="true">{automationEnabled === false ? '○' : '●'}</span>{' '}
             {automationEnabled === null ? '—' : automationEnabled ? 'ON' : 'OFF'}
