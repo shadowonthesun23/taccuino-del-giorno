@@ -1,3 +1,5 @@
+import type { ApodData } from './types.ts';
+
 export const NASA_APOD_ENDPOINT = 'https://science.nasa.gov/wp-json/wp/v2/apod-basic';
 
 export type NasaApodPayload = {
@@ -54,6 +56,27 @@ function isDirectImageUrl(value: unknown): value is string {
   } catch {
     return false;
   }
+}
+
+/** Validates the client-facing APOD shape without changing the received object. */
+export function isValidApodData(value: unknown): value is ApodData {
+  if (!isRecord(value)
+    || typeof value.date !== 'string'
+    || !isValidApodDate(value.date)
+    || typeof value.media_type !== 'string'
+    || !value.media_type.trim()) return false;
+
+  const hasTitle = [value.title_en, value.title_it].some((title) => typeof title === 'string' && title.trim());
+  const hasExplanation = [value.explanation_en, value.explanation_it].some((explanation) =>
+    typeof explanation === 'string' && explanation.trim(),
+  );
+  if (!hasTitle || !hasExplanation) return false;
+
+  if (value.media_type === 'image') return isHttpsUrl(value.url);
+  if (value.media_type === 'video') {
+    return isHttpsUrl(value.thumbnail_url) || isHttpsUrl(value.permalink) || isHttpsUrl(value.url);
+  }
+  return false;
 }
 
 /** Selects and validates an APOD record before any mapping, translation, or caching. */

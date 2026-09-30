@@ -40,6 +40,7 @@ import { extractTranslatableText, rebuildTranslatedData } from '@/lib/daily-tran
 import { sanitizeAuthorDescription } from '@/lib/author-description';
 import { activeAnnotations } from '@/lib/annotations';
 import { sanitizeAuthorWorksCollection } from '@/lib/author-works';
+import { isValidApodData } from '@/lib/apod';
 import { getRenderableDailyTrace, hasDailyTrace } from '@/lib/manual-day';
 import { garamond, caveat, janeAust, masterSignature } from '@/lib/fonts';
 import {
@@ -825,14 +826,27 @@ function NotebookHomeContent({
 
         // Caricamento asincrono in background dell'APOD
         setApodLoading(true);
-        fetch(dataIso ? `/api/apod?data=${encodeURIComponent(dataIso)}` : '/api/apod')
-          .then((res) => (res.status === 204 ? null : res.ok ? res.json() : null))
-          .then((apodData) => {
-            if (requestId === latestDayRequestId) setApod(apodData);
-          })
-          .catch(() => {
-            if (requestId === latestDayRequestId) setApod(null);
-          })
+        const apodUrl = dataIso ? `/api/apod?data=${encodeURIComponent(dataIso)}` : '/api/apod';
+        const fetchValidApod = async (url: string): Promise<ApodData | null> => {
+          try {
+            const response = await fetch(url, { cache: 'no-store' });
+            if (!response.ok || response.status === 204) return null;
+            const payload: unknown = await response.json();
+            return isValidApodData(payload) ? payload : null;
+          } catch {
+            return null;
+          }
+        };
+
+        void (async () => {
+          let validApod = await fetchValidApod(apodUrl);
+          if (!validApod) {
+            const retryUrl = new URL(apodUrl, window.location.origin);
+            retryUrl.searchParams.set('refresh', '1');
+            validApod = await fetchValidApod(retryUrl.toString());
+          }
+          if (requestId === latestDayRequestId) setApod(validApod);
+        })()
           .finally(() => {
             if (requestId === latestDayRequestId) setApodLoading(false);
           });

@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   buildNasaApodRequestUrl,
   getApodOriginalResolutionUrl,
+  isValidApodData,
   mapNasaApodPayload,
   NASA_APOD_ENDPOINT,
   normalizeNasaApodPayload,
@@ -17,6 +18,17 @@ const validApod = (overrides: Record<string, unknown> = {}) => ({
   url: 'https://science.nasa.gov/apod/260930/',
   permalink: 'https://science.nasa.gov/apod/260930/',
   hdurl: 'https://assets.science.nasa.gov/apod/sharpless.jpg',
+  ...overrides,
+});
+
+const validClientApod = (overrides: Record<string, unknown> = {}) => ({
+  date: '2026-09-30',
+  media_type: 'image',
+  url: 'https://assets.science.nasa.gov/apod/sharpless.jpg',
+  title_en: 'The Complete Sharpless Catalog: 313 Nebulae',
+  explanation_en: 'A complete and useful explanation.',
+  title_it: 'Il catalogo Sharpless completo: 313 nebulose',
+  explanation_it: 'Una descrizione completa e utile.',
   ...overrides,
 });
 
@@ -135,11 +147,49 @@ test('video payloads retain their thumbnail and use the APOD page as the destina
   assert.equal(getApodOriginalResolutionUrl(mapped), 'https://science.nasa.gov/image-article/apod-video/');
 });
 
+test('client APOD validation accepts complete data without altering it', () => {
+  const payload = validClientApod();
+  const before = structuredClone(payload);
+  assert.equal(isValidApodData(payload), true);
+  assert.deepEqual(payload, before);
+});
+
+test('client APOD validation rejects empty payloads and images without an image URL', () => {
+  assert.equal(isValidApodData({ date: '', url: '', title_en: '', explanation_en: '' }), false);
+  assert.equal(isValidApodData(validClientApod({ date: '2026-02-30' })), false);
+  assert.equal(isValidApodData(validClientApod({ url: '' })), false);
+  assert.equal(isValidApodData(validClientApod({ media_type: '' })), false);
+  assert.equal(isValidApodData(validClientApod({ title_en: '', title_it: '' })), false);
+  assert.equal(isValidApodData(validClientApod({ explanation_en: '', explanation_it: '' })), false);
+});
+
+test('client video data needs a usable thumbnail or page URL', () => {
+  assert.equal(isValidApodData(validClientApod({
+    media_type: 'video', url: '', thumbnail_url: '', permalink: 'https://science.nasa.gov/apod/video/',
+  })), true);
+  assert.equal(isValidApodData(validClientApod({
+    media_type: 'video', url: '', thumbnail_url: '', permalink: '',
+  })), false);
+});
+
 test('the APOD card keeps its video and image fallbacks separate from page links', async () => {
   const component = await readFile(new URL('../app/components/NotebookHome.tsx', import.meta.url), 'utf8');
   assert.match(component, /apod\.media_type === 'video' \?[\s\S]*?apod\.thumbnail_url/u);
   assert.match(component, /editorialMedia\.apod \|\| apod\.url \?[\s\S]*?encodeURIComponent\(apod\.url\)/u);
   assert.match(component, /href=\{getApodOriginalResolutionUrl\(apod\)\}/u);
+});
+
+test('the APOD client bypasses browser cache, validates JSON, and makes one cache-busting retry', async () => {
+  const component = await readFile(new URL('../app/components/NotebookHome.tsx', import.meta.url), 'utf8');
+  const start = component.indexOf('// Caricamento asincrono in background dell\'APOD');
+  const end = component.indexOf('rememberVisitedDate(dataIso ?? oggi)', start);
+  const loader = component.slice(start, end);
+  assert.match(loader, /fetch\(url, \{ cache: 'no-store' \}\)/u);
+  assert.match(loader, /isValidApodData\(payload\) \? payload : null/u);
+  assert.match(loader, /retryUrl\.searchParams\.set\('refresh', '1'\)/u);
+  assert.match(loader, /setApod\(validApod\)/u);
+  assert.doesNotMatch(loader, /setApod\(apodData\)|setApod\(payload\)/u);
+  assert.equal((loader.match(/fetchValidApod\(retryUrl\.toString\(\)\)/gu) ?? []).length, 1);
 });
 
 test('the trace title keeps its dedicated class without changing trace data', async () => {
