@@ -1559,8 +1559,7 @@ body {
   transform: none !important;
 }
 
-.daily-correspondences-intro h2 span,
-.correspondence-word > strong {
+.daily-correspondences-intro h2 span {
   overflow-wrap: normal !important;
   white-space: nowrap;
   word-break: keep-all;
@@ -1576,14 +1575,7 @@ body {
   letter-spacing: -0.072em;
 }
 
-.correspondence-word > strong.is-long-word {
-  font-size: clamp(1.55rem, 3.2vw, 2.72rem);
-}
 
-.correspondence-word > strong.is-extra-long-word {
-  font-size: clamp(1.28rem, 2.55vw, 2.08rem);
-  letter-spacing: -0.065em;
-}
 
 .card-section-santi.editorial-card {
   overflow: hidden;
@@ -1778,77 +1770,14 @@ body {
   width: 0.055em;
 }
 
-.daily-correspondences-intro h2 .correspondence-lead-typewriter,
-.daily-correspondences-intro h2 .correspondence-lead-typewriter .typewriter-measure,
-.daily-correspondences-intro h2 .correspondence-lead-typewriter .typewriter-live {
-  color: inherit;
-  display: block;
-  font-style: normal;
-  margin-left: 0;
-  overflow-wrap: normal;
-  text-wrap: wrap;
-  white-space: normal;
-  word-break: normal;
-}
 
-.daily-correspondences-intro h2 .correspondence-lead-typewriter {
-  display: inline-grid;
-  max-width: 100%;
-  vertical-align: baseline;
-}
 
-.daily-correspondences-intro h2 .correspondence-lead-typewriter .typewriter-phrase-word {
-  color: var(--daily-accent, #b85045);
-  display: inline;
-  font-style: italic;
-  margin-left: 0.12em;
-  white-space: nowrap;
-}
 
-.daily-correspondences-intro h2 .correspondence-lead-typewriter .typewriter-phrase-tail {
-  color: inherit;
-  display: inline;
-  font-style: normal;
-  margin: 0;
-  white-space: nowrap;
-}
 
-.daily-correspondences-intro h2 .correspondence-lead-typewriter .typewriter-character.is-pending {
-  color: transparent;
-  display: contents;
-  visibility: visible;
-}
 
-.daily-correspondences-intro h2 .correspondence-lead-typewriter .typewriter-character {
-  color: inherit;
-  display: contents;
-  font-style: inherit;
-  margin: 0;
-  white-space: inherit;
-}
 
-.daily-correspondences-intro h2 .correspondence-lead-typewriter .typewriter-character.is-visible {
-  display: contents;
-}
 
-.daily-correspondences-intro h2 .correspondence-lead-typewriter .typewriter-phrase-caret-anchor {
-  color: inherit;
-  display: inline-block;
-  font-style: normal;
-  height: 0;
-  margin-left: 0;
-  position: absolute;
-  vertical-align: baseline;
-  width: 0;
-}
 
-.daily-correspondences-intro h2 .correspondence-lead-typewriter .typewriter-phrase-caret-anchor .typewriter-caret {
-  bottom: auto;
-  left: 0;
-  margin-left: 0;
-  position: absolute;
-  top: -0.08em;
-}
 
 /* ── Effetto scrittura a mano per il titolo principale ───────────── */
 @keyframes handwrite-mask {
@@ -2573,110 +2502,25 @@ body {
   flex: 0 0 auto;
 }
 
-.social-export-card-dense {
-  padding-bottom: 48px !important;
-  padding-top: 48px !important;
-}
 
-.social-export-card-dense .card-section-heading {
-  margin-bottom: 26px;
-}
 
-.social-export-card-dense .card-content {
-  line-height: 1.46;
-}
 
-.social-export-card-dense .card-body-copy,
-.social-export-card-dense .text-xl {
-  font-size: 28px !important;
-  line-height: 1.42 !important;
-}
 
-.social-export-card-dense .text-lg {
-  font-size: 25px !important;
-  line-height: 1.4 !important;
-}
 
-.social-export-card-dense[data-social-export-section="poesia"] .decorative-initial-text,
-.social-export-card-dense[data-social-export-section="bibbia"] .decorative-initial-text {
-  font-size: 28px !important;
-  line-height: 1.4 !important;
-}
 
-.social-export-card-dense[data-social-export-section="poesia"] [class*="border-l-2"],
-.social-export-card-dense[data-social-export-section="bibbia"] [class*="border-l-2"],
-.social-export-card-dense .reading-note,
-.social-export-card-dense .quote-example-note {
-  padding: 20px 24px !important;
-}
 
-.social-export-card-compact {
-  padding-bottom: 40px !important;
-  padding-top: 40px !important;
-}
 
-.social-export-card-compact .card-section-heading {
-  margin-bottom: 20px;
-}
 
-.social-export-card-compact .section-typewriter-badge {
-  font-size: 24px !important;
-  padding: 10px 16px 9px;
-}
 
-.social-export-card-compact .card-primary-title {
-  margin-bottom: 8px !important;
-}
 
-.social-export-card-compact .card-body-copy,
-.social-export-card-compact .text-xl {
-  font-size: 25px !important;
-  line-height: 1.36 !important;
-}
 
-.social-export-card-compact .text-lg {
-  font-size: 23px !important;
-  line-height: 1.34 !important;
-}
 
-.social-export-card-compact[data-social-export-section="poesia"] .decorative-initial-text,
-.social-export-card-compact[data-social-export-section="bibbia"] .decorative-initial-text {
-  font-size: 25px !important;
-  line-height: 1.34 !important;
-  margin-bottom: 18px !important;
-}
 
-.social-export-card-tight {
-  padding: 34px 48px 38px !important;
-}
 
-.social-export-card-tight .card-section-heading {
-  margin-bottom: 16px;
-}
 
-.social-export-card-tight .section-typewriter-badge {
-  font-size: 21px !important;
-  padding: 9px 14px 8px;
-}
 
-.social-export-card-tight .card-body-copy,
-.social-export-card-tight .text-xl,
-.social-export-card-tight[data-social-export-section="poesia"] .decorative-initial-text,
-.social-export-card-tight[data-social-export-section="bibbia"] .decorative-initial-text {
-  font-size: 21px !important;
-  line-height: 1.3 !important;
-}
 
-.social-export-card-tight .text-lg {
-  font-size: 19px !important;
-  line-height: 1.3 !important;
-}
 
-.social-export-card-tight .reading-note,
-.social-export-card-tight .quote-example-note {
-  margin-top: 14px !important;
-  padding: 16px 20px !important;
-}
 
 .saints-card-layout {
   height: 100%;
@@ -11416,22 +11260,16 @@ body.museum-room-open :is(
 }
 
 .section-typewriter-badge,
-.author-tape-title-wrapper,
-.apod-card-tape-wrapper {
+.author-tape-title-wrapper {
   clip-path: inset(0 0 0 0);
   backface-visibility: hidden;
   opacity: 1;
 }
 
-.apod-card-tape-wrapper {
-  display: inline-flex;
-  max-width: 100%;
-}
 
 /* Ensure social export cards are always fully revealed, bypassing animations */
 .social-export-card .section-typewriter-badge,
-.social-export-card .author-tape-title-wrapper,
-.social-export-card .apod-card-tape-wrapper {
+.social-export-card .author-tape-title-wrapper {
   clip-path: inset(0 0 0 0) !important;
   animation: none !important;
 }
@@ -12363,8 +12201,7 @@ body.museum-room-open :is(
   text-align: center;
 }
 
-.correspondence-entry-content strong,
-.correspondence-word > strong {
+.correspondence-entry-content strong {
   color: #302923;
   font-size: clamp(1rem, 1.8vw, 1.26rem);
   font-weight: 700;
@@ -12372,8 +12209,7 @@ body.museum-room-open :is(
   overflow-wrap: anywhere;
 }
 
-.correspondence-entry-content em,
-.correspondence-word > em {
+.correspondence-entry-content em {
   color: #74675f;
   display: -webkit-box;
   font-size: 0.88rem;
@@ -12384,15 +12220,6 @@ body.museum-room-open :is(
   -webkit-line-clamp: 2;
 }
 
-.correspondence-word > strong {
-  color: var(--daily-accent, #b85045);
-  display: block;
-  font-size: clamp(1.85rem, 4vw, 3.45rem);
-  font-style: italic;
-  letter-spacing: -0.055em;
-  line-height: 0.88;
-  margin: 2px 0 8px;
-}
 
 .correspondence-artwork {
   background: rgba(255, 252, 245, 0.52);
@@ -12781,44 +12608,16 @@ body.museum-room-open :is(
   opacity: 0.76;
 }
 
-.daily-correspondences-download-icon {
-  display: inline-grid;
-  height: 18px;
-  place-items: center;
-  position: relative;
-  width: 18px;
-}
 
-.daily-correspondences-download-icon svg {
-  grid-area: 1 / 1;
-  height: 18px;
-  transition: filter 220ms cubic-bezier(0.2, 0, 0, 1), opacity 220ms cubic-bezier(0.2, 0, 0, 1), transform 220ms cubic-bezier(0.2, 0, 0, 1);
-  width: 18px;
-}
 
-.daily-correspondences-download-preparing {
-  filter: blur(4px);
-  opacity: 0;
-  transform: scale(0.25);
-}
 
-.daily-correspondences-download-icon.is-preparing .daily-correspondences-download-default {
-  filter: blur(4px);
-  opacity: 0;
-  transform: scale(0.25);
-}
 
-.daily-correspondences-download-icon.is-preparing .daily-correspondences-download-preparing {
-  filter: blur(0);
-  opacity: 1;
-  transform: scale(1);
-}
 
-.daily-correspondences-sheet.is-dark :is(.correspondence-entry-content strong, .correspondence-word > strong, .correspondence-artwork-caption strong) {
+.daily-correspondences-sheet.is-dark :is(.correspondence-entry-content strong, .correspondence-artwork-caption strong) {
   color: #efe3d0;
 }
 
-.daily-correspondences-sheet.is-dark :is(.correspondence-entry-content em, .correspondence-word > em, .correspondence-artwork-caption em) {
+.daily-correspondences-sheet.is-dark :is(.correspondence-entry-content em, .correspondence-artwork-caption em) {
   color: #b7a997;
 }
 
@@ -13524,8 +13323,7 @@ body.museum-room-open :is(
   line-height: 1.06;
 }
 
-.correspondence-export-frame .daily-correspondences-export .correspondence-entry-content em,
-.correspondence-export-frame .daily-correspondences-export .correspondence-word > em {
+.correspondence-export-frame .daily-correspondences-export .correspondence-entry-content em {
   font-size: 21px;
   line-height: 1.3;
 }
@@ -13566,10 +13364,6 @@ body.museum-room-open :is(
   width: 76px;
 }
 
-.correspondence-export-frame .daily-correspondences-export .correspondence-word > strong {
-  font-size: 68px;
-  margin-bottom: 10px;
-}
 
 .correspondence-export-frame .daily-correspondences-export .daily-correspondences-seasonal {
   margin-top: 20px;
@@ -14295,13 +14089,6 @@ body.museum-room-open :is(
   letter-spacing: -0.055em;
 }
 
-.correspondence-word > strong.is-wide-word {
-  font-size: clamp(2rem, 2.9vw, 2.75rem) !important;
-  letter-spacing: -0.075em;
-  max-inline-size: 100%;
-  transform: scaleX(0.94);
-  transform-origin: left center;
-}
 
 .author-photo-portrait {
   filter: saturate(0.96) contrast(0.98) brightness(1.02);
@@ -14355,9 +14142,6 @@ body.museum-room-open :is(
 }
 
 @media (max-width: 767px) {
-  .correspondence-word > strong.is-wide-word {
-    font-size: clamp(1.8rem, 9.2vw, 2.65rem) !important;
-  }
 
 }
 
@@ -14381,10 +14165,6 @@ body.museum-room-open :is(
     width: 100%;
   }
 
-  .correspondence-word > strong {
-    font-size: clamp(2rem, 8vw, 3.3rem);
-    max-width: 100%;
-  }
 }
 
 .editorial-card:not(.social-export-card)::before {
