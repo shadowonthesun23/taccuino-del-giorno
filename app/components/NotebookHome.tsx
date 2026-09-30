@@ -35,7 +35,7 @@ import { DAILY_SEAL_COLORS, TICKET_DOWNLOAD_EVENT, VISITED_ARCHIVE_STORAGE_KEY, 
 import { t } from '@/lib/translation';
 import { formatDataItaliana, formatDataMultilingua, formatUtcDate, getRomeDateIso, getSavedVisitedDates, getMonthNumber, getDisplayDate, getDayOfYearInfo, getInitials, getSeason, formatExLibrisDate, isSeasonId, getMarginalia, normalizeArchiveText, parseIsoUtc } from '@/lib/date-utils';
 import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, proxiedImageUrl, type ThemeMode } from '@/lib/browser-utils';
-import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveEntryMark } from '@/lib/archive-utils';
+import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveEntryMark, getPublicArchiveItems } from '@/lib/archive-utils';
 import { extractTranslatableText, rebuildTranslatedData } from '@/lib/daily-translation';
 import { sanitizeAuthorDescription } from '@/lib/author-description';
 import { activeAnnotations } from '@/lib/annotations';
@@ -1123,12 +1123,13 @@ function NotebookHomeContent({
   };
 
   const archivioQueryPulita = normalizeArchiveText(archivioQuery.trim());
+  const archivioPubblico = getPublicArchiveItems(archivio, oggi);
   const archivioFiltrato = archivioQueryPulita
-    ? archivio.filter((item) => {
+    ? archivioPubblico.filter((item) => {
       const haystack = normalizeArchiveText(`${item.autore_giorno} ${formatDataItaliana(item.data)} ${item.data}`);
       return haystack.includes(archivioQueryPulita);
     })
-    : archivio;
+    : archivioPubblico;
   const groupedArchivio = groupByMonth(archivioFiltrato, lingua);
   const dataExLibris = dataSelezionata ?? oggi;
   const dailyTrace = getHomeDailyTrace(data?.traccia_giorno, tracePreviewEnabled);

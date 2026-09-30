@@ -1,6 +1,10 @@
 import type { LanguageCode, ArchivioItem, SavedCardItem } from './types';
-import { getMonthNumber, getDayOfYearInfo, getInitials } from './date-utils';
-import { SAVED_CARDS_STORAGE_KEY } from './constants';
+import { getMonthNumber, getDayOfYearInfo, getInitials } from './date-utils.ts';
+import { SAVED_CARDS_STORAGE_KEY } from './constants.ts';
+
+export function getPublicArchiveItems(items: ArchivioItem[], today: string): ArchivioItem[] {
+  return items.filter((item) => item.data <= today);
+}
 
 export function getArchiveMonthMood(dataIso: string, lingua: LanguageCode): string {
   const month = getMonthNumber(dataIso);

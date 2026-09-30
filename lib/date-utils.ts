@@ -1,5 +1,5 @@
 import type { LanguageCode, SeasonId } from './types';
-import { VISITED_ARCHIVE_STORAGE_KEY } from './constants';
+import { VISITED_ARCHIVE_STORAGE_KEY } from './constants.ts';
 
 export function formatDataItaliana(dataIso: string): string {
   const mesi = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
