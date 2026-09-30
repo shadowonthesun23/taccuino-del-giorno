@@ -14,10 +14,11 @@ import type { SceneMode } from '@/lib/scene-config';
 import {
   HOME_SCENE_DRAFT_BASELINE_V1,
   addSceneObject,
+  applySceneUserMutation,
+  applySceneObjectPatch,
   getSceneEditorPresetSeed,
   resolveSceneObjectForEditorPreset,
   createSceneResponsiveOverride,
-  updateSceneDraftWithPresetSeed,
   cloneBaselineSceneDraft,
   initializeSceneObjectAnchors,
   removeSceneResponsiveOverride,
@@ -27,9 +28,9 @@ import {
   resolveSceneDraftStrict,
   updateSceneDraft,
   type SceneEditingTarget,
-  type SceneObjectAnchorInitialization,
 } from '@/lib/scene-draft-editor';
 import { clonePublishedSceneForDraft, getUnexpectedlyRemovedObjectIds, resolveInitialStudioDraft, shouldAutosaveStudioDraft } from '@/lib/scene-studio-safety';
+import { createStudioAutosave } from '@/lib/studio-autosave';
 import {
   SCENE_RESPONSIVE_LABELS,
   getSceneObject,
@@ -52,6 +53,7 @@ import {
   STUDIO_UNDO_MESSAGE,
   STUDIO_REDO_MESSAGE,
   STUDIO_TOGGLE_UI_MESSAGE,
+  isSceneEditingTarget,
 } from '@/lib/studio-preview-protocol';
 import type { SceneCollision, SceneGuideMode } from '@/lib/scene-safe-areas';
 import {
@@ -131,20 +133,6 @@ function isSceneCollisionList(value: unknown): value is SceneCollision[] {
       && typeof (collision as SceneCollision).id === 'string'
       && ['content', 'interactive', 'postcard'].includes((collision as SceneCollision).category),
   ));
-}
-
-function isSceneObjectAnchorInitialization(value: unknown): value is SceneObjectAnchorInitialization {
-  if (!value || typeof value !== 'object') return false;
-  const candidate = value as Record<string, unknown>;
-  const viewport = candidate.viewport;
-  return Boolean(viewport && typeof viewport === 'object'
-    && Number.isFinite((viewport as Record<string, unknown>).width)
-    && Number.isFinite((viewport as Record<string, unknown>).height)
-    && Number.isFinite(candidate.centerX)
-    && Number.isFinite(candidate.centerY)
-    && Number.isFinite(candidate.renderedWidth) && Number(candidate.renderedWidth) > 0
-    && Number.isFinite(candidate.renderedHeight) && Number(candidate.renderedHeight) > 0
-    && Number.isFinite(candidate.scale) && Number(candidate.scale) > 0);
 }
 
 function FloatingPanel({
@@ -302,8 +290,8 @@ export default function StudioShell() {
   const resetReferenceRef = useRef<SceneDraft>(HOME_SCENE_DRAFT_BASELINE_V1);
   const interactionHistoryRef = useRef(false);
   const dirtyRef = useRef(false);
+  const autosaveRef = useRef<ReturnType<typeof createStudioAutosave> | null>(null);
   const explicitlyRemovedObjectIdsRef = useRef(new Set<SceneObjectId>());
-  const pendingAnchorObjectIdsRef = useRef(new Set<SceneObjectId>());
   const [draftRestored, setDraftRestored] = useState(false);
   const [draftLoadBlocked, setDraftLoadBlocked] = useState(false);
   const [publishedScene, setPublishedScene] = useState<SceneDraft | null>(null);
@@ -342,14 +330,17 @@ export default function StudioShell() {
     draftRef.current = draft;
   }, [draft]);
 
-  const commitDraftMutation = useCallback((mutator: (current: SceneDraft) => SceneDraft) => {
+  const commitDraftMutation = useCallback((mutator: (current: SceneDraft) => SceneDraft, recordHistory = true) => {
     setDraft((current) => {
-      const next = mutator(current);
-      if (JSON.stringify(next) === JSON.stringify(current)) return current;
-      dirtyRef.current = true;
-      setUndoStack((history) => [...history, current].slice(-80));
-      setRedoStack([]);
-      return next;
+      const mutation = applySceneUserMutation(current, dirtyRef.current, mutator);
+      if (!mutation.changed) return current;
+      dirtyRef.current = mutation.dirty;
+      draftRef.current = mutation.draft;
+      if (recordHistory) {
+        setUndoStack((history) => [...history, current].slice(-80));
+        setRedoStack([]);
+      }
+      return mutation.draft;
     });
   }, []);
 
@@ -358,6 +349,7 @@ export default function StudioShell() {
       const previous = history.at(-1);
       if (!previous) return history;
       setRedoStack((redo) => [...redo, draftRef.current].slice(-80));
+      draftRef.current = previous;
       setDraft(previous);
       dirtyRef.current = true;
       return history.slice(0, -1);
@@ -369,6 +361,7 @@ export default function StudioShell() {
       const next = history.at(-1);
       if (!next) return history;
       setUndoStack((undoHistory) => [...undoHistory, draftRef.current].slice(-80));
+      draftRef.current = next;
       setDraft(next);
       dirtyRef.current = true;
       return history.slice(0, -1);
@@ -419,27 +412,18 @@ export default function StudioShell() {
         setSelectedObjectId(candidate.objectId);
       } else if (candidate.type === STUDIO_DRAFT_CHANGE_MESSAGE && isSceneObjectId(candidate.objectId) && getSceneObject(draft, candidate.objectId)) {
         const patch = candidate.patch;
-        if (patch && typeof patch === 'object' && !Array.isArray(patch)) {
+        if (patch && typeof patch === 'object' && !Array.isArray(patch) && isSceneEditingTarget(candidate.editingTarget)) {
+          const target = candidate.editingTarget;
           const phase = candidate.phase;
           if (phase === 'start' && !interactionHistoryRef.current) {
             interactionHistoryRef.current = true;
             setUndoStack((history) => [...history, draftRef.current].slice(-80));
             setRedoStack([]);
           }
-          setDraft((current) => {
+          commitDraftMutation((current) => {
             const objectId = candidate.objectId as SceneObjectId;
-            const patched = effectiveEditingTarget.mode === 'preset'
-              ? updateSceneDraftWithPresetSeed(current, objectId, patch as SceneObjectDraftPatch, effectiveEditingTarget.presetId)
-              : updateSceneDraft(current, objectId, patch as SceneObjectDraftPatch, effectiveEditingTarget);
-            if (phase !== 'end' || !isSceneObjectAnchorInitialization(candidate.anchorInitialization)) return patched;
-            const result = initializeSceneObjectAnchors(patched, objectId, candidate.anchorInitialization, effectiveEditingTarget, pendingAnchorObjectIdsRef.current);
-            if (result.initialized) {
-              pendingAnchorObjectIdsRef.current.delete(objectId);
-              const initializedObject = getSceneObject(result.draft, objectId);
-              if (initializedObject) resetReferenceRef.current = { ...resetReferenceRef.current, objects: resetReferenceRef.current.objects.map((object) => object.id === objectId ? initializedObject : object) };
-            }
-            return result.draft;
-          });
+            return applySceneObjectPatch(current, objectId, patch as SceneObjectDraftPatch, target);
+          }, phase !== 'start' && phase !== 'move' && phase !== 'end');
           if (phase === 'end') interactionHistoryRef.current = false;
         }
       } else if (candidate.type === STUDIO_SCENE_SAFETY_MESSAGE && isSceneCollisionList(candidate.collisions)) {
@@ -450,7 +434,7 @@ export default function StudioShell() {
     };
     window.addEventListener('message', handlePreviewMessage);
     return () => window.removeEventListener('message', handlePreviewMessage);
-  }, [draft, effectiveEditingTarget, redo, sendPreviewEnvironment, undo]);
+  }, [commitDraftMutation, draft, redo, sendPreviewEnvironment, undo]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -519,26 +503,36 @@ export default function StudioShell() {
   }, [positions, positionsRestored]);
 
   useEffect(() => {
+    const writer = createStudioAutosave(
+      async (draftToSave) => {
+        if (getUnexpectedlyRemovedObjectIds(draftToSave, publishedSceneFullRef.current, explicitlyRemovedObjectIdsRef.current).length > 0) throw new Error('Unexpected object removal');
+        const response = await fetch('/api/studio/scene', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(draftToSave) });
+        if (!response.ok) throw new Error('Draft save failed');
+      },
+      (draftToSave) => {
+        if (JSON.stringify(draftRef.current) === JSON.stringify(draftToSave)) {
+          dirtyRef.current = false;
+          explicitlyRemovedObjectIdsRef.current.clear();
+          setSaveStatus('saved');
+        } else setSaveStatus('saving');
+      },
+      () => setSaveStatus('error'),
+    );
+    autosaveRef.current = writer;
+    return () => { writer.stop(); autosaveRef.current = null; };
+  }, []);
+
+  useEffect(() => {
     if (!draftRestored) return;
     window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
     if (!shouldAutosaveStudioDraft(true, dirtyRef.current, draftLoadBlocked)) return;
+    const writer = autosaveRef.current;
+    if (!writer) return;
+    writer.enqueue(draft);
     const frame = window.requestAnimationFrame(() => setSaveStatus('saving'));
-    const draftToSave = structuredClone(draft);
-    const timeout = window.setTimeout(async () => {
-      if (getUnexpectedlyRemovedObjectIds(draftToSave, publishedSceneFullRef.current, explicitlyRemovedObjectIdsRef.current).length > 0) {
-        setSaveStatus('error');
-        return;
-      }
-      try {
-        const response = await fetch('/api/studio/scene', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(draftToSave) });
-        setSaveStatus(response.ok ? 'saved' : 'error');
-        if (response.ok && JSON.stringify(draftRef.current) === JSON.stringify(draftToSave)) {
-          dirtyRef.current = false;
-          explicitlyRemovedObjectIdsRef.current.clear();
-        }
-      } catch { setSaveStatus('error'); }
-    }, 1000);
-    return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timeout); };
+    // Queue immediately during a PUT; drain sends only the latest scene next.
+    const timeout = writer.busy ? null : window.setTimeout(() => { void writer.flush(); }, 1000);
+    return () => { window.cancelAnimationFrame(frame); if (timeout !== null) window.clearTimeout(timeout); };
   }, [draft, draftRestored, draftLoadBlocked]);
 
   useEffect(() => {
@@ -591,9 +585,7 @@ export default function StudioShell() {
   }
 
   function patchSelectedObject(patch: SceneObjectDraftPatch) {
-    commitDraftMutation((current) => effectiveEditingTarget.mode === 'preset'
-      ? updateSceneDraftWithPresetSeed(current, selectedObjectId, patch, effectiveEditingTarget.presetId)
-      : updateSceneDraft(current, selectedObjectId, patch, effectiveEditingTarget));
+    commitDraftMutation((current) => applySceneObjectPatch(current, selectedObjectId, patch, effectiveEditingTarget));
   }
 
   function patchSelectedBaseObject(patch: SceneObjectDraftPatch) {
@@ -653,6 +645,7 @@ export default function StudioShell() {
     explicitlyRemovedObjectIdsRef.current.clear();
     dirtyRef.current = true;
     resetReferenceRef.current = structuredClone(restored);
+    draftRef.current = restored;
     setDraft(restored);
     setUndoStack([]);
     setRedoStack([]);
@@ -667,15 +660,24 @@ export default function StudioShell() {
     if (!assetFile) return;
     setUploading(true);
     try {
+      const bitmap = await createImageBitmap(assetFile);
+      const layoutHeight = 180 * bitmap.height / bitmap.width;
+      bitmap.close();
       const form = new FormData();
       form.set('file', assetFile);
       const response = await fetch('/api/studio/assets', { method: 'POST', body: form });
       if (!response.ok) throw new Error(await response.text());
       const uploaded = await response.json() as Pick<SceneObjectDraft, 'id' | 'name' | 'asset'>;
-      const object: SceneObjectDraft = { ...uploaded, rendererType: 'image', anchorX: 'left', anchorY: 'top', zIndex: 4, offsetX: viewport.width / 2 - 90, offsetY: viewport.height / 2 - 90, scale: 1, rotation: 0, visible: true, locked: false, availability: 'permanent', responsiveOverrides: {}, presetOverrides: {} };
+      const initialObject: SceneObjectDraft = { ...uploaded, rendererType: 'image', anchorX: 'left', anchorY: 'top', zIndex: 4, offsetX: viewport.width / 2 - 90, offsetY: viewport.height / 2 - 90, scale: 1, rotation: 0, visible: true, locked: false, availability: 'permanent', responsiveOverrides: {}, presetOverrides: {} };
+      // Establish the anchor before insertion, before any responsive profiles
+      // exist. Later drag/preset edits never change this global coordinate basis.
+      const anchored = initializeSceneObjectAnchors({ ...HOME_SCENE_DRAFT_BASELINE_V1, objects: [initialObject] }, initialObject.id, {
+        viewport, centerX: initialObject.offsetX + 90, centerY: initialObject.offsetY + layoutHeight / 2,
+        renderedWidth: 180, renderedHeight: layoutHeight, scale: 1,
+      }, { mode: 'base' }, new Set([initialObject.id]));
+      const object = anchored.draft.objects[0];
       commitDraftMutation((current) => addSceneObject(current, object));
       resetReferenceRef.current = addSceneObject(resetReferenceRef.current, object);
-      pendingAnchorObjectIdsRef.current.add(object.id);
       setSelectedObjectId(object.id);
       setAssetFile(null);
       setAssetPreviewUrl(null);
@@ -741,6 +743,8 @@ export default function StudioShell() {
       if (!response.ok) throw new Error('rollback failed');
       const payload = await response.json() as { scene?: unknown; version?: Record<string, unknown> };
       const nextScene = resolveSceneDraft(payload.scene);
+      draftRef.current = nextScene;
+      dirtyRef.current = true;
       setDraft(nextScene);
       publishedSceneFullRef.current = structuredClone(nextScene);
       setPublishedScene(resolvePublishedScene(nextScene));

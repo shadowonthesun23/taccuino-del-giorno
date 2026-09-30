@@ -65,33 +65,51 @@ export function getSceneResponsiveBreakpoint(viewport: SceneViewport): SceneResp
 export function getScenePresetOverrideId(viewport: SceneViewport): ScenePresetOverrideId | undefined { const id = `${viewport.width}x${viewport.height}`; return SCENE_PRESET_OVERRIDE_IDS.includes(id as ScenePresetOverrideId) ? id as ScenePresetOverrideId : undefined; }
 function getScenePresetSize(id: ScenePresetOverrideId): SceneViewport { const [width, height] = id.split('x').map(Number); return { width, height }; }
 function getConfiguredScenePresetIds(object: SceneObjectDraft): ScenePresetOverrideId[] { return SCENE_PRESET_OVERRIDE_IDS.filter((id) => object.presetOverrides[id] !== undefined); }
-function resolveScenePresetOverrideId(object: SceneObjectDraft, viewport: SceneViewport, breakpointIds: readonly SceneResponsiveBreakpointId[], preferredPresetId?: ScenePresetOverrideId) {
+function resolveScenePresetOverrideId(object: SceneObjectDraft, viewport: SceneViewport, breakpointIds: readonly SceneResponsiveBreakpointId[]) {
   const configuredPresetIds = getConfiguredScenePresetIds(object);
-  if (configuredPresetIds.length === 0) return { presetId: undefined, usesNominalProfile: false };
+  if (configuredPresetIds.length === 0) return { presetId: undefined };
 
   const exactPresetId = getScenePresetOverrideId(viewport);
-  if (exactPresetId && object.presetOverrides[exactPresetId] !== undefined) return { presetId: exactPresetId, usesNominalProfile: false };
-  if (preferredPresetId && preferredPresetId === exactPresetId && object.presetOverrides[preferredPresetId] !== undefined) return { presetId: preferredPresetId, usesNominalProfile: false };
-
-  const sameWidth = configuredPresetIds.filter((id) => getScenePresetSize(id).width === viewport.width);
-  if (sameWidth.length > 0) return { presetId: sameWidth.reduce((closest, id) => Math.abs(getScenePresetSize(id).height - viewport.height) < Math.abs(getScenePresetSize(closest).height - viewport.height) ? id : closest), usesNominalProfile: true };
-
-  if (breakpointIds.some((breakpointId) => object.responsiveOverrides[breakpointId] !== undefined)) return { presetId: undefined, usesNominalProfile: false };
-
+  if (exactPresetId && object.presetOverrides[exactPresetId] !== undefined) return { presetId: exactPresetId };
+  // Explicit geometry owns the active responsive profile. Visibility alone
+  // must not suppress a geometric fallback.
+  if (breakpointIds.some(id => {
+    const override = object.responsiveOverrides[id];
+    return override && ['offsetX', 'offsetY', 'scale', 'rotation'].some(key => override[key as keyof SceneObjectTransform] !== undefined);
+  })) return { presetId: undefined };
   const viewportBand = breakpointIds[0];
-  const sameBand = configuredPresetIds.filter((id) => getSceneResponsiveBreakpoints(getScenePresetSize(id))[0] === viewportBand);
-  if (sameBand.length === 0) return { presetId: undefined, usesNominalProfile: false };
-  return { presetId: sameBand.reduce((closest, id) => {
+  const compatiblePresets = configuredPresetIds.filter((id) => viewport.width >= 1024
+    ? getScenePresetSize(id).width >= 1024
+    : getSceneResponsiveBreakpoints(getScenePresetSize(id))[0] === viewportBand);
+  if (compatiblePresets.length === 0) return { presetId: undefined };
+  return { presetId: compatiblePresets.reduce((closest, id) => {
     const candidate = getScenePresetSize(id);
     const current = getScenePresetSize(closest);
     const candidateDistance = (candidate.width - viewport.width) ** 2 + (candidate.height - viewport.height) ** 2;
     const currentDistance = (current.width - viewport.width) ** 2 + (current.height - viewport.height) ** 2;
     return candidateDistance < currentDistance ? id : closest;
-  }), usesNominalProfile: false };
+  }) };
 }
 function applySceneResponsiveOverrides(object: SceneObjectDraft, breakpointIds: readonly SceneResponsiveBreakpointId[]) { const resolved = { ...object }; for (const breakpointId of breakpointIds) Object.assign(resolved, object.responsiveOverrides[breakpointId]); return resolved; }
-function applySceneResponsiveVisibility(object: SceneObjectDraft, resolved: SceneObjectDraft, breakpointIds: readonly SceneResponsiveBreakpointId[]) { for (const breakpointId of breakpointIds) { const visible = object.responsiveOverrides[breakpointId]?.visible; if (visible !== undefined) resolved.visible = visible; } }
-export function resolveSceneObjectForViewport(object: SceneObjectDraft, viewport: SceneViewport, presetId?: ScenePresetOverrideId) { const breakpointIds = getSceneResponsiveBreakpoints(viewport); const presetResolution = resolveScenePresetOverrideId(object, viewport, breakpointIds, presetId); const resolved = presetResolution.usesNominalProfile && presetResolution.presetId ? applySceneResponsiveOverrides(object, getSceneResponsiveBreakpoints(getScenePresetSize(presetResolution.presetId))) : applySceneResponsiveOverrides(object, breakpointIds); if (presetResolution.presetId) { Object.assign(resolved, object.presetOverrides[presetResolution.presetId]); if (presetResolution.usesNominalProfile) applySceneResponsiveVisibility(object, resolved, breakpointIds); } return { breakpointId: breakpointIds.at(-1) ?? null, breakpointIds, presetId: presetResolution.presetId, object: resolved }; }
+/** Read-only precedence: exact preset wins over active geometry; otherwise
+ * explicit responsive geometry wins, else use the nearest desktop preset
+ * (mobile/tablet stay in their own band). Responsive visibility wins over a fallback.
+ * Distance ties retain SCENE_PRESET_OVERRIDE_IDS order. Partial fields always inherit
+ * from the actual viewport, never from the fallback preset's nominal viewport.
+ */
+export function resolveSceneObjectForViewport(object: SceneObjectDraft, viewport: SceneViewport, _presetId?: ScenePresetOverrideId) {
+  const breakpointIds = getSceneResponsiveBreakpoints(viewport);
+  const { presetId } = resolveScenePresetOverrideId(object, viewport, breakpointIds);
+  const resolved = applySceneResponsiveOverrides(object, breakpointIds);
+  if (presetId) Object.assign(resolved, object.presetOverrides[presetId]);
+  if (presetId && presetId !== getScenePresetOverrideId(viewport)) {
+    for (const id of breakpointIds) {
+      const visible = object.responsiveOverrides[id]?.visible;
+      if (visible !== undefined) resolved.visible = visible;
+    }
+  }
+  return { breakpointId: breakpointIds.at(-1) ?? null, breakpointIds, presetId, object: resolved };
+}
 export function getSceneObjectResponsiveState(object: SceneObjectDraft, viewport: SceneViewport, presetId?: ScenePresetOverrideId) {
   const resolved = resolveSceneObjectForViewport(object, viewport, presetId);
   const overridePresetId = resolved.presetId && object.presetOverrides[resolved.presetId] !== undefined ? resolved.presetId : null;

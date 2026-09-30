@@ -3,6 +3,19 @@ import type { SceneObjectDraftPatch, SceneObjectId } from './scene-draft';
 import type { SceneEditingTarget, SceneObjectAnchorInitialization } from './scene-draft-editor';
 import type { SceneCollision, SceneGuideMode, SceneSafeArea } from './scene-safe-areas';
 import type { StudioViewportPresetId } from './studio-viewport';
+import { SCENE_PRESET_OVERRIDE_IDS, SCENE_RESPONSIVE_BREAKPOINT_IDS } from './scene-draft.ts';
+
+export function isSceneEditingTarget(value: unknown): value is SceneEditingTarget {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Record<string, unknown>;
+  return candidate.mode === 'base' || (
+    candidate.mode === 'preset' && typeof candidate.presetId === 'string'
+    && (SCENE_PRESET_OVERRIDE_IDS as readonly string[]).includes(candidate.presetId)
+  ) || (
+    candidate.mode === 'override' && typeof candidate.breakpointId === 'string'
+    && (SCENE_RESPONSIVE_BREAKPOINT_IDS as readonly string[]).includes(candidate.breakpointId)
+  );
+}
 
 export const STUDIO_PREVIEW_MESSAGE = 'day-atlas:studio-preview' as const;
 export const STUDIO_TOGGLE_UI_MESSAGE = 'day-atlas:studio-toggle-ui' as const;
@@ -29,7 +42,7 @@ export type StudioDraftChangeMessage = {
   type: typeof STUDIO_DRAFT_CHANGE_MESSAGE;
   objectId: SceneObjectId;
   patch: SceneObjectDraftPatch;
-  editingTarget?: SceneEditingTarget;
+  editingTarget: SceneEditingTarget;
   phase?: 'start' | 'move' | 'end' | 'commit';
   anchorInitialization?: SceneObjectAnchorInitialization;
 };

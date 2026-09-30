@@ -17,7 +17,7 @@ test('exact preset overrides are distinct and fall back to the nearest compatibl
   const object = fig(draft);
   assert.equal(resolveSceneObjectForViewport(object, { width: 1920, height: 1080 }, '1920x1080').object.offsetX, 120);
   assert.equal(resolveSceneObjectForViewport(object, { width: 1680, height: 1050 }, '1680x1050').object.offsetX, 30);
-  assert.equal(resolveSceneObjectForViewport(object, { width: 1440, height: 900 }, '1440x900').object.offsetX, object.offsetX);
+  assert.equal(resolveSceneObjectForViewport(object, { width: 1440, height: 900 }, '1440x900').object.offsetX, 30);
   assert.equal(getScenePresetOverrideId({ width: 3840, height: 2160 }), '3840x2160');
   assert.equal(getScenePresetOverrideId({ width: 5120, height: 2880 }), '5120x2880');
   draft = removeScenePresetOverride(draft, 'seasonal-fig', '1920x1080');
@@ -71,15 +71,15 @@ test('resolves the nearest configured preset only within the viewport responsive
   assert.equal(resolved.object.offsetX, 10);
 });
 
-test('same-width fig presets materialize their nominal responsive profile without geometry compensation', () => {
+test('partial presets inherit the actual viewport responsive profile', () => {
   const studio = resolveSceneObjectForViewport(profiledFig, { width: 1920, height: 1080 });
   const home = resolveSceneObjectForViewport(profiledFig, { width: 1920, height: 851 });
 
   assert.equal(studio.presetId, '1920x1080');
   assert.deepEqual({ x: studio.object.offsetX, y: studio.object.offsetY, scale: studio.object.scale, rotation: studio.object.rotation, visible: studio.object.visible }, { x: 11.66, y: -89.60687255859375, scale: 1.28, rotation: 0, visible: true });
-  assert.equal(home.presetId, '1920x1080');
-  assert.deepEqual({ x: home.object.offsetX, y: home.object.offsetY, scale: home.object.scale, rotation: home.object.rotation, visible: home.object.visible }, { x: 11.66, y: -89.60687255859375, scale: 1.28, rotation: 0, visible: true });
-  assert.match(sceneDraftToCss({ ...cloneBaselineSceneDraft(), objects: [profiledFig] }, { width: 1920, height: 851 }), /translate: 11\.66px -89\.607px/);
+  assert.equal(home.presetId, undefined);
+  assert.deepEqual({ x: home.object.offsetX, y: home.object.offsetY, scale: home.object.scale, rotation: home.object.rotation, visible: home.object.visible }, { x: 999, y: 999, scale: .5, rotation: 0, visible: true });
+  assert.match(sceneDraftToCss({ ...cloneBaselineSceneDraft(), objects: [profiledFig] }, { width: 1920, height: 851 }), /translate: 999px 999px/);
 });
 
 test('same-width presets preserve pennamatita geometry at a shorter browser height', () => {
@@ -118,7 +118,7 @@ test('a new asset initializes its natural anchor once and then keeps it stable',
   assert.deepEqual(second.draft, first.draft);
 });
 
-test('fig keeps its existing responsive fallback when no same-width preset exists', () => {
+test('explicit responsive geometry takes precedence over non-exact presets', () => {
   const compact = resolveSceneObjectForViewport(profiledFig, { width: 1440, height: 900 });
   const wide = resolveSceneObjectForViewport(profiledFig, { width: 2560, height: 1440 });
   assert.equal(compact.presetId, undefined);
@@ -171,7 +171,7 @@ test('first edit on a preset creates only that preset override', () => {
   assert.equal(resolveSceneObjectForViewport(fig(draft), { width: 1680, height: 1050 }, '1680x1050').object.offsetX, 100);
 });
 
-test('editor-only preset inheritance previews the closest desktop preset without mutating the draft', () => {
+test('editor previews canonical fallback without creating virtual overrides', () => {
   const draft = { ...cloneBaselineSceneDraft(), objects: [pencil] };
   const before = JSON.stringify(draft);
   const inherited = resolveSceneObjectForEditorPreset(pencil, { width: 1680, height: 1050 });
@@ -180,7 +180,8 @@ test('editor-only preset inheritance previews the closest desktop preset without
   assert.equal(inherited.sourcePresetId, '1920x1080');
   assert.deepEqual({ offsetX: inherited.object.offsetX, offsetY: inherited.object.offsetY, scale: inherited.object.scale, rotation: inherited.object.rotation, visible: inherited.object.visible }, { offsetX: -103.6103515625, offsetY: -752.07, scale: 2.44, rotation: 0, visible: true });
   assert.equal(JSON.stringify(draft), before);
-  assert.equal(preview.objects[0].presetOverrides['1680x1050']?.offsetY, -752.07);
+  assert.strictEqual(preview, draft);
+  assert.equal('1680x1050' in preview.objects[0].presetOverrides, false);
   assert.equal('1680x1050' in draft.objects[0].presetOverrides, false);
 });
 
@@ -191,26 +192,25 @@ test('the first editor preset edit materializes its inherited geometry once', ()
   const object = changed.objects[0];
 
   assert.deepEqual(Object.keys(object.presetOverrides).sort(), ['1680x1050', '1920x1080']);
-  assert.deepEqual(object.presetOverrides['1680x1050'], { offsetX: -80, offsetY: -752.07, scale: 2.44, rotation: 0, visible: true });
+  assert.deepEqual(object.presetOverrides['1680x1050'], { offsetX: -80, offsetY: -752.07, scale: 2.44 });
   assert.deepEqual(object.presetOverrides['1920x1080'], pencil.presetOverrides['1920x1080']);
   assert.deepEqual(object.responsiveOverrides, {});
   assert.equal(object.zIndex, pencil.zIndex);
 });
 
-test('editor preset inheritance chooses the nearest configured desktop profile and breaks ties by preset ID', () => {
+test('editor fallback crosses desktop bands and uses canonical tie order', () => {
   const object = { ...pencil, presetOverrides: {
     '1920x1080': pencil.presetOverrides['1920x1080'],
     '1680x1050': { offsetX: -60, offsetY: -700, scale: 2, rotation: 4, visible: false },
   } };
   const seed = getSceneEditorPresetSeed(object, { width: 1536, height: 864 });
   assert.equal(seed?.sourcePresetId, '1680x1050');
-  assert.deepEqual(seed?.transform, { offsetX: -60, offsetY: -700, scale: 2, rotation: 4, visible: false });
 
   const tieObject = { ...pencil, presetOverrides: {
     '5120x2880': { offsetX: 50 },
     '2560x1440': { offsetX: 25 },
   } };
-  assert.equal(getSceneEditorPresetSeed(tieObject, { width: 3840, height: 2160 })?.sourcePresetId, '2560x1440');
+  assert.equal(getSceneEditorPresetSeed(tieObject, { width: 3840, height: 2160 })?.sourcePresetId, '5120x2880');
 });
 
 test('editor preset inheritance never seeds tablet or mobile from desktop presets', () => {

@@ -1,4 +1,4 @@
-import { SCENE_DRAFT_SCHEMA_VERSION, SCENE_DRAFT_TRANSFORM_BOUNDS, SCENE_PRESET_OVERRIDE_IDS, getSceneObject, getScenePresetOverrideId, resolveSceneObjectForViewport, validateSceneDraft, type SceneAnchorX, type SceneAnchorY, type SceneDraft, type SceneObjectDraft, type SceneObjectDraftPatch, type SceneObjectId, type SceneObjectResponsiveOverride, type SceneObjectTransform, type SceneResponsiveBreakpointId, type ScenePresetOverrideId, type SceneViewport } from './scene-draft.ts';
+import { SCENE_DRAFT_SCHEMA_VERSION, SCENE_DRAFT_TRANSFORM_BOUNDS, getSceneObject, getScenePresetOverrideId, resolveSceneObjectForViewport, validateSceneDraft, type SceneAnchorX, type SceneAnchorY, type SceneDraft, type SceneObjectDraft, type SceneObjectDraftPatch, type SceneObjectId, type SceneObjectResponsiveOverride, type SceneObjectTransform, type SceneResponsiveBreakpointId, type ScenePresetOverrideId, type SceneViewport } from './scene-draft.ts';
 
 export type SceneEditingTarget = { mode: 'base' } | { mode: 'override'; breakpointId: SceneResponsiveBreakpointId } | { mode: 'preset'; presetId: ScenePresetOverrideId };
 export type SceneObjectAnchorInitialization = { viewport: SceneViewport; centerX: number; centerY: number; renderedWidth: number; renderedHeight: number; scale: number };
@@ -31,55 +31,63 @@ function getPresetViewport(id: ScenePresetOverrideId): SceneViewport { const [wi
 function getTransform(object: SceneObjectDraft): SceneObjectTransform { return { offsetX: object.offsetX, offsetY: object.offsetY, scale: object.scale, rotation: object.rotation, visible: object.visible }; }
 function hasTransformPatch(patch: SceneObjectDraftPatch) { return ['offsetX', 'offsetY', 'scale', 'rotation', 'visible'].some((key) => patch[key as keyof SceneObjectDraftPatch] !== undefined); }
 
-/** Editor-only preset inheritance. Ties use the lexicographically smaller preset ID for stable selection. */
+/** Read-only fallback metadata from the canonical viewport resolver. */
 export function getSceneEditorPresetSeed(object: SceneObjectDraft, viewport: SceneViewport) {
   const targetPresetId = getScenePresetOverrideId(viewport);
-  if (!targetPresetId || viewport.width < 1280 || object.presetOverrides[targetPresetId] !== undefined) return null;
-  const candidates = SCENE_PRESET_OVERRIDE_IDS.filter((id) => object.presetOverrides[id] !== undefined && getPresetViewport(id).width >= 1280);
-  if (candidates.length === 0) return null;
-  const sourcePresetId = candidates.reduce((closest, candidate) => {
-    const closestViewport = getPresetViewport(closest);
-    const candidateViewport = getPresetViewport(candidate);
-    const closestDistance = (closestViewport.width - viewport.width) ** 2 + (closestViewport.height - viewport.height) ** 2;
-    const candidateDistance = (candidateViewport.width - viewport.width) ** 2 + (candidateViewport.height - viewport.height) ** 2;
-    return candidateDistance < closestDistance || (candidateDistance === closestDistance && candidate.localeCompare(closest) < 0) ? candidate : closest;
-  });
-  const sourceObject = resolveSceneObjectForViewport(object, getPresetViewport(sourcePresetId), sourcePresetId).object;
-  return { sourcePresetId, transform: getTransform(sourceObject) };
+  if (!targetPresetId || object.presetOverrides[targetPresetId] !== undefined) return null;
+  const resolved = resolveSceneObjectForViewport(object, viewport);
+  return resolved.presetId ? { sourcePresetId: resolved.presetId, transform: getTransform(resolved.object) } : null;
 }
 
 export function resolveSceneObjectForEditorPreset(object: SceneObjectDraft, viewport: SceneViewport) {
-  const seed = getSceneEditorPresetSeed(object, viewport);
-  if (!seed) return { object: resolveSceneObjectForViewport(object, viewport, getScenePresetOverrideId(viewport)).object, sourcePresetId: null };
-  return { object: { ...object, ...seed.transform }, sourcePresetId: seed.sourcePresetId };
+  const resolved = resolveSceneObjectForViewport(object, viewport);
+  return { object: resolved.object, sourcePresetId: getSceneEditorPresetSeed(object, viewport)?.sourcePresetId ?? null };
 }
 
-/** Returns a virtual draft for Studio rendering only; it never mutates or persists the source draft. */
-export function createSceneEditorPreviewDraft(draft: SceneDraft, viewport: SceneViewport) {
-  const targetPresetId = getScenePresetOverrideId(viewport);
-  if (!targetPresetId || viewport.width < 1280) return draft;
-  let changed = false;
-  const objects = draft.objects.map((object) => {
-    const seed = getSceneEditorPresetSeed(object, viewport);
-    if (!seed) return object;
-    changed = true;
-    return { ...object, presetOverrides: { ...object.presetOverrides, [targetPresetId]: seed.transform } };
-  });
-  return changed ? { ...draft, objects } : draft;
+/** Compatibility helper: rendering never creates even virtual preset overrides. */
+export function createSceneEditorPreviewDraft(draft: SceneDraft, _viewport: SceneViewport): SceneDraft {
+  return draft;
 }
 
 export function updateSceneDraftWithPresetSeed(draft: SceneDraft, objectId: SceneObjectId, patch: SceneObjectDraftPatch, presetId: ScenePresetOverrideId) {
   const object = getSceneObject(draft, objectId);
   if (!object || !hasTransformPatch(patch)) return draft;
-  if (object.presetOverrides[presetId] !== undefined) return updateSceneDraft(draft, objectId, patch, { mode: 'preset', presetId });
-  const seed = getSceneEditorPresetSeed(object, getPresetViewport(presetId));
-  if (!seed) return updateSceneDraft(draft, objectId, patch, { mode: 'preset', presetId });
-  const seeded = replaceObject(draft, { ...object, presetOverrides: { ...object.presetOverrides, [presetId]: seed.transform } });
+  const transformPatch = clampTransformPatch(patch);
+  const resolved = resolveSceneObjectForViewport(object, getPresetViewport(presetId));
+  if (Object.entries(transformPatch).every(([key, value]) => resolved.object[key as keyof SceneObjectTransform] === value)) return draft;
+  if (object.presetOverrides[presetId] !== undefined || !resolved.presetId) return updateSceneDraft(draft, objectId, transformPatch, { mode: 'preset', presetId });
+  // Copy explicit compatible fallback fields only. Missing fields inherit from the
+  // target viewport's Base/bands instead of flattening a resolved profile.
+  const seeded = replaceObject(draft, { ...object, presetOverrides: { ...object.presetOverrides, [presetId]: { ...object.presetOverrides[resolved.presetId] } } });
   return updateSceneDraft(seeded, objectId, patch, { mode: 'preset', presetId });
+}
+
+export function applySceneUserMutation(draft: SceneDraft, dirty: boolean, mutator: (current: SceneDraft) => SceneDraft) {
+  const next = mutator(draft);
+  const changed = JSON.stringify(next) !== JSON.stringify(draft);
+  return { draft: changed ? next : draft, dirty: dirty || changed, changed };
+}
+
+export function applySceneObjectPatch(draft: SceneDraft, objectId: SceneObjectId, patch: SceneObjectDraftPatch, target: SceneEditingTarget) {
+  return target.mode === 'preset'
+    ? updateSceneDraftWithPresetSeed(draft, objectId, patch, target.presetId)
+    : updateSceneDraft(draft, objectId, patch, target);
 }
 export function getNaturalSceneObjectAnchors(center: Pick<SceneObjectAnchorInitialization, 'centerX' | 'centerY' | 'viewport'>): { anchorX: SceneAnchorX; anchorY: SceneAnchorY } { return { anchorX: center.centerX < center.viewport.width / 2 ? 'left' : 'right', anchorY: center.centerY < center.viewport.height / 2 ? 'top' : 'bottom' }; }
 export function convertSceneObjectAnchorOffsets(transform: Pick<SceneObjectTransform, 'offsetX' | 'offsetY'>, current: { anchorX: SceneAnchorX; anchorY: SceneAnchorY }, next: { anchorX: SceneAnchorX; anchorY: SceneAnchorY }, geometry: Pick<SceneObjectAnchorInitialization, 'viewport' | 'renderedWidth' | 'renderedHeight' | 'scale'>) { const layoutWidth = geometry.renderedWidth / geometry.scale; const layoutHeight = geometry.renderedHeight / geometry.scale; return { offsetX: transform.offsetX + (current.anchorX === next.anchorX ? 0 : current.anchorX === 'left' ? layoutWidth - geometry.viewport.width : geometry.viewport.width - layoutWidth), offsetY: transform.offsetY + (current.anchorY === next.anchorY ? 0 : current.anchorY === 'top' ? layoutHeight - geometry.viewport.height : geometry.viewport.height - layoutHeight) }; }
-export function initializeSceneObjectAnchors(draft: SceneDraft, objectId: SceneObjectId, geometry: SceneObjectAnchorInitialization, target: SceneEditingTarget, pendingObjectIds: ReadonlySet<SceneObjectId>) { const object = getSceneObject(draft, objectId); if (!object || !pendingObjectIds.has(objectId) || geometry.scale <= 0 || geometry.renderedWidth <= 0 || geometry.renderedHeight <= 0) return { draft, initialized: false }; const nextAnchors = getNaturalSceneObjectAnchors(geometry); const currentAnchors = { anchorX: object.anchorX, anchorY: object.anchorY }; const baseOffsets = convertSceneObjectAnchorOffsets(object, currentAnchors, nextAnchors, geometry); const resolved = resolveSceneObjectForViewport(object, geometry.viewport, target.mode === 'preset' ? target.presetId : undefined).object; const targetOffsets = convertSceneObjectAnchorOffsets(resolved, currentAnchors, nextAnchors, geometry); let nextObject: SceneObjectDraft = { ...object, ...nextAnchors, ...baseOffsets }; if (target.mode === 'preset') nextObject = { ...nextObject, presetOverrides: { ...nextObject.presetOverrides, [target.presetId]: { ...nextObject.presetOverrides[target.presetId], ...targetOffsets } } }; else if (target.mode === 'override') nextObject = { ...nextObject, responsiveOverrides: { ...nextObject.responsiveOverrides, [target.breakpointId]: { ...nextObject.responsiveOverrides[target.breakpointId], ...targetOffsets } } }; else nextObject = { ...nextObject, ...targetOffsets }; return { draft: replaceObject(draft, nextObject), initialized: true }; }
+export function initializeSceneObjectAnchors(draft: SceneDraft, objectId: SceneObjectId, geometry: SceneObjectAnchorInitialization, target: SceneEditingTarget, pendingObjectIds: ReadonlySet<SceneObjectId>) {
+  const object = getSceneObject(draft, objectId);
+  if (!object || !pendingObjectIds.has(objectId) || geometry.scale <= 0 || geometry.renderedWidth <= 0 || geometry.renderedHeight <= 0) return { draft, initialized: false };
+  // An anchor is a global coordinate basis. Once any profile exists it is
+  // already stable: changing it with fixed pixel deltas cannot preserve an
+  // entire responsive range. Retire pending initialization without rebasing.
+  if (Object.keys(object.presetOverrides).length || Object.keys(object.responsiveOverrides).length) return { draft, initialized: true };
+  const nextAnchors = getNaturalSceneObjectAnchors(geometry);
+  const offsets = convertSceneObjectAnchorOffsets(object, object, nextAnchors, geometry);
+  const nextObject = { ...object, ...nextAnchors, ...offsets };
+  const initialized = replaceObject(draft, nextObject);
+  return { draft: target.mode === 'base' ? initialized : updateSceneDraft(initialized, objectId, offsets, target), initialized: true };
+}
 export function updateSceneDraft(draft: SceneDraft, objectId: SceneObjectId, patch: SceneObjectDraftPatch, target: SceneEditingTarget = { mode: 'base' }): SceneDraft { const object = getSceneObject(draft, objectId); if (!object) return draft; if (target.mode === 'override') return replaceObject(draft, { ...object, responsiveOverrides: { ...object.responsiveOverrides, [target.breakpointId]: { ...object.responsiveOverrides[target.breakpointId], ...clampTransformPatch(patch) } } }); if (target.mode === 'preset') return replaceObject(draft, { ...object, presetOverrides: { ...object.presetOverrides, [target.presetId]: { ...object.presetOverrides[target.presetId], ...clampTransformPatch(patch) } } }); const availability = patch.availability ?? object.availability; return replaceObject(draft, { ...object, ...clampTransformPatch(patch), ...(typeof patch.locked === 'boolean' ? { locked: patch.locked } : {}), ...(Number.isInteger(patch.zIndex) ? { zIndex: Math.min(9, Math.max(1, patch.zIndex!)) } : {}), availability, ...(availability === 'seasonal' ? { seasonal: patch.seasonal ?? object.seasonal ?? { activeFrom: '01-01', activeUntil: '12-31' } } : { seasonal: undefined }) }); }
 export function addSceneObject(draft: SceneDraft, object: SceneObjectDraft): SceneDraft { if (getSceneObject(draft, object.id) || !validateSceneDraft({ ...draft, objects: [...draft.objects, object] }).ok) return draft; return { ...draft, objects: [...draft.objects, object] }; }
 export function replaceSceneObjectAsset(draft: SceneDraft, objectId: SceneObjectId, asset: SceneObjectDraft['asset']): SceneDraft { const object = getSceneObject(draft, objectId); return object ? replaceObject(draft, { ...object, asset }) : draft; }

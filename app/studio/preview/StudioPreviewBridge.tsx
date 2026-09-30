@@ -12,10 +12,8 @@ import NotebookHome from '@/app/components/NotebookHome';
 import type { SceneMode } from '@/lib/scene-config';
 import {
   HOME_SCENE_DRAFT_BASELINE_V1,
-  createSceneEditorPreviewDraft,
   resolveSceneDraftStrict,
-  updateSceneDraft,
-  updateSceneDraftWithPresetSeed,
+  applySceneObjectPatch,
   type SceneObjectAnchorInitialization,
   type SceneEditingTarget,
 } from '@/lib/scene-draft-editor';
@@ -23,8 +21,6 @@ import {
   getSceneObject,
   getScenePresetOverrideId,
   isSceneObjectId,
-  SCENE_RESPONSIVE_BREAKPOINT_IDS,
-  SCENE_PRESET_OVERRIDE_IDS,
   resolveSceneObjectForViewport,
   type SceneDraft,
   type SceneObjectDraftPatch,
@@ -49,6 +45,7 @@ import {
   STUDIO_REDO_MESSAGE,
   STUDIO_TOGGLE_UI_MESSAGE,
   isSceneMode,
+  isSceneEditingTarget,
   type StudioPreviewMessage,
 } from '@/lib/studio-preview-protocol';
 import { getStudioViewportPreset, type StudioViewportPresetId } from '@/lib/studio-viewport';
@@ -65,21 +62,6 @@ type ObjectRect = {
 };
 
 type ObjectRects = Record<SceneObjectId, ObjectRect | undefined>;
-
-function isSceneEditingTarget(value: unknown): value is SceneEditingTarget {
-  if (!value || typeof value !== 'object') return false;
-  const candidate = value as Record<string, unknown>;
-  return candidate.mode === 'base' || (
-    candidate.mode === 'preset'
-    && typeof candidate.presetId === 'string'
-    && SCENE_PRESET_OVERRIDE_IDS.includes(candidate.presetId as (typeof SCENE_PRESET_OVERRIDE_IDS)[number])
-  ) || (
-    candidate.mode === 'override'
-    && typeof candidate.breakpointId === 'string'
-    && SCENE_RESPONSIVE_BREAKPOINT_IDS.includes(candidate.breakpointId as (typeof SCENE_RESPONSIVE_BREAKPOINT_IDS)[number])
-  );
-}
-
 
 function isSceneSafeAreaCategory(value: string | null): value is SceneSafeArea['category'] {
   return value === 'content' || value === 'interactive' || value === 'postcard';
@@ -154,19 +136,25 @@ function SceneObjectEditor({
   onPatch,
   onSelectedRectChange,
   viewport,
+  editingTarget,
 }: {
   draft: SceneDraft;
   selectedObjectId: SceneObjectId;
   onSelect: (objectId: SceneObjectId) => void;
-  onPatch: (objectId: SceneObjectId, patch: SceneObjectDraftPatch, phase?: 'start' | 'move' | 'end' | 'commit', anchorInitialization?: SceneObjectAnchorInitialization) => void;
+  onPatch: (objectId: SceneObjectId, patch: SceneObjectDraftPatch, phase?: 'start' | 'move' | 'end' | 'commit', anchorInitialization?: SceneObjectAnchorInitialization, target?: SceneEditingTarget) => void;
   onSelectedRectChange: (rect: SceneRect | null) => void;
   viewport: { width: number; height: number };
+  editingTarget: SceneEditingTarget;
 }) {
   const [rects, setRects] = useState<ObjectRects>({});
   const maximumEditorZIndex = Math.max(0, ...Object.values(rects).flatMap((rect) => rect ? [rect.zIndex] : []));
+  // Capture the target at pointer-down; later render/selection changes must not
+  // redirect move/end patches to another preset or responsive band.
   const interactionRef = useRef<
     | {
         kind: 'drag';
+        target: SceneEditingTarget;
+        viewport: typeof viewport;
         pointerId: number;
         objectId: SceneObjectId;
         startX: number;
@@ -181,6 +169,7 @@ function SceneObjectEditor({
       }
     | {
         kind: 'resize';
+        target: SceneEditingTarget;
         pointerId: number;
         objectId: SceneObjectId;
         centerX: number;
@@ -190,6 +179,7 @@ function SceneObjectEditor({
       }
     | {
         kind: 'rotate';
+        target: SceneEditingTarget;
         pointerId: number;
         objectId: SceneObjectId;
         centerX: number;
@@ -245,6 +235,8 @@ function SceneObjectEditor({
     event.currentTarget.setPointerCapture(event.pointerId);
     interactionRef.current = {
       kind: 'drag',
+      target: { ...editingTarget },
+      viewport: { ...viewport },
       pointerId: event.pointerId,
       objectId,
       startX: event.clientX,
@@ -269,6 +261,7 @@ function SceneObjectEditor({
     event.currentTarget.setPointerCapture(event.pointerId);
     interactionRef.current = {
       kind: 'resize',
+      target: { ...editingTarget },
       pointerId: event.pointerId,
       objectId,
       centerX: rect.centerX,
@@ -288,6 +281,7 @@ function SceneObjectEditor({
     event.currentTarget.setPointerCapture(event.pointerId);
     interactionRef.current = {
       kind: 'rotate',
+      target: { ...editingTarget },
       pointerId: event.pointerId,
       objectId,
       centerX: rect.centerX,
@@ -308,13 +302,13 @@ function SceneObjectEditor({
         offsetX: interaction.originX + deltaX,
         offsetY: interaction.originY + deltaY,
       }, phase, phase === 'end' ? {
-        viewport,
+        viewport: interaction.viewport,
         centerX: interaction.originCenterX + deltaX,
         centerY: interaction.originCenterY + deltaY,
         renderedWidth: interaction.renderedWidth,
         renderedHeight: interaction.renderedHeight,
         scale: interaction.scale,
-      } : undefined);
+      } : undefined, interaction.target);
       return;
     }
     if (interaction.kind === 'resize') {
@@ -324,7 +318,7 @@ function SceneObjectEditor({
       );
       onPatch(interaction.objectId, {
         scale: interaction.originScale * distance / interaction.startDistance,
-      }, phase);
+      }, phase, undefined, interaction.target);
       return;
     }
     const angle = Math.atan2(event.clientY - interaction.centerY, event.clientX - interaction.centerX);
@@ -332,7 +326,7 @@ function SceneObjectEditor({
     let rotation = interaction.originRotation + degrees;
     while (rotation > 180) rotation -= 360;
     while (rotation < -180) rotation += 360;
-    onPatch(interaction.objectId, { rotation }, phase);
+    onPatch(interaction.objectId, { rotation }, phase, undefined, interaction.target);
   }
 
   function handlePointerMove(event: ReactPointerEvent<HTMLElement>) {
@@ -437,9 +431,7 @@ export default function StudioPreviewBridge({
   const [selectedRect, setSelectedRect] = useState<SceneRect | null>(null);
   const viewport = getStudioViewportPreset(viewportId);
   const presetId = getScenePresetOverrideId(viewport);
-  const editorDraft = mode === 'edit'
-    ? createSceneEditorPreviewDraft(draft, { width: viewport.width, height: viewport.height })
-    : draft;
+  const editorDraft = draft;
   const safeAreas = useSceneSafeAreas(viewport);
   const selectedObject = resolveSceneObjectForViewport(getSceneObject(editorDraft, selectedObjectId) ?? editorDraft.objects[0], viewport, presetId).object;
   const collisions = useMemo(
@@ -455,12 +447,10 @@ export default function StudioPreviewBridge({
     );
   }, []);
 
-  const applyPatch = useCallback((objectId: SceneObjectId, patch: SceneObjectDraftPatch, phase: 'start' | 'move' | 'end' | 'commit' = 'commit', anchorInitialization?: SceneObjectAnchorInitialization) => {
-    setDraft((current) => editingTarget.mode === 'preset'
-      ? updateSceneDraftWithPresetSeed(current, objectId, patch, editingTarget.presetId)
-      : updateSceneDraft(current, objectId, patch, editingTarget));
+  const applyPatch = useCallback((objectId: SceneObjectId, patch: SceneObjectDraftPatch, phase: 'start' | 'move' | 'end' | 'commit' = 'commit', anchorInitialization?: SceneObjectAnchorInitialization, target = editingTarget) => {
+    setDraft((current) => applySceneObjectPatch(current, objectId, patch, target));
     window.parent.postMessage(
-      { type: STUDIO_DRAFT_CHANGE_MESSAGE, objectId, patch, editingTarget, phase, anchorInitialization },
+      { type: STUDIO_DRAFT_CHANGE_MESSAGE, objectId, patch, editingTarget: target, phase, anchorInitialization },
       window.location.origin,
     );
   }, [editingTarget]);
@@ -562,7 +552,7 @@ export default function StudioPreviewBridge({
         </button>
       ) : null}
       {showEditor && mode === 'edit' ? <SceneSafeAreaOverlay safeAreas={safeAreas} guideMode={guideMode} collisions={collisions} /> : null}
-      {showEditor && mode === 'edit' ? <SceneObjectEditor draft={editorDraft} selectedObjectId={selectedObjectId} onSelect={sendSelection} onPatch={applyPatch} onSelectedRectChange={handleSelectedRectChange} viewport={viewport} /> : null}
+      {showEditor && mode === 'edit' ? <SceneObjectEditor draft={editorDraft} selectedObjectId={selectedObjectId} onSelect={sendSelection} onPatch={applyPatch} onSelectedRectChange={handleSelectedRectChange} viewport={viewport} editingTarget={editingTarget} /> : null}
     </>
   );
 }
