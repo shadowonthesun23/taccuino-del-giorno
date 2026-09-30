@@ -10,6 +10,8 @@ import { resolveLocalAuthorArtwork } from '@/lib/local-author-artwork';
 import type { GenerationMode } from '@/lib/generation-control';
 import { sanitizeDailyTrace, sanitizeManualDayContent, type ManualDayContent } from '@/lib/manual-day';
 import type { EditorialSaintDraft } from '@/lib/editorial-saint-draft';
+import { activateEditorialDossier } from '@/lib/editorial-dossier';
+import { EditorialDossierPanel } from './components/EditorialDossierPanel';
 import { EditorContentPanel, type EditorContentChange } from './components/EditorContentPanel';
 import { EditorPanelHeader, EditorShell, type EditorArea } from './components/EditorShell';
 import SeasonalArtworkEditor from './components/SeasonalArtworkEditor';
@@ -293,6 +295,7 @@ export default function EditorPage() {
   const [generationControlStatus, setGenerationControlStatus] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
   const [generationControlMessage, setGenerationControlMessage] = useState('');
   const [manualDraft, setManualDraft] = useState<ManualDayContent>(() => sanitizeManualDayContent({}));
+  const [dossierTheme, setDossierTheme] = useState({ date: '', theme: '' });
   const [pendingDailyTrace, setPendingDailyTrace] = useState<ManualDayContent['traccia_giorno'] | null>(null);
   const [manualSavedSignature, setManualSavedSignature] = useState(() => JSON.stringify(sanitizeManualDayContent({})));
   const [manualSaveStatus, setManualSaveStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
@@ -1015,9 +1018,11 @@ export default function EditorPage() {
       setActiveArea('content');
       const refreshedPreview = await refreshEditorPreview();
       if (refreshedPreview) setPreviewData(refreshedPreview);
+      return true;
     } catch (error) {
       setGenerationControlStatus('error');
       setGenerationControlMessage(error instanceof Error ? error.message : 'Impossibile creare la giornata manuale.');
+      return false;
     }
   }
 
@@ -1464,6 +1469,27 @@ export default function EditorPage() {
         ) : null}
 
       {activeArea === 'content' ? (
+        <div>
+        <EditorialDossierPanel
+          key={`dossier-${date}`}
+          date={date}
+          content={editorContentValue}
+          theme={dossierTheme.date === date ? dossierTheme.theme : ''}
+          active={dossierTheme.date === date && generationMode === 'manual'}
+          unsaved={contentUnsaved}
+          context={qualityContext.date === date ? qualityContext : { date, musicHistoryStatus: 'loading' }}
+          busy={generationControlStatus === 'loading' || generationControlStatus === 'saving' || manualSaveStatus === 'loading' || contentStatus === 'loading' || status === 'loading'}
+          onUse={async (dossier) => {
+            const applied = await activateEditorialDossier(dossier, date, generationMode === 'manual' && dayExists, handleCreateManualDay, (content) => {
+              setManualDraft(content);
+              setManualSaveStatus('idle');
+              setManualSaveMessage('Modifiche non salvate');
+              setPendingDailyTrace(null);
+            });
+            if (applied) setDossierTheme({ date, theme: dossier.theme });
+            return applied;
+          }}
+        />
         <EditorContentPanel
           key={date}
           date={date}
@@ -1490,6 +1516,7 @@ export default function EditorPage() {
             setPreviewData((current) => current ? { ...current, author_works_collection: collection } : current);
           }}
         />
+        </div>
       ) : null}
 
       {activeArea === 'seasons' ? <SeasonalArtworkEditor /> : null}

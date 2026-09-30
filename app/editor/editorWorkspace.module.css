@@ -1,3 +1,122 @@
+.dossierCard {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px;
+  margin-block-end: 36px;
+  background: var(--editor-surface);
+  border: 1px solid var(--editor-line);
+  border-radius: 6px;
+  box-shadow: 0 3px 12px rgba(45, 40, 35, 0.04);
+}
+
+.dossierCardActive {
+  gap: 12px;
+  padding-block: 17px;
+  margin-block-end: 28px;
+}
+
+.dossierCard h3,
+.dossierCard p { margin: 0; }
+
+.dossierCard h3 {
+  font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-weight: 400;
+  font-size: 24px;
+}
+
+.dossierDescription {
+  max-width: 68ch;
+  color: var(--editor-muted);
+  line-height: 1.65;
+}
+
+.dossierToolbar,
+.dossierBadges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.dossierToolbar button {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 13px;
+  white-space: normal;
+  max-width: 100%;
+}
+
+.dossierToolbar button::before,
+.dossierToolbar button::after { content: none; }
+
+.dossierToolbar button:focus-visible {
+  outline: 2px solid var(--editor-accent);
+  outline-offset: 3px;
+}
+
+.dossierToolbarSecondary {
+  order: 2;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--editor-line);
+}
+
+.dossierToolbarSecondary button {
+  background: transparent;
+  color: var(--editor-muted);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.dossierPreview { order: 1; }
+.dossierPaste { order: 3; display: grid; gap: 14px; min-width: 0; }
+.dossierMetadata { display: grid; gap: 8px; overflow-wrap: anywhere; }
+.dossierDate { color: var(--editor-muted); font-size: 13px; }
+.dossierAuthor {
+  font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-size: 28px;
+  line-height: 1.2;
+}
+.dossierTheme { color: var(--editor-muted); font-style: italic; }
+.dossierBadges { margin-block-start: 8px; gap: 8px 16px; }
+.dossierBadges span {
+  padding: 4px 8px;
+  border: 1px solid var(--editor-line);
+  background: var(--editor-surface-muted);
+  border-radius: 3px;
+  font-size: 12px;
+}
+.dossierActivation {
+  display: grid;
+  gap: 16px;
+  margin-block-start: 22px;
+  padding-block-start: 20px;
+  border-block-start: 1px solid var(--editor-line);
+}
+.dossierActive { color: var(--editor-accent); font-size: 13px; }
+.dossierCompactMetadata {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  color: var(--editor-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.dossierCompactMetadata strong { color: var(--editor-text); font-size: 13px; }
+.dossierConfirmation {
+  padding: 14px 16px;
+  background: var(--editor-surface-muted);
+  border-inline-start: 2px solid var(--editor-accent);
+  line-height: 1.65;
+}
+@media (max-width: 640px) {
+  .dossierCard { padding: 20px 16px; margin-block-end: 28px; }
+  .dossierToolbar { gap: 8px; }
+  .dossierToolbar button { min-height: 44px; }
+  .dossierCardActive { padding-block: 14px; margin-block-end: 24px; }
+}
+
 .root {
   --editor-bg: #f1ede5;
   --editor-surface: #fcf8f0;

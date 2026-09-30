@@ -3,6 +3,7 @@
 import { RefreshCw, Search } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeDailyTraceCandidate } from '@/lib/daily-trace-candidate';
+import { getRenderableDailyTrace } from '@/lib/manual-day';
 import type { DailyTrace, DailyTraceCandidate, DailyTraceRelevanceLevel } from '@/lib/types';
 import { formatDailyTraceSuggestionDescription, formatDailyTraceSuggestionMetadata, formatDailyTraceSuggestionTitle, showDailyTraceRelevanceReason } from './daily-trace-suggestion-copy';
 import styles from '../editorContentPanel.module.css';
@@ -51,7 +52,7 @@ export function DailyTraceSuggestions({
   const [candidates, setCandidates] = useState<DailyTraceCandidate[]>([]);
   const [message, setMessage] = useState('');
   const [providers, setProviders] = useState<SuggestionsResponse['providers']>({});
-  const hasApprovedTrace = trace?.enabled === true && Boolean(trace.title);
+  const hasApprovedTrace = Boolean(getRenderableDailyTrace(trace));
 
   const loadSuggestions = useCallback(async (force = false) => {
     const dataIso = date.trim();
@@ -96,7 +97,7 @@ export function DailyTraceSuggestions({
       <div className={styles.suggestionHeader}>
         <div>
           <p className={styles.suggestionKicker}>Suggerimenti</p>
-          <h4 className={styles.suggestionTitle}>Possibili tracce per questa giornata</h4>
+          <h4 className={styles.suggestionTitle}>{hasApprovedTrace ? 'Alternative alla Traccia selezionata' : 'Possibili tracce per questa giornata'}</h4>
         </div>
         <button type="button" className={styles.secondaryButton} onClick={() => void loadSuggestions(true)} disabled={status === 'loading'}>
           {status === 'loading' ? <Search aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
@@ -105,17 +106,20 @@ export function DailyTraceSuggestions({
       </div>
 
       {!manual ? <p className={styles.hint}>Puoi scegliere una proposta ora; per modificarla e pubblicarla, proteggi prima la giornata come manuale.</p> : null}
-      {hasApprovedTrace ? <p className={styles.hint}>La Traccia attiva resta pubblicata. Puoi scegliere un’altra proposta senza rifare la ricerca.</p> : null}
+      {hasApprovedTrace ? <p className={styles.hint}>La Traccia selezionata è già pronta. Puoi cercare alternative solo se vuoi sostituirla.</p> : null}
       <p className={styles.suggestionRelevanceNote}>Solo “DATA ESATTA” indica una corrispondenza con giorno, mese e anno dell’avvenimento; gli altri badge segnalano legami progressivamente meno diretti.</p>
       {status === 'loading' && candidates.length === 0 ? <p className={styles.hint}>Cerco tracce…</p> : null}
-      {status !== 'loading' && message ? <p className={status === 'error' ? styles.error : styles.hint} role="status">{message}</p> : null}
+      {status !== 'loading' && message && !(hasApprovedTrace && status === 'ready' && candidates.length === 0) ? <p className={status === 'error' ? styles.error : styles.hint} role="status">{message}</p> : null}
       {status !== 'loading' && providers && Object.keys(providers).length > 0 ? (
-        <p className={styles.hint} role="status">
+        <details className={styles.hint} open={hasApprovedTrace ? undefined : true}>
+          <summary>Dettagli della ricerca</summary>
+        <p>
           {Object.entries({ gallica: 'Gallica', europeana: 'Europeana', commons: 'Wikimedia Commons' }).map(([provider]) => {
             const count = candidates.filter((candidate) => candidate.provider === provider).length;
             return providerDiagnostic(provider, providers[provider as keyof NonNullable<SuggestionsResponse['providers']>], count);
           }).join(' · ')}
         </p>
+        </details>
       ) : null}
 
       {candidates.length > 0 ? (
