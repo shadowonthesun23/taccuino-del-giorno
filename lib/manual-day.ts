@@ -1,4 +1,5 @@
 import type { DailyTrace, DatiTaccuino } from './types';
+import { normalizeEditorialQuoteText } from './editorial-quote-text.ts';
 
 export type ManualDayContent = Pick<
   DatiTaccuino,
@@ -175,7 +176,7 @@ export function sanitizeManualDayContent(value: unknown): ManualDayContent {
   return {
     autore_giorno: text(record.autore_giorno, MAX.short),
     breve_descrizione: text(record.breve_descrizione, MAX.long),
-    citazione: { testo: citation.testo, autore: citation.autore, fonte: citation.fonte },
+    citazione: { testo: normalizeEditorialQuoteText(citation.testo), autore: citation.autore, fonte: citation.fonte },
     avvenimenti: Array.isArray(record.avvenimenti)
       ? record.avvenimenti
         .map((event) => text(event, MAX.long))

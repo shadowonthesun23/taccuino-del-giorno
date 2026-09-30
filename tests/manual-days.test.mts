@@ -142,7 +142,7 @@ test('manual payload sanitization trims, caps lists, removes unknown fields and 
     autore_giorno: `  ${'a'.repeat(300)}  `,
     avvenimenti: Array.from({ length: 20 }, (_, index) => `  evento ${index}  `),
     santi: Array.from({ length: 7 }, (_, index) => ({ nome: ` Santo ${index} ` })),
-    citazione: { testo: '  testo  ', autore: 42, fonte: '  fonte  ', extra: 'no' },
+    citazione: { testo: '  «testo»  ', autore: 42, fonte: '  fonte  ', extra: 'no' },
   });
 
   assert.equal(content.autore_giorno.length, 240);

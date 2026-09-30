@@ -49,6 +49,11 @@ test('keeps an explicitly supplied source alongside a quote override', () => {
   );
 });
 
+test('sanitizes outer quote marks in manually edited citation overrides', () => {
+  const overrides = sanitizeEditorialContentOverrides({ citazione: { testo: ' “Testo citato.” ' } });
+  assert.equal(overrides.citazione?.testo, 'Testo citato.');
+});
+
 test('sanitizes and applies an author description override', () => {
   const overrides = sanitizeEditorialContentOverrides({
     breve_descrizione: '  Una descrizione corretta dalla redazione.  ',

@@ -1,4 +1,5 @@
 import type { DatiTaccuino } from './types';
+import { normalizeEditorialQuoteText } from './editorial-quote-text.ts';
 
 type TextField = 'testo' | 'autore' | 'fonte' | 'breve_descrizione' | 'parola' | 'definizione' | 'etimologia' | 'esempio' | 'nota';
 type TextOverrides = Partial<Record<TextField, string>>;
@@ -72,6 +73,9 @@ export function sanitizeEditorialContentOverrides(value: unknown): EditorialCont
   if (breveDescrizione !== undefined) result.breve_descrizione = breveDescrizione;
   if (citazione) {
     const citationOverride = { ...citazione };
+    if (typeof citationOverride.testo === 'string') {
+      citationOverride.testo = normalizeEditorialQuoteText(citationOverride.testo);
+    }
     const changesQuote = Object.hasOwn(citationOverride, 'testo') || Object.hasOwn(citationOverride, 'autore');
     // Never keep attributing a manually changed quote to the automatic source.
     // A non-empty replacement can still be supplied explicitly in `fonte`.

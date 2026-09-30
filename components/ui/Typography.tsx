@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { DailyAnnotation } from '@/lib/annotations';
 import AnnotatedText from '@/app/components/AnnotatedText';
+import { normalizeEditorialQuoteText } from '@/lib/editorial-quote-text';
 
 function useTypewriterText(text: string, startDelay = 260, speed = 1, onComplete?: () => void) {
   const [visibleText, setVisibleText] = useState('');
@@ -224,9 +225,10 @@ export function DecorativeInitialText({
 }
 
 export function EditorialQuoteText({ text, annotation }: { text: string; annotation?: { target: string; date: string; annotations: DailyAnnotation[] } }) {
+  const normalizedText = normalizeEditorialQuoteText(text);
   return (
     <DecorativeInitialText
-      text={text}
+      text={normalizedText}
       annotation={annotation}
       className="card-primary-quote quote-editorial-text text-left text-2xl md:text-3xl italic leading-relaxed mb-6 font-medium"
       initialClassName="quote-editorial-dropcap"

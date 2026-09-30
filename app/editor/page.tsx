@@ -11,6 +11,7 @@ import type { GenerationMode } from '@/lib/generation-control';
 import { sanitizeDailyTrace, sanitizeManualDayContent, type ManualDayContent } from '@/lib/manual-day';
 import type { EditorialSaintDraft } from '@/lib/editorial-saint-draft';
 import { activateEditorialDossier } from '@/lib/editorial-dossier';
+import { normalizeEditorialQuoteText } from '@/lib/editorial-quote-text';
 import { EditorialDossierPanel } from './components/EditorialDossierPanel';
 import { EditorContentPanel, type EditorContentChange } from './components/EditorContentPanel';
 import { EditorPanelHeader, EditorShell, type EditorArea } from './components/EditorShell';
@@ -658,10 +659,13 @@ export default function EditorPage() {
   }
 
   function updateContentOverride(section: Exclude<keyof EditorialContentOverrides, 'avvenimenti' | 'breve_descrizione'>, field: string, value: string) {
+    const normalizedValue = section === 'citazione' && field === 'testo'
+      ? normalizeEditorialQuoteText(value)
+      : value;
     setContentOverrides((current) => {
       const next = { ...current } as Record<string, unknown>;
       const group = isRecordValue(next[section]) ? { ...(next[section] as Record<string, string>) } : {};
-      group[field] = value;
+      group[field] = normalizedValue;
       next[section] = group;
       return next as EditorialContentOverrides;
     });
@@ -1072,16 +1076,19 @@ export default function EditorPage() {
 
   function handleEditorContentChange(change: EditorContentChange) {
     if (generationMode === 'manual') {
+      const value = change.section === 'citazione' && change.field === 'testo' && typeof change.value === 'string'
+        ? normalizeEditorialQuoteText(change.value)
+        : change.value;
       setManualDraft((current) => {
-        if (change.section === 'root') return { ...current, [change.field]: change.value };
+        if (change.section === 'root') return { ...current, [change.field]: value };
         if (change.section === 'avvenimenti' || change.section === 'santi') {
-          return { ...current, [change.section]: change.value };
+          return { ...current, [change.section]: value };
         }
         return {
           ...current,
           [change.section]: {
             ...current[change.section],
-            [change.field]: change.value,
+            [change.field]: value,
           },
         };
       });

@@ -2,6 +2,7 @@ import { createPoliteCachedFetch } from './content-verifier/rate-limited-fetch.t
 import { matchConservativeExcerpt, normalizeConservativeText } from './content-verifier/matcher.ts';
 import { fetchWikiquoteCandidates, type WikiquoteCandidate, type WikiquoteRetrievalResult } from './content-verifier/wikiquote.ts';
 import type { FetchLike } from './content-verifier/types.ts';
+import { normalizeEditorialQuoteText } from './editorial-quote-text.ts';
 
 const wikiquoteFetch = createPoliteCachedFetch({ serializedHosts: ['it.wikiquote.org'] });
 const STOPWORDS = new Set('che del della delle degli dei un una uno il lo la i gli le e o di a in per con non è è da su al alla ai alle come questa questo'.split(' '));
@@ -60,5 +61,5 @@ export async function finalizeGeneratedQuote<T extends Record<string, unknown>>(
   if (!result.ok) throw new WikiquoteFinalizationError(result.error.code, result.error.message);
   if (!result.pageFound || result.candidates.length === 0) throw new WikiquoteFinalizationError('no_candidates', `Nessuna citazione Wikiquote disponibile per ${author}.`);
   const selected = chooseCandidate(result.candidates, typeof citation.testo === 'string' ? citation.testo : '', typeof generatedData.tema_guida === 'string' ? generatedData.tema_guida : '', typeof citation.fonte === 'string' ? citation.fonte : '');
-  return { ...generatedData, citazione: { ...citation, testo: selected.text, autore: selected.author, fonte: selected.source ?? `Wikiquote — ${selected.author}` } };
+  return { ...generatedData, citazione: { ...citation, testo: normalizeEditorialQuoteText(selected.text), autore: selected.author, fonte: selected.source ?? `Wikiquote — ${selected.author}` } };
 }

@@ -5,7 +5,8 @@ import { exportEditorialDossier, parseEditorialDossier, activateEditorialDossier
 
 const date = '2026-10-02';
 const input = () => ({ schemaVersion: 1, date, theme: 'Misericordia insondabile', content: {
-  autore_giorno: ' Graham Greene ', bibbia: { testo: 'Testo', fonte: 'Lc 15', nota: 'Nota' },
+  autore_giorno: ' Graham Greene ', citazione: { testo: '«Non puoi immaginare, figlia mia.»', autore: 'Graham Greene', fonte: 'Opera' },
+  bibbia: { testo: 'Testo', fonte: 'Lc 15', nota: 'Nota' },
   traccia_giorno: { enabled: true, title: 'Traccia', imageUrl: 'https://example.org/image.jpg', linkUrl: 'https://example.org/page', linkLabel: 'Leggi', credit: 'Archivio' },
   editorial_media: { autore: 'secret' }, annotation: 'private', apiKey: 'secret',
 } });
@@ -36,6 +37,7 @@ test('ready trace messaging uses renderability and collapses provider diagnostic
 test('V1 imports sanitized content, Bible and complete trace links without technical data', () => {
   const dossier = parse();
   assert.equal(dossier.content.autore_giorno, 'Graham Greene');
+  assert.equal(dossier.content.citazione.testo, 'Non puoi immaginare, figlia mia.');
   assert.deepEqual(dossier.content.bibbia, input().content.bibbia);
   assert.equal(dossier.content.traccia_giorno?.imageUrl, input().content.traccia_giorno.imageUrl);
   assert.equal(dossier.content.traccia_giorno?.linkUrl, input().content.traccia_giorno.linkUrl);
