@@ -376,7 +376,7 @@ export default function DailyCorrespondences({
           <button type="button" className="correspondence-entry correspondence-sky" onClick={openEphemeris}>
             <span className="correspondence-entry-label"><Moon aria-hidden="true" />{t('correspondenceSky', lingua)}</span>
             <span className="correspondence-entry-content">
-              <span className={`correspondence-moon phase-${moon.phase}`}><MoonPhaseGlyph phase={moon.phase} /></span>
+              <span className={`correspondence-moon phase-${moon.phase}`}><MoonPhaseGlyph phase={moon.phase} illumination={moon.illumination} /></span>
               <span><strong>{moonLabel}</strong><em>{moon.illumination}%</em></span>
             </span>
             {visiblePlanets?.length ? (

@@ -346,7 +346,7 @@ function ThingsStory(props: SocialStoryProps) {
             <StorySectionLabel icon={Moon}>{t('socialStorySkyOfDay', lingua)}</StorySectionLabel>
             <StoryRule />
             <div className="social-things-media social-things-sky-media" role="img" aria-label={`${moonLabel}, ${moon.illumination}%`}>
-              <MoonPhaseGlyph phase={moon.phase} />
+              <MoonPhaseGlyph phase={moon.phase} illumination={moon.illumination} />
             </div>
             <h2 className="social-things-title">{moonLabel}</h2>
             <p className="social-things-illumination">{moon.illumination}%</p>
