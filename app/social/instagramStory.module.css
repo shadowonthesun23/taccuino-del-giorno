@@ -1,0 +1,30 @@
+.layout { display: grid; gap: 28px; min-width: 0; }
+.layout > div { min-width: 0; }
+.preview { position: relative; width: 100%; max-width: 440px; aspect-ratio: 9 / 16; overflow: hidden; background: #211b15; touch-action: none; user-select: none; cursor: grab; box-shadow: 0 3px 8px rgb(32 22 12 / 0.12), 0 18px 40px rgb(32 22 12 / 0.16); }
+.preview:active { cursor: grabbing; }
+.canvas { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: top left; background: #211b15; color: #fbf2df; font-synthesis: none; text-align: left; overflow-wrap: break-word; }
+.canvas, .canvas * { box-sizing: border-box; }
+.canvas p { margin: 0; padding: 0; }
+.painting { position: absolute; left: 0; top: 0; display: block; width: 1080px; height: 1920px; max-width: none; max-height: none; object-fit: cover; pointer-events: none; }
+.shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(24 20 15 / 0.82) 0%, rgb(24 20 15 / 0.32) 22%, rgb(24 20 15 / 0.02) 38%, rgb(24 20 15 / 0.04) 55%, rgb(24 20 15 / 0.75) 79%, rgb(24 20 15 / 0.94) 100%); }
+.top, .bottom { position: absolute; left: 96px; right: 96px; text-shadow: 0 2px 4px rgb(0 0 0 / 0.5); }
+.top { top: 218px; }
+.date { font-size: 62px; line-height: 1.15; }
+.canvas .season { margin-top: 22px; font-size: 34px; line-height: 1.3; letter-spacing: 0.12em; text-transform: uppercase; }
+.bottom { bottom: 220px; }
+.artworkLabel { padding-bottom: 44px; }
+.title { font-size: 72px; line-height: 1.08; text-wrap: balance; }
+.canvas .artist { margin-top: 24px; font-size: 40px; line-height: 1.25; font-style: italic; }
+.signature { font-size: 86px; line-height: 1.25; }
+.canvas .website { margin-top: 12px; font-size: 34px; line-height: 1.3; letter-spacing: 0.04em; }
+.loading { position: absolute; inset: 0; display: grid; place-items: center; background: #211b15; color: #fbf2df; font-size: 18px; margin: 0; }
+.controls { align-self: center; }
+.fileInfo { margin-top: 28px; font-size: 18px; }
+.controls button { transition: transform 120ms ease; }
+.controls button:active:not(:disabled) { transform: scale(0.96); }
+@media (min-width: 760px) {
+  .layout { grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .controls button { transition: none; }
+}
