@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { stripHtmlToPlainText } from '../lib/server/apod-text.ts';
 import {
   buildNasaApodRequestUrl,
   getApodOriginalResolutionUrl,
@@ -19,6 +20,23 @@ const validApod = (overrides: Record<string, unknown> = {}) => ({
   permalink: 'https://science.nasa.gov/apod/260930/',
   hdurl: 'https://assets.science.nasa.gov/apod/sharpless.jpg',
   ...overrides,
+});
+
+test('NASA markup becomes plain text while preserving anchor labels and emphasis content', () => {
+  assert.equal(stripHtmlToPlainText('<a href="https://example.org">Robert Eder</a>'), 'Robert Eder');
+  assert.equal(stripHtmlToPlainText('<strong>Explanation:</strong> <a href="https://example.org">A galaxy</a>'), 'Explanation: A galaxy');
+  assert.equal(stripHtmlToPlainText('A clean explanation.'), 'A clean explanation.');
+  assert.equal(stripHtmlToPlainText('<p>Stars &amp; galaxies</p><p>Light&nbsp; &mdash; &#232;</p>'), 'Stars & galaxies Light — è');
+  assert.equal(stripHtmlToPlainText('&lt;a href=&quot;https://example.org&quot;&gt;Credit&lt;/a&gt;'), 'Credit');
+});
+
+test('APOD text is cleaned before translation and translated fields are cleaned before returning', async () => {
+  const route = await readFile(new URL('../app/api/apod/route.ts', import.meta.url), 'utf8');
+  const processing = route.slice(route.indexOf('async function processApod'), route.indexOf('const memoryCache'));
+  assert.ok(processing.indexOf('stripHtmlToPlainText(apodJson.explanation)') < processing.indexOf('await translateWithGemini'));
+  assert.match(processing, /copyright: stripHtmlToPlainText\(apodJson\.copyright\)/u);
+  assert.match(processing, /title_it: stripHtmlToPlainText\(title_it\)/u);
+  assert.match(processing, /explanation_it: stripHtmlToPlainText\(explanation_it\)/u);
 });
 
 const validClientApod = (overrides: Record<string, unknown> = {}) => ({

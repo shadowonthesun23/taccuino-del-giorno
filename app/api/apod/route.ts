@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { stripHtmlToPlainText } from '@/lib/server/apod-text';
 import {
   buildNasaApodRequestUrl,
   isValidApodDate,
@@ -122,8 +123,9 @@ Respond with a JSON object of this structure:
 
 async function processApod(payload: NasaApodPayload): Promise<ApodResponse> {
   const apodJson = mapNasaApodPayload(payload);
-  const title_en = apodJson.title;
-  const explanation_en = apodJson.explanation;
+  const title_en = stripHtmlToPlainText(apodJson.title);
+  const explanation_en = stripHtmlToPlainText(apodJson.explanation);
+  if (!title_en || !explanation_en) throw new Error('Testo APOD incompleto dopo la pulizia HTML');
   let title_it = title_en;
   let explanation_it = explanation_en;
 
@@ -170,12 +172,12 @@ async function processApod(payload: NasaApodPayload): Promise<ApodResponse> {
     hdurl: apodJson.hdurl,
     thumbnail_url: apodJson.thumbnail_url,
     permalink: apodJson.permalink,
-    alt: apodJson.alt,
-    copyright: apodJson.copyright,
+    alt: stripHtmlToPlainText(apodJson.alt),
+    copyright: stripHtmlToPlainText(apodJson.copyright),
     title_en,
     explanation_en,
-    title_it,
-    explanation_it,
+    title_it: stripHtmlToPlainText(title_it) || title_en,
+    explanation_it: stripHtmlToPlainText(explanation_it) || explanation_en,
   };
 }
 

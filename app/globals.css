@@ -1345,7 +1345,7 @@ body {
 }
 
 .card-section-apod .apod-card-layout {
-  align-items: center;
+  align-items: start;
   gap: clamp(2rem, 4.2vw, 4rem);
 }
 
@@ -1632,7 +1632,7 @@ body {
 /* The APOD becomes a two-part reading spread: a generous image folio beside a
    deliberately bounded reading column, then a single column before it gets tight. */
 .card-section-apod .apod-card-layout {
-  align-items: center;
+  align-items: start;
   gap: clamp(2rem, 4.2vw, 4rem);
 }
 
@@ -14655,7 +14655,7 @@ body.museum-room-open :is(
 }
 
 .card-section-apod .apod-card-layout {
-  align-items: center;
+  align-items: start;
   gap: clamp(2rem, 4.2vw, 4rem);
 }
 
