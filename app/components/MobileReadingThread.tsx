@@ -15,6 +15,7 @@ export default function MobileReadingThread({
   hidden,
   onToggle,
   onNavigate,
+  className = '',
 }: {
   isDark: boolean;
   lingua: LanguageCode;
@@ -25,6 +26,7 @@ export default function MobileReadingThread({
   hidden: boolean;
   onToggle: () => void;
   onNavigate: () => void;
+  className?: string;
 }) {
   const visibleItems = notebookNavItems.filter((item) => {
     if (item.id === 'traccia') return hasTrace;
@@ -37,7 +39,7 @@ export default function MobileReadingThread({
 
   return (
     <div
-      className={`mobile-reading-thread ${isDark ? 'is-dark' : ''} ${open ? 'is-open' : ''} ${hidden ? 'is-footer-hidden' : ''}`}
+      className={`mobile-reading-thread ${className} ${isDark ? 'is-dark' : ''} ${open ? 'is-open' : ''} ${hidden ? 'is-footer-hidden' : ''}`}
       aria-hidden={hidden}
       inert={hidden ? true : undefined}
     >

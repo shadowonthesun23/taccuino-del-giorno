@@ -1596,7 +1596,9 @@ function NotebookHomeContent({
           readingComplete={readingComplete}
           isMounted={isMounted}
         />
+        {isMounted ? createPortal(
         <MobileReadingThread
+          className={garamond.className}
           isDark={isDark}
           lingua={lingua}
           hasTrace={Boolean(dailyTrace)}
@@ -1610,7 +1612,9 @@ function NotebookHomeContent({
             setMobileNavOpen((current) => !current);
           }}
           onNavigate={() => setMobileNavOpen(false)}
-        />
+        />,
+          document.body,
+        ) : null}
         {isMounted ? createPortal(
           <div className="top-control-panel fixed top-4 right-4 z-50 flex items-center gap-2" data-scene-safe="interactive">
           <LanguageSelector
@@ -1698,9 +1702,9 @@ function NotebookHomeContent({
           <GlobalAudioControl language={lingua} />,
           document.body,
         ) : null}
-        <div
+        {isMounted ? createPortal(<div
           ref={mobileToolsRef}
-          className={`mobile-tools ${isDark ? 'is-dark' : ''} ${mobileToolsOpen ? 'is-open' : ''} ${controlsHidden && !mobileToolsOpen && !popoverOpen && !savedDrawerOpen ? 'is-hidden' : ''}`}
+          className={`mobile-tools ${garamond.className} ${isDark ? 'is-dark' : ''} ${mobileToolsOpen ? 'is-open' : ''} ${controlsHidden && !mobileToolsOpen && !popoverOpen && !savedDrawerOpen ? 'is-hidden' : ''}`}
         >
           <div
             id="mobile-tools-menu"
@@ -1888,7 +1892,7 @@ function NotebookHomeContent({
           >
             <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={1.7} aria-hidden="true" />
           </button>
-        </div>
+        </div>, document.body) : null}
         <span className="sr-only" role="status" aria-live="polite">
           {isTurningPage ? ({ IT: 'Cambio giorno in corso', EN: 'Changing day', FR: 'Changement de jour...', DE: 'Tag wird gewechselt...', ES: 'Cambiando de día...', PT: 'Alterando o dia...' }[lingua] || 'Changing day') : ''}
         </span>

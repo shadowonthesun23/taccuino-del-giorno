@@ -2164,8 +2164,8 @@ body {
     padding-top: 1.35rem;
   }
 
-  .daily-trace-title {
-    font-size: clamp(1.8rem, 7.5vw, 2.2rem);
+  .daily-trace-card .daily-trace-title {
+    font-size: clamp(2.05rem, 8.5vw, 2.55rem);
     line-height: 1.08;
     max-width: none;
   }
