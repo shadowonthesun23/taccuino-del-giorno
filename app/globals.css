@@ -958,15 +958,15 @@ body {
   min-height: 100dvh; /* dvh invece di vh copre correttamente su mobile */
 }
 
-/* Keep the fixed paper treatment continuous through the viewport; a mid-viewport
-   gradient stop reads as a hard horizontal mask while the parallax layer moves. */
+/* Extend only the paper layers through existing scroll overflow. The transformed
+   museum container makes these fixed layers follow the content's bounds. */
 .journal-material::before {
   background:
     radial-gradient(ellipse 58% 32% at var(--journal-light-x, 50%) var(--journal-light-y, 7%), var(--journal-light-color, rgba(255, 242, 198, 0.24)), transparent 70%),
     linear-gradient(180deg, var(--journal-material-wash, rgba(255,255,255,0.04)), transparent 100%),
     linear-gradient(112deg, transparent 0 34%, var(--journal-side-wash, rgba(181,149,106,0.08)) 52%, transparent 78%);
   content: "";
-  inset: 0;
+  inset: 0 0 calc(-1 * var(--journal-material-overscan, 0px));
   mix-blend-mode: var(--journal-material-blend, multiply);
   opacity: var(--journal-material-opacity, 0.9);
   pointer-events: none;
@@ -980,7 +980,7 @@ body {
     radial-gradient(circle at 18% 22%, rgba(117, 88, 57, 0.035), transparent 12%),
     radial-gradient(circle at 84% 76%, rgba(117, 88, 57, 0.026), transparent 14%);
   content: "";
-  inset: 0;
+  inset: 0 0 calc(-1 * var(--journal-material-overscan, 0px));
   mix-blend-mode: multiply;
   opacity: var(--journal-grain-opacity, 0.38);
   pointer-events: none;

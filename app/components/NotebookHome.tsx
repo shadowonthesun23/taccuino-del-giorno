@@ -513,6 +513,70 @@ function NotebookHomeContent({
   const archiveSearchRef = useRef<HTMLInputElement>(null);
   const wasPopoverOpenRef = useRef(false);
   const footerRef = useRef<HTMLElement>(null);
+  const journalMaterialRef = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return;
+    const container = element.parentElement;
+    let frame: number | null = null;
+
+    const measurePaperOverflow = () => {
+      frame = null;
+      // The museum's transformed container also contains the fixed paper layers.
+      // Measure only its resting pose, without changing the museum transition.
+      const transform = container ? getComputedStyle(container).transform : 'none';
+      if (transform === 'none') {
+        // Without a transformed ancestor the fixed layers already cover the viewport.
+        if (element.style.getPropertyValue('--journal-material-overscan') !== '0px') {
+          element.style.setProperty('--journal-material-overscan', '0px');
+        }
+        return;
+      }
+      if (!new DOMMatrix(transform).isIdentity) return;
+
+      // Cover only the exposed viewport, never extending the existing scroll area.
+      const bottom = element.getBoundingClientRect().bottom;
+      const visibleOverflow = Math.max(0, window.innerHeight - bottom);
+      const overscan = visibleOverflow > 0
+        ? Math.min(visibleOverflow, Math.max(0, document.documentElement.scrollHeight - bottom - window.scrollY))
+        : 0;
+      const value = `${overscan}px`;
+      if (element.style.getPropertyValue('--journal-material-overscan') !== value) {
+        element.style.setProperty('--journal-material-overscan', value);
+      }
+    };
+    const scheduleMeasurement = () => {
+      if (frame === null) frame = window.requestAnimationFrame(measurePaperOverflow);
+    };
+    const handlePaperScroll = () => {
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      // Update before paint so a newly exposed edge never waits another frame.
+      measurePaperOverflow();
+    };
+    const handleContainerTransition = (event: TransitionEvent) => {
+      if (event.target === container && event.propertyName === 'transform') scheduleMeasurement();
+    };
+    const resizeObserver = new ResizeObserver(scheduleMeasurement);
+    resizeObserver.observe(element);
+    const contentObserver = new MutationObserver(scheduleMeasurement);
+    contentObserver.observe(element, { childList: true, subtree: true, characterData: true });
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    reducedMotion.addEventListener('change', scheduleMeasurement);
+    window.addEventListener('resize', scheduleMeasurement);
+    window.addEventListener('scroll', handlePaperScroll, { passive: true });
+    element.addEventListener('load', scheduleMeasurement, true);
+    container?.addEventListener('transitionend', handleContainerTransition);
+    scheduleMeasurement();
+
+    return () => {
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      resizeObserver.disconnect();
+      contentObserver.disconnect();
+      reducedMotion.removeEventListener('change', scheduleMeasurement);
+      window.removeEventListener('resize', scheduleMeasurement);
+      window.removeEventListener('scroll', handlePaperScroll);
+      element.removeEventListener('load', scheduleMeasurement, true);
+      container?.removeEventListener('transitionend', handleContainerTransition);
+    };
+  }, []);
   const saintExportCardRef = useRef<SaintExportCardHandle>(null);
   const poemExportCardRef = useRef<ReadingExportCardHandle>(null);
   const bibleExportCardRef = useRef<ReadingExportCardHandle>(null);
@@ -1514,6 +1578,7 @@ function NotebookHomeContent({
       {loadingScreen}
       <ParallaxBackground season={season} dataIso={dataExLibris} seasonalArtworkOverride={seasonalArtwork} showEspresso captionClassName={garamond.className} language={lingua} sealColor={currentSealColor} sceneDraft={sceneDraft} sceneViewport={sceneViewport} forceSeasonalArtwork={editorSeasonalPreview} editorHideContent={editorTavolaPreview && editorTavolaContentsHidden} museumPreview={editorMuseumPreview}>
       <div
+        ref={journalMaterialRef}
         className={`journal-material journal-material-${season} min-h-screen overflow-x-clip bg-transparent ${themeClasses.text} ${garamond.className} pt-6 md:pt-7 pb-0 px-4 md:px-8 ${themeClasses.selection} relative transition-colors duration-300`}
         style={{
           ...ambientLightStyle,
