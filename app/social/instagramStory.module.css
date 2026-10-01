@@ -6,7 +6,7 @@
 .canvas, .canvas * { box-sizing: border-box; }
 .canvas p { margin: 0; padding: 0; }
 .painting { position: absolute; left: 0; top: 0; display: block; width: 1080px; height: 1920px; max-width: none; max-height: none; object-fit: cover; pointer-events: none; }
-.shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(24 20 15 / 0.82) 0%, rgb(24 20 15 / 0.32) 22%, rgb(24 20 15 / 0.02) 38%, rgb(24 20 15 / 0.04) 55%, rgb(24 20 15 / 0.75) 79%, rgb(24 20 15 / 0.94) 100%); }
+.shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(24 20 15 / 0.38) 0%, rgb(24 20 15 / 0.14) 20%, rgb(24 20 15 / 0.015) 36%, rgb(24 20 15 / 0.02) 58%, rgb(24 20 15 / 0.30) 82%, rgb(24 20 15 / 0.48) 100%); }
 .top, .bottom { position: absolute; left: 96px; right: 96px; text-shadow: 0 2px 4px rgb(0 0 0 / 0.5); }
 .top { top: 218px; }
 .date { font-size: 62px; line-height: 1.15; }

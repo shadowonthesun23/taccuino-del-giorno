@@ -22,7 +22,6 @@ export default function InstagramCaption({ day }: { day: InstagramDay }) {
   const textRef = useRef<HTMLTextAreaElement>(null);
   const request = useRef<AbortController | null>(null);
   const latestDraft = useRef(draft);
-  const autoAttempted = useRef(false);
   useEffect(() => { latestDraft.current = draft; }, [draft]);
   useEffect(() => () => {
     const pending = request.current;
@@ -65,13 +64,6 @@ export default function InstagramCaption({ day }: { day: InstagramDay }) {
     }
   }, [day]);
 
-  useEffect(() => {
-    if (autoAttempted.current || draft.thought || draft.manual) return;
-    // Defer until after local draft restoration; cleanup prevents duplicate Strict Mode requests.
-    const timer = window.setTimeout(() => { autoAttempted.current = true; void generate(); }, 0);
-    return () => window.clearTimeout(timer);
-  }, [draft.thought, draft.manual, generate]);
-
   async function copy() {
     try {
       await navigator.clipboard.writeText(draft.text);
@@ -86,7 +78,7 @@ export default function InstagramCaption({ day }: { day: InstagramDay }) {
     <div className={styles.sectionHeading}><span>02</span><h2 id="caption-heading">Caption</h2><small>Instagram</small></div>
     <div className={styles.styles} role="group" aria-label="Stile del micro-pensiero">
       {INSTAGRAM_STYLES.map((style) => <button key={style} type="button" aria-pressed={draft.style === style} disabled={busy}
-        onClick={() => { setDraft((current) => ({ ...current, style })); void generate(style); }}>
+        onClick={() => setDraft((current) => ({ ...current, style }))}>
         {style[0].toUpperCase() + style.slice(1)}
       </button>)}
     </div>
