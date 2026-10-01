@@ -6,6 +6,7 @@ import { CalendarDays, Eye, FileText, Image, Palette, Settings } from 'lucide-re
 import ThemeModeControl from '@/app/components/ThemeModeControl';
 import type { GenerationMode } from '@/lib/generation-control';
 import { garamond, janeAust } from '@/lib/fonts';
+import { isValidIsoDate } from '@/lib/manual-day';
 import styles from '../editorWorkspace.module.css';
 
 export type EditorArea = 'day' | 'content' | 'media' | 'seasons' | 'preview' | 'system';
@@ -43,6 +44,7 @@ export function EditorShell({
   onLogout: () => void;
   children: ReactNode;
 }) {
+  const homeHref = isValidIsoDate(date) ? `/?data=${date}` : '/';
   return (
     <main className={`${styles.root} ${garamond.variable}`}>
       <header className={styles.header}>
@@ -54,7 +56,9 @@ export function EditorShell({
           </span>
         </div>
         <div className={styles.headerActions}>
+          <Link className={styles.logout} href={homeHref} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, textDecoration: 'none' }}>Home</Link>
           <Link className={styles.logout} href="/social" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, textDecoration: 'none' }}>Social</Link>
+          <Link className={styles.logout} href="/studio" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, textDecoration: 'none' }}>Studio</Link>
           <span className={styles.automationState}>
             Automazione <span aria-hidden="true">{automationEnabled === false ? '○' : '●'}</span>{' '}
             {automationEnabled === null ? '—' : automationEnabled ? 'ON' : 'OFF'}
