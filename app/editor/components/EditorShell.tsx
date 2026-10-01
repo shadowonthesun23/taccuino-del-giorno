@@ -56,9 +56,9 @@ export function EditorShell({
           </span>
         </div>
         <div className={styles.headerActions}>
-          <Link className={styles.logout} href={homeHref} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, textDecoration: 'none' }}>Home</Link>
-          <Link className={styles.logout} href="/social" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, textDecoration: 'none' }}>Social</Link>
-          <Link className={styles.logout} href="/studio" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, textDecoration: 'none' }}>Studio</Link>
+          <Link className={styles.logout} href={homeHref} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, textDecoration: 'none' }}>Home</Link>
+          <Link className={styles.logout} href="/social" target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, textDecoration: 'none' }}>Social</Link>
+          <Link className={styles.logout} href="/studio" target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, textDecoration: 'none' }}>Studio</Link>
           <span className={styles.automationState}>
             Automazione <span aria-hidden="true">{automationEnabled === false ? '○' : '●'}</span>{' '}
             {automationEnabled === null ? '—' : automationEnabled ? 'ON' : 'OFF'}
