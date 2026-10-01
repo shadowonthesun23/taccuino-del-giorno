@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const { registerHooks } = require('node:module') as { registerHooks: (hooks: { resolve: (specifier: string, context: { parentURL?: string }, next: (specifier: string, context: unknown) => unknown) => unknown }) => void };
 const root = new URL('..', import.meta.url);
-const state = { renders: 0, encodes: 0, fail: false, nullBlob: false, options: [] as Record<string, unknown>[], frames: [] as NodeStub[], canvases: [] as CanvasStub[] };
+const state = { renders: 0, encodes: 0, fail: false, nullBlob: false, options: [] as Record<string, unknown>[], frames: [] as NodeStub[], canvases: [] as CanvasStub[], snapshots: [] as Array<{ mask: boolean; styles: Record<string, string>[] }> };
 Object.assign(globalThis, { storyExportTest: state });
 const codeUrl = (source: string) => `data:text/javascript,${encodeURIComponent(source)}`;
 registerHooks({ resolve(specifier, context, next) {
@@ -14,8 +14,10 @@ registerHooks({ resolve(specifier, context, next) {
   if (specifier === 'html-to-image') return next(codeUrl(`export async function toCanvas(frame,options) {
     const s=globalThis.storyExportTest;s.renders++;s.frames.push(frame);s.options.push(options);
     if(s.fail)throw new Error('Raster error');
+    const clone=frame.children[0];const mask=clone.children[0].style.visibility==='hidden';
+    s.snapshots.push({mask,styles:[clone,...clone.querySelectorAll('*')].map(node=>({...node.style}))});
     // Simulate the iOS failure: the foreignObject paints NO artwork image.
-    return {width:options.width,height:options.height,kind:'text-and-shade-only'};
+    return {width:options.width,height:options.height,kind:mask?'opaque-text-mask':'text-and-shade-only'};
   }`), context);
   if (specifier.startsWith('@/')) return next(new URL(`${specifier.slice(2)}.ts`, root).href, context);
   if (specifier.startsWith('.') && context.parentURL?.startsWith(root.href)) {
@@ -50,12 +52,28 @@ class NodeStub {
   clicked = false;
   href = '';
   rel = '';
-  querySelectorAll(selector: string) { return selector === 'img' ? this.images : []; }
-  querySelector(selector: string) { return selector === 'img' ? this.images[0] || null : null; }
+  role: string;
+  constructor(role = 'story') {
+    this.role = role;
+    if (role === 'story') {
+      const shade = new NodeStub('shade'); shade.style = { backgroundImage: 'approved-gradient', visibility: '' };
+      const top = new NodeStub('top'); const bottom = new NodeStub('bottom');
+      top.style = { top: '218px', left: '96px', textShadow: '0 2px 4px rgb(0 0 0 / 0.5)' };
+      bottom.style = { bottom: '220px', left: '96px', textShadow: '0 2px 4px rgb(0 0 0 / 0.5)' };
+      top.children = [new NodeStub('p'), new NodeStub('p')];
+      bottom.children = [new NodeStub('p'), new NodeStub('p'), new NodeStub('p'), new NodeStub('p')];
+      bottom.children[2].style = { fontFamily: 'JaneAust', fontSize: '86px', lineHeight: '1.25', color: '' };
+      this.children = [shade, top, bottom];
+    }
+  }
+  descendants(): NodeStub[] { return this.children.flatMap(child => [child, ...child.descendants()]); }
+  querySelectorAll(selector: string) { return selector === 'img' ? this.images : selector === '*' ? this.descendants() : []; }
+  querySelector(selector: string) { return selector === 'img' ? this.images[0] || null : selector === 'p' ? this.descendants().find(node => node.role === 'p') || null : null; }
   removeAttribute() {}
   setAttribute() {}
-  cloneNode() {
-    const clone = new NodeStub(); clone.style = { ...this.style };
+  cloneNode(): NodeStub {
+    const clone = new NodeStub(this.role); clone.style = { ...this.style };
+    clone.children = this.children.map(child => child.cloneNode());
     clone.images = this.images.map(image => {
       const copied = Object.assign(new ImageStub(), image); copied.style = { ...image.style }; return copied;
     });
@@ -68,12 +86,14 @@ class NodeStub {
 class CanvasStub {
   width = 0;
   height = 0;
-  draws: Array<{ image: unknown; rect: number[] }> = [];
+  draws: Array<{ image: unknown; rect: number[]; shadow?: Record<string, unknown> }> = [];
   fills: number[][] = [];
-  getContext() { return {
-    drawImage: (image: unknown, ...rect: number[]) => { this.draws.push({ image, rect }); },
+  getContext() { const shadow: Record<string, unknown> = {}; let savedShadow: Record<string, unknown> = {}; return Object.assign(shadow, {
+    save: () => { savedShadow = { ...shadow }; },
+    restore: () => { for (const key of ['shadowColor', 'shadowBlur', 'shadowOffsetX', 'shadowOffsetY']) { if (key in savedShadow) shadow[key] = savedShadow[key]; else delete shadow[key]; } },
+    drawImage: (image: unknown, ...rect: number[]) => { this.draws.push({ image, rect, ...(shadow.shadowColor ? { shadow: { color: shadow.shadowColor, blur: shadow.shadowBlur, x: shadow.shadowOffsetX, y: shadow.shadowOffsetY } } : {}) }); },
     fillRect: (...rect: number[]) => { this.fills.push(rect); },
-  }; }
+  }); }
   toDataURL() { return 'data:image/jpeg;base64,embedded'; }
   toBlob(callback: (blob: Blob | null) => void, type: string, quality: number) {
     state.encodes++; Object.assign(state, { quality, mime: type });
@@ -90,13 +110,13 @@ function install(mobile = false) {
     fonts: { ready: Promise.resolve() }, body: { appendChild() {} },
     createElement(tag: string) {
       if (tag === 'canvas') { const canvas = new CanvasStub(); state.canvases.push(canvas); return canvas; }
-      const node = new NodeStub(); elements.push(node); return node;
+      const node = new NodeStub('frame'); elements.push(node); return node;
     },
   } });
   Object.defineProperty(globalThis, 'fetch', { configurable: true, value: async () => { throw new Error('Offline'); } });
 }
 beforeEach(() => {
-  state.renders = 0; state.encodes = 0; state.fail = false; state.nullBlob = false; state.options = []; state.frames = []; state.canvases = [];
+  state.renders = 0; state.encodes = 0; state.fail = false; state.nullBlob = false; state.options = []; state.frames = []; state.canvases = []; state.snapshots = [];
   elements.length = 0; timers.length = 0; install();
 });
 after(() => { for (const [key, descriptor] of saved) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); } });
@@ -106,7 +126,7 @@ test('native artwork survives an image-less foreignObject, preserving crop befor
   const source = sourceNode();
   const blob = await renderInstagramStoryBlob(source);
   assert.equal(blob.type, 'image/jpeg');
-  assert.equal(state.renders, 1); assert.equal(state.encodes, 1);
+  assert.equal(state.renders, 2); assert.equal(state.encodes, 1);
   assert.equal(source.style.transform, 'scale(0.25)');
   const clone = state.frames[0].children[0];
   assert.equal(clone.style.transform, 'none');
@@ -118,7 +138,8 @@ test('native artwork survives an image-less foreignObject, preserving crop befor
   assert.deepEqual(final.fills, [[0, 0, 1080, 1920]]);
   assert.strictEqual(final.draws[0].image, clone.images[0]);
   assert.deepEqual(final.draws[0].rect, [-996, 0, 3072, 1920]);
-  assert.deepEqual(final.draws[1], { image: { width: 1080, height: 1920, kind: 'text-and-shade-only' }, rect: [0, 0] });
+  assert.deepEqual(final.draws[1], { image: { width: 1080, height: 1920, kind: 'opaque-text-mask' }, rect: [-2160, 0], shadow: { color: 'rgba(0,0,0,0.5)', blur: 4, x: 2160, y: 2 } });
+  assert.deepEqual(final.draws[2], { image: { width: 1080, height: 1920, kind: 'text-and-shade-only' }, rect: [0, 0] });
   assert.equal(state.frames[0].removed, true);
   assert.deepEqual(state.options[0], {
     width: 1080, height: 1920, pixelRatio: 1,
@@ -134,10 +155,31 @@ test('mobile retains image-raster fallback and warm-up, with only one encoded/de
   assert.equal(state.canvases.length, 2);
   assert.equal(state.canvases[0].width, 1600);
   assert.equal(state.canvases[0].height, 1000);
-  assert.equal(state.canvases[1].draws.length, 2);
+  assert.equal(state.canvases[1].draws.length, 3);
   assert.match(state.frames[0].children[0].images[0].src, /^data:image/);
-  assert.equal(state.renders, 2); assert.equal(state.encodes, 1);
+  assert.equal(state.renders, 4); assert.equal(state.encodes, 1);
+  assert.deepEqual(state.snapshots.map(snapshot => snapshot.mask), [true, true, false, false]);
   assert.equal(state.frames[0].removed, true);
+});
+
+test('mask preserves text geometry, restores colors and gradient, and disables CSS shadows only in the clone', async () => {
+  const source = new NodeStub(); const before = JSON.stringify(source);
+  await renderInstagramStoryBlob(source as unknown as HTMLElement);
+  assert.equal(JSON.stringify(source), before);
+  const [mask, overlay] = state.snapshots;
+  assert.equal(mask.mask, true); assert.equal(overlay.mask, false);
+  assert.ok(mask.styles.every(style => style.color === '#000' && style.textShadow === 'none'));
+  assert.ok(overlay.styles.every(style => style.color !== '#000' && style.textShadow === 'none'));
+  assert.equal(overlay.styles[1].backgroundImage, 'approved-gradient');
+  for (let index = 0; index < mask.styles.length; index++) {
+    for (const property of ['top', 'bottom', 'left', 'fontFamily', 'fontSize', 'lineHeight', 'letterSpacing']) {
+      assert.equal(mask.styles[index][property], overlay.styles[index][property]);
+    }
+  }
+  const shadowDraw = state.canvases[0].draws[1];
+  assert.equal(shadowDraw.rect[0] + 1080 < 0, true, 'opaque mask lies entirely outside final JPEG');
+  assert.equal(shadowDraw.rect[0] + Number(shadowDraw.shadow!.x), 0, 'effective shadow X is zero');
+  assert.equal(state.canvases[0].draws[2].shadow, undefined, 'final overlay has no second Canvas shadow');
 });
 
 test('fractional X/Y/zoom/drag geometry is copied verbatim and the live image remains untouched', async () => {

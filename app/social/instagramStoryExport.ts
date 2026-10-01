@@ -70,16 +70,47 @@ export async function renderInstagramStoryBlob(source: HTMLElement): Promise<Blo
       width: SOCIAL_STORY_WIDTH, height: SOCIAL_STORY_HEIGHT, pixelRatio: 1,
       cacheBust: false, includeQueryParams: true, style: { opacity: '1' },
     };
-    // Retain the existing iOS warm-up; only the final pass is encoded/delivered as a file.
-    if (isMobileBrowser()) {
-      await waitForNextPaint();
-      await toCanvas(frame, options).catch(() => null);
-      await waitForNextPaint();
+    const mobile = isMobileBrowser();
+    const rasterize = async () => {
+      // Warm up each changed DOM composition on iOS; never encode the warm-up.
+      if (mobile) {
+        await waitForNextPaint();
+        await toCanvas(frame, options).catch(() => null);
+        await waitForNextPaint();
+      }
+      const layer = await toCanvas(frame, options);
+      if (layer.width !== SOCIAL_STORY_WIDTH || layer.height !== SOCIAL_STORY_HEIGHT) {
+        throw new Error('Dimensioni del file Story non valide.');
+      }
+      return layer;
+    };
+    // Only the export clone loses its CSS shadow, including inherited shadows.
+    // Both rasterizations use precisely the same fonts, wrapping and geometry.
+    const nodes = [clone, ...clone.querySelectorAll<HTMLElement>('*')];
+    nodes.forEach(node => { node.style.textShadow = 'none'; });
+    const colors = nodes.map(node => node.style.color);
+    const nonTextLayers = Array.from(clone.children).filter(node => !node.querySelector('p')) as HTMLElement[];
+    const visibility = nonTextLayers.map(node => node.style.visibility);
+    let mask: HTMLCanvasElement;
+    try {
+      nodes.forEach(node => { node.style.color = '#000'; });
+      nonTextLayers.forEach(node => { node.style.visibility = 'hidden'; });
+      mask = await rasterize();
+    } finally {
+      nodes.forEach((node, index) => { node.style.color = colors[index]; });
+      nonTextLayers.forEach((node, index) => { node.style.visibility = visibility[index]; });
     }
-    const overlay = await toCanvas(frame, options);
-    if (overlay.width !== SOCIAL_STORY_WIDTH || overlay.height !== SOCIAL_STORY_HEIGHT) {
-      throw new Error('Dimensioni del file Story non valide.');
-    }
+    // Put the opaque mask entirely outside the canvas. Only its displaced shadow
+    // reaches the output, so no black glyph copy can cover the native painting.
+    const displacement = SOCIAL_STORY_WIDTH * 2;
+    context.save();
+    context.shadowColor = 'rgba(0,0,0,0.5)';
+    context.shadowBlur = 4;
+    context.shadowOffsetX = displacement; // cancels the off-canvas mask position: effective X = 0
+    context.shadowOffsetY = 2;
+    context.drawImage(mask, -displacement, 0);
+    context.restore();
+    const overlay = await rasterize();
     context.drawImage(overlay, 0, 0);
     const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.96));
     if (!blob) throw new Error('Impossibile creare il JPEG della Story.');
