@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { composeInstagramCaption, instagramAuthorRemembrance, instagramHashtags, deduplicateInstagramHashtags, normalizeInstagramHashtag, type InstagramDay } from '../lib/social/instagram.ts';
+import { composeInstagramCaption, instagramAuthorRemembrance, instagramAuthorQualification, instagramHashtags, deduplicateInstagramHashtags, normalizeInstagramHashtag, type InstagramDay } from '../lib/social/instagram.ts';
 import { INSTAGRAM_MASTER, INSTAGRAM_SLIDE, instagramSlideCrops, instagramImageGeometry, instagramFilenames } from '../lib/social/instagram-carousel.ts';
 import { parseInstagramDraft, instagramDraftKey, updateInstagramDraftThought, type InstagramDraft } from '../lib/social/instagram-draft.ts';
 import { instagramThoughtPrompt, validateInstagramThought } from '../lib/social/instagram-thought.ts';
@@ -23,6 +23,88 @@ const day: InstagramDay = {
   },
 };
 const thought = 'Rileggere lentamente lascia spazio a un dettaglio che prima era sfuggito. A volte basta fermarsi su una parola per cambiare il modo di guardare la giornata.';
+
+const biographyCases = [
+  {
+    name: 'Pierre Corneille', date: '2026-10-01', deathDate: '1684-10-01', gender: 'male',
+    biography: 'Scomparso il 1° ottobre 1684, Pierre Corneille è stato uno dei grandi protagonisti del teatro classico francese. Autore di opere come Il Cid, Horace, Cinna e Polyeucte, pose spesso al centro delle sue tragedie il conflitto fra dovere, onore, libertà e passioni.',
+    qualification: 'uno dei grandi protagonisti del teatro classico francese',
+    remembrance: 'Oggi ricordiamo Pierre Corneille, uno dei grandi protagonisti del teatro classico francese, scomparso il 1 ottobre 1684.',
+  },
+  {
+    name: 'Truman Capote', date: '2026-09-30', birthDate: '1924-09-30', gender: 'male',
+    biography: 'Nato in questo giorno nel 1924, è stato uno scrittore, sceneggiatore e drammaturgo statunitense, figura di primo piano della letteratura del Novecento e pioniere del New Journalism...',
+    qualification: 'uno scrittore, sceneggiatore e drammaturgo statunitense',
+    remembrance: 'Oggi ricordiamo Truman Capote, uno scrittore, sceneggiatore e drammaturgo statunitense, nato il 30 settembre 1924.',
+  },
+  {
+    name: 'Elizabeth Gaskell', date: '2026-09-29', birthDate: '1810-09-29', gender: 'female',
+    biography: 'Nata il 29 settembre 1810, Elizabeth Gaskell è stata una delle maggiori narratrici dell’età vittoriana. Altri dettagli.',
+    qualification: 'una delle maggiori narratrici dell’età vittoriana',
+    remembrance: 'Oggi ricordiamo Elizabeth Gaskell, una delle maggiori narratrici dell’età vittoriana, nata il 29 settembre 1810.',
+  },
+  {
+    name: 'Herman Melville', date: '2026-09-28', deathDate: '1891-09-28', gender: 'male',
+    biography: 'Scomparso a New York in questo giorno nel 1891, Herman Melville fu romanziere, narratore e poeta statunitense dell’American Renaissance. Altri dettagli.',
+    qualification: 'romanziere, narratore e poeta statunitense dell’American Renaissance',
+    remembrance: 'Oggi ricordiamo Herman Melville, romanziere, narratore e poeta statunitense dell’American Renaissance, scomparso il 28 settembre 1891.',
+  },
+  {
+    name: 'T. S. Eliot', date: '2026-09-26', birthDate: '1888-09-26', gender: 'male',
+    biography: 'Nato in questo giorno nel 1888, è stato un poeta, saggista e critico letterario britannico di origine statunitense, tra le figure centrali della letteratura...',
+    qualification: 'un poeta, saggista e critico letterario britannico di origine statunitense',
+    remembrance: 'Oggi ricordiamo T. S. Eliot, un poeta, saggista e critico letterario britannico di origine statunitense, nato il 26 settembre 1888.',
+  },
+  {
+    name: 'Pablo Neruda', date: '2026-09-23', deathDate: '1973-09-23', gender: 'male',
+    biography: 'Scomparso in questa data nel 1973, è stato un celebre poeta cileno, considerato una delle massime voci...',
+    qualification: 'un celebre poeta cileno',
+    remembrance: 'Oggi ricordiamo Pablo Neruda, un celebre poeta cileno, scomparso il 23 settembre 1973.',
+  },
+] as const;
+function biographyDay(example: typeof biographyCases[number]): InstagramDay {
+  return { ...day, date: example.date, data: { ...data, autore_giorno: example.name, breve_descrizione: example.biography },
+    authorMetadata: { imageUrl: null, gender: example.gender, birthDate: 'birthDate' in example ? example.birthDate : null, deathDate: 'deathDate' in example ? example.deathDate : null } };
+}
+for (const example of biographyCases) test(`saved author context: ${example.name}`, () => {
+  const current = biographyDay(example);
+  assert.equal(instagramAuthorQualification(current), example.qualification);
+  assert.equal(instagramAuthorRemembrance(current), example.remembrance);
+});
+
+test('unrecognized, incomplete and long descriptions fall back without using later sentences', () => {
+  for (const biography of [
+    '', 'Una biografia non riconoscibile. È stata una delle maggiori narratrici dell’età vittoriana.',
+    'Nata in questo giorno nel 1871, scrisse numerose opere.',
+    'Grazia Deledda è stata autrice.',
+    `Grazia Deledda è stata una ${'qualifica molto lunga '.repeat(8)}.`,
+    'Grazia Deledda è stata una grande narratrice,',
+  ]) {
+    const current = { ...day, data: { ...data, breve_descrizione: biography } };
+    assert.equal(instagramAuthorQualification(current), '');
+    assert.equal(instagramAuthorRemembrance(current), 'Oggi ricordiamo Grazia Deledda, nata il 27 settembre 1871.');
+  }
+});
+
+test('qualification keeps female death and unknown-gender anniversary fallbacks', () => {
+  const current = biographyDay(biographyCases[2]);
+  assert.match(instagramAuthorRemembrance({ ...current, authorMetadata: { ...current.authorMetadata, birthDate: null, deathDate: '1865-09-29' } }), /, scomparsa il 29 settembre 1865\.$/);
+  assert.match(instagramAuthorRemembrance({ ...current, authorMetadata: { ...current.authorMetadata, gender: 'unknown' } }), /, nell’anniversario della nascita \(1810\)\.$/);
+});
+
+test('caption with author context preserves every section in order without network calls', () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = () => { throw new Error('Caption must not access the network'); };
+  try {
+    const current = biographyDay(biographyCases[0]);
+    assert.deepEqual(composeInstagramCaption(current, 'Pensiero già generato.').split('\n\n'), [
+      '“Una frase salvata.” — Grazia Deledda, Fonte verificata',
+      'Pensiero già generato.', biographyCases[0].remembrance,
+      'Opera del giorno: Autumn Landscape (Paysage d’automne), Pierre-Auguste Renoir (ca. 1884).',
+      'dayatlas.vercel.app', instagramHashtags(current).join(' '),
+    ]);
+  } finally { globalThis.fetch = originalFetch; }
+});
 
 test('caption assembles only saved facts and inserts the supplied thought separately', () => {
   assert.equal(composeInstagramCaption(day, 'Una nota breve.'), [

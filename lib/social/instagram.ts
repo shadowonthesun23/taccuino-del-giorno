@@ -37,6 +37,25 @@ export function instagramHashtags(day: InstagramDay) {
   ]);
 }
 
+/** Extract only an explicit identification from the saved biography; never summarize it. */
+export function instagramAuthorQualification(day: InstagramDay) {
+  let opening = day.data.breve_descrizione?.trim().replace(/\s+/gu, ' ') || '';
+  // A chronological opening must end at its introductory comma, within the first sentence.
+  opening = opening.replace(/^(?:Nato|Nata|Scomparso|Scomparsa)\b[^.!?…]*?,\s*/iu, '');
+  const name = day.data.autore_giorno?.trim();
+  if (name && opening.toLocaleLowerCase('it-IT').startsWith(`${name.toLocaleLowerCase('it-IT')} `)) {
+    opening = opening.slice(name.length).trimStart();
+  }
+  const identification = /^(?:è stato|è stata|fu)\s+(.+)/iu.exec(opening)?.[1];
+  if (!identification) return '';
+  const qualification = identification.split(/[.!?…]/u, 1)[0]
+    .split(/,\s+(?:figura\b|tra le figure\b|celebre\b|considerat[oa]\b)/iu, 1)[0].trim();
+  // Keep a short, complete phrase: do not truncate a long identification by character count.
+  if (qualification.length < 15 || qualification.length > 110 || /[<>:;\n]/u.test(qualification)
+    || /[,–—-]$/u.test(qualification)) return '';
+  return qualification;
+}
+
 /** Reuse the verified event/gender, or the exact saved anniversary wording. Never guess by name. */
 export function instagramAuthorRemembrance(day: InstagramDay) {
   const name = day.data.autore_giorno?.trim();
@@ -57,9 +76,11 @@ export function instagramAuthorRemembrance(day: InstagramDay) {
     : kind === 'birth' ? gender === 'female' ? 'nata' : 'nato' : gender === 'female' ? 'scomparsa' : 'scomparso';
   const date = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', timeZone: 'UTC' })
     .format(new Date(`${day.date}T12:00:00Z`));
+  const qualification = instagramAuthorQualification(day);
+  const remembered = `Oggi ricordiamo ${name}${qualification ? `, ${qualification}` : ''}`;
   return word
-    ? `Oggi ricordiamo ${name}, ${word} il ${date} ${year}.`
-    : `Oggi ricordiamo ${name}, nell’anniversario ${kind === 'birth' ? 'della nascita' : 'della scomparsa'} (${year}).`;
+    ? `${remembered}, ${word} il ${date} ${year}.`
+    : `${remembered}, nell’anniversario ${kind === 'birth' ? 'della nascita' : 'della scomparsa'} (${year}).`;
 }
 
 export function composeInstagramCaption(day: InstagramDay, thought = '') {
