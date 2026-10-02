@@ -91,7 +91,7 @@
         "philipsen-late-autumn-day-in-the-jgersborg-deer-park-north-of-copenhagen",
         "harris-croham-hurst-surrey-the-last-blush-of-autumn",
         "caillebotte-small-arm-seine-autumn",
-        "tommasi-la-caduta-delle-foglie",
+        "homer-autumn-1877",
         "short-new-forest-in-autumn",
         "munch-autumn-colours",
         "murphy-autumn",
@@ -567,7 +567,7 @@
       "period": "Tardo autunno",
       "id": "tommasi-la-caduta-delle-foglie",
       "existing": false,
-      "finalId": "tommasi-la-caduta-delle-foglie"
+      "finalId": "homer-autumn-1877"
     },
     {
       "date": "2026-11-26",
@@ -2115,39 +2115,57 @@
       "order": 35,
       "requestedId": "tommasi-la-caduta-delle-foglie",
       "requestedTitle": "La caduta delle foglie",
-      "action": "AUTO_IMPORT_IF_IMAGE_QUALITY_ACCEPTABLE",
+      "action": "APPROVED_ARTWORK_REPLACEMENT",
       "status": "primary",
       "artwork": {
-        "id": "tommasi-la-caduta-delle-foglie",
-        "title": "La caduta delle foglie",
-        "ticketTitle": "la caduta delle foglie",
-        "year": "ca. 1897",
-        "artist": "Lodovico Tommasi",
-        "collection": "Museo Civico Giovanni Fattori, Livorno",
+        "id": "homer-autumn-1877",
+        "title": "Autumn",
+        "ticketTitle": "autumn",
+        "year": "1877",
+        "artist": "Winslow Homer",
+        "collection": "National Gallery of Art, Washington",
         "medium": "Olio su tela",
-        "imageUrl": "/images/seasonal/tommasi-la-caduta-delle-foglie.webp",
-        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lodovico_tommasi,_la_caduta_delle_foglie,_1897,_01.jpg",
-        "linkKind": "source",
-        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Lodovico_tommasi,_la_caduta_delle_foglie,_1897,_01.jpg",
-        "sourceLicenseStatus": "Foto: Francesco Bini — CC BY-SA 4.0 — https://creativecommons.org/licenses/by-sa/4.0/ — ridimensionata e convertita in WebP, senza crop",
+        "imageUrl": "/images/seasonal/homer-autumn-1877.webp",
+        "sourceUrl": "https://www.nga.gov/artworks/66420-autumn",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://www.nga.gov/artworks/66420-autumn",
+        "sourceLicenseStatus": "Courtesy National Gallery of Art, Washington; CC0 1.0 / Public Domain; https://creativecommons.org/publicdomain/zero/1.0/; https://www.nga.gov/terms-and-notices",
         "revealPosition": "50% 50%",
         "postcardPosition": "50% 50%",
         "ticketAlignment": "xMidYMid",
-        "tone": "balanced"
+        "tone": "balanced",
+        "museumUrl": "https://www.nga.gov/artworks/66420-autumn"
       },
       "image": {
-        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Lodovico_tommasi%2C_la_caduta_delle_foglie%2C_1897%2C_01.jpg",
+        "downloadUrl": "https://api.nga.gov/iiif/3d26f129-aa76-4f97-b64d-bc0d4157207c/full/full/0/default.jpg?attachment_filename=autumn_1985.64.22.jpg",
+        "resolvedDownloadUrl": "https://api.nga.gov/iiif/3d26f129-aa76-4f97-b64d-bc0d4157207c/full/full/0/default.jpg?attachment_filename=autumn_1985.64.22.jpg",
         "contentType": "image/jpeg",
-        "originalWidth": 3028,
-        "originalHeight": 1824,
-        "width": 2400,
-        "height": 1446,
-        "bytes": 521014,
-        "sha256": "28383d7c2cc65182d154b8f7d8cc63e83bdc02cf827af715c442ef067b263462"
+        "originalWidth": 2565,
+        "originalHeight": 4096,
+        "width": 1503,
+        "height": 2400,
+        "bytes": 627118,
+        "sha256": "0fc7f6993f3e98dca5f9386b97458da0640b2c44676794bb70941f2ed0745c8c"
       },
       "notes": [
-        "Scelta foto Commons 3028×1824 CC BY-SA 4.0; mantenuta cornice originale e nessun crop."
-      ]
+        "Master digitale/frontale senza cornice, nessun crop e nessun upscaling."
+      ],
+      "masterRevision": {
+        "previousId": "tommasi-la-caduta-delle-foglie",
+        "previousImageSha256": "28383d7c2cc65182d154b8f7d8cc63e83bdc02cf827af715c442ef067b263462",
+        "previousImageSourceUrl": "https://commons.wikimedia.org/wiki/File:Lodovico_tommasi,_la_caduta_delle_foglie,_1897,_01.jpg",
+        "reason": "Sostituzione definitiva Tommasi con Homer autorizzata dall’utente",
+        "visuallyVerifiedFrameless": true
+      },
+      "verification": {
+        "imagePage": "https://www.nga.gov/artworks/66420-autumn",
+        "checkedOn": "2026-10-03",
+        "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "credit": null,
+        "attributionRequired": false,
+        "licenseEvidence": "Scheda NGA: object media free and public domain; Open Access CC0",
+        "visuallyVerifiedFrameless": true
+      }
     },
     {
       "order": 36,
@@ -2460,38 +2478,45 @@
         "collection": "National Museum of Art, Architecture and Design, Oslo",
         "medium": "Olio su tela",
         "imageUrl": "/images/seasonal/munch-autumn-ploughing.webp",
-        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Edvard_munch,_aratura_d'autunno,_1919.jpg",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Edvard_Munch_-_Autumn_Ploughing_-_NG.M.01863_-_National_Museum_of_Art,_Architecture_and_Design.jpg",
         "linkKind": "source",
-        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Edvard_munch,_aratura_d'autunno,_1919.jpg",
-        "sourceLicenseStatus": "Francesco Bini / Wikimedia Commons — CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/; conversione WebP e riduzione dell’immagine originaria",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Edvard_Munch_-_Autumn_Ploughing_-_NG.M.01863_-_National_Museum_of_Art,_Architecture_and_Design.jpg",
+        "sourceLicenseStatus": "National Museum of Art, Architecture and Design / Nasjonalmuseet — CC BY 4.0; https://creativecommons.org/licenses/by/4.0/; conversione WebP e riduzione del master digitale ufficiale",
         "revealPosition": "50% 50%",
         "postcardPosition": "50% 50%",
         "ticketAlignment": "xMidYMid",
         "tone": "balanced"
       },
       "image": {
-        "downloadUrl": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Edvard%20munch%2C%20aratura%20d%27autunno%2C%201919.jpg",
-        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/c/c3/Edvard_munch%2C_aratura_d%27autunno%2C_1919.jpg",
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/3/31/Edvard_Munch_-_Autumn_Ploughing_-_NG.M.01863_-_National_Museum_of_Art%2C_Architecture_and_Design.jpg",
+        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/3/31/Edvard_Munch_-_Autumn_Ploughing_-_NG.M.01863_-_National_Museum_of_Art%2C_Architecture_and_Design.jpg",
         "contentType": "image/jpeg",
-        "originalWidth": 4890,
-        "originalHeight": 3936,
+        "originalWidth": 10386,
+        "originalHeight": 7847,
         "width": 2400,
-        "height": 1932,
-        "bytes": 596612,
-        "sha256": "0bd397d2fbf75613a30c5c131e34a9af7e61bc08f2c97ee239f2866db785c803"
+        "height": 1813,
+        "bytes": 1492790,
+        "sha256": "f7c5b4fae8f0d035a9bab5e1890b1a002ab0e448851dd618233809dcc7bcd91c"
       },
       "verification": {
-        "imagePage": "https://commons.wikimedia.org/wiki/File:Edvard_munch,_aratura_d'autunno,_1919.jpg",
-        "pageSha256": "4425be355611fb7879778fe5661b2903513228d6b0cdc78921e2723f45e7d037",
+        "imagePage": "https://commons.wikimedia.org/wiki/File:Edvard_Munch_-_Autumn_Ploughing_-_NG.M.01863_-_National_Museum_of_Art,_Architecture_and_Design.jpg",
         "checkedOn": "2026-10-03",
-        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
-        "credit": "Francesco Bini / Wikimedia Commons — CC BY-SA 4.0",
+        "license": "https://creativecommons.org/licenses/by/4.0/",
+        "credit": "National Museum of Art, Architecture and Design / Nasjonalmuseet — CC BY 4.0",
         "attributionRequired": true,
-        "licenseEvidence": "Public domainPublic domainfalsefalse This file is licensed under the Creative Commons Attribution-Share Alike 4.0 International license. You are free: to share – to copy, distribute and transmit the work to remix – to adapt the work Under the following conditions: attribution – You must give appropriate credit, provide a link to the license, and indicate if changes were made. You may do so in any reasonable manner, but not in any way that suggests the licensor endorses you or your use. share alike – If you remix, transform, or build upon the material, you must distribute your contributions under the same or compatible license as the original.https://creativecommons.org/licenses/by-sa/4.0CC BY-SA 4.0 Creative Commons Attribution-Share Alike 4.0 truetrue"
+        "licenseEvidence": "Commons: digital reproduction CC BY 4.0, source Nasjonalmuseet",
+        "visuallyVerifiedFrameless": true
       },
       "notes": [
-        "Fotografia riutilizzabile con attribuzione e ShareAlike."
-      ]
+        "Master digitale/frontale senza cornice, nessun crop e nessun upscaling."
+      ],
+      "masterRevision": {
+        "previousId": "munch-autumn-ploughing",
+        "previousImageSha256": "0bd397d2fbf75613a30c5c131e34a9af7e61bc08f2c97ee239f2866db785c803",
+        "previousImageSourceUrl": "https://commons.wikimedia.org/wiki/File:Edvard_munch,_aratura_d'autunno,_1919.jpg",
+        "reason": "Master pulito senza cornice; nessun crop",
+        "visuallyVerifiedFrameless": true
+      }
     },
     {
       "order": 44,
@@ -2563,43 +2588,51 @@
         "id": "kuindzhi-autumn-mud",
         "title": "Autumn Mud",
         "ticketTitle": "autumn mud",
-        "year": "1870",
+        "year": "1872",
         "artist": "Arkhip Kuindzhi",
         "collection": "State Russian Museum, Saint Petersburg",
         "medium": "Olio su tela",
         "imageUrl": "/images/seasonal/kuindzhi-autumn-mud.webp",
-        "sourceUrl": "https://commons.wikimedia.org/wiki/File:0809Ha._Kuindzhi_A._Autumn_Mud.jpg",
+        "sourceUrl": "https://rmgallery.rusmuseumvrm.ru/ru/5379",
         "linkKind": "source",
-        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:0809Ha._Kuindzhi_A._Autumn_Mud.jpg",
-        "sourceLicenseStatus": "Public Domain; https://creativecommons.org/publicdomain/mark/1.0/; verificato sulla pagina Commons",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Kuindzhi_The_autumn_slush.jpg",
+        "sourceLicenseStatus": "Public Domain / PD-Art; https://creativecommons.org/publicdomain/mark/1.0/; riproduzione pulita Commons; anno 1872 verificato dal Russian Museum",
         "revealPosition": "50% 50%",
         "postcardPosition": "50% 50%",
         "ticketAlignment": "xMidYMid",
         "tone": "balanced"
       },
       "image": {
-        "downloadUrl": "https://commons.wikimedia.org/wiki/Special:Redirect/file/0809Ha.%20Kuindzhi%20A.%20Autumn%20Mud.jpg",
-        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/9/98/0809Ha._Kuindzhi_A._Autumn_Mud.jpg",
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/6/65/Kuindzhi_The_autumn_slush.jpg",
+        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/6/65/Kuindzhi_The_autumn_slush.jpg",
         "contentType": "image/jpeg",
-        "originalWidth": 3646,
-        "originalHeight": 2426,
-        "width": 2400,
-        "height": 1597,
-        "bytes": 469694,
-        "sha256": "c2e03b246fdffc07f35aca66990565220025ea2c190e9369bb1d6e30d25e2e7c"
+        "originalWidth": 1000,
+        "originalHeight": 624,
+        "width": 1000,
+        "height": 624,
+        "bytes": 110986,
+        "sha256": "b8a7529b5a07be0f127c90d7ddbcbc93ea48c3241ea85d6be21e04401a99875e"
       },
       "verification": {
-        "imagePage": "https://commons.wikimedia.org/wiki/File:0809Ha._Kuindzhi_A._Autumn_Mud.jpg",
-        "pageSha256": "f9b17503df99c874f5d397a1495dbf5e659a01f6617974c159844df138869eb9",
+        "imagePage": "https://commons.wikimedia.org/wiki/File:Kuindzhi_The_autumn_slush.jpg",
         "checkedOn": "2026-10-03",
         "license": "https://creativecommons.org/publicdomain/mark/1.0/",
         "credit": null,
         "attributionRequired": false,
-        "licenseEvidence": "Public domainPublic domainfalsefalse"
+        "licenseEvidence": "Commons: PD-Art / Public Domain",
+        "visuallyVerifiedFrameless": true
       },
       "notes": [
-        "Tardo autunno più severo e fangoso: utile per la progressione verso dicembre."
-      ]
+        "1872 dalla fonte Russian Museum; Commons riporta 1870. Preferita data istituzionale.",
+        "Fonte istituzionale senza riuso esplicito: usata riproduzione Commons PD 1000×624, senza upscaling."
+      ],
+      "masterRevision": {
+        "previousId": "kuindzhi-autumn-mud",
+        "previousImageSha256": "c2e03b246fdffc07f35aca66990565220025ea2c190e9369bb1d6e30d25e2e7c",
+        "previousImageSourceUrl": "https://commons.wikimedia.org/wiki/File:0809Ha._Kuindzhi_A._Autumn_Mud.jpg",
+        "reason": "Master pulito senza cornice; nessun crop",
+        "visuallyVerifiedFrameless": true
+      }
     },
     {
       "order": 46,
@@ -2753,38 +2786,45 @@
         "collection": "Angermuseum, Erfurt",
         "medium": "Olio su tela",
         "imageUrl": "/images/seasonal/friedrich-forest-late-autumn.webp",
-        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wald_im_Sp%C3%A4therbst_(Waldwasser,_Herbstwald)_(Caspar_David_Friedrich)-WUS03234.jpg",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Caspar_David_Friedrich_-_Wald_im_Sp%C3%A4therbst.jpg",
         "linkKind": "source",
-        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Wald_im_Sp%C3%A4therbst_(Waldwasser,_Herbstwald)_(Caspar_David_Friedrich)-WUS03234.jpg",
-        "sourceLicenseStatus": "CC0 1.0; https://creativecommons.org/publicdomain/zero/1.0/; verificato sulla pagina Commons",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Caspar_David_Friedrich_-_Wald_im_Sp%C3%A4therbst.jpg",
+        "sourceLicenseStatus": "Public Domain / PD-Art; https://creativecommons.org/publicdomain/mark/1.0/; The Yorck Project, riproduzione frontale verificata su Commons",
         "revealPosition": "50% 50%",
         "postcardPosition": "50% 50%",
         "ticketAlignment": "xMidYMid",
         "tone": "balanced"
       },
       "image": {
-        "downloadUrl": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Wald%20im%20Sp%C3%A4therbst%20%28Waldwasser%2C%20Herbstwald%29%20%28Caspar%20David%20Friedrich%29-WUS03234.jpg",
-        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/b/b8/Wald_im_Sp%C3%A4therbst_%28Waldwasser%2C_Herbstwald%29_%28Caspar_David_Friedrich%29-WUS03234.jpg",
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/b/ba/Caspar_David_Friedrich_-_Wald_im_Sp%C3%A4therbst.jpg",
+        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/b/ba/Caspar_David_Friedrich_-_Wald_im_Sp%C3%A4therbst.jpg",
         "contentType": "image/jpeg",
-        "originalWidth": 4136,
-        "originalHeight": 3507,
+        "originalWidth": 2536,
+        "originalHeight": 2037,
         "width": 2400,
-        "height": 2035,
-        "bytes": 1876982,
-        "sha256": "04696695024dc22bb2702f4fd7cdd5e7354d6f69bf3c82e4deb50a8f84aa2beb"
+        "height": 1928,
+        "bytes": 930340,
+        "sha256": "559f35c472545c32f5919fb2c28f368893aea767d94015c654600b32e5f8d29c"
       },
       "verification": {
-        "imagePage": "https://commons.wikimedia.org/wiki/File:Wald_im_Sp%C3%A4therbst_(Waldwasser,_Herbstwald)_(Caspar_David_Friedrich)-WUS03234.jpg",
-        "pageSha256": "b41040e1b726ad56ea76c45d4f3d1f07602f9e7dbd185ab2d3eced42beb48824",
+        "imagePage": "https://commons.wikimedia.org/wiki/File:Caspar_David_Friedrich_-_Wald_im_Sp%C3%A4therbst.jpg",
         "checkedOn": "2026-10-03",
-        "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "license": "https://creativecommons.org/publicdomain/mark/1.0/",
         "credit": null,
         "attributionRequired": false,
-        "licenseEvidence": "Public domainPublic domainfalsefalse This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication. The person who associated a work with this deed has dedicated the work to the public domain by waiving all of their rights to the work worldwide under copyright law, including all related and neighboring rights, to the extent allowed by law. You can copy, modify, distribute and perform the work, even for commercial purposes, all without asking permission. http://creativecommons.org/publicdomain/zero/1.0/deed.enCC0Creative Commons Zero, Public Domain Dedicationfalsefalse"
+        "licenseEvidence": "Commons: PD-Art / Public Domain",
+        "visuallyVerifiedFrameless": true
       },
       "notes": [
-        "Chiusura ideale del ciclo: soggetto esplicitamente di tardo autunno, file CC0 ad alta risoluzione."
-      ]
+        "Master digitale/frontale senza cornice, nessun crop e nessun upscaling."
+      ],
+      "masterRevision": {
+        "previousId": "friedrich-forest-late-autumn",
+        "previousImageSha256": "04696695024dc22bb2702f4fd7cdd5e7354d6f69bf3c82e4deb50a8f84aa2beb",
+        "previousImageSourceUrl": "https://commons.wikimedia.org/wiki/File:Wald_im_Sp%C3%A4therbst_(Waldwasser,_Herbstwald)_(Caspar_David_Friedrich)-WUS03234.jpg",
+        "reason": "Master pulito senza cornice; nessun crop",
+        "visuallyVerifiedFrameless": true
+      }
     },
     {
       "order": 50,
@@ -3206,5 +3246,18 @@
       "replacements": 13,
       "total": 13
     }
+  },
+  "cleanMasterPass": {
+    "changedIds": [
+      "munch-autumn-ploughing",
+      "friedrich-forest-late-autumn",
+      "kuindzhi-autumn-mud",
+      "homer-autumn-1877"
+    ],
+    "osslund": {
+      "status": "unchanged-by-user-decision",
+      "reason": "TIFF Commons, IIIF e quattro immagini del Nationalmuseum includono cornice; utente autorizza mantenerlo invariato"
+    },
+    "tommasiReplacement": "homer-autumn-1877"
   }
 }

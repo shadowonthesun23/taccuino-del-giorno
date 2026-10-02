@@ -10,6 +10,10 @@ const ids = collection.periods.flatMap((period) => period.artworkIds);
 assert.equal(new Set(ids).size, ids.length, 'Duplicate autumn IDs');
 assert.equal(collection.artworks.length, ids.length, 'Unassigned catalogue entries');
 assert.ok(!ids.includes(audit.excludedId), 'Excluded Bruegel still assigned');
+assert.ok(!ids.includes('tommasi-la-caduta-delle-foglie'), 'Tommasi still assigned');
+assert.equal(collection.periods.find((period) => period.id === 'late-autumn').artworkIds[9], 'homer-autumn-1877');
+assert.equal(collection.artworks.find((artwork) => artwork.id === 'kuindzhi-autumn-mud').year, '1872');
+assert.doesNotMatch(collection.artworks.find((artwork) => artwork.id === 'munch-autumn-ploughing').sourceLicenseStatus, /Francesco Bini/u);
 const expected = [23, 31, 35];
 const imported = audit.items.filter((item) => item.status !== 'blocked');
 for (const artwork of collection.artworks) {

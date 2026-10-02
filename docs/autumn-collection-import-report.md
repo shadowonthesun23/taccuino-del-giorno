@@ -1,108 +1,71 @@
-# Day Atlas — chiusura autunno 89/89
+# Day Atlas — master autunnali puliti
 
-**Completato: 89 opere autunnali uniche, 23/31/35, nessuna riga bloccata.**
-Branch locale: `feature/autumn-collection-complete`, root `/Users/antonello/Progetti/taccuino-del-giorno`.
-Nessun commit, push, deploy o scrittura Supabase.
+Branch: `fix/autumn-clean-artwork-masters`, base `main` aggiornata al merge `90f3b04`.
 
-| Periodo | Finestra | Opere uniche |
-|---|---|---:|
-| Inizio autunno | 09-23 → 10-15 | 23 |
-| Pieno autunno | 10-16 → 11-15 | 31 |
-| Tardo autunno | 11-16 → 12-20 | 35 |
-| Totale | 89 giorni | 89 |
+**23 early-autumn / 31 full-autumn / 35 late-autumn — 89/89 opere uniche.**
+Quattro modifiche completate. **Osslund invariato per decisione esplicita dell'utente**, dopo verifica che il TIFF Commons, il master IIIF e le quattro immagini pubblicate dal Nationalmuseum per l’opera 23420 contengono la cornice. Nessuna di queste fotografie è stata croppata.
 
-Tutti gli 89 slot del calendario producono l'ID finale approvato, senza ripetizioni. Il 21 dicembre non produce un'opera autunnale. `bruegel-harvesters-autumn` è assente; record e asset della voce estiva `bruegel-harvesters` restano presenti.
+## Fonti e file effettivi
 
-## Passaggi di importazione e preservazione
+| Opera | Fonte finale | Originale px | WebP px | Byte | Licenza |
+|---|---|---:|---:|---:|---|
+| Edvard Munch — Autumn Ploughing | [Fonte](https://commons.wikimedia.org/wiki/File:Edvard_Munch_-_Autumn_Ploughing_-_NG.M.01863_-_National_Museum_of_Art,_Architecture_and_Design.jpg) | 10386 × 7847 | 2400 × 1813 | 1492790 | CC BY 4.0 |
+| Caspar David Friedrich — Forest in Late Autumn (Wald im Spätherbst) | [Fonte](https://commons.wikimedia.org/wiki/File:Caspar_David_Friedrich_-_Wald_im_Sp%C3%A4therbst.jpg) | 2536 × 2037 | 2400 × 1928 | 930340 | Public Domain / PD-Art |
+| Arkhip Kuindzhi — Autumn Mud | [Fonte](https://commons.wikimedia.org/wiki/File:Kuindzhi_The_autumn_slush.jpg) | 1000 × 624 | 1000 × 624 | 110986 | Public Domain / PD-Art |
+| Winslow Homer — Autumn | [Fonte](https://www.nga.gov/artworks/66420-autumn) | 2565 × 4096 | 1503 × 2400 | 627118 | CC0 1.0 |
+| Helmer Osslund — Hösten / Autumn (invariato) | [Fonte](https://commons.wikimedia.org/wiki/File:Helmer_Osslund_-_Autumn_-_Google_Art_Project.jpg) | 3816 × 2389 | 2400 × 1503 | 1036260 | Public Domain / PD-Art |
 
-- 29 opere storiche mantenute, incluse tutte le personalizzazioni.
-- Primo passaggio: 43 primarie e 4 fallback approvati, 47 record e relativi WebP lasciati intatti durante questa chiusura.
-- Secondo passaggio: 13 sostituzioni autorizzate da `day-atlas_autumn_missing13_replacements.json`, negli stessi slot delle righe precedentemente bloccate: 2 inizio, 3 pieno, 8 tardo.
+Per ogni file SHA-256:
 
-I quattro fallback del primo passaggio restano: Van Gogh, The Mulberry Tree; Munch, Autumn Landscape; Raffaëlli, Street in Asnières; Renoir, Versailles. Nell'audit ogni sostituzione conserva l'identità della richiesta precedente e la motivazione del blocco originale in `replacedBlock`, separata dai metadati effettivi nuovi. Le restanti 47 voci audit sono identiche al primo passaggio.
+- `munch-autumn-ploughing`: `f7c5b4fae8f0d035a9bab5e1890b1a002ab0e448851dd618233809dcc7bcd91c`
+- `friedrich-forest-late-autumn`: `559f35c472545c32f5919fb2c28f368893aea767d94015c654600b32e5f8d29c`
+- `kuindzhi-autumn-mud`: `b8a7529b5a07be0f127c90d7ddbcbc93ea48c3241ea85d6be21e04401a99875e`
+- `homer-autumn-1877`: `0fc7f6993f3e98dca5f9386b97458da0640b2c44676794bb70941f2ed0745c8c`
+- `osslund-hosten-autumn`: `11e3dea15a0c46db7544491901eceb1b8274aa7497a481057bc05851bb49c1a7`
 
-## Le 13 opere effettivamente importate
+Gli URL dei file originali realmente scaricati, Content-Type, dimensioni, byte e hash sono in `docs/autumn-collection-import.json`, `items[].image`. Il master precedente resta documentato mediante hash e URL in `masterRevision`.
 
-| Riga sostituita | Data | Artista e opera | Anno | WebP: pixel | Byte |
-|---:|---|---|---|---|---:|
-| 4 | 2026-10-05 | Camille Pissarro — The Big Walnut Tree, Autumn Morning, Éragny | 1897 | 2400 × 1992 | 2.039.930 |
-| 9 | 2026-10-14 | Vasily Polenov — Golden Autumn | 1893 | 2125 × 1300 | 993.528 |
-| 13 | 2026-10-25 | Claude Monet — Autumn on the Seine, Argenteuil | 1873 | 2400 × 1734 | 1.168.836 |
-| 19 | 2026-11-06 | Alfred Sisley — Bank of the Seine in Autumn | 1876 | 2400 × 1693 | 1.493.116 |
-| 25 | 2026-11-15 | Mary Cassatt — Autumn, Portrait of Lydia Cassatt | 1880 | 1680 × 2400 | 1.270.830 |
-| 34 | 2026-11-24 | Gustave Caillebotte — The Small Arm of the Seine in Autumn | ca. 1890 | 1966 × 2400 | 1.755.378 |
-| 37 | 2026-11-27 | Edvard Munch — Autumn Colours | 1916–1920 | 2400 × 1690 | 922.034 |
-| 42 | 2026-12-02 | Ivan Shishkin — Autumn on Krestovsky Island | 1892 | 1826 × 2400 | 1.050.642 |
-| 43 | 2026-12-03 | Edvard Munch — Autumn Ploughing | 1919 | 2400 × 1932 | 596.612 |
-| 44 | 2026-12-04 | Ivan Shishkin — Rowan Trees in Autumn | 1892 | 1383 × 2400 | 1.478.012 |
-| 45 | 2026-12-05 | Arkhip Kuindzhi — Autumn Mud | 1870 | 2400 × 1597 | 469.694 |
-| 46 | 2026-12-06 | Charles-François Daubigny — Autumnal Floodplain Landscape (Herbstliche Aulandschaft) | 1867 | 2400 × 1331 | 1.352.398 |
-| 49 | 2026-12-09 | Caspar David Friedrich — Forest in Late Autumn (Wald im Spätherbst) | 1835 | 2400 × 2035 | 1.876.982 |
+Munch: master digitale ufficiale del Nasjonalmuseet, inventario NG.M.01863, fornito tramite Commons. Il credito precedente Francesco Bini è stato rimosso dal record e dal nuovo WebP. Il credito attuale è National Museum of Art, Architecture and Design / Nasjonalmuseet, CC BY 4.0, con link alla licenza e nota della conversione/riduzione in catalogo ed EXIF; la didascalia di rivelazione e la Sala Museo usano il sistema di attribuzione già presente.
 
-Artista, titolo, anno, tecnica e collezione sono quelli del nuovo manifest, confrontati con la pagina Commons. Per Munch “Autumn Ploughing” la data nel campo principale della fotografia è giugno 2024: è la data dello scatto; il dipinto resta datato 1919. Le pagine di Shishkin “Autumn on Krestovsky Island” e Kuindzhi non hanno un campo tecnica dettagliato: conservata la tecnica del manifest, senza dichiararla una verifica indipendente di Commons. La licenza CC BY 4.0 di “Autumn Colours” è confermata nei metadati della pagina (Copyright holder / Usage terms / credito richiesto), anche se il riquadro Licensing classifica il dipinto come pubblico dominio.
+Friedrich: riproduzione frontale The Yorck Project della stessa opera, 1835, Angermuseum, verificata su Commons come PD-Art. Preferita alla precedente fotografia di esposizione.
 
-Tutti i 13 originali sono stati scaricati usando i `direct_image_url` forniti; Content-Type image/jpeg o image/png, decoder reale, rapporto d'aspetto conservato, nessun crop e nessun upscaling. Conversione WebP qualità 88, effort 6, massimo 2400 px. Tutti inferiori a 4.000.000 byte. Ogni hash SHA-256, dimensioni originali/finali, URL di download e hash della pagina verificata sono nell'audit. Nessun nuovo originale sotto 1600 px di lato lungo.
+Kuindzhi: **1872**, confermato dalla [scheda del Russian Museum](https://rmgallery.rusmuseumvrm.ru/ru/5379), che specifica anche olio su tela. La pagina istituzionale espone una riproduzione ma non termini espliciti di riuso: usata l'alternativa Commons PD richiesta. Commons riporta 1870; prevale la data della fonte museale. Originale 1000 × 624: **nessun upscaling**, limite di risoluzione dichiarato.
 
-I nuovi record usano `revealPosition` e `postcardPosition` 50% 50%, `ticketAlignment` xMidYMid e `tone` balanced.
+Homer: master scaricato direttamente dall'API NGA tramite il download della [scheda Autumn](https://www.nga.gov/artworks/66420-autumn), inventario 1985.64.22, anno 1877, olio su tela, National Gallery of Art, Washington. La scheda dichiara l'immagine libera e in pubblico dominio; la [politica Open Access NGA](https://www.nga.gov/terms-and-notices) rilascia questi file CC0. Credito di cortesia conservato nel catalogo.
 
-## Licenze e crediti
+I quattro file sono stati **ispezionati visivamente**, originali ridotti per visualizzazione: solo dipinto, senza cornice, passepartout o parete. Conversione dall'originale con sharp, qualità 88 / effort 6, lato lungo massimo 2400, senza estrazione/crop né ingrandimento. Tutti i 89 asset attivi sono leggibili e sotto 4.000.000 byte. Nessun controllo browser del sito o degli export effettuato.
 
-| Opera | Credito e licenza |
-|---|---|
-| Gustave Caillebotte, The Small Arm of the Seine in Autumn | Didier Descouens / Wikimedia Commons — CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/; conversione WebP e riduzione dell’immagine originaria |
-| Lodovico Tommasi, La caduta delle foglie | Foto: Francesco Bini — CC BY-SA 4.0 — https://creativecommons.org/licenses/by-sa/4.0/ — ridimensionata e convertita in WebP, senza crop |
-| Edvard Munch, Autumn Colours | The Munch Museum — CC BY 4.0; https://creativecommons.org/licenses/by/4.0/; conversione WebP e riduzione dell’immagine originaria; fonte museo: https://foto.munchmuseet.no/ |
-| Edvard Munch, Autumn Ploughing | Francesco Bini / Wikimedia Commons — CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/; conversione WebP e riduzione dell’immagine originaria |
-| Charles-François Daubigny, Autumnal Floodplain Landscape (Herbstliche Aulandschaft) | Österreichische Galerie Belvedere / Wikimedia Commons — CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/; conversione WebP e riduzione dell’immagine originaria |
+## Rotazione e ambito
 
-I quattro nuovi file con attribuzione conservano autore, licenza, URL e nota della conversione/riduzione nel catalogo e nei metadati EXIF del WebP. I tre nuovi CC BY-SA 4.0 sono distribuiti con la stessa licenza della fotografia originale. Anche Tommasi mantiene il credito del primo passaggio. Il sistema esistente mostra questi crediti nella didascalia di rivelazione e nelle etichette della Sala Museo; nessuna modifica TSX ulteriore è stata necessaria. I campi EXIF ASCII translitterano i caratteri accentati, mentre il catalogo conserva gli originali Unicode.
+`tommasi-la-caduta-delle-foglie` rimosso dal catalogo autunnale e dalla rotazione; `homer-autumn-1877` occupa **esattamente lo stesso slot**, decima voce di late-autumn, 25 novembre. Gli altri 88 ID di rotazione e le loro date sono invariati.
 
-Le altre nove sostituzioni sono Public Domain, PD-Art, PDM o CC0 secondo Commons. Fonti cliccabili, licenze e credit specifici sono disponibili nei record e nell'audit.
+Tutti gli 85 record autunnali fuori dall'ambito delle quattro modifiche sono identici a main. Osslund conserva metadati, asset e hash. Le altre stagioni sono identiche. Nessuna modifica a posizioni, allineamenti, tone o personalizzazioni delle tre opere con master sostituito.
 
-Resta il limite del primo passaggio: 13 immagini già importate sotto 1600 px, elencate dai record `notes` dell'audit. Non sono state riconvertite o alterate.
+Verificato con ricerca globale che Tommasi non ha altri riferimenti applicativi fuori dal catalogo/rotazione/audit. Il vecchio WebP Tommasi è conservato come asset inattivo per reversibilità; il suo credito non è più in alcun record autunnale attivo. L'audit conserva l'identità della richiesta originaria come traccia storica.
 
-## Verifiche finali
+## Verifiche
 
-- `node scripts/check-autumn-collection.mjs`: **exit 0 senza --allow-incomplete**, 89/89, 23/31/35, zero duplicati/blocchi, ID escluso assente, confronto di tutti gli slot opera/data, file decodificabili sotto 4 MB, hash, metadati e HTTPS validi, crediti/licenze EXIF verificati.
-- `node --test tests/seasonal-artwork.test.mts`: 10 test superati, inclusa corrispondenza completa del calendario.
+- `node scripts/check-autumn-collection.mjs`: exit 0, 23/31/35, 89/89, zero duplicati, Bruegel autunnale escluso, Tommasi escluso, Homer nello slot corretto, Kuindzhi 1872, tutti gli slot opera/data e hash validi.
+- `node --test tests/seasonal-artwork.test.mts`: **11 test superati**.
 - `npx tsc --noEmit`: superato.
-- `npm run build`: superata.
-- Lint di catalogo, checker e test: superato. Nei due TSX già modificati nel primo passaggio rimangono tre errori e tre avvisi preesistenti rispetto a HEAD, con gli stessi messaggi; nessun nuovo errore.
+- `npm run build`: superata, 49 pagine generate.
+- ESLint mirato, confrontato con main sui tre file di codice modificati: nessun errore o avviso nuovo.
 - `git diff --check`: superato.
-- Confronto catalogo e audit con lo stato 76/89: tutti i 76 record preservati e tutti i 47 hash/byte dei WebP invariati. Altre stagioni inalterate.
-- Nessun controllo browser o prova visiva degli export effettuato.
+- Confronto dei record fuori ambito, altre stagioni, hash Osslund e corrispondenza SQL/catalogo: superato.
 
-## File modificati
+## File modificati e SQL
 
-In questo secondo passaggio:
+- `lib/seasonal-artwork.ts`
+- `docs/autumn-collection-import.json`
+- `docs/autumn-collection-import-report.md`
+- `docs/autumn-periods-runtime-patch.sql`
+- `scripts/check-autumn-collection.mjs`
+- `tests/seasonal-artwork.test.mts`
+- `public/images/seasonal/munch-autumn-ploughing.webp`
+- `public/images/seasonal/friedrich-forest-late-autumn.webp`
+- `public/images/seasonal/kuindzhi-autumn-mud.webp`
+- `public/images/seasonal/homer-autumn-1877.webp` (nuovo)
 
-- `lib/seasonal-artwork.ts`: 13 record e inserimento negli slot delle tre rotazioni.
-- `tests/seasonal-artwork.test.mts`: conteggi finali e controllo degli 89 ID per data.
-- `scripts/check-autumn-collection.mjs`: rafforzati controlli calendario e crediti EXIF, conteggio separato delle sostituzioni.
-- `docs/autumn-collection-import.json`: audit aggiornato delle 13 sostituzioni e calendario finale.
-- `docs/autumn-collection-import-report.md`: questo report finale.
-- `docs/autumn-periods-runtime-patch.sql`: sostituita la patch 21/28/27 con la finale 23/31/35.
-- 13 nuovi file `public/images/seasonal/*.webp`, precisamente:
-  - `public/images/seasonal/pissarro-big-walnut-autumn-morning-eragny.webp`
-  - `public/images/seasonal/polenov-golden-autumn.webp`
-  - `public/images/seasonal/monet-autumn-on-seine-argenteuil.webp`
-  - `public/images/seasonal/sisley-bank-seine-autumn-1876.webp`
-  - `public/images/seasonal/cassatt-autumn-portrait-lydia.webp`
-  - `public/images/seasonal/caillebotte-small-arm-seine-autumn.webp`
-  - `public/images/seasonal/munch-autumn-colours.webp`
-  - `public/images/seasonal/shishkin-autumn-krestovsky-island.webp`
-  - `public/images/seasonal/munch-autumn-ploughing.webp`
-  - `public/images/seasonal/shishkin-rowan-trees-autumn.webp`
-  - `public/images/seasonal/kuindzhi-autumn-mud.webp`
-  - `public/images/seasonal/daubigny-autumnal-floodplain-landscape.webp`
-  - `public/images/seasonal/friedrich-forest-late-autumn.webp`
+La patch SQL mantiene 23/31/35 e sostituisce soltanto l'ID Tommasi con Homer rispetto alla versione su main. Preserva tutti gli override `artworks`, le altre stagioni e root key tramite la stessa transazione idempotente. **Non applicata**: usare soltanto dopo merge/deploy production. Supabase production conserva al momento il precedente ID Tommasi finché la patch non verrà applicata.
 
-Rimangono inoltre le modifiche del primo passaggio a `app/editor/components/SeasonalArtworkEditor.tsx`, `components/ui/ParallaxBackground.tsx` e i suoi 47 WebP. Nessuno degli esperimenti locali preesistenti è stato alterato.
-
-## Patch Supabase finale, NON applicata
-
-`docs/autumn-periods-runtime-patch.sql` ora contiene **23/31/35 e 89 ID unici**. Va applicata soltanto dopo commit/push/deploy del codice e dei 60 nuovi asset. La vecchia patch parziale non è stata eseguita.
-
-Il progetto verificato è `qpfgsfnfyyegeplkdacr`. Patch idempotente: transazione, lock di global, verifica della struttura JSON, merge dei soli `periods.autumn`, update solo se differente. Preserva integralmente `artworks`, altri root key, altri periodi stagionali e proprietà aggiuntive dei tre periodi riconosciuti. Nessuna scrittura remota effettuata; simulazione in sola lettura documentata dopo la verifica finale.
-
-La simulazione SELECT sulla configurazione corrente restituisce **23/31/35**, `artworks_preserved: true`, `other_root_keys_preserved: true` e `other_seasons_preserved: true`. La patch di scrittura non è stata eseguita.
+Nessuna PR, merge, deploy manuale o scrittura Supabase in questo passaggio. Commit/push sul branch autorizzati dopo i controlli; Vercel genera automaticamente la preview.

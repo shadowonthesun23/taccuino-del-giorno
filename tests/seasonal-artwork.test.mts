@@ -56,6 +56,21 @@ test('autumn assignments follow the audited manifest order and exclude blocked w
   }
 });
 
+test('clean artwork masters retain the calendar slot and correct source metadata', () => {
+  const collection = getSeasonalArtworkCollection('autumn');
+  assert.equal(collection.artworks.some((artwork) => artwork.id === 'tommasi-la-caduta-delle-foglie'), false);
+  assert.equal(collection.periods.find((period) => period.id === 'late-autumn')?.artworkIds[9], 'homer-autumn-1877');
+  assert.equal(getSeasonalArtwork('autumn', '2026-11-25')?.id, 'homer-autumn-1877');
+  const homer = collection.artworks.find((artwork) => artwork.id === 'homer-autumn-1877');
+  assert.equal(homer?.artist, 'Winslow Homer');
+  assert.equal(homer?.year, '1877');
+  assert.equal(homer?.sourceUrl, 'https://www.nga.gov/artworks/66420-autumn');
+  assert.equal(collection.artworks.find((artwork) => artwork.id === 'kuindzhi-autumn-mud')?.year, '1872');
+  const munch = collection.artworks.find((artwork) => artwork.id === 'munch-autumn-ploughing');
+  assert.ok(munch?.sourceLicenseStatus?.includes('CC BY 4.0'));
+  assert.doesNotMatch(munch?.sourceLicenseStatus ?? '', /Francesco Bini/u);
+});
+
 test('imported autumn assets have verified bytes, metadata and neutral editor positions', () => {
   const audit = JSON.parse(readFileSync(new URL('../docs/autumn-collection-import.json', import.meta.url), 'utf8'));
   const collection = getSeasonalArtworkCollection('autumn');
