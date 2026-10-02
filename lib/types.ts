@@ -123,6 +123,7 @@ export interface DatiTaccuino {
 export interface ArchivioItem {
   data: string;
   autore_giorno: string;
+  foto_autore_url?: string | null;
 }
 
 export type SavedSectionId = 'citazione' | 'parola' | 'santi' | 'traccia' | 'opera' | 'avvenimenti' | 'poesia' | 'bibbia' | 'musica' | 'apod';

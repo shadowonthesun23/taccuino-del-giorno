@@ -40,8 +40,7 @@ export function groupByMonth(items: ArchivioItem[], lingua: LanguageCode): Recor
     const [anno, mese] = item.data.split('-');
     const monthIndex = parseInt(mese) - 1;
     const nomeMese = nomiMesi[lingua]?.[monthIndex] ?? nomiMesi['EN'][monthIndex];
-    const mood = getArchiveMonthMood(item.data, lingua);
-    const key = `${nomeMese} ${anno} · ${mood}`;
+    const key = `${nomeMese} ${anno}`;
     if (!groups[key]) groups[key] = [];
     groups[key].push(item);
   });

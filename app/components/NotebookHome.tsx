@@ -36,6 +36,7 @@ import { t } from '@/lib/translation';
 import { formatDataItaliana, formatDataMultilingua, formatUtcDate, getRomeDateIso, getSavedVisitedDates, getMonthNumber, getDisplayDate, getDayOfYearInfo, getInitials, getSeason, formatExLibrisDate, isSeasonId, getMarginalia, normalizeArchiveText, parseIsoUtc } from '@/lib/date-utils';
 import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, proxiedImageUrl, type ThemeMode } from '@/lib/browser-utils';
 import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveEntryMark, getPublicArchiveItems } from '@/lib/archive-utils';
+import ArchivePortrait from './ArchivePortrait';
 import { extractTranslatableText, rebuildTranslatedData } from '@/lib/daily-translation';
 import { sanitizeAuthorDescription } from '@/lib/author-description';
 import { activeAnnotations } from '@/lib/annotations';
@@ -470,6 +471,7 @@ function NotebookHomeContent({
   const [archivePopoverMaxHeight, setArchivePopoverMaxHeight] = useState(ARCHIVE_POPOVER_MAX_HEIGHT);
   const [savedDrawerPos, setSavedDrawerPos] = useState({ top: 0, right: 16 });
   const [archivio, setArchivio] = useState<ArchivioItem[]>([]);
+  const [archivioLoading, setArchivioLoading] = useState(true);
   const [visitedArchiveDates, setVisitedArchiveDates] = useState<Set<string>>(getSavedVisitedDates);
   const [archivioQuery, setArchivioQuery] = useState('');
   const [dataSelezionata, setDataSelezionata] = useState<string | null>(null);
@@ -479,6 +481,7 @@ function NotebookHomeContent({
   const [erroreTraduzioni, setErroreTraduzioni] = useState<string | null>(null);
   const [archivioHasScroll, setArchivioHasScroll] = useState(false);
   const [archivioAtBottom, setArchivioAtBottom] = useState(false);
+  const [archivioAtTop, setArchivioAtTop] = useState(true);
   const [showExportCard, setShowExportCard] = useState(false);
   const [socialStoriesOpen, setSocialStoriesOpen] = useState(false);
   const [guestbookOpen, setGuestbookOpen] = useState(false);
@@ -632,20 +635,63 @@ function NotebookHomeContent({
     const el = archivioScrollRef.current;
     if (!el) return;
     setArchivioHasScroll(el.scrollHeight > el.clientHeight + 4);
+    setArchivioAtTop(el.scrollTop <= 4);
     setArchivioAtBottom(el.scrollTop + el.clientHeight >= el.scrollHeight - 8);
   }, []);
 
-  useEffect(() => { if (popoverOpen) setTimeout(checkArchivioScroll, 50); }, [popoverOpen, archivio, archivioQuery, checkArchivioScroll]);
+  useEffect(() => {
+    if (!popoverOpen || !archivioScrollRef.current) return;
+    const frame = window.requestAnimationFrame(checkArchivioScroll);
+    const observer = new ResizeObserver(checkArchivioScroll);
+    observer.observe(archivioScrollRef.current);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [popoverOpen, archivio, archivioQuery, lingua, checkArchivioScroll]);
+
+  useEffect(() => {
+    if (!popoverOpen) return;
+    const mobile = window.matchMedia('(max-width: 760px)');
+    let unlock: (() => void) | undefined;
+    const syncScrollLock = () => {
+      if (!mobile.matches) {
+        unlock?.();
+        unlock = undefined;
+        return;
+      }
+      if (unlock) return;
+      const body = document.body;
+      const { position, top, left, width, overflow } = body.style;
+      const scrollX = window.scrollX;
+      const scrollY = window.scrollY;
+      body.style.position = 'fixed';
+      body.style.top = `-${scrollY}px`;
+      body.style.left = `-${scrollX}px`;
+      body.style.width = '100%';
+      body.style.overflow = 'hidden';
+      unlock = () => {
+        Object.assign(body.style, { position, top, left, width, overflow });
+        window.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
+      };
+    };
+    syncScrollLock();
+    mobile.addEventListener('change', syncScrollLock);
+    return () => {
+      mobile.removeEventListener('change', syncScrollLock);
+      unlock?.();
+    };
+  }, [popoverOpen]);
 
   useEffect(() => {
     if (popoverOpen) {
       wasPopoverOpenRef.current = true;
-      const focusTimer = window.setTimeout(() => archiveSearchRef.current?.focus(), 80);
+      const focusTimer = window.setTimeout(() => archiveSearchRef.current?.focus({ preventScroll: true }), 80);
       return () => window.clearTimeout(focusTimer);
     }
     if (wasPopoverOpenRef.current) {
       wasPopoverOpenRef.current = false;
-      lastArchiveTriggerRef.current?.focus();
+      lastArchiveTriggerRef.current?.focus({ preventScroll: true });
     }
   }, [popoverOpen]);
 
@@ -1051,7 +1097,11 @@ function NotebookHomeContent({
         ? requestedDate
         : null;
       caricaGiorno(initialDate);
-      fetch('/api/archivio').then(res => res.ok ? res.json() : []).then(setArchivio).catch(() => setArchivio([]));
+      fetch('/api/archivio')
+        .then(res => res.ok ? res.json() : [])
+        .then(setArchivio)
+        .catch(() => setArchivio([]))
+        .finally(() => setArchivioLoading(false));
     }, 0);
     return () => {
       if (mountedTimer !== undefined) window.clearTimeout(mountedTimer);
@@ -1273,7 +1323,7 @@ function NotebookHomeContent({
       <div className="archive-header">
         <div className="archive-heading">
           <CalendarDays className="archive-heading-icon" strokeWidth={1.45} aria-hidden="true" />
-          <span className={`${garamond.className} italic font-bold archive-heading-title`}>{t('archiveTitle', lingua)}</span>
+          <span className={`${janeAust.className} archive-heading-title`}>{t('archiveTitle', lingua)}</span>
         </div>
         <button onClick={() => setPopoverOpen(false)} className="archive-close notebook-action notebook-action-compact notebook-action-icon" aria-label="Chiudi archivio"><X aria-hidden="true" /></button>
       </div>
@@ -1294,9 +1344,11 @@ function NotebookHomeContent({
           />
         </label>
       </div>
-      <div className="relative flex-1 min-h-0">
-        <div ref={archivioScrollRef} onScroll={checkArchivioScroll} className="archive-scroll overflow-y-auto h-full" style={{ maxHeight: '350px' }}>
-          {archivio.length === 0 ? (
+      <div className="archive-scroll-region relative flex-1 min-h-0">
+        <div ref={archivioScrollRef} onScroll={checkArchivioScroll} aria-busy={archivioLoading} className={`archive-scroll overflow-y-auto h-full ${archivioHasScroll && !archivioAtTop ? 'has-fade-top' : ''} ${archivioHasScroll && !archivioAtBottom ? 'has-fade-bottom' : ''}`} style={{ maxHeight: '350px' }}>
+          {archivioLoading ? (
+            <p className={`archive-empty text-xs italic ${themeClasses.textMuted}`} role="status">{({ IT: 'Caricamento dell’archivio…', EN: 'Loading archive…', FR: 'Chargement des archives…', DE: 'Archiv wird geladen…', ES: 'Cargando archivo…', PT: 'A carregar o arquivo…' }[lingua])}</p>
+          ) : archivio.length === 0 ? (
             <p className={`text-xs italic ${themeClasses.textMuted} text-center mt-6`}>Nessun giorno in archivio.</p>
           ) : archivioFiltrato.length === 0 ? (
             <p className={`archive-empty text-xs italic ${themeClasses.textMuted}`}>{({ IT: 'Nessun risultato trovato.', EN: 'No results found.', FR: 'Aucun résultat trouvé.', DE: 'Keine Ergebnisse gefunden.', ES: 'No se encontraron resultados.', PT: 'Nenhum risultato encontrado.' }[lingua] || 'No results found.')}</p>
@@ -1308,10 +1360,11 @@ function NotebookHomeContent({
 
               return (
               <div key={mese} className={`archive-month archive-month-${monthNumber}`}>
-                <p className="archive-month-tab">
+                <div className="archive-month-tab">
                   <span className="archive-month-name">{mese}</span>
+                  <span className="archive-month-count">{items.length} {({ IT: ['giornata', 'giornate'], EN: ['day', 'days'], FR: ['journée', 'journées'], DE: ['Tag', 'Tage'], ES: ['día', 'días'], PT: ['dia', 'dias'] }[lingua])[items.length === 1 ? 0 : 1]}</span>
                   <span className="archive-month-note">{monthMood}</span>
-                </p>
+                </div>
                 <ul className="archive-list">
                   {items.map((item, index) => {
                     const isOggi = item.data === oggi;
@@ -1326,15 +1379,13 @@ function NotebookHomeContent({
                             isSelezionato ? 'is-selected text-[#DE6B58]' : isDark ? 'text-[#D2C9B9]' : 'text-[#2A2522]'
                           } ${isOggi ? 'is-today' : ''} ${isVisited ? 'is-visited' : ''}`}
                           style={{ '--archive-entry-delay': `${80 + Math.min(index, 7) * 34}ms` } as CSSProperties}>
-                          <span className="archive-entry-mark" aria-hidden="true">
-                            <span>{archiveMark.initials}</span>
-                            <small>{archiveMark.day}</small>
-                          </span>
+                          <ArchivePortrait key={item.foto_autore_url || 'initials'} source={item.foto_autore_url} initials={archiveMark.initials} date={item.data} active={popoverOpen} />
                           <span className="archive-entry-copy">
                             <span className="archive-entry-title">{item.autore_giorno}</span>
-                            {isOggi && <span className="archive-entry-today">oggi</span>}
+                            {isOggi && <span className="archive-entry-today">{({ IT: 'Oggi', EN: 'Today', FR: 'Aujourd’hui', DE: 'Heute', ES: 'Hoy', PT: 'Hoje' }[lingua])}</span>}
                           </span>
-                          <span className="archive-entry-date">{formatDataItaliana(item.data)}</span>
+                          <span className="archive-entry-date">{new Intl.DateTimeFormat(({ IT: 'it', EN: 'en-GB', FR: 'fr', DE: 'de', ES: 'es', PT: 'pt' }[lingua]), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${item.data}T12:00:00Z`))}</span>
+                          <span className="archive-entry-chevron" aria-hidden="true">›</span>
                         </button>
                       </li>
                     );
@@ -1345,9 +1396,6 @@ function NotebookHomeContent({
             })
           )}
         </div>
-        {archivioHasScroll && !archivioAtBottom && (
-          <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 right-0 h-12 rounded-b-2xl" style={{ background: themeClasses.fadeGradient }} />
-        )}
       </div>
     </div>,
     document.body
@@ -1443,7 +1491,7 @@ function NotebookHomeContent({
 
   const requestedDay = requestedDate ?? getRomeDateIso();
   const requestedDayLabel = formatUtcDate(parseIsoUtc(requestedDay), lingua);
-  const pendingDayArchiveAction = archivio.length > 0 ? (
+  const pendingDayArchiveAction = (
     <button
       ref={desktopArchiveTriggerRef}
       onClick={(event) => toggleArchive(event.currentTarget)}
@@ -1452,7 +1500,7 @@ function NotebookHomeContent({
       <CalendarDays aria-hidden="true" />
       {t('contentNotReadyArchive', lingua)}
     </button>
-  ) : null;
+  );
 
   if (loading) return (
     <>
@@ -1624,7 +1672,6 @@ function NotebookHomeContent({
             isDark={isDark}
           />
 
-          {archivio.length > 0 && (
             <button
               ref={desktopArchiveTriggerRef}
               onClick={(event) => toggleArchive(event.currentTarget)}
@@ -1642,7 +1689,6 @@ function NotebookHomeContent({
             >
               <CalendarDays className="w-5 h-5" />
             </button>
-          )}
 
           <button
             ref={desktopSavedTriggerRef}
@@ -1728,7 +1774,6 @@ function NotebookHomeContent({
                     </span>
                   </div>
                 </button>
-                {archivio.length > 0 && (
                   <button
                     ref={mobileArchiveTriggerRef}
                     type="button"
@@ -1742,7 +1787,6 @@ function NotebookHomeContent({
                     <CalendarDays className="h-4 w-4" />
                     <span>{{ IT: 'Archivio', EN: 'Archive', FR: 'Archives', DE: 'Archiv', ES: 'Archivo', PT: 'Arquivo' }[lingua] || 'Archive'}</span>
                   </button>
-                )}
                 <button
                   ref={mobileSavedTriggerRef}
                   type="button"
