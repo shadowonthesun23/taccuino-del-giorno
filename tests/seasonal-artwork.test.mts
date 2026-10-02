@@ -1,23 +1,26 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import {
   getSeasonalArtwork,
   getSeasonalArtworkCollection,
   getSeasonalArtworkPostcardPosition,
   sanitizeSeasonalArtworkConfig,
+  SEASONAL_ARTWORKS,
 } from '../lib/seasonal-artwork.ts';
 
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= 'https://test.supabase.co';
 
-test('seasonal collections expose the existing autumn catalogue as dated periods', () => {
+test('seasonal collections expose the verified autumn catalogue as dated periods', () => {
   const collection = getSeasonalArtworkCollection('autumn');
 
   assert.deepEqual(
     collection.periods.map((period) => [period.id, period.start, period.end, period.artworks.length, period.activeCount]),
     [
-      ['early-autumn', '09-23', '10-15', 15, 15],
-      ['full-autumn', '10-16', '11-15', 15, 15],
-      ['late-autumn', null, null, 0, 0],
+      ['early-autumn', '09-23', '10-15', 23, 23],
+      ['full-autumn', '10-16', '11-15', 31, 31],
+      ['late-autumn', '11-16', '12-20', 35, 35],
     ],
   );
   const assignedIds = new Set(collection.periods.flatMap((period) => period.artworkIds));
@@ -28,6 +31,67 @@ test('seasonal collections expose the existing autumn catalogue as dated periods
   assert.equal(collection.periods[0]?.artworkIds.filter((id) => id === 'chase-gathering-autumn-flowers').length, 1);
   assert.equal(collection.periods.flatMap((period) => period.artworkIds).filter((id) => id === 'chase-gathering-autumn-flowers').length, 1);
   assert.match(collection.periods[0]?.artworks[0]?.imageUrl ?? '', /\.webp$/u);
+});
+
+test('autumn assignments follow the audited manifest order and exclude blocked works', () => {
+  const audit = JSON.parse(readFileSync(new URL('../docs/autumn-collection-import.json', import.meta.url), 'utf8'));
+  const collection = getSeasonalArtworkCollection('autumn');
+  const assigned = collection.periods.flatMap((period) => period.artworkIds);
+  assert.equal(assigned.length, new Set(assigned).size);
+  assert.equal(assigned.includes('bruegel-harvesters-autumn'), false);
+  assert.equal(collection.artworks.some((artwork) => artwork.id === 'bruegel-harvesters-autumn'), false);
+  assert.ok(SEASONAL_ARTWORKS.summer?.some((artwork) => artwork.id === 'bruegel-harvesters'));
+  assert.ok(statSync(new URL('../public/images/seasonal/bruegel-harvesters.webp', import.meta.url)).size > 0);
+  for (const period of collection.periods) {
+    assert.deepEqual(period.artworkIds, audit.calendar
+      .filter((row: { period: string; finalId: string | null }) => row.period === period.label && row.finalId)
+      .map((row: { finalId: string }) => row.finalId));
+  }
+  for (const item of audit.items.filter((item: { status: string }) => item.status === 'blocked')) {
+    assert.equal(assigned.includes(item.requestedId), false);
+  }
+  assert.equal(assigned.length, 89);
+  for (const row of audit.calendar) {
+    assert.equal(getSeasonalArtwork('autumn', row.date)?.id, row.finalId, row.date);
+  }
+});
+
+test('imported autumn assets have verified bytes, metadata and neutral editor positions', () => {
+  const audit = JSON.parse(readFileSync(new URL('../docs/autumn-collection-import.json', import.meta.url), 'utf8'));
+  const collection = getSeasonalArtworkCollection('autumn');
+  for (const item of audit.items.filter((item: { status: string }) => item.status !== 'blocked')) {
+    const artwork = collection.artworks.find((artwork) => artwork.id === item.artwork.id);
+    assert.ok(artwork, item.artwork.id);
+    for (const value of [artwork.title, artwork.artist, artwork.year, artwork.collection, artwork.medium]) {
+      assert.ok(value.trim());
+    }
+    assert.equal(new URL(artwork.sourceUrl).protocol, 'https:');
+    assert.equal(artwork.revealPosition, '50% 50%');
+    assert.equal(artwork.postcardPosition, '50% 50%');
+    assert.equal(artwork.ticketAlignment, 'xMidYMid');
+    assert.equal(artwork.tone, 'balanced');
+    const bytes = readFileSync(new URL(`../public${artwork.imageUrl}`, import.meta.url));
+    assert.ok(bytes.length > 0 && bytes.length < 4_000_000);
+    assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), item.image.sha256);
+  }
+});
+
+test('late autumn stops on December 20 and keeps persisted editor overrides', () => {
+  const config = sanitizeSeasonalArtworkConfig({
+    artworks: {
+      'goya-vendimia-otono': { postcardPosition: '50% 54%' },
+      'halle-vendanges-automne': { title: 'Les Vendanges ou l’Automne', active: false },
+      'bruegel-harvesters-autumn': { active: true },
+    },
+  });
+  const collection = getSeasonalArtworkCollection('autumn', config);
+  assert.equal(collection.artworks.find((artwork) => artwork.id === 'goya-vendimia-otono')?.postcardPosition, '50% 54%');
+  assert.equal(collection.artworks.find((artwork) => artwork.id === 'halle-vendanges-automne')?.active, false);
+  assert.ok(getSeasonalArtwork('autumn', '2026-11-16', config));
+  assert.ok(getSeasonalArtwork('autumn', '2026-12-20', config));
+  assert.equal(getSeasonalArtwork('autumn', '2026-12-21', config), undefined);
 });
 
 test('seasonal rotation remains deterministic and respects active artwork overrides', () => {

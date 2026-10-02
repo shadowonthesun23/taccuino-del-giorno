@@ -803,6 +803,9 @@ export default function ParallaxBackground({
                         )}
                       </p>
                       <p className="museum-label-collection">{seasonalArtwork.collection}</p>
+                      {seasonalArtwork.sourceLicenseStatus?.includes('CC BY') ? (
+                        <p className="museum-label-collection">{seasonalArtwork.sourceLicenseStatus}</p>
+                      ) : null}
                     </a>
                   ) : (
                     <div className="museum-wall-label relative z-20">
@@ -816,6 +819,9 @@ export default function ParallaxBackground({
                         )}
                       </p>
                       <p className="museum-label-collection">{seasonalArtwork.collection}</p>
+                      {seasonalArtwork.sourceLicenseStatus?.includes('CC BY') ? (
+                        <p className="museum-label-collection">{seasonalArtwork.sourceLicenseStatus}</p>
+                      ) : null}
                     </div>
                   )}
                 </div>
@@ -860,6 +866,17 @@ export default function ParallaxBackground({
               <cite>{seasonalArtwork.title}</cite>, <time>{seasonalArtwork.year}</time>
               <span className="seasonal-artwork-artist">{seasonalArtwork.artist}</span>
               <span className="seasonal-artwork-collection">{seasonalArtwork.collection}</span>
+              {seasonalArtwork.sourceLicenseStatus?.includes('CC BY') ? (
+                <a
+                  href={seasonalArtwork.imageSourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="seasonal-artwork-collection"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  {seasonalArtwork.sourceLicenseStatus}
+                </a>
+              ) : null}
             </>
           )}
         </aside>

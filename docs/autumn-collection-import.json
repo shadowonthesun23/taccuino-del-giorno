@@ -1,0 +1,3210 @@
+{
+  "checkedOn": "2026-10-03",
+  "inputManifest": "day-atlas_autunno_manifest-codex.json",
+  "inputWorkbook": "day-atlas_autunno_manifest-codex_import-ready.xlsx",
+  "humanManifestRowsMatch": true,
+  "expectedCount": 89,
+  "excludedId": "bruegel-harvesters-autumn",
+  "periods": [
+    {
+      "id": "early-autumn",
+      "label": "Inizio autunno",
+      "start": "09-23",
+      "end": "10-15",
+      "artworkIds": [
+        "halle-vendanges-automne",
+        "goya-vendimia-otono",
+        "arcimboldo-lautomne-autumn",
+        "poussin-automne",
+        "valckenborch-autumn-september",
+        "courbet-forest-in-autumn",
+        "monet-autumn-argenteuil",
+        "levitan-golden-autumn",
+        "sisley-autumn-banks-of-the-seine-near-bougival",
+        "cole-catskill-early-autumn",
+        "renoir-autumn-landscape",
+        "church-autumn",
+        "pissarro-big-walnut-autumn-morning-eragny",
+        "homer-autumn-tree-tops",
+        "millet-haystacks-autumn",
+        "chase-gathering-autumn-flowers",
+        "boucher-autumn",
+        "inness-early-autumn-montclair",
+        "lacombe-autumn-the-chestnut-gatherers",
+        "ranson-vignes-la-vigne",
+        "robbins-autumn-leaves",
+        "polenov-golden-autumn",
+        "bastien-lepage-october"
+      ]
+    },
+    {
+      "id": "full-autumn",
+      "label": "Pieno autunno",
+      "start": "10-16",
+      "end": "11-15",
+      "artworkIds": [
+        "millais-autumn-leaves",
+        "courbet-la-mer-en-automne-autumn-sea",
+        "grimshaw-october-gold",
+        "millais-chill-october",
+        "klimt-beech-grove",
+        "bruegel-return-herd",
+        "grimshaw-autumn-glory-the-old-mill",
+        "cropsey-hudson-autumn",
+        "inness-october",
+        "monet-autumn-on-seine-argenteuil",
+        "levitan-sokolniki",
+        "gauguin-autumn-at-pont-aven-the-aven-running-through-pont-aven",
+        "shishkin-autumn",
+        "monet-stacks-of-wheat-end-of-day-autumn",
+        "van-gogh-four-trees",
+        "inness-sunny-autumn-day",
+        "inness-near-village-october",
+        "pissarro-automne-peupliers-eragny-autumn-poplars-eragny",
+        "cropsey-sugar-loaf",
+        "hodler-herbstabend-autumn-evening",
+        "van-gogh-red-vineyard",
+        "sisley-bank-seine-autumn-1876",
+        "cole-crawford-notch",
+        "slavicek-brizova-nalada-birch-mood-birch-forest",
+        "gifford-october-catskills",
+        "klimt-tannenwald-i-fir-wood-i",
+        "richards-october",
+        "brendekilde-wooded-path-in-autumn",
+        "osslund-hosten-autumn",
+        "kandinsky-herbst-in-bayern-autumn-in-bavaria",
+        "cassatt-autumn-portrait-lydia"
+      ]
+    },
+    {
+      "id": "late-autumn",
+      "label": "Tardo autunno",
+      "start": "11-16",
+      "end": "12-20",
+      "artworkIds": [
+        "harrison-november",
+        "grimshaw-autumn-regrets",
+        "gogh-avenue-of-poplars-in-autumn",
+        "gogh-the-mulberry-tree",
+        "munch-autumn-landscape",
+        "east-autumn-in-the-valley-of-the-ouse-sussex",
+        "philipsen-late-autumn-day-in-the-jgersborg-deer-park-north-of-copenhagen",
+        "harris-croham-hurst-surrey-the-last-blush-of-autumn",
+        "caillebotte-small-arm-seine-autumn",
+        "tommasi-la-caduta-delle-foglie",
+        "short-new-forest-in-autumn",
+        "munch-autumn-colours",
+        "murphy-autumn",
+        "raffaelli-street-in-asnieres",
+        "ruszczyc-pustka-stare-gniazdo-wind-in-autumn-emptiness",
+        "metcalf-autumn-glory",
+        "shishkin-autumn-krestovsky-island",
+        "munch-autumn-ploughing",
+        "shishkin-rowan-trees-autumn",
+        "kuindzhi-autumn-mud",
+        "daubigny-autumnal-floodplain-landscape",
+        "sargent-autumn-leaves",
+        "renoir-versailles",
+        "friedrich-forest-late-autumn",
+        "moras-herbstwald-autumn-forest",
+        "munch-the-arbour-in-late-autumn",
+        "sisley-white-hoarfrost-saint-martins-summer",
+        "corot-italian-landscape-near-marino-in-autumn",
+        "monet-grainstacks-white-frost-effect",
+        "gogh-avenue-of-poplars-at-sunset",
+        "gogh-ravine",
+        "pissarro-the-cabbage-field-pontoise",
+        "cezanne-autumn-landscape-barnes",
+        "monet-the-bodmer-oak-fontainebleau-forest",
+        "gauguin-les-alyscamps"
+      ]
+    }
+  ],
+  "calendar": [
+    {
+      "date": "2026-09-23",
+      "period": "Inizio autunno",
+      "id": "halle-vendanges-automne",
+      "existing": true,
+      "finalId": "halle-vendanges-automne"
+    },
+    {
+      "date": "2026-09-24",
+      "period": "Inizio autunno",
+      "id": "goya-vendimia-otono",
+      "existing": true,
+      "finalId": "goya-vendimia-otono"
+    },
+    {
+      "date": "2026-09-25",
+      "period": "Inizio autunno",
+      "id": "arcimboldo-lautomne-autumn",
+      "existing": false,
+      "finalId": "arcimboldo-lautomne-autumn"
+    },
+    {
+      "date": "2026-09-26",
+      "period": "Inizio autunno",
+      "id": "poussin-automne",
+      "existing": true,
+      "finalId": "poussin-automne"
+    },
+    {
+      "date": "2026-09-27",
+      "period": "Inizio autunno",
+      "id": "valckenborch-autumn-september",
+      "existing": true,
+      "finalId": "valckenborch-autumn-september"
+    },
+    {
+      "date": "2026-09-28",
+      "period": "Inizio autunno",
+      "id": "courbet-forest-in-autumn",
+      "existing": false,
+      "finalId": "courbet-forest-in-autumn"
+    },
+    {
+      "date": "2026-09-29",
+      "period": "Inizio autunno",
+      "id": "monet-autumn-argenteuil",
+      "existing": true,
+      "finalId": "monet-autumn-argenteuil"
+    },
+    {
+      "date": "2026-09-30",
+      "period": "Inizio autunno",
+      "id": "levitan-golden-autumn",
+      "existing": true,
+      "finalId": "levitan-golden-autumn"
+    },
+    {
+      "date": "2026-10-01",
+      "period": "Inizio autunno",
+      "id": "sisley-autumn-banks-of-the-seine-near-bougival",
+      "existing": false,
+      "finalId": "sisley-autumn-banks-of-the-seine-near-bougival"
+    },
+    {
+      "date": "2026-10-02",
+      "period": "Inizio autunno",
+      "id": "cole-catskill-early-autumn",
+      "existing": true,
+      "finalId": "cole-catskill-early-autumn"
+    },
+    {
+      "date": "2026-10-03",
+      "period": "Inizio autunno",
+      "id": "renoir-autumn-landscape",
+      "existing": true,
+      "finalId": "renoir-autumn-landscape"
+    },
+    {
+      "date": "2026-10-04",
+      "period": "Inizio autunno",
+      "id": "church-autumn",
+      "existing": true,
+      "finalId": "church-autumn"
+    },
+    {
+      "date": "2026-10-05",
+      "period": "Inizio autunno",
+      "id": "signorini-autunno-nella-campagna-senese",
+      "existing": false,
+      "finalId": "pissarro-big-walnut-autumn-morning-eragny"
+    },
+    {
+      "date": "2026-10-06",
+      "period": "Inizio autunno",
+      "id": "homer-autumn-tree-tops",
+      "existing": true,
+      "finalId": "homer-autumn-tree-tops"
+    },
+    {
+      "date": "2026-10-07",
+      "period": "Inizio autunno",
+      "id": "millet-haystacks-autumn",
+      "existing": true,
+      "finalId": "millet-haystacks-autumn"
+    },
+    {
+      "date": "2026-10-08",
+      "period": "Inizio autunno",
+      "id": "chase-gathering-autumn-flowers",
+      "existing": true,
+      "finalId": "chase-gathering-autumn-flowers"
+    },
+    {
+      "date": "2026-10-09",
+      "period": "Inizio autunno",
+      "id": "boucher-autumn",
+      "existing": true,
+      "finalId": "boucher-autumn"
+    },
+    {
+      "date": "2026-10-10",
+      "period": "Inizio autunno",
+      "id": "inness-early-autumn-montclair",
+      "existing": false,
+      "finalId": "inness-early-autumn-montclair"
+    },
+    {
+      "date": "2026-10-11",
+      "period": "Inizio autunno",
+      "id": "lacombe-autumn-the-chestnut-gatherers",
+      "existing": false,
+      "finalId": "lacombe-autumn-the-chestnut-gatherers"
+    },
+    {
+      "date": "2026-10-12",
+      "period": "Inizio autunno",
+      "id": "ranson-vignes-la-vigne",
+      "existing": false,
+      "finalId": "ranson-vignes-la-vigne"
+    },
+    {
+      "date": "2026-10-13",
+      "period": "Inizio autunno",
+      "id": "robbins-autumn-leaves",
+      "existing": false,
+      "finalId": "robbins-autumn-leaves"
+    },
+    {
+      "date": "2026-10-14",
+      "period": "Inizio autunno",
+      "id": "rousseau-paysage-dautomne",
+      "existing": false,
+      "finalId": "polenov-golden-autumn"
+    },
+    {
+      "date": "2026-10-15",
+      "period": "Inizio autunno",
+      "id": "bastien-lepage-october",
+      "existing": true,
+      "finalId": "bastien-lepage-october"
+    },
+    {
+      "date": "2026-10-16",
+      "period": "Pieno autunno",
+      "id": "millais-autumn-leaves",
+      "existing": true,
+      "finalId": "millais-autumn-leaves"
+    },
+    {
+      "date": "2026-10-17",
+      "period": "Pieno autunno",
+      "id": "courbet-la-mer-en-automne-autumn-sea",
+      "existing": false,
+      "finalId": "courbet-la-mer-en-automne-autumn-sea"
+    },
+    {
+      "date": "2026-10-18",
+      "period": "Pieno autunno",
+      "id": "grimshaw-october-gold",
+      "existing": true,
+      "finalId": "grimshaw-october-gold"
+    },
+    {
+      "date": "2026-10-19",
+      "period": "Pieno autunno",
+      "id": "millais-chill-october",
+      "existing": false,
+      "finalId": "millais-chill-october"
+    },
+    {
+      "date": "2026-10-20",
+      "period": "Pieno autunno",
+      "id": "klimt-beech-grove",
+      "existing": true,
+      "finalId": "klimt-beech-grove"
+    },
+    {
+      "date": "2026-10-21",
+      "period": "Pieno autunno",
+      "id": "bruegel-return-herd",
+      "existing": true,
+      "finalId": "bruegel-return-herd"
+    },
+    {
+      "date": "2026-10-22",
+      "period": "Pieno autunno",
+      "id": "grimshaw-autumn-glory-the-old-mill",
+      "existing": false,
+      "finalId": "grimshaw-autumn-glory-the-old-mill"
+    },
+    {
+      "date": "2026-10-23",
+      "period": "Pieno autunno",
+      "id": "cropsey-hudson-autumn",
+      "existing": true,
+      "finalId": "cropsey-hudson-autumn"
+    },
+    {
+      "date": "2026-10-24",
+      "period": "Pieno autunno",
+      "id": "inness-october",
+      "existing": true,
+      "finalId": "inness-october"
+    },
+    {
+      "date": "2026-10-25",
+      "period": "Pieno autunno",
+      "id": "rusinol-road-in-autumn",
+      "existing": false,
+      "finalId": "monet-autumn-on-seine-argenteuil"
+    },
+    {
+      "date": "2026-10-26",
+      "period": "Pieno autunno",
+      "id": "levitan-sokolniki",
+      "existing": true,
+      "finalId": "levitan-sokolniki"
+    },
+    {
+      "date": "2026-10-27",
+      "period": "Pieno autunno",
+      "id": "gauguin-autumn-at-pont-aven-the-aven-running-through-pont-aven",
+      "existing": false,
+      "finalId": "gauguin-autumn-at-pont-aven-the-aven-running-through-pont-aven"
+    },
+    {
+      "date": "2026-10-28",
+      "period": "Pieno autunno",
+      "id": "shishkin-autumn",
+      "existing": true,
+      "finalId": "shishkin-autumn"
+    },
+    {
+      "date": "2026-10-29",
+      "period": "Pieno autunno",
+      "id": "monet-stacks-of-wheat-end-of-day-autumn",
+      "existing": false,
+      "finalId": "monet-stacks-of-wheat-end-of-day-autumn"
+    },
+    {
+      "date": "2026-10-30",
+      "period": "Pieno autunno",
+      "id": "van-gogh-four-trees",
+      "existing": true,
+      "finalId": "van-gogh-four-trees"
+    },
+    {
+      "date": "2026-10-31",
+      "period": "Pieno autunno",
+      "id": "inness-sunny-autumn-day",
+      "existing": false,
+      "finalId": "inness-sunny-autumn-day"
+    },
+    {
+      "date": "2026-11-01",
+      "period": "Pieno autunno",
+      "id": "inness-near-village-october",
+      "existing": true,
+      "finalId": "inness-near-village-october"
+    },
+    {
+      "date": "2026-11-02",
+      "period": "Pieno autunno",
+      "id": "pissarro-automne-peupliers-eragny-autumn-poplars-eragny",
+      "existing": false,
+      "finalId": "pissarro-automne-peupliers-eragny-autumn-poplars-eragny"
+    },
+    {
+      "date": "2026-11-03",
+      "period": "Pieno autunno",
+      "id": "cropsey-sugar-loaf",
+      "existing": true,
+      "finalId": "cropsey-sugar-loaf"
+    },
+    {
+      "date": "2026-11-04",
+      "period": "Pieno autunno",
+      "id": "hodler-herbstabend-autumn-evening",
+      "existing": false,
+      "finalId": "hodler-herbstabend-autumn-evening"
+    },
+    {
+      "date": "2026-11-05",
+      "period": "Pieno autunno",
+      "id": "van-gogh-red-vineyard",
+      "existing": true,
+      "finalId": "van-gogh-red-vineyard"
+    },
+    {
+      "date": "2026-11-06",
+      "period": "Pieno autunno",
+      "id": "bruzzi-autunno-nel-bosco-di-faggi",
+      "existing": false,
+      "finalId": "sisley-bank-seine-autumn-1876"
+    },
+    {
+      "date": "2026-11-07",
+      "period": "Pieno autunno",
+      "id": "cole-crawford-notch",
+      "existing": true,
+      "finalId": "cole-crawford-notch"
+    },
+    {
+      "date": "2026-11-08",
+      "period": "Pieno autunno",
+      "id": "slavicek-brizova-nalada-birch-mood-birch-forest",
+      "existing": false,
+      "finalId": "slavicek-brizova-nalada-birch-mood-birch-forest"
+    },
+    {
+      "date": "2026-11-09",
+      "period": "Pieno autunno",
+      "id": "gifford-october-catskills",
+      "existing": true,
+      "finalId": "gifford-october-catskills"
+    },
+    {
+      "date": "2026-11-10",
+      "period": "Pieno autunno",
+      "id": "klimt-tannenwald-i-fir-wood-i",
+      "existing": false,
+      "finalId": "klimt-tannenwald-i-fir-wood-i"
+    },
+    {
+      "date": "2026-11-11",
+      "period": "Pieno autunno",
+      "id": "richards-october",
+      "existing": true,
+      "finalId": "richards-october"
+    },
+    {
+      "date": "2026-11-12",
+      "period": "Pieno autunno",
+      "id": "brendekilde-wooded-path-in-autumn",
+      "existing": false,
+      "finalId": "brendekilde-wooded-path-in-autumn"
+    },
+    {
+      "date": "2026-11-13",
+      "period": "Pieno autunno",
+      "id": "osslund-hosten-autumn",
+      "existing": false,
+      "finalId": "osslund-hosten-autumn"
+    },
+    {
+      "date": "2026-11-14",
+      "period": "Pieno autunno",
+      "id": "kandinsky-herbst-in-bayern-autumn-in-bavaria",
+      "existing": false,
+      "finalId": "kandinsky-herbst-in-bayern-autumn-in-bavaria"
+    },
+    {
+      "date": "2026-11-15",
+      "period": "Pieno autunno",
+      "id": "mcentee-autumn-idyl",
+      "existing": false,
+      "finalId": "cassatt-autumn-portrait-lydia"
+    },
+    {
+      "date": "2026-11-16",
+      "period": "Tardo autunno",
+      "id": "harrison-november",
+      "existing": false,
+      "finalId": "harrison-november"
+    },
+    {
+      "date": "2026-11-17",
+      "period": "Tardo autunno",
+      "id": "grimshaw-autumn-regrets",
+      "existing": false,
+      "finalId": "grimshaw-autumn-regrets"
+    },
+    {
+      "date": "2026-11-18",
+      "period": "Tardo autunno",
+      "id": "gogh-avenue-of-poplars-in-autumn",
+      "existing": false,
+      "finalId": "gogh-avenue-of-poplars-in-autumn"
+    },
+    {
+      "date": "2026-11-19",
+      "period": "Tardo autunno",
+      "id": "christensen-autumn-leaves",
+      "existing": false,
+      "finalId": "gogh-the-mulberry-tree"
+    },
+    {
+      "date": "2026-11-20",
+      "period": "Tardo autunno",
+      "id": "darley-autumn-tints",
+      "existing": false,
+      "finalId": "munch-autumn-landscape"
+    },
+    {
+      "date": "2026-11-21",
+      "period": "Tardo autunno",
+      "id": "east-autumn-in-the-valley-of-the-ouse-sussex",
+      "existing": false,
+      "finalId": "east-autumn-in-the-valley-of-the-ouse-sussex"
+    },
+    {
+      "date": "2026-11-22",
+      "period": "Tardo autunno",
+      "id": "philipsen-late-autumn-day-in-the-jgersborg-deer-park-north-of-copenhagen",
+      "existing": false,
+      "finalId": "philipsen-late-autumn-day-in-the-jgersborg-deer-park-north-of-copenhagen"
+    },
+    {
+      "date": "2026-11-23",
+      "period": "Tardo autunno",
+      "id": "harris-croham-hurst-surrey-the-last-blush-of-autumn",
+      "existing": false,
+      "finalId": "harris-croham-hurst-surrey-the-last-blush-of-autumn"
+    },
+    {
+      "date": "2026-11-24",
+      "period": "Tardo autunno",
+      "id": "thaulow-november-in-normandy",
+      "existing": false,
+      "finalId": "caillebotte-small-arm-seine-autumn"
+    },
+    {
+      "date": "2026-11-25",
+      "period": "Tardo autunno",
+      "id": "tommasi-la-caduta-delle-foglie",
+      "existing": false,
+      "finalId": "tommasi-la-caduta-delle-foglie"
+    },
+    {
+      "date": "2026-11-26",
+      "period": "Tardo autunno",
+      "id": "short-new-forest-in-autumn",
+      "existing": false,
+      "finalId": "short-new-forest-in-autumn"
+    },
+    {
+      "date": "2026-11-27",
+      "period": "Tardo autunno",
+      "id": "bieler-les-feuilles-mortes-dead-leaves",
+      "existing": false,
+      "finalId": "munch-autumn-colours"
+    },
+    {
+      "date": "2026-11-28",
+      "period": "Tardo autunno",
+      "id": "murphy-autumn",
+      "existing": false,
+      "finalId": "murphy-autumn"
+    },
+    {
+      "date": "2026-11-29",
+      "period": "Tardo autunno",
+      "id": "raffaelli-autumn-in-paris",
+      "existing": false,
+      "finalId": "raffaelli-street-in-asnieres"
+    },
+    {
+      "date": "2026-11-30",
+      "period": "Tardo autunno",
+      "id": "ruszczyc-pustka-stare-gniazdo-wind-in-autumn-emptiness",
+      "existing": false,
+      "finalId": "ruszczyc-pustka-stare-gniazdo-wind-in-autumn-emptiness"
+    },
+    {
+      "date": "2026-12-01",
+      "period": "Tardo autunno",
+      "id": "metcalf-autumn-glory",
+      "existing": false,
+      "finalId": "metcalf-autumn-glory"
+    },
+    {
+      "date": "2026-12-02",
+      "period": "Tardo autunno",
+      "id": "klee-ohne-titel-herbstlandschaft-mit-see-und-baumen",
+      "existing": false,
+      "finalId": "shishkin-autumn-krestovsky-island"
+    },
+    {
+      "date": "2026-12-03",
+      "period": "Tardo autunno",
+      "id": "stokes-november-in-the-dolomites",
+      "existing": false,
+      "finalId": "munch-autumn-ploughing"
+    },
+    {
+      "date": "2026-12-04",
+      "period": "Tardo autunno",
+      "id": "mariani-autunno-foglia-caduta",
+      "existing": false,
+      "finalId": "shishkin-rowan-trees-autumn"
+    },
+    {
+      "date": "2026-12-05",
+      "period": "Tardo autunno",
+      "id": "lillie-autumn-craigton-wood-milngavie",
+      "existing": false,
+      "finalId": "kuindzhi-autumn-mud"
+    },
+    {
+      "date": "2026-12-06",
+      "period": "Tardo autunno",
+      "id": "schiele-herbstsonne-i-sonnenaufgang-autumn-sun-i",
+      "existing": false,
+      "finalId": "daubigny-autumnal-floodplain-landscape"
+    },
+    {
+      "date": "2026-12-07",
+      "period": "Tardo autunno",
+      "id": "sargent-autumn-leaves",
+      "existing": false,
+      "finalId": "sargent-autumn-leaves"
+    },
+    {
+      "date": "2026-12-08",
+      "period": "Tardo autunno",
+      "id": "egginton-autumn-splendour-s-devon",
+      "existing": false,
+      "finalId": "renoir-versailles"
+    },
+    {
+      "date": "2026-12-09",
+      "period": "Tardo autunno",
+      "id": "kolesnikoff-golden-autumn",
+      "existing": false,
+      "finalId": "friedrich-forest-late-autumn"
+    },
+    {
+      "date": "2026-12-10",
+      "period": "Tardo autunno",
+      "id": "moras-herbstwald-autumn-forest",
+      "existing": false,
+      "finalId": "moras-herbstwald-autumn-forest"
+    },
+    {
+      "date": "2026-12-11",
+      "period": "Tardo autunno",
+      "id": "munch-the-arbour-in-late-autumn",
+      "existing": false,
+      "finalId": "munch-the-arbour-in-late-autumn"
+    },
+    {
+      "date": "2026-12-12",
+      "period": "Tardo autunno",
+      "id": "sisley-white-hoarfrost-saint-martins-summer",
+      "existing": false,
+      "finalId": "sisley-white-hoarfrost-saint-martins-summer"
+    },
+    {
+      "date": "2026-12-13",
+      "period": "Tardo autunno",
+      "id": "corot-italian-landscape-near-marino-in-autumn",
+      "existing": false,
+      "finalId": "corot-italian-landscape-near-marino-in-autumn"
+    },
+    {
+      "date": "2026-12-14",
+      "period": "Tardo autunno",
+      "id": "monet-grainstacks-white-frost-effect",
+      "existing": false,
+      "finalId": "monet-grainstacks-white-frost-effect"
+    },
+    {
+      "date": "2026-12-15",
+      "period": "Tardo autunno",
+      "id": "gogh-avenue-of-poplars-at-sunset",
+      "existing": false,
+      "finalId": "gogh-avenue-of-poplars-at-sunset"
+    },
+    {
+      "date": "2026-12-16",
+      "period": "Tardo autunno",
+      "id": "gogh-ravine",
+      "existing": false,
+      "finalId": "gogh-ravine"
+    },
+    {
+      "date": "2026-12-17",
+      "period": "Tardo autunno",
+      "id": "pissarro-the-cabbage-field-pontoise",
+      "existing": false,
+      "finalId": "pissarro-the-cabbage-field-pontoise"
+    },
+    {
+      "date": "2026-12-18",
+      "period": "Tardo autunno",
+      "id": "cezanne-autumn-landscape-barnes",
+      "existing": false,
+      "finalId": "cezanne-autumn-landscape-barnes"
+    },
+    {
+      "date": "2026-12-19",
+      "period": "Tardo autunno",
+      "id": "monet-the-bodmer-oak-fontainebleau-forest",
+      "existing": false,
+      "finalId": "monet-the-bodmer-oak-fontainebleau-forest"
+    },
+    {
+      "date": "2026-12-20",
+      "period": "Tardo autunno",
+      "id": "gauguin-les-alyscamps",
+      "existing": false,
+      "finalId": "gauguin-les-alyscamps"
+    }
+  ],
+  "items": [
+    {
+      "order": 1,
+      "requestedId": "arcimboldo-lautomne-autumn",
+      "requestedTitle": "L’Automne / Autumn",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "arcimboldo-lautomne-autumn",
+        "title": "L’Automne / Autumn",
+        "ticketTitle": "l’automne / autumn",
+        "year": "1573",
+        "artist": "Giuseppe Arcimboldo",
+        "collection": "Musée du Louvre / Louvre-Lens",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/arcimboldo-lautomne-autumn.webp",
+        "sourceUrl": "https://collections.louvre.fr/ark:/53355/cl010065017",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Arcimboldo_-_Les_saisons_-_L'automne.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced",
+        "museumUrl": "https://collections.louvre.fr/ark:/53355/cl010065017"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/4/45/Arcimboldo_-_Les_saisons_-_L%27automne.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 3875,
+        "originalHeight": 4748,
+        "width": 1959,
+        "height": 2400,
+        "bytes": 1112758,
+        "sha256": "9d46d4ab861a433342cfffa548a46cb511075fbcdd9c2bdd534df25b6edfe56b"
+      },
+      "notes": []
+    },
+    {
+      "order": 2,
+      "requestedId": "courbet-forest-in-autumn",
+      "requestedTitle": "Forest in Autumn",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "courbet-forest-in-autumn",
+        "title": "Forest in Autumn",
+        "ticketTitle": "forest in autumn",
+        "year": "1841",
+        "artist": "Gustave Courbet",
+        "collection": "Collezione privata",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/courbet-forest-in-autumn.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Forest_in_Autumn.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Forest_in_Autumn.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/3/36/Forest_in_Autumn.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 1000,
+        "originalHeight": 686,
+        "width": 1000,
+        "height": 686,
+        "bytes": 152518,
+        "sha256": "ae0b90fb2a47b44e72cbd125b0d6890f87e6550c65f5b8958228fa4b70ee91f7"
+      },
+      "notes": [
+        "Sorgente sotto 1600 px: non interpolata; ricerca di alternative esatte più grandi senza esito verificato."
+      ]
+    },
+    {
+      "order": 3,
+      "requestedId": "sisley-autumn-banks-of-the-seine-near-bougival",
+      "requestedTitle": "Autumn: Banks of the Seine near Bougival",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "sisley-autumn-banks-of-the-seine-near-bougival",
+        "title": "Autumn: Banks of the Seine near Bougival",
+        "ticketTitle": "autumn: banks of the seine near bougival",
+        "year": "1873",
+        "artist": "Alfred Sisley",
+        "collection": "Montreal Museum of Fine Arts",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/sisley-autumn-banks-of-the-seine-near-bougival.webp",
+        "sourceUrl": "https://www.mbam.qc.ca/en/works/4531/",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Alfred_Sisley,_L'automne_-_Bords_de_la_Seine_pres_Bougival_(Autumn_-_Banks_of_the_Seine_near_Bougival),_1873.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced",
+        "museumUrl": "https://www.mbam.qc.ca/en/works/4531/"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Alfred_Sisley%2C_L%27automne_-_Bords_de_la_Seine_pres_Bougival_%28Autumn_-_Banks_of_the_Seine_near_Bougival%29%2C_1873.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 3023,
+        "originalHeight": 2265,
+        "width": 2400,
+        "height": 1798,
+        "bytes": 1126162,
+        "sha256": "c20af78ae3836722f209fdd99e06c89cd34b7cdbb8d6f4f1affec18af6a052d5"
+      },
+      "notes": []
+    },
+    {
+      "order": 4,
+      "requestedId": "signorini-autunno-nella-campagna-senese",
+      "requestedTitle": "Autunno nella campagna senese",
+      "action": "RESOLVE_AT_SOURCE",
+      "status": "replacement",
+      "replacementManifest": "day-atlas_autumn_missing13_replacements.json",
+      "replacementDate": "2026-10-05",
+      "replacedBlock": {
+        "reason": "Opera documentata nel PDF ministeriale, ma riuso della riproduzione non verificato; nessun file esatto con licenza libera trovato.",
+        "sourceUrl": "https://dgabap.cultura.gov.it/wp-content/uploads/2026/03/Servizio_IV_ACQUISTI.pdf"
+      },
+      "artwork": {
+        "id": "pissarro-big-walnut-autumn-morning-eragny",
+        "title": "The Big Walnut Tree, Autumn Morning, Éragny",
+        "ticketTitle": "the big walnut tree, autumn morning, éragny",
+        "year": "1897",
+        "artist": "Camille Pissarro",
+        "collection": "Pushkin State Museum of Fine Arts, Mosca",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/pissarro-big-walnut-autumn-morning-eragny.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Camille_Pissarro_-_Le_grand_noyer,_matin_d'automne,_%C3%89ragny_(Pushkin_Museum).jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Camille_Pissarro_-_Le_grand_noyer,_matin_d'automne,_%C3%89ragny_(Pushkin_Museum).jpg",
+        "sourceLicenseStatus": "Public Domain / PD-Art; https://creativecommons.org/publicdomain/mark/1.0/; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Camille%20Pissarro%20-%20Le%20grand%20noyer%2C%20matin%20d%27automne%2C%20%C3%89ragny%20%28Pushkin%20Museum%29.jpg",
+        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/8/8b/Camille_Pissarro_-_Le_grand_noyer%2C_matin_d%27automne%2C_%C3%89ragny_%28Pushkin_Museum%29.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 7606,
+        "originalHeight": 6312,
+        "width": 2400,
+        "height": 1992,
+        "bytes": 2039930,
+        "sha256": "1b68d16e37bc93bc9c077742ab49c273f3bb58f5aaaa27736f5c3e9fda68325d"
+      },
+      "verification": {
+        "imagePage": "https://commons.wikimedia.org/wiki/File:Camille_Pissarro_-_Le_grand_noyer,_matin_d'automne,_%C3%89ragny_(Pushkin_Museum).jpg",
+        "pageSha256": "5b323cd28711054aa4a4f48dcd0975f991543ec39b9ad03297793159300c266b",
+        "checkedOn": "2026-10-03",
+        "license": "https://creativecommons.org/publicdomain/mark/1.0/",
+        "credit": null,
+        "attributionRequired": false,
+        "licenseEvidence": "Public domainPublic domainfalsefalse"
+      },
+      "notes": [
+        "Riproduzione esatta, alta risoluzione, tema di inizio autunno molto netto."
+      ]
+    },
+    {
+      "order": 5,
+      "requestedId": "inness-early-autumn-montclair",
+      "requestedTitle": "Early Autumn, Montclair",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "inness-early-autumn-montclair",
+        "title": "Early Autumn, Montclair",
+        "ticketTitle": "early autumn, montclair",
+        "year": "1891",
+        "artist": "George Inness",
+        "collection": "Delaware Art Museum",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/inness-early-autumn-montclair.webp",
+        "sourceUrl": "https://emuseum.delart.org/objects/10344/early-autumn-montclair",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:George_Inness_-_Early_Autumn,_Montclair_(1891).jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced",
+        "museumUrl": "https://emuseum.delart.org/objects/10344/early-autumn-montclair"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/3/33/George_Inness_-_Early_Autumn%2C_Montclair_%281891%29.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 4829,
+        "originalHeight": 3228,
+        "width": 2400,
+        "height": 1604,
+        "bytes": 1129726,
+        "sha256": "988027f9e177001f3bc6496af622247efd0b3a7668d034786e6f01f3da7a193b"
+      },
+      "notes": []
+    },
+    {
+      "order": 6,
+      "requestedId": "lacombe-autumn-the-chestnut-gatherers",
+      "requestedTitle": "Autumn: The Chestnut Gatherers",
+      "action": "RESOLVE_RIGHTS",
+      "status": "primary",
+      "artwork": {
+        "id": "lacombe-autumn-the-chestnut-gatherers",
+        "title": "Autumn: The Chestnut Gatherers",
+        "ticketTitle": "autumn: the chestnut gatherers",
+        "year": "1894",
+        "artist": "Georges Lacombe",
+        "collection": "Norton Simon Art Foundation",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/lacombe-autumn-the-chestnut-gatherers.webp",
+        "sourceUrl": "https://www.nortonsimon.org/art/detail/M.1979.35.P",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Lacombe02.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced",
+        "museumUrl": "https://www.nortonsimon.org/art/detail/M.1979.35.P"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/9/99/Lacombe02.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 1723,
+        "originalHeight": 1112,
+        "width": 1723,
+        "height": 1112,
+        "bytes": 685028,
+        "sha256": "318878e835c85020c9e2b4d38bd1ee177c02db62c9c10ddc2f2b3e686d675064"
+      },
+      "notes": [
+        "Commons indica 1893; il museo Norton Simon data 1894, conservato nel catalogo."
+      ]
+    },
+    {
+      "order": 7,
+      "requestedId": "ranson-vignes-la-vigne",
+      "requestedTitle": "Vignes / La Vigne",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "ranson-vignes-la-vigne",
+        "title": "Vignes / La Vigne",
+        "ticketTitle": "vignes / la vigne",
+        "year": "ca. 1902",
+        "artist": "Paul Ranson",
+        "collection": "Collezione privata",
+        "medium": "Dipinto (tecnica non specificata dalla fonte)",
+        "imageUrl": "/images/seasonal/ranson-vignes-la-vigne.webp",
+        "sourceUrl": "https://www.musee-virtuel-vin.fr/de-vigne-en-vendange",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Vines_c1902_Paul_Ranson.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/3/39/Vines_c1902_Paul_Ranson.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 715,
+        "originalHeight": 351,
+        "width": 715,
+        "height": 351,
+        "bytes": 62134,
+        "sha256": "a64c7771348f2119325741cbaca89272181c4146e671c5942d371c49bd6bf8d0"
+      },
+      "notes": [
+        "Sorgente sotto 1600 px: non interpolata; ricerca di alternative esatte più grandi senza esito verificato."
+      ]
+    },
+    {
+      "order": 8,
+      "requestedId": "robbins-autumn-leaves",
+      "requestedTitle": "Autumn Leaves",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "robbins-autumn-leaves",
+        "title": "Autumn Leaves",
+        "ticketTitle": "autumn leaves",
+        "year": "ca. 1870",
+        "artist": "Ellen Robbins",
+        "collection": "Philadelphia Museum of Art",
+        "medium": "Acquerello e grafite su carta",
+        "imageUrl": "/images/seasonal/robbins-autumn-leaves.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ellen_Robbins_1870_Autumn_Leaves.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Ellen_Robbins_1870_Autumn_Leaves.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/7/7f/Ellen_Robbins_1870_Autumn_Leaves.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 600,
+        "originalHeight": 431,
+        "width": 600,
+        "height": 431,
+        "bytes": 96406,
+        "sha256": "dabce33c0f4f2f85b447181cbc5bca403d3e3404008e54bd0dba0b8fc5994c08"
+      },
+      "notes": [
+        "Sorgente sotto 1600 px: non interpolata; ricerca di alternative esatte più grandi senza esito verificato."
+      ]
+    },
+    {
+      "order": 9,
+      "requestedId": "rousseau-paysage-dautomne",
+      "requestedTitle": "Paysage d’automne",
+      "action": "AUTO_IMPORT_WITH_ATTRIBUTION",
+      "status": "replacement",
+      "replacementManifest": "day-atlas_autumn_missing13_replacements.json",
+      "replacementDate": "2026-10-14",
+      "replacedBlock": {
+        "reason": "La foto Commons indicata descrive il Gulbenkian; la scheda canonica riguarda Valence. Corrispondenza della stessa opera non confermata; riproduzione Valence accreditata a Eric Caillet senza licenza libera verificata.",
+        "sourceUrl": "https://www.museedevalence.fr/fr/19e-siecle/paysage-dautomne"
+      },
+      "artwork": {
+        "id": "polenov-golden-autumn",
+        "title": "Golden Autumn",
+        "ticketTitle": "golden autumn",
+        "year": "1893",
+        "artist": "Vasily Polenov",
+        "collection": "State Memorial History, Art and Natural Museum-Reserve V. D. Polenov, Tula Region",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/polenov-golden-autumn.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Zolotaja_osen_by_Vasiliy_Polenov.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Zolotaja_osen_by_Vasiliy_Polenov.jpg",
+        "sourceLicenseStatus": "Public Domain / PD-Art; https://creativecommons.org/publicdomain/mark/1.0/; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Zolotaja%20osen%20by%20Vasiliy%20Polenov.jpg",
+        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/1/1c/Zolotaja_osen_by_Vasiliy_Polenov.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 2125,
+        "originalHeight": 1300,
+        "width": 2125,
+        "height": 1300,
+        "bytes": 993528,
+        "sha256": "12e1d91ae01a48093ff307505041d6ae00300abedee79dc7d7891589a9b1c0e2"
+      },
+      "verification": {
+        "imagePage": "https://commons.wikimedia.org/wiki/File:Zolotaja_osen_by_Vasiliy_Polenov.jpg",
+        "pageSha256": "83c92bd15819bed8caa106f0f393c71bbe057a83820cd921945ead4e41dd595f",
+        "checkedOn": "2026-10-03",
+        "license": "https://creativecommons.org/publicdomain/mark/1.0/",
+        "credit": null,
+        "attributionRequired": false,
+        "licenseEvidence": "Public domainPublic domainfalsefalse"
+      },
+      "notes": [
+        "Quadro celebre e luminoso; chiude bene l'Inizio autunno."
+      ]
+    },
+    {
+      "order": 10,
+      "requestedId": "courbet-la-mer-en-automne-autumn-sea",
+      "requestedTitle": "La Mer en automne / Autumn Sea",
+      "action": "RESOLVE_AT_SOURCE",
+      "status": "primary",
+      "artwork": {
+        "id": "courbet-la-mer-en-automne-autumn-sea",
+        "title": "La Mer en automne / Autumn Sea",
+        "ticketTitle": "la mer en automne / autumn sea",
+        "year": "1867",
+        "artist": "Gustave Courbet",
+        "collection": "Ohara Museum of Art, Kurashiki",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/courbet-la-mer-en-automne-autumn-sea.webp",
+        "sourceUrl": "https://artplatform.go.jp/collections/W1051289",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Gustave_Courbet_-_Autumn_Sea_-_Google_Art_Project.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/2/21/Gustave_Courbet_-_Autumn_Sea_-_Google_Art_Project.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 4001,
+        "originalHeight": 2923,
+        "width": 2400,
+        "height": 1753,
+        "bytes": 1843040,
+        "sha256": "e13eb69d0c661bb4d0ecfd03fd979244e5b3aecbb1e22336155367c5097980c3"
+      },
+      "notes": []
+    },
+    {
+      "order": 11,
+      "requestedId": "millais-chill-october",
+      "requestedTitle": "Chill October",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "millais-chill-october",
+        "title": "Chill October",
+        "ticketTitle": "chill october",
+        "year": "1870",
+        "artist": "John Everett Millais",
+        "collection": "Andrew Lloyd Webber Collection",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/millais-chill-october.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:John_Everett_Millais_-_Chill_October.JPG",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:John_Everett_Millais_-_Chill_October.JPG",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/6/6a/John_Everett_Millais_-_Chill_October.JPG",
+        "contentType": "image/jpeg",
+        "originalWidth": 1497,
+        "originalHeight": 1123,
+        "width": 1497,
+        "height": 1123,
+        "bytes": 277476,
+        "sha256": "2921133e69ad3c074c605d23aacb3fcd82e16309d3169ae342993c480419cbd0"
+      },
+      "notes": [
+        "Sorgente sotto 1600 px: non interpolata; ricerca di alternative esatte più grandi senza esito verificato."
+      ]
+    },
+    {
+      "order": 12,
+      "requestedId": "grimshaw-autumn-glory-the-old-mill",
+      "requestedTitle": "Autumn Glory: The Old Mill",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "grimshaw-autumn-glory-the-old-mill",
+        "title": "Autumn Glory: The Old Mill",
+        "ticketTitle": "autumn glory: the old mill",
+        "year": "1869",
+        "artist": "John Atkinson Grimshaw",
+        "collection": "Leeds Art Gallery",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/grimshaw-autumn-glory-the-old-mill.webp",
+        "sourceUrl": "https://news.leeds.gov.uk/news/artist-s-beautiful-painting-is-a-classic-seasonal-masterpiece",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:John_Atkinson_Grimshaw_(1836-1893)_-_Autumn_Glory,_The_Old_Mill_-_LEEAG.PA.1947.0021.0002_-_Leeds_Art_Gallery.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/3/38/John_Atkinson_Grimshaw_%281836-1893%29_-_Autumn_Glory%2C_The_Old_Mill_-_LEEAG.PA.1947.0021.0002_-_Leeds_Art_Gallery.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 944,
+        "originalHeight": 633,
+        "width": 944,
+        "height": 633,
+        "bytes": 240100,
+        "sha256": "7423f9f9e80ca0ae9ae5cb8456e3dfd650cb1663914022c7058120b0aab9805b"
+      },
+      "notes": [
+        "Sorgente sotto 1600 px: non interpolata; ricerca di alternative esatte più grandi senza esito verificato."
+      ]
+    },
+    {
+      "order": 13,
+      "requestedId": "rusinol-road-in-autumn",
+      "requestedTitle": "Road in Autumn",
+      "action": "TRY_PRIMARY_THEN_FALLBACK",
+      "status": "replacement",
+      "replacementManifest": "day-atlas_autumn_missing13_replacements.json",
+      "replacementDate": "2026-10-25",
+      "replacedBlock": {
+        "reason": "Road in Autumn non identificata in fonte primaria. Fallback Santander identificato, ma i termini vietano riproduzione/distribuzione senza autorizzazione scritta.",
+        "sourceUrl": "https://www.didatticarte.it/Blog/?page_id=18984"
+      },
+      "artwork": {
+        "id": "monet-autumn-on-seine-argenteuil",
+        "title": "Autumn on the Seine, Argenteuil",
+        "ticketTitle": "autumn on the seine, argenteuil",
+        "year": "1873",
+        "artist": "Claude Monet",
+        "collection": "High Museum of Art, Atlanta",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/monet-autumn-on-seine-argenteuil.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Automne_sur_la_Seine_Argenteuil_(1873).jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Automne_sur_la_Seine_Argenteuil_(1873).jpg",
+        "sourceLicenseStatus": "Public Domain / PD-Art; https://creativecommons.org/publicdomain/mark/1.0/; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Claude%20Monet%20-%20Automne%20sur%20la%20Seine%20Argenteuil%20%281873%29.jpg",
+        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/4/4d/Claude_Monet_-_Automne_sur_la_Seine_Argenteuil_%281873%29.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 9272,
+        "originalHeight": 6698,
+        "width": 2400,
+        "height": 1734,
+        "bytes": 1168836,
+        "sha256": "78fdb638ceddf1854a462a01fa22b7a3f85a3f2ffcdd5e276e4567fa89987de4"
+      },
+      "verification": {
+        "imagePage": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Automne_sur_la_Seine_Argenteuil_(1873).jpg",
+        "pageSha256": "18348e72c9fc27eb89b6ef32f352f26e4aa2e49c19632ac2248687228d91376d",
+        "checkedOn": "2026-10-03",
+        "license": "https://creativecommons.org/publicdomain/mark/1.0/",
+        "credit": null,
+        "attributionRequired": false,
+        "licenseEvidence": "Public domainPublic domainfalsefalse"
+      },
+      "notes": [
+        "Opera diversa da Autumn Effect at Argenteuil già presente."
+      ]
+    },
+    {
+      "order": 14,
+      "requestedId": "gauguin-autumn-at-pont-aven-the-aven-running-through-pont-aven",
+      "requestedTitle": "Autumn at Pont-Aven (The Aven Running through Pont-Aven)",
+      "action": "RESOLVE_AT_SOURCE",
+      "status": "primary",
+      "artwork": {
+        "id": "gauguin-autumn-at-pont-aven-the-aven-running-through-pont-aven",
+        "title": "Autumn at Pont-Aven (The Aven Running through Pont-Aven)",
+        "ticketTitle": "autumn at pont-aven (the aven running through pont-aven)",
+        "year": "1888",
+        "artist": "Paul Gauguin",
+        "collection": "Collezione privata",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/gauguin-autumn-at-pont-aven-the-aven-running-through-pont-aven.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Gauguin_1888_L%27Automne_%C3%A0_Pont-Aven.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Gauguin_1888_L%27Automne_%C3%A0_Pont-Aven.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/7/79/Gauguin_1888_L%27Automne_%C3%A0_Pont-Aven.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 800,
+        "originalHeight": 667,
+        "width": 800,
+        "height": 667,
+        "bytes": 190668,
+        "sha256": "e7533bb2789db7d4182fc65dc939f710504abe2337224d45536a0f2092dfe088"
+      },
+      "notes": [
+        "Sorgente sotto 1600 px: non interpolata; ricerca di alternative esatte più grandi senza esito verificato."
+      ]
+    },
+    {
+      "order": 15,
+      "requestedId": "monet-stacks-of-wheat-end-of-day-autumn",
+      "requestedTitle": "Stacks of Wheat (End of Day, Autumn)",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "monet-stacks-of-wheat-end-of-day-autumn",
+        "title": "Stacks of Wheat (End of Day, Autumn)",
+        "ticketTitle": "stacks of wheat (end of day, autumn)",
+        "year": "1890–1891",
+        "artist": "Claude Monet",
+        "collection": "Art Institute of Chicago",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/monet-stacks-of-wheat-end-of-day-autumn.webp",
+        "sourceUrl": "https://publications.artic.edu/node/135601",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Stacks_of_Wheat_(End_of_Day,_Autumn)_-_1933.444_-_Art_Institute_of_Chicago.jpg",
+        "sourceLicenseStatus": "CC0 1.0 / Public domain; https://creativecommons.org/publicdomain/zero/1.0/",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced",
+        "museumUrl": "https://publications.artic.edu/node/135601"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/b/ba/Claude_Monet_-_Stacks_of_Wheat_%28End_of_Day%2C_Autumn%29_-_1933.444_-_Art_Institute_of_Chicago.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 3000,
+        "originalHeight": 1930,
+        "width": 2400,
+        "height": 1544,
+        "bytes": 1968910,
+        "sha256": "ce7e6f661e3f2f67644d488c968f81ae2bdab49dbde5b47f2b174bfd6a67cf9b"
+      },
+      "notes": []
+    },
+    {
+      "order": 16,
+      "requestedId": "inness-sunny-autumn-day",
+      "requestedTitle": "Sunny Autumn Day",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "inness-sunny-autumn-day",
+        "title": "Sunny Autumn Day",
+        "ticketTitle": "sunny autumn day",
+        "year": "1892",
+        "artist": "George Inness",
+        "collection": "Cleveland Museum of Art",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/inness-sunny-autumn-day.webp",
+        "sourceUrl": "https://www.clevelandart.org/art/1956.578",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:'Sunny_Autumn_Day'_by_George_Inness,_1892.JPG",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced",
+        "museumUrl": "https://www.clevelandart.org/art/1956.578"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/2/29/%27Sunny_Autumn_Day%27_by_George_Inness%2C_1892.JPG",
+        "contentType": "image/jpeg",
+        "originalWidth": 2080,
+        "originalHeight": 1568,
+        "width": 2080,
+        "height": 1568,
+        "bytes": 427228,
+        "sha256": "388135d1f0548bad38dfa3c2ed76ceb274993364714d31d9223396e7f88a019d"
+      },
+      "notes": []
+    },
+    {
+      "order": 17,
+      "requestedId": "pissarro-automne-peupliers-eragny-autumn-poplars-eragny",
+      "requestedTitle": "Automne, Peupliers, Éragny / Autumn, Poplars, Eragny",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "pissarro-automne-peupliers-eragny-autumn-poplars-eragny",
+        "title": "Automne, Peupliers, Éragny / Autumn, Poplars, Eragny",
+        "ticketTitle": "automne, peupliers, éragny / autumn, poplars, eragny",
+        "year": "1894",
+        "artist": "Camille Pissarro",
+        "collection": "Denver Art Museum",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/pissarro-automne-peupliers-eragny-autumn-poplars-eragny.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Camille_Pissarro_-_Automne,_Peupliers,_Eragny_(Autumn,_Poplars,_Eragny)_-_Google_Art_Project.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Camille_Pissarro_-_Automne,_Peupliers,_Eragny_(Autumn,_Poplars,_Eragny)_-_Google_Art_Project.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/9/99/Camille_Pissarro_-_Automne%2C_Peupliers%2C_Eragny_%28Autumn%2C_Poplars%2C_Eragny%29_-_Google_Art_Project.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 3001,
+        "originalHeight": 4045,
+        "width": 1781,
+        "height": 2400,
+        "bytes": 2223918,
+        "sha256": "271ef6dc1a077fb01bc6dbd26c560640b1736ffa10c403016d6c48d8a3d81bb7"
+      },
+      "notes": []
+    },
+    {
+      "order": 18,
+      "requestedId": "hodler-herbstabend-autumn-evening",
+      "requestedTitle": "Herbstabend / Autumn Evening",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "hodler-herbstabend-autumn-evening",
+        "title": "Herbstabend / Autumn Evening",
+        "ticketTitle": "herbstabend / autumn evening",
+        "year": "1892–1893",
+        "artist": "Ferdinand Hodler",
+        "collection": "Musée d’art et d’histoire de Neuchâtel",
+        "medium": "Olio e tempera su tela",
+        "imageUrl": "/images/seasonal/hodler-herbstabend-autumn-evening.webp",
+        "sourceUrl": "https://archiv.ub.uni-heidelberg.de/artdok/8514/1/Baetschmann_Hodler_Maler_1989.pdf",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Hodler_-_Herbstabend_-_1892.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/c/c5/Hodler_-_Herbstabend_-_1892.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 4674,
+        "originalHeight": 3552,
+        "width": 2400,
+        "height": 1824,
+        "bytes": 1994806,
+        "sha256": "854ab03183f129d9e352639c821f3b6ea939dda07d5487f66403e35c73265933"
+      },
+      "notes": []
+    },
+    {
+      "order": 19,
+      "requestedId": "bruzzi-autunno-nel-bosco-di-faggi",
+      "requestedTitle": "Autunno nel bosco di faggi",
+      "action": "RESOLVE_AT_SOURCE",
+      "status": "replacement",
+      "replacementManifest": "day-atlas_autumn_missing13_replacements.json",
+      "replacementDate": "2026-11-06",
+      "replacedBlock": {
+        "reason": "Matteucci conferma opera e Ricci Oddi; immagine esatta con provenienza e riuso verificabili non trovata. Non utilizzata la copia Pinterest.",
+        "sourceUrl": "https://www.istitutomatteucci.it/dizionario-artisti/bruzzi-stefano/"
+      },
+      "artwork": {
+        "id": "sisley-bank-seine-autumn-1876",
+        "title": "Bank of the Seine in Autumn",
+        "ticketTitle": "bank of the seine in autumn",
+        "year": "1876",
+        "artist": "Alfred Sisley",
+        "collection": "Städel Museum, Frankfurt",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/sisley-bank-seine-autumn-1876.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Bank_of_the_Seine_in_Autumn_(SM_1350).png",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Bank_of_the_Seine_in_Autumn_(SM_1350).png",
+        "sourceLicenseStatus": "Public Domain Mark / source Städel Museum; https://creativecommons.org/publicdomain/mark/1.0/; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Bank%20of%20the%20Seine%20in%20Autumn%20%28SM%201350%29.png",
+        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/9/96/Bank_of_the_Seine_in_Autumn_%28SM_1350%29.png",
+        "contentType": "image/png",
+        "originalWidth": 4537,
+        "originalHeight": 3200,
+        "width": 2400,
+        "height": 1693,
+        "bytes": 1493116,
+        "sha256": "0efe87ea74821a7f74ec59757fde0cf22cf311a504c5e1b752a4d0efc9a6099b"
+      },
+      "verification": {
+        "imagePage": "https://commons.wikimedia.org/wiki/File:Bank_of_the_Seine_in_Autumn_(SM_1350).png",
+        "pageSha256": "6f7e2e9d4008258dec8fb44c5b794a4c8fb77c4cbb141aca200073a4f1a6e8a7",
+        "checkedOn": "2026-10-03",
+        "license": "https://creativecommons.org/publicdomain/mark/1.0/",
+        "credit": null,
+        "attributionRequired": false,
+        "licenseEvidence": "This file is made available by its copyright holder under the Creative Commons Public Domain Mark 1.0. While the Public Domain Mark is not intended to be used as a license, community consensus has found that when a copyright holder applies the PDM to their own work, they are declaring their work to be in the public domain. If a file is tagged PDM by someone other than the copyright holder, a more specific copyright tag such as one found at Commons:Copyright tags/General public domain must be applied. If this is your own work, please use {{Cc-zero}} instead. PDM-ownerCreative Commons Public Domain Mark Ownerfalsefalse"
+      },
+      "notes": [
+        "Riproduzione esatta dello Städel, alta risoluzione."
+      ]
+    },
+    {
+      "order": 20,
+      "requestedId": "slavicek-brizova-nalada-birch-mood-birch-forest",
+      "requestedTitle": "Břízová nálada / Birch Mood (Birch Forest)",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "slavicek-brizova-nalada-birch-mood-birch-forest",
+        "title": "Břízová nálada / Birch Mood (Birch Forest)",
+        "ticketTitle": "břízová nálada / birch mood (birch forest)",
+        "year": "1897",
+        "artist": "Antonín Slavíček",
+        "collection": "National Gallery Prague",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/slavicek-brizova-nalada-birch-mood-birch-forest.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:B%C5%99%C3%ADzov%C3%A1_n%C3%A1lada,_1897.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:B%C5%99%C3%ADzov%C3%A1_n%C3%A1lada,_1897.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/5/56/B%C5%99%C3%ADzov%C3%A1_n%C3%A1lada%2C_1897.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 2236,
+        "originalHeight": 1776,
+        "width": 2236,
+        "height": 1776,
+        "bytes": 472742,
+        "sha256": "b40ab151cf3ea5900c5b0a15f6d8f3b14b2680b850ea90807c5da8880749f448"
+      },
+      "notes": []
+    },
+    {
+      "order": 21,
+      "requestedId": "klimt-tannenwald-i-fir-wood-i",
+      "requestedTitle": "Tannenwald I / Fir Wood I",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "klimt-tannenwald-i-fir-wood-i",
+        "title": "Tannenwald I / Fir Wood I",
+        "ticketTitle": "tannenwald i / fir wood i",
+        "year": "1901",
+        "artist": "Gustav Klimt",
+        "collection": "Kunsthaus Zug – Stiftung Sammlung Kamm",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/klimt-tannenwald-i-fir-wood-i.webp",
+        "sourceUrl": "https://artsandculture.google.com/asset/fir-forest-i-gustav-klimt/OwFAS4PZPSbejw?hl=en",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Klimt-tannenwald.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Klimt-tannenwald.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 736,
+        "originalHeight": 729,
+        "width": 736,
+        "height": 729,
+        "bytes": 197504,
+        "sha256": "2d48929baee9a4b53a639a7126c10b718981ec49dc0fe136ec0f1c115213f2c0"
+      },
+      "notes": [
+        "Sorgente sotto 1600 px: non interpolata; ricerca di alternative esatte più grandi senza esito verificato."
+      ]
+    },
+    {
+      "order": 22,
+      "requestedId": "brendekilde-wooded-path-in-autumn",
+      "requestedTitle": "Wooded Path in Autumn",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "brendekilde-wooded-path-in-autumn",
+        "title": "Wooded Path in Autumn",
+        "ticketTitle": "wooded path in autumn",
+        "year": "1902",
+        "artist": "Hans Andersen Brendekilde",
+        "collection": "Collezione privata",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/brendekilde-wooded-path-in-autumn.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:H._A._Brendekilde_-_A_wooded_path_in_autumn_(1902).jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:H._A._Brendekilde_-_A_wooded_path_in_autumn_(1902).jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/2/2b/H._A._Brendekilde_-_A_wooded_path_in_autumn_%281902%29.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 4000,
+        "originalHeight": 2986,
+        "width": 2400,
+        "height": 1792,
+        "bytes": 1345458,
+        "sha256": "65d74e633a0622e9889c5c29024269a0d9928fdb8f393e4fa1f5464f60a2e400"
+      },
+      "notes": []
+    },
+    {
+      "order": 23,
+      "requestedId": "osslund-hosten-autumn",
+      "requestedTitle": "Hösten / Autumn",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "osslund-hosten-autumn",
+        "title": "Hösten / Autumn",
+        "ticketTitle": "hösten / autumn",
+        "year": "1907",
+        "artist": "Helmer Osslund",
+        "collection": "Nationalmuseum, Stoccolma",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/osslund-hosten-autumn.webp",
+        "sourceUrl": "https://collection.nationalmuseum.se/sv/collection/item/23420/",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Helmer_Osslund_-_Autumn_-_Google_Art_Project.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced",
+        "museumUrl": "https://collection.nationalmuseum.se/sv/collection/item/23420/"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/1/1d/Helmer_Osslund_-_Autumn_-_Google_Art_Project.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 3816,
+        "originalHeight": 2389,
+        "width": 2400,
+        "height": 1503,
+        "bytes": 1036260,
+        "sha256": "11e3dea15a0c46db7544491901eceb1b8274aa7497a481057bc05851bb49c1a7"
+      },
+      "notes": []
+    },
+    {
+      "order": 24,
+      "requestedId": "kandinsky-herbst-in-bayern-autumn-in-bavaria",
+      "requestedTitle": "Herbst in Bayern / Autumn in Bavaria",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "kandinsky-herbst-in-bayern-autumn-in-bavaria",
+        "title": "Herbst in Bayern / Autumn in Bavaria",
+        "ticketTitle": "herbst in bayern / autumn in bavaria",
+        "year": "1908",
+        "artist": "Wassily Kandinsky",
+        "collection": "Centre Pompidou, Parigi",
+        "medium": "Olio su carta su cartone",
+        "imageUrl": "/images/seasonal/kandinsky-herbst-in-bayern-autumn-in-bavaria.webp",
+        "sourceUrl": "https://www.wassilykandinsky.net/work-295.php",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Vassily_Kandinsky,_1908_-_Autumn_in_Bavaria.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/0/06/Vassily_Kandinsky%2C_1908_-_Autumn_in_Bavaria.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 4000,
+        "originalHeight": 2946,
+        "width": 2400,
+        "height": 1768,
+        "bytes": 910946,
+        "sha256": "db4450ebb2a1da827ae8b7008df8266a9d6d6d99529f8209c06add5e7bb92447"
+      },
+      "notes": []
+    },
+    {
+      "order": 25,
+      "requestedId": "mcentee-autumn-idyl",
+      "requestedTitle": "Autumn Idyl",
+      "action": "RESOLVE_AT_SOURCE",
+      "status": "replacement",
+      "replacementManifest": "day-atlas_autumn_missing13_replacements.json",
+      "replacementDate": "2026-11-15",
+      "replacedBlock": {
+        "reason": "Il diario Smithsonian documenta il titolo, ma non identifica una riproduzione certa; le immagini commerciali trovate recano date diverse.",
+        "sourceUrl": "https://www.aaa.si.edu/collection-features/diaries/jervis-mcentee/1880/January-7"
+      },
+      "artwork": {
+        "id": "cassatt-autumn-portrait-lydia",
+        "title": "Autumn, Portrait of Lydia Cassatt",
+        "ticketTitle": "autumn, portrait of lydia cassatt",
+        "year": "1880",
+        "artist": "Mary Cassatt",
+        "collection": "Petit Palais — Musée des Beaux-Arts de la Ville de Paris",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/cassatt-autumn-portrait-lydia.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mary_Cassatt,_Automne,_portrait_de_Lydia_Cassatt,_1880,_ppp706,_Petit_Palais.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Mary_Cassatt,_Automne,_portrait_de_Lydia_Cassatt,_1880,_ppp706,_Petit_Palais.jpg",
+        "sourceLicenseStatus": "CC0 1.0 — Paris Musées; https://creativecommons.org/publicdomain/zero/1.0/; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Mary%20Cassatt%2C%20Automne%2C%20portrait%20de%20Lydia%20Cassatt%2C%201880%2C%20ppp706%2C%20Petit%20Palais.jpg",
+        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/d/d5/Mary_Cassatt%2C_Automne%2C_portrait_de_Lydia_Cassatt%2C_1880%2C_ppp706%2C_Petit_Palais.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 5917,
+        "originalHeight": 8450,
+        "width": 1680,
+        "height": 2400,
+        "bytes": 1270830,
+        "sha256": "9783acbaa95cf059301a52a3b27a40f8f4e474a7a16f6f1cdf5c02078a02f401"
+      },
+      "verification": {
+        "imagePage": "https://commons.wikimedia.org/wiki/File:Mary_Cassatt,_Automne,_portrait_de_Lydia_Cassatt,_1880,_ppp706,_Petit_Palais.jpg",
+        "pageSha256": "aea64a5a5a9f49ff8c161da74d10adcd65ce5d0f4e1c65dfceec6348a7a50953",
+        "checkedOn": "2026-10-03",
+        "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "credit": null,
+        "attributionRequired": false,
+        "licenseEvidence": "This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication. The person who associated a work with this deed has dedicated the work to the public domain by waiving all of their rights to the work worldwide under copyright law, including all related and neighboring rights, to the extent allowed by law. You can copy, modify, distribute and perform the work, even for commercial purposes, all without asking permission. http://creativecommons.org/publicdomain/zero/1.0/deed.enCC0Creative Commons Zero, Public Domain Dedicationfalsefalse"
+      },
+      "notes": [
+        "Introduce una figura umana nel catalogo senza perdere il tema autunnale; file ufficiale CC0."
+      ]
+    },
+    {
+      "order": 26,
+      "requestedId": "harrison-november",
+      "requestedTitle": "November",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "harrison-november",
+        "title": "November",
+        "ticketTitle": "november",
+        "year": "1881",
+        "artist": "Lowell Birge Harrison",
+        "collection": "Musée des Beaux-Arts de Rennes",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/harrison-november.webp",
+        "sourceUrl": "https://www.didatticarte.it/Blog/?page_id=18984",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Lowell_Birge_Harrison_Novembre.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/2/2a/Lowell_Birge_Harrison_Novembre.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 1477,
+        "originalHeight": 781,
+        "width": 1477,
+        "height": 781,
+        "bytes": 311958,
+        "sha256": "0a7bcffd0185608ce46a522c4a6b6b21127f285738d1348b71623f3e137d07e9"
+      },
+      "notes": [
+        "Sorgente sotto 1600 px: non interpolata; ricerca di alternative esatte più grandi senza esito verificato.",
+        "Collezione precisata dalla scheda Commons."
+      ]
+    },
+    {
+      "order": 27,
+      "requestedId": "grimshaw-autumn-regrets",
+      "requestedTitle": "Autumn Regrets",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "grimshaw-autumn-regrets",
+        "title": "Autumn Regrets",
+        "ticketTitle": "autumn regrets",
+        "year": "1882",
+        "artist": "John Atkinson Grimshaw",
+        "collection": "Shipley Art Gallery, Gateshead",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/grimshaw-autumn-regrets.webp",
+        "sourceUrl": "https://www.thehistoryofart.org/john-atkinson-grimshaw/paintings-and-artworks/",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:John_Atkinson_Grimshaw_(1836-1893)_-_Autumn_Regrets_-_TWCMS_,_B4945_-_Shipley_Art_Gallery.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/d/d3/John_Atkinson_Grimshaw_%281836-1893%29_-_Autumn_Regrets_-_TWCMS_%2C_B4945_-_Shipley_Art_Gallery.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 800,
+        "originalHeight": 543,
+        "width": 800,
+        "height": 543,
+        "bytes": 152058,
+        "sha256": "f29cc2acfe6e5696a61da98fea2a4afa830026e6770edad43badd23b67d0c362"
+      },
+      "notes": [
+        "Sorgente sotto 1600 px: non interpolata; ricerca di alternative esatte più grandi senza esito verificato.",
+        "Collezione precisata dalla scheda Commons."
+      ]
+    },
+    {
+      "order": 28,
+      "requestedId": "gogh-avenue-of-poplars-in-autumn",
+      "requestedTitle": "Avenue of Poplars in Autumn",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "gogh-avenue-of-poplars-in-autumn",
+        "title": "Avenue of Poplars in Autumn",
+        "ticketTitle": "avenue of poplars in autumn",
+        "year": "ottobre 1884",
+        "artist": "Vincent van Gogh",
+        "collection": "Van Gogh Museum, Amsterdam",
+        "medium": "Olio su tela su tavola",
+        "imageUrl": "/images/seasonal/gogh-avenue-of-poplars-in-autumn.webp",
+        "sourceUrl": "https://artsandculture.google.com/asset/avenue-of-poplars-in-autumn-vincent-van-gogh/QgFiPp1kFTVYcw",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Populierenlaan_in_de_herfst_-_s0141M1977_-_Van_Gogh_Museum.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/d/d2/Populierenlaan_in_de_herfst_-_s0141M1977_-_Van_Gogh_Museum.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 4916,
+        "originalHeight": 7455,
+        "width": 1583,
+        "height": 2400,
+        "bytes": 749328,
+        "sha256": "cbd21b92afbaeb383a3143115bed082a468db3f6eca36935a9c9417a09b4bf14"
+      },
+      "notes": []
+    },
+    {
+      "order": 29,
+      "requestedId": "christensen-autumn-leaves",
+      "requestedTitle": "Autumn Leaves",
+      "action": "TRY_PRIMARY_THEN_FALLBACK",
+      "status": "fallback",
+      "artwork": {
+        "id": "gogh-the-mulberry-tree",
+        "title": "The Mulberry Tree",
+        "ticketTitle": "the mulberry tree",
+        "year": "October 1889",
+        "artist": "Vincent van Gogh",
+        "collection": "Norton Simon Museum, Pasadena",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/gogh-the-mulberry-tree.webp",
+        "sourceUrl": "https://www.nortonsimon.org/art/detail/M.1976.09.P",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Moerbeiboom.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/4/43/Vincent_van_Gogh_-_Moerbeiboom.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 1962,
+        "originalHeight": 1631,
+        "width": 1962,
+        "height": 1631,
+        "bytes": 1376050,
+        "sha256": "fc550b4564bb3d053b64b5d3daf298a4debedb8767669578626731837e881607"
+      },
+      "notes": []
+    },
+    {
+      "order": 30,
+      "requestedId": "darley-autumn-tints",
+      "requestedTitle": "Autumn Tints",
+      "action": "TRY_PRIMARY_THEN_FALLBACK",
+      "status": "fallback",
+      "artwork": {
+        "id": "munch-autumn-landscape",
+        "title": "Autumn Landscape",
+        "ticketTitle": "autumn landscape",
+        "year": "1940–1943",
+        "artist": "Edvard Munch",
+        "collection": "Munch Museum, Oslo",
+        "medium": "Guazzo su cartone",
+        "imageUrl": "/images/seasonal/munch-autumn-landscape.webp",
+        "sourceUrl": "https://www.munch.no/en/object/MM.M.00990",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Munch_-_Autumn_Landscape,_1940%E2%80%931943,_MM.M.00990.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/7/72/Munch_-_Autumn_Landscape%2C_1940%E2%80%931943%2C_MM.M.00990.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 3500,
+        "originalHeight": 2616,
+        "width": 2400,
+        "height": 1794,
+        "bytes": 438212,
+        "sha256": "7ea9ef90a8325e90f407e8b09552534c8779613d740459a0a7a6ede4bfb9b867"
+      },
+      "notes": []
+    },
+    {
+      "order": 31,
+      "requestedId": "east-autumn-in-the-valley-of-the-ouse-sussex",
+      "requestedTitle": "Autumn in the Valley of the Ouse, Sussex",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "east-autumn-in-the-valley-of-the-ouse-sussex",
+        "title": "Autumn in the Valley of the Ouse, Sussex",
+        "ticketTitle": "autumn in the valley of the ouse, sussex",
+        "year": "ca. 1905",
+        "artist": "Alfred East",
+        "collection": "Oldham Art Gallery",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/east-autumn-in-the-valley-of-the-ouse-sussex.webp",
+        "sourceUrl": "https://oro.open.ac.uk/107685/1/The%20landscape%20painter%20and%20etcher%20Sir%20Alfred%20East%20%281845-1913%29%20R.A.%20and%20the%20myth%20of%20Japan%20in%20late%20nineteenth-century%20Britain.pdf",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Alfred_East_(1844-1913)_-_Autumn_in_the_Valley_of_the_Ouse,_Sussex_-_8.07_-_Gallery_Oldham.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/8/81/Alfred_East_%281844-1913%29_-_Autumn_in_the_Valley_of_the_Ouse%2C_Sussex_-_8.07_-_Gallery_Oldham.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 1200,
+        "originalHeight": 844,
+        "width": 1200,
+        "height": 844,
+        "bytes": 189728,
+        "sha256": "3e73407cfa25672541b6e49a0ab07c0cca51a83e8125f0eb6dc270adf2c2593a"
+      },
+      "notes": [
+        "Sorgente sotto 1600 px: non interpolata; ricerca di alternative esatte più grandi senza esito verificato."
+      ]
+    },
+    {
+      "order": 32,
+      "requestedId": "philipsen-late-autumn-day-in-the-jgersborg-deer-park-north-of-copenhagen",
+      "requestedTitle": "Late Autumn Day in the Jægersborg Deer Park, North of Copenhagen",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "philipsen-late-autumn-day-in-the-jgersborg-deer-park-north-of-copenhagen",
+        "title": "Late Autumn Day in the Jægersborg Deer Park, North of Copenhagen",
+        "ticketTitle": "late autumn day in the jægersborg deer park, north of copenhagen",
+        "year": "1886",
+        "artist": "Theodor Philipsen",
+        "collection": "Statens Museum for Kunst, Copenhagen",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/philipsen-late-autumn-day-in-the-jgersborg-deer-park-north-of-copenhagen.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Theodor_Philipsen,_En_sen_efter%C3%A5rsdag_i_Dyrehaven_Solskin,_1886,_KMS1950,_Statens_Museum_for_Kunst.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Theodor_Philipsen,_En_sen_efter%C3%A5rsdag_i_Dyrehaven_Solskin,_1886,_KMS1950,_Statens_Museum_for_Kunst.jpg",
+        "sourceLicenseStatus": "CC0 1.0 / Public domain; https://creativecommons.org/publicdomain/zero/1.0/",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/9/95/Theodor_Philipsen%2C_En_sen_efter%C3%A5rsdag_i_Dyrehaven_Solskin%2C_1886%2C_KMS1950%2C_Statens_Museum_for_Kunst.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 4475,
+        "originalHeight": 3523,
+        "width": 2400,
+        "height": 1889,
+        "bytes": 1554900,
+        "sha256": "d9b8ea2c57c4f61c8fed82e567701dc83910f075383bb0a786b2d1238f926243"
+      },
+      "notes": []
+    },
+    {
+      "order": 33,
+      "requestedId": "harris-croham-hurst-surrey-the-last-blush-of-autumn",
+      "requestedTitle": "Croham Hurst, Surrey, ‘The Last Blush of Autumn’",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "harris-croham-hurst-surrey-the-last-blush-of-autumn",
+        "title": "Croham Hurst, Surrey, ‘The Last Blush of Autumn’",
+        "ticketTitle": "croham hurst, surrey, ‘the last blush of autumn’",
+        "year": "1893",
+        "artist": "George Harris",
+        "collection": "Museum of Croydon",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/harris-croham-hurst-surrey-the-last-blush-of-autumn.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:George_Harris_(d.1896)_-_Croham_Hurst,_Surrey,_'The_Last_Blush_of_Autumn'_-_M-1993-845_-_Museum_of_Croydon.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:George_Harris_(d.1896)_-_Croham_Hurst,_Surrey,_'The_Last_Blush_of_Autumn'_-_M-1993-845_-_Museum_of_Croydon.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/4/43/George_Harris_%28d.1896%29_-_Croham_Hurst%2C_Surrey%2C_%27The_Last_Blush_of_Autumn%27_-_M-1993-845_-_Museum_of_Croydon.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 1200,
+        "originalHeight": 811,
+        "width": 1200,
+        "height": 811,
+        "bytes": 226754,
+        "sha256": "b5dfaa0bfcf41b9cb0f87966ac8b7de834dbf0477cecb6f83b8cd0a78f682059"
+      },
+      "notes": [
+        "Sorgente sotto 1600 px: non interpolata; ricerca di alternative esatte più grandi senza esito verificato."
+      ]
+    },
+    {
+      "order": 34,
+      "requestedId": "thaulow-november-in-normandy",
+      "requestedTitle": "November in Normandy",
+      "action": "RESOLVE_AT_SOURCE",
+      "status": "replacement",
+      "replacementManifest": "day-atlas_autumn_missing13_replacements.json",
+      "replacementDate": "2026-11-24",
+      "replacedBlock": {
+        "reason": "Non individuata riproduzione verificata di November in Normandy (1895); escluse vedute simili e copia di Mary Buie del 1930.",
+        "sourceUrl": "https://www.didatticarte.it/Blog/?page_id=18984"
+      },
+      "artwork": {
+        "id": "caillebotte-small-arm-seine-autumn",
+        "title": "The Small Arm of the Seine in Autumn",
+        "ticketTitle": "the small arm of the seine in autumn",
+        "year": "ca. 1890",
+        "artist": "Gustave Caillebotte",
+        "collection": "Collection Bemberg, Toulouse",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/caillebotte-small-arm-seine-autumn.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Bemberg_Fondation_Toulouse_-_Le_petit_bras_de_la_Seine_en_automne_-_Gustave_Caillebotte_ca1890_Inv.2034_65.5x54.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Bemberg_Fondation_Toulouse_-_Le_petit_bras_de_la_Seine_en_automne_-_Gustave_Caillebotte_ca1890_Inv.2034_65.5x54.jpg",
+        "sourceLicenseStatus": "Didier Descouens / Wikimedia Commons — CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/; conversione WebP e riduzione dell’immagine originaria",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Bemberg%20Fondation%20Toulouse%20-%20Le%20petit%20bras%20de%20la%20Seine%20en%20automne%20-%20Gustave%20Caillebotte%20ca1890%20Inv.2034%2065.5x54.jpg",
+        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/b/bd/Bemberg_Fondation_Toulouse_-_Le_petit_bras_de_la_Seine_en_automne_-_Gustave_Caillebotte_ca1890_Inv.2034_65.5x54.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 4600,
+        "originalHeight": 5616,
+        "width": 1966,
+        "height": 2400,
+        "bytes": 1755378,
+        "sha256": "d5352b366f5e2ab85707685bc91f15f011c59c1682d9620a11d0e726b20f961f"
+      },
+      "verification": {
+        "imagePage": "https://commons.wikimedia.org/wiki/File:Bemberg_Fondation_Toulouse_-_Le_petit_bras_de_la_Seine_en_automne_-_Gustave_Caillebotte_ca1890_Inv.2034_65.5x54.jpg",
+        "pageSha256": "7781e2f238c9683d177f3e2d1abb97e9c9ccfa4d533f558348716b681c1c6dbd",
+        "checkedOn": "2026-10-03",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "credit": "Didier Descouens / Wikimedia Commons — CC BY-SA 4.0",
+        "attributionRequired": true,
+        "licenseEvidence": "Public domainPublic domainfalsefalse This file is licensed under the Creative Commons Attribution-Share Alike 4.0 International license. You are free: to share – to copy, distribute and transmit the work to remix – to adapt the work Under the following conditions: attribution – You must give appropriate credit, provide a link to the license, and indicate if changes were made. You may do so in any reasonable manner, but not in any way that suggests the licensor endorses you or your use. share alike – If you remix, transform, or build upon the material, you must distribute your contributions under the same or compatible license as the original.https://creativecommons.org/licenses/by-sa/4.0CC BY-SA 4.0 Creative Commons Attribution-Share Alike 4.0 truetrue"
+      },
+      "notes": [
+        "Riutilizzabile con attribuzione e ShareAlike. Il WebP derivato deve conservare il credito/licenza."
+      ]
+    },
+    {
+      "order": 35,
+      "requestedId": "tommasi-la-caduta-delle-foglie",
+      "requestedTitle": "La caduta delle foglie",
+      "action": "AUTO_IMPORT_IF_IMAGE_QUALITY_ACCEPTABLE",
+      "status": "primary",
+      "artwork": {
+        "id": "tommasi-la-caduta-delle-foglie",
+        "title": "La caduta delle foglie",
+        "ticketTitle": "la caduta delle foglie",
+        "year": "ca. 1897",
+        "artist": "Lodovico Tommasi",
+        "collection": "Museo Civico Giovanni Fattori, Livorno",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/tommasi-la-caduta-delle-foglie.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lodovico_tommasi,_la_caduta_delle_foglie,_1897,_01.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Lodovico_tommasi,_la_caduta_delle_foglie,_1897,_01.jpg",
+        "sourceLicenseStatus": "Foto: Francesco Bini — CC BY-SA 4.0 — https://creativecommons.org/licenses/by-sa/4.0/ — ridimensionata e convertita in WebP, senza crop",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Lodovico_tommasi%2C_la_caduta_delle_foglie%2C_1897%2C_01.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 3028,
+        "originalHeight": 1824,
+        "width": 2400,
+        "height": 1446,
+        "bytes": 521014,
+        "sha256": "28383d7c2cc65182d154b8f7d8cc63e83bdc02cf827af715c442ef067b263462"
+      },
+      "notes": [
+        "Scelta foto Commons 3028×1824 CC BY-SA 4.0; mantenuta cornice originale e nessun crop."
+      ]
+    },
+    {
+      "order": 36,
+      "requestedId": "short-new-forest-in-autumn",
+      "requestedTitle": "New Forest in Autumn",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "short-new-forest-in-autumn",
+        "title": "New Forest in Autumn",
+        "ticketTitle": "new forest in autumn",
+        "year": "1919",
+        "artist": "Frederick Golden Short",
+        "collection": "Collezione privata",
+        "medium": "Olio su tavola",
+        "imageUrl": "/images/seasonal/short-new-forest-in-autumn.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:New_Forest_in_Autumn,_1919_-_Frederick_Golden_Short.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:New_Forest_in_Autumn,_1919_-_Frederick_Golden_Short.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/1/1a/New_Forest_in_Autumn%2C_1919_-_Frederick_Golden_Short.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 10121,
+        "originalHeight": 7465,
+        "width": 2400,
+        "height": 1770,
+        "bytes": 1148288,
+        "sha256": "03137395ed18aea90b84ee651b03bccad6acab6222769275dc4d53fc04751ebf"
+      },
+      "notes": []
+    },
+    {
+      "order": 37,
+      "requestedId": "bieler-les-feuilles-mortes-dead-leaves",
+      "requestedTitle": "Les Feuilles mortes / Dead Leaves",
+      "action": "RESOLVE_AT_SOURCE",
+      "status": "replacement",
+      "replacementManifest": "day-atlas_autumn_missing13_replacements.json",
+      "replacementDate": "2026-11-27",
+      "replacedBlock": {
+        "reason": "Opera identificata al Kunstmuseum Bern (G 0040), ma non verificata una licenza di riuso della fotografia; copia Posterlounge non importata.",
+        "sourceUrl": "https://www.didatticarte.it/Blog/?page_id=18984"
+      },
+      "artwork": {
+        "id": "munch-autumn-colours",
+        "title": "Autumn Colours",
+        "ticketTitle": "autumn colours",
+        "year": "1916–1920",
+        "artist": "Edvard Munch",
+        "collection": "Munch Museum, Oslo",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/munch-autumn-colours.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Munch_-_Autumn_Colours,_1916%E2%80%9320,_MM.M.00686.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Munch_-_Autumn_Colours,_1916%E2%80%9320,_MM.M.00686.jpg",
+        "sourceLicenseStatus": "The Munch Museum — CC BY 4.0; https://creativecommons.org/licenses/by/4.0/; conversione WebP e riduzione dell’immagine originaria; fonte museo: https://foto.munchmuseet.no/",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Munch%20-%20Autumn%20Colours%2C%201916%E2%80%9320%2C%20MM.M.00686.jpg",
+        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/c/c6/Munch_-_Autumn_Colours%2C_1916%E2%80%9320%2C_MM.M.00686.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 3500,
+        "originalHeight": 2464,
+        "width": 2400,
+        "height": 1690,
+        "bytes": 922034,
+        "sha256": "7c86bb0b7e2a9ebdc3c0694bec16b694f4b960e1f28618f4f6de7eb1b0d04c46"
+      },
+      "verification": {
+        "imagePage": "https://commons.wikimedia.org/wiki/File:Munch_-_Autumn_Colours,_1916%E2%80%9320,_MM.M.00686.jpg",
+        "pageSha256": "5ead501356ac4fc4b3cefc51338c88a364594beb0c3cdf3dd3ab610130b5bc80",
+        "checkedOn": "2026-10-03",
+        "license": "https://creativecommons.org/licenses/by/4.0/",
+        "credit": "The Munch Museum — CC BY 4.0",
+        "attributionRequired": true,
+        "licenseEvidence": "Metadata: Copyright holder CC BY 4.0 Munchmuseet; When re-using this work, please credit The Munch Museum"
+      },
+      "notes": [
+        "Il file Commons è esatto; seguire il credito esplicito del Munch Museum."
+      ]
+    },
+    {
+      "order": 38,
+      "requestedId": "murphy-autumn",
+      "requestedTitle": "Autumn",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "murphy-autumn",
+        "title": "Autumn",
+        "ticketTitle": "autumn",
+        "year": "1900",
+        "artist": "John Francis Murphy",
+        "collection": "Huntington Museum of Art",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/murphy-autumn.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Autumn_by_John_Francis_Murphy,_1900,_oil_on_canvas_-_Huntington_Museum_of_Art_-_DSC05192.JPG",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Autumn_by_John_Francis_Murphy,_1900,_oil_on_canvas_-_Huntington_Museum_of_Art_-_DSC05192.JPG",
+        "sourceLicenseStatus": "CC0 1.0 / Public domain; https://creativecommons.org/publicdomain/zero/1.0/",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/d/d1/Autumn_by_John_Francis_Murphy%2C_1900%2C_oil_on_canvas_-_Huntington_Museum_of_Art_-_DSC05192.JPG",
+        "contentType": "image/jpeg",
+        "originalWidth": 4300,
+        "originalHeight": 3069,
+        "width": 2400,
+        "height": 1713,
+        "bytes": 589394,
+        "sha256": "c88517169e8c9bd59411e26a2019631b76cbb5f4106ca9d9fc791a546d43dc0f"
+      },
+      "notes": []
+    },
+    {
+      "order": 39,
+      "requestedId": "raffaelli-autumn-in-paris",
+      "requestedTitle": "Autumn in Paris",
+      "action": "TRY_PRIMARY_THEN_FALLBACK",
+      "status": "fallback",
+      "artwork": {
+        "id": "raffaelli-street-in-asnieres",
+        "title": "Street in Asnières",
+        "ticketTitle": "street in asnières",
+        "year": "fine XIX secolo",
+        "artist": "Jean-François Raffaëlli",
+        "collection": "Collocazione non stabilita dalla fonte",
+        "medium": "Dipinto (tecnica non specificata dalla fonte)",
+        "imageUrl": "/images/seasonal/raffaelli-street-in-asnieres.webp",
+        "sourceUrl": "https://artvee.com/dl/street-in-asnieres/",
+        "linkKind": "source",
+        "imageSourceUrl": "https://artvee.com/dl/street-in-asnieres/",
+        "sourceLicenseStatus": "Public domain; riuso consentito: https://artvee.com/terms-of-service/",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://mdl.artvee.com/sdl/505136ldsdl.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 1800,
+        "originalHeight": 1428,
+        "width": 1800,
+        "height": 1428,
+        "bytes": 1010822,
+        "sha256": "11add20fb8acdd8b972fcf42603e5be63c4fb968cafb79e55d22228cd10e2fea"
+      },
+      "notes": []
+    },
+    {
+      "order": 40,
+      "requestedId": "ruszczyc-pustka-stare-gniazdo-wind-in-autumn-emptiness",
+      "requestedTitle": "Pustka (Stare gniazdo) / Wind in Autumn (Emptiness)",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "ruszczyc-pustka-stare-gniazdo-wind-in-autumn-emptiness",
+        "title": "Pustka (Stare gniazdo) / Wind in Autumn (Emptiness)",
+        "ticketTitle": "pustka (stare gniazdo) / wind in autumn (emptiness)",
+        "year": "1901",
+        "artist": "Ferdynand Ruszczyc",
+        "collection": "Lithuanian Art Museum",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/ruszczyc-pustka-stare-gniazdo-wind-in-autumn-emptiness.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ferdynand_Ruszczyc_-_Pustka_(1901).jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Ferdynand_Ruszczyc_-_Pustka_(1901).jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/1/19/Ferdynand_Ruszczyc_-_Pustka_%281901%29.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 1600,
+        "originalHeight": 1267,
+        "width": 1600,
+        "height": 1267,
+        "bytes": 382966,
+        "sha256": "7f7eb06ff7eb5f78f869d782593624ffe071c03919cb75aa1349227b95eaacf9"
+      },
+      "notes": []
+    },
+    {
+      "order": 41,
+      "requestedId": "metcalf-autumn-glory",
+      "requestedTitle": "Autumn Glory",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "metcalf-autumn-glory",
+        "title": "Autumn Glory",
+        "ticketTitle": "autumn glory",
+        "year": "senza data",
+        "artist": "Willard Leroy Metcalf",
+        "collection": "Collezione privata",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/metcalf-autumn-glory.webp",
+        "sourceUrl": "https://www.sothebys.com/en/auctions/ecatalogue/2017/american-art-n09688/lot.109.html",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Willard_Leroy_Metcalf_Autum_Glory.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/0/05/Willard_Leroy_Metcalf_Autum_Glory.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 998,
+        "originalHeight": 902,
+        "width": 998,
+        "height": 902,
+        "bytes": 327502,
+        "sha256": "646a1a8f9bfb7a50ef74b80bca88e039e0bdc78bb092d26f7a0ee83f0e621ffe"
+      },
+      "notes": [
+        "Sorgente sotto 1600 px: non interpolata; ricerca di alternative esatte più grandi senza esito verificato."
+      ]
+    },
+    {
+      "order": 42,
+      "requestedId": "klee-ohne-titel-herbstlandschaft-mit-see-und-baumen",
+      "requestedTitle": "Ohne Titel (Herbstlandschaft mit See und Bäumen)",
+      "action": "RESOLVE_AT_SOURCE",
+      "status": "replacement",
+      "replacementManifest": "day-atlas_autumn_missing13_replacements.json",
+      "replacementDate": "2026-12-02",
+      "replacedBlock": {
+        "reason": "Catalogo paulklee.fr identifica 1902 um1, ma offre una miniatura senza termini di riuso verificabili. Non sostituita con Bäume am Wasser.",
+        "sourceUrl": "https://paulklee.fr/html/1904.html"
+      },
+      "artwork": {
+        "id": "shishkin-autumn-krestovsky-island",
+        "title": "Autumn on Krestovsky Island",
+        "ticketTitle": "autumn on krestovsky island",
+        "year": "1892",
+        "artist": "Ivan Shishkin",
+        "collection": "Collezione privata",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/shishkin-autumn-krestovsky-island.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Autumn_on_Krestovsky_Island_(Shishkin).jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Autumn_on_Krestovsky_Island_(Shishkin).jpg",
+        "sourceLicenseStatus": "Public Domain / PD-Art; https://creativecommons.org/publicdomain/mark/1.0/; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Autumn%20on%20Krestovsky%20Island%20%28Shishkin%29.jpg",
+        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/9/93/Autumn_on_Krestovsky_Island_%28Shishkin%29.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 2450,
+        "originalHeight": 3221,
+        "width": 1826,
+        "height": 2400,
+        "bytes": 1050642,
+        "sha256": "e91541e439875d934c6bc730723e7ed16cf1d3d60ae13520af3028219d253d9d"
+      },
+      "verification": {
+        "imagePage": "https://commons.wikimedia.org/wiki/File:Autumn_on_Krestovsky_Island_(Shishkin).jpg",
+        "pageSha256": "4ec3e4462aaab627169f23f29c609b9c3803e183f86ec76413fc39c307353435",
+        "checkedOn": "2026-10-03",
+        "license": "https://creativecommons.org/publicdomain/mark/1.0/",
+        "credit": null,
+        "attributionRequired": false,
+        "licenseEvidence": "Public domainPublic domainfalsefalse"
+      },
+      "notes": [
+        "Opera esatta e file Commons senza restrizioni note."
+      ]
+    },
+    {
+      "order": 43,
+      "requestedId": "stokes-november-in-the-dolomites",
+      "requestedTitle": "November in the Dolomites",
+      "action": "RESOLVE_AT_SOURCE",
+      "status": "replacement",
+      "replacementManifest": "day-atlas_autumn_missing13_replacements.json",
+      "replacementDate": "2026-12-03",
+      "replacedBlock": {
+        "reason": "Opera/inventario 1904.21 confermati; Art UK restituisce HTTP 403 e non è stata verificata una fotografia riutilizzabile.",
+        "sourceUrl": "https://artuk.org/discover/artworks/november-in-the-dolomites-206124"
+      },
+      "artwork": {
+        "id": "munch-autumn-ploughing",
+        "title": "Autumn Ploughing",
+        "ticketTitle": "autumn ploughing",
+        "year": "1919",
+        "artist": "Edvard Munch",
+        "collection": "National Museum of Art, Architecture and Design, Oslo",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/munch-autumn-ploughing.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Edvard_munch,_aratura_d'autunno,_1919.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Edvard_munch,_aratura_d'autunno,_1919.jpg",
+        "sourceLicenseStatus": "Francesco Bini / Wikimedia Commons — CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/; conversione WebP e riduzione dell’immagine originaria",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Edvard%20munch%2C%20aratura%20d%27autunno%2C%201919.jpg",
+        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/c/c3/Edvard_munch%2C_aratura_d%27autunno%2C_1919.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 4890,
+        "originalHeight": 3936,
+        "width": 2400,
+        "height": 1932,
+        "bytes": 596612,
+        "sha256": "0bd397d2fbf75613a30c5c131e34a9af7e61bc08f2c97ee239f2866db785c803"
+      },
+      "verification": {
+        "imagePage": "https://commons.wikimedia.org/wiki/File:Edvard_munch,_aratura_d'autunno,_1919.jpg",
+        "pageSha256": "4425be355611fb7879778fe5661b2903513228d6b0cdc78921e2723f45e7d037",
+        "checkedOn": "2026-10-03",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "credit": "Francesco Bini / Wikimedia Commons — CC BY-SA 4.0",
+        "attributionRequired": true,
+        "licenseEvidence": "Public domainPublic domainfalsefalse This file is licensed under the Creative Commons Attribution-Share Alike 4.0 International license. You are free: to share – to copy, distribute and transmit the work to remix – to adapt the work Under the following conditions: attribution – You must give appropriate credit, provide a link to the license, and indicate if changes were made. You may do so in any reasonable manner, but not in any way that suggests the licensor endorses you or your use. share alike – If you remix, transform, or build upon the material, you must distribute your contributions under the same or compatible license as the original.https://creativecommons.org/licenses/by-sa/4.0CC BY-SA 4.0 Creative Commons Attribution-Share Alike 4.0 truetrue"
+      },
+      "notes": [
+        "Fotografia riutilizzabile con attribuzione e ShareAlike."
+      ]
+    },
+    {
+      "order": 44,
+      "requestedId": "mariani-autunno-foglia-caduta",
+      "requestedTitle": "Autunno (Foglia caduta)",
+      "action": "RESOLVE_AT_SOURCE",
+      "status": "replacement",
+      "replacementManifest": "day-atlas_autumn_missing13_replacements.json",
+      "replacementDate": "2026-12-04",
+      "replacedBlock": {
+        "reason": "Treccani conferma titolo e GAM Milano; non trovata una riproduzione esatta con riuso verificato.",
+        "sourceUrl": "https://www.treccani.it/enciclopedia/pompeo-mariani_%28Dizionario-Biografico%29/"
+      },
+      "artwork": {
+        "id": "shishkin-rowan-trees-autumn",
+        "title": "Rowan Trees in Autumn",
+        "ticketTitle": "rowan trees in autumn",
+        "year": "1892",
+        "artist": "Ivan Shishkin",
+        "collection": "Collezione privata",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/shishkin-rowan-trees-autumn.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:%D0%98%D0%B2%D0%B0%D0%BD_%D0%98._%D0%A8%D0%B8%D1%88%D0%BA%D0%B8%D0%BD_-_%D0%A0%D1%8F%D0%B1%D0%B8%D0%BD%D1%8B_%D0%BE%D1%81%D0%B5%D0%BD%D1%8C%D1%8E.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:%D0%98%D0%B2%D0%B0%D0%BD_%D0%98._%D0%A8%D0%B8%D1%88%D0%BA%D0%B8%D0%BD_-_%D0%A0%D1%8F%D0%B1%D0%B8%D0%BD%D1%8B_%D0%BE%D1%81%D0%B5%D0%BD%D1%8C%D1%8E.jpg",
+        "sourceLicenseStatus": "Public Domain / PD-Art; https://creativecommons.org/publicdomain/mark/1.0/; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://commons.wikimedia.org/wiki/Special:Redirect/file/%D0%98%D0%B2%D0%B0%D0%BD%20%D0%98.%20%D0%A8%D0%B8%D1%88%D0%BA%D0%B8%D0%BD%20-%20%D0%A0%D1%8F%D0%B1%D0%B8%D0%BD%D1%8B%20%D0%BE%D1%81%D0%B5%D0%BD%D1%8C%D1%8E.jpg",
+        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/a/ae/%D0%98%D0%B2%D0%B0%D0%BD_%D0%98._%D0%A8%D0%B8%D1%88%D0%BA%D0%B8%D0%BD_-_%D0%A0%D1%8F%D0%B1%D0%B8%D0%BD%D1%8B_%D0%BE%D1%81%D0%B5%D0%BD%D1%8C%D1%8E.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 2305,
+        "originalHeight": 4000,
+        "width": 1383,
+        "height": 2400,
+        "bytes": 1478012,
+        "sha256": "bcc58db2c63cc2d8fab3b8c09be1a6783ec22fc3602e5d74d7d40cb414966eea"
+      },
+      "verification": {
+        "imagePage": "https://commons.wikimedia.org/wiki/File:%D0%98%D0%B2%D0%B0%D0%BD_%D0%98._%D0%A8%D0%B8%D1%88%D0%BA%D0%B8%D0%BD_-_%D0%A0%D1%8F%D0%B1%D0%B8%D0%BD%D1%8B_%D0%BE%D1%81%D0%B5%D0%BD%D1%8C%D1%8E.jpg",
+        "pageSha256": "36d6844ea5bc7cc9a20f72f5a31303bb9e5d4a9a24ddc30db6cb5a8d4a0cb287",
+        "checkedOn": "2026-10-03",
+        "license": "https://creativecommons.org/publicdomain/mark/1.0/",
+        "credit": null,
+        "attributionRequired": false,
+        "licenseEvidence": "Public domainPublic domainfalsefalse"
+      },
+      "notes": [
+        "Data 8 ottobre 1892 documentata nei metadati Commons/Sotheby's."
+      ]
+    },
+    {
+      "order": 45,
+      "requestedId": "lillie-autumn-craigton-wood-milngavie",
+      "requestedTitle": "Autumn – Craigton Wood, Milngavie",
+      "action": "RESOLVE_AT_SOURCE",
+      "status": "replacement",
+      "replacementManifest": "day-atlas_autumn_missing13_replacements.json",
+      "replacementDate": "2026-12-05",
+      "replacedBlock": {
+        "reason": "Titolo documentato da Art UK, ma pagine HTTP 403 e termini della fotografia non verificati; Commons non offre una corrispondenza esatta.",
+        "sourceUrl": "https://shop.artuk.org/theme/autumn?p=2"
+      },
+      "artwork": {
+        "id": "kuindzhi-autumn-mud",
+        "title": "Autumn Mud",
+        "ticketTitle": "autumn mud",
+        "year": "1870",
+        "artist": "Arkhip Kuindzhi",
+        "collection": "State Russian Museum, Saint Petersburg",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/kuindzhi-autumn-mud.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:0809Ha._Kuindzhi_A._Autumn_Mud.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:0809Ha._Kuindzhi_A._Autumn_Mud.jpg",
+        "sourceLicenseStatus": "Public Domain; https://creativecommons.org/publicdomain/mark/1.0/; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://commons.wikimedia.org/wiki/Special:Redirect/file/0809Ha.%20Kuindzhi%20A.%20Autumn%20Mud.jpg",
+        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/9/98/0809Ha._Kuindzhi_A._Autumn_Mud.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 3646,
+        "originalHeight": 2426,
+        "width": 2400,
+        "height": 1597,
+        "bytes": 469694,
+        "sha256": "c2e03b246fdffc07f35aca66990565220025ea2c190e9369bb1d6e30d25e2e7c"
+      },
+      "verification": {
+        "imagePage": "https://commons.wikimedia.org/wiki/File:0809Ha._Kuindzhi_A._Autumn_Mud.jpg",
+        "pageSha256": "f9b17503df99c874f5d397a1495dbf5e659a01f6617974c159844df138869eb9",
+        "checkedOn": "2026-10-03",
+        "license": "https://creativecommons.org/publicdomain/mark/1.0/",
+        "credit": null,
+        "attributionRequired": false,
+        "licenseEvidence": "Public domainPublic domainfalsefalse"
+      },
+      "notes": [
+        "Tardo autunno più severo e fangoso: utile per la progressione verso dicembre."
+      ]
+    },
+    {
+      "order": 46,
+      "requestedId": "schiele-herbstsonne-i-sonnenaufgang-autumn-sun-i",
+      "requestedTitle": "Herbstsonne I (Sonnenaufgang) / Autumn Sun I",
+      "action": "RESOLVE_RIGHTS",
+      "status": "replacement",
+      "replacementManifest": "day-atlas_autumn_missing13_replacements.json",
+      "replacementDate": "2026-12-06",
+      "replacedBlock": {
+        "reason": "Identità confermata da Kallir/ESDA. Kallir non espone una licenza di riuso verificata; ESDA esclude il riuso senza permesso del titolare.",
+        "sourceUrl": "https://www.egonschiele.at/en/item/3953-autumn-sun-i-sunrise"
+      },
+      "artwork": {
+        "id": "daubigny-autumnal-floodplain-landscape",
+        "title": "Autumnal Floodplain Landscape (Herbstliche Aulandschaft)",
+        "ticketTitle": "autumnal floodplain landscape (herbstliche aulandschaft)",
+        "year": "1867",
+        "artist": "Charles-François Daubigny",
+        "collection": "Belvedere, Vienna",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/daubigny-autumnal-floodplain-landscape.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Charles-Fran%C3%A7ois_Daubigny_-_Herbstliche_Aulandschaft_-_4467_-_%C3%96sterreichische_Galerie_Belvedere.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Charles-Fran%C3%A7ois_Daubigny_-_Herbstliche_Aulandschaft_-_4467_-_%C3%96sterreichische_Galerie_Belvedere.jpg",
+        "sourceLicenseStatus": "Österreichische Galerie Belvedere / Wikimedia Commons — CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/; conversione WebP e riduzione dell’immagine originaria",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Charles-Fran%C3%A7ois%20Daubigny%20-%20Herbstliche%20Aulandschaft%20-%204467%20-%20%C3%96sterreichische%20Galerie%20Belvedere.jpg",
+        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/1/11/Charles-Fran%C3%A7ois_Daubigny_-_Herbstliche_Aulandschaft_-_4467_-_%C3%96sterreichische_Galerie_Belvedere.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 3508,
+        "originalHeight": 1946,
+        "width": 2400,
+        "height": 1331,
+        "bytes": 1352398,
+        "sha256": "e2e1c333b5f4c965a404e031b647c0acad537e3e28fbdd041a8d44139c2ea722"
+      },
+      "verification": {
+        "imagePage": "https://commons.wikimedia.org/wiki/File:Charles-Fran%C3%A7ois_Daubigny_-_Herbstliche_Aulandschaft_-_4467_-_%C3%96sterreichische_Galerie_Belvedere.jpg",
+        "pageSha256": "1c205f64500516d87d990de568005dc1b13496c8b43b939b629b58cac52e809a",
+        "checkedOn": "2026-10-03",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "credit": "Österreichische Galerie Belvedere / Wikimedia Commons — CC BY-SA 4.0",
+        "attributionRequired": true,
+        "licenseEvidence": "Public domainPublic domainfalsefalse This file is licensed under the Creative Commons Attribution-Share Alike 4.0 International license. You are free: to share – to copy, distribute and transmit the work to remix – to adapt the work Under the following conditions: attribution – You must give appropriate credit, provide a link to the license, and indicate if changes were made. You may do so in any reasonable manner, but not in any way that suggests the licensor endorses you or your use. share alike – If you remix, transform, or build upon the material, you must distribute your contributions under the same or compatible license as the original.https://creativecommons.org/licenses/by-sa/4.0CC BY-SA 4.0 Creative Commons Attribution-Share Alike 4.0 truetrue"
+      },
+      "notes": [
+        "Opera in pubblico dominio; la riproduzione digitale Commons è marcata CC BY-SA 4.0."
+      ]
+    },
+    {
+      "order": 47,
+      "requestedId": "sargent-autumn-leaves",
+      "requestedTitle": "Autumn Leaves",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "sargent-autumn-leaves",
+        "title": "Autumn Leaves",
+        "ticketTitle": "autumn leaves",
+        "year": "1913",
+        "artist": "John Singer Sargent",
+        "collection": "National Gallery of Victoria, Melbourne",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/sargent-autumn-leaves.webp",
+        "sourceUrl": "https://www.ngv.vic.gov.au/explore/collection/work/4336/",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Sargent_-_Autumn_leaves,_1913,_586-2.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced",
+        "museumUrl": "https://www.ngv.vic.gov.au/explore/collection/work/4336/"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Sargent_-_Autumn_leaves%2C_1913%2C_586-2.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 1280,
+        "originalHeight": 1005,
+        "width": 1280,
+        "height": 1005,
+        "bytes": 303906,
+        "sha256": "b3548f3d73bfb2c5a929b3ac902d3324bedda32acc1427f2fc406bd9345f616b"
+      },
+      "notes": [
+        "Sorgente sotto 1600 px: non interpolata; ricerca di alternative esatte più grandi senza esito verificato."
+      ]
+    },
+    {
+      "order": 48,
+      "requestedId": "egginton-autumn-splendour-s-devon",
+      "requestedTitle": "Autumn Splendour, S. Devon",
+      "action": "TRY_PRIMARY_THEN_FALLBACK",
+      "status": "fallback",
+      "artwork": {
+        "id": "renoir-versailles",
+        "title": "Versailles",
+        "ticketTitle": "versailles",
+        "year": "1900–1905",
+        "artist": "Pierre-Auguste Renoir",
+        "collection": "The Metropolitan Museum of Art, New York",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/renoir-versailles.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Auguste_Renoir,_Versailles,_1900%E2%80%931905.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Auguste_Renoir,_Versailles,_1900%E2%80%931905.jpg",
+        "sourceLicenseStatus": "CC0 1.0 / Public domain; https://creativecommons.org/publicdomain/zero/1.0/",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/9/93/Auguste_Renoir%2C_Versailles%2C_1900%E2%80%931905.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 3329,
+        "originalHeight": 2742,
+        "width": 2400,
+        "height": 1977,
+        "bytes": 1523642,
+        "sha256": "63c31fc44c2cd6532d66a97109f18333ef0b2280ba7af8a24f7e224305ad253a"
+      },
+      "notes": [
+        "Collezione precisata dalla scheda Commons."
+      ]
+    },
+    {
+      "order": 49,
+      "requestedId": "kolesnikoff-golden-autumn",
+      "requestedTitle": "Golden Autumn",
+      "action": "TRY_PRIMARY_THEN_FALLBACK",
+      "status": "replacement",
+      "replacementManifest": "day-atlas_autumn_missing13_replacements.json",
+      "replacementDate": "2026-12-09",
+      "replacedBlock": {
+        "reason": "Primaria Golden Autumn non verificata; fallback MacDougall identificato, ma termini di riuso della fotografia non verificati.",
+        "sourceUrl": "https://www.didatticarte.it/Blog/?page_id=18984"
+      },
+      "artwork": {
+        "id": "friedrich-forest-late-autumn",
+        "title": "Forest in Late Autumn (Wald im Spätherbst)",
+        "ticketTitle": "forest in late autumn (wald im spätherbst)",
+        "year": "1835",
+        "artist": "Caspar David Friedrich",
+        "collection": "Angermuseum, Erfurt",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/friedrich-forest-late-autumn.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Wald_im_Sp%C3%A4therbst_(Waldwasser,_Herbstwald)_(Caspar_David_Friedrich)-WUS03234.jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Wald_im_Sp%C3%A4therbst_(Waldwasser,_Herbstwald)_(Caspar_David_Friedrich)-WUS03234.jpg",
+        "sourceLicenseStatus": "CC0 1.0; https://creativecommons.org/publicdomain/zero/1.0/; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Wald%20im%20Sp%C3%A4therbst%20%28Waldwasser%2C%20Herbstwald%29%20%28Caspar%20David%20Friedrich%29-WUS03234.jpg",
+        "resolvedDownloadUrl": "https://upload.wikimedia.org/wikipedia/commons/b/b8/Wald_im_Sp%C3%A4therbst_%28Waldwasser%2C_Herbstwald%29_%28Caspar_David_Friedrich%29-WUS03234.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 4136,
+        "originalHeight": 3507,
+        "width": 2400,
+        "height": 2035,
+        "bytes": 1876982,
+        "sha256": "04696695024dc22bb2702f4fd7cdd5e7354d6f69bf3c82e4deb50a8f84aa2beb"
+      },
+      "verification": {
+        "imagePage": "https://commons.wikimedia.org/wiki/File:Wald_im_Sp%C3%A4therbst_(Waldwasser,_Herbstwald)_(Caspar_David_Friedrich)-WUS03234.jpg",
+        "pageSha256": "b41040e1b726ad56ea76c45d4f3d1f07602f9e7dbd185ab2d3eced42beb48824",
+        "checkedOn": "2026-10-03",
+        "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "credit": null,
+        "attributionRequired": false,
+        "licenseEvidence": "Public domainPublic domainfalsefalse This file is made available under the Creative Commons CC0 1.0 Universal Public Domain Dedication. The person who associated a work with this deed has dedicated the work to the public domain by waiving all of their rights to the work worldwide under copyright law, including all related and neighboring rights, to the extent allowed by law. You can copy, modify, distribute and perform the work, even for commercial purposes, all without asking permission. http://creativecommons.org/publicdomain/zero/1.0/deed.enCC0Creative Commons Zero, Public Domain Dedicationfalsefalse"
+      },
+      "notes": [
+        "Chiusura ideale del ciclo: soggetto esplicitamente di tardo autunno, file CC0 ad alta risoluzione."
+      ]
+    },
+    {
+      "order": 50,
+      "requestedId": "moras-herbstwald-autumn-forest",
+      "requestedTitle": "Herbstwald / Autumn Forest",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "moras-herbstwald-autumn-forest",
+        "title": "Herbstwald / Autumn Forest",
+        "ticketTitle": "herbstwald / autumn forest",
+        "year": "senza data",
+        "artist": "Walter Moras",
+        "collection": "Collezione privata",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/moras-herbstwald-autumn-forest.webp",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Walter_Moras_-_Herbstwald_(2).jpg",
+        "linkKind": "source",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Walter_Moras_-_Herbstwald_(2).jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/1/1c/Walter_Moras_-_Herbstwald_%282%29.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 5855,
+        "originalHeight": 3889,
+        "width": 2400,
+        "height": 1594,
+        "bytes": 1408892,
+        "sha256": "411bd61cda88adb654a3becb3defdec110325613ada7e2be3cf6264770d31e85"
+      },
+      "notes": []
+    },
+    {
+      "order": 51,
+      "requestedId": "munch-the-arbour-in-late-autumn",
+      "requestedTitle": "The Arbour in Late Autumn",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "munch-the-arbour-in-late-autumn",
+        "title": "The Arbour in Late Autumn",
+        "ticketTitle": "the arbour in late autumn",
+        "year": "1926–1930",
+        "artist": "Edvard Munch",
+        "collection": "Munch Museum, Oslo",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/munch-the-arbour-in-late-autumn.webp",
+        "sourceUrl": "https://www.munch.no/en/object/MM.M.00547",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Edvard_Munch_-_The_Arbour_in_Late_Autumn_-_MM.M.00547_-_Munch_Museum.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced",
+        "museumUrl": "https://www.munch.no/en/object/MM.M.00547"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a8/Edvard_Munch_-_The_Arbour_in_Late_Autumn_-_MM.M.00547_-_Munch_Museum.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 2000,
+        "originalHeight": 1981,
+        "width": 2000,
+        "height": 1981,
+        "bytes": 1241524,
+        "sha256": "cb865840e78d412f297483718f088d400b6d406453e64bcb02121ff84f7f1a92"
+      },
+      "notes": []
+    },
+    {
+      "order": 52,
+      "requestedId": "sisley-white-hoarfrost-saint-martins-summer",
+      "requestedTitle": "White Hoarfrost, Saint Martin’s Summer",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "sisley-white-hoarfrost-saint-martins-summer",
+        "title": "White Hoarfrost, Saint Martin’s Summer",
+        "ticketTitle": "white hoarfrost, saint martin’s summer",
+        "year": "1874",
+        "artist": "Alfred Sisley",
+        "collection": "Museum Barberini, Potsdam",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/sisley-white-hoarfrost-saint-martins-summer.webp",
+        "sourceUrl": "https://sammlung.museum-barberini.de/en/MB-Sis-03_alfred-sisley-white-hoarfrost-saint-martin-s-summer",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Alfred_Sisley_White_Hoarfrost_Saint_Martin's_Summer_1874.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced",
+        "museumUrl": "https://sammlung.museum-barberini.de/en/MB-Sis-03_alfred-sisley-white-hoarfrost-saint-martin-s-summer"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/d/da/Alfred_Sisley_White_Hoarfrost_Saint_Martin%27s_Summer_1874.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 1920,
+        "originalHeight": 1598,
+        "width": 1920,
+        "height": 1598,
+        "bytes": 1243666,
+        "sha256": "96c5d66c8a6220c5bc89db4517d638e27baedba82c3f73611600d33649c844f2"
+      },
+      "notes": []
+    },
+    {
+      "order": 53,
+      "requestedId": "corot-italian-landscape-near-marino-in-autumn",
+      "requestedTitle": "Italian Landscape near Marino in Autumn",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "corot-italian-landscape-near-marino-in-autumn",
+        "title": "Italian Landscape near Marino in Autumn",
+        "ticketTitle": "italian landscape near marino in autumn",
+        "year": "1826–1827",
+        "artist": "Camille Corot",
+        "collection": "Städel Museum, Frankfurt",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/corot-italian-landscape-near-marino-in-autumn.webp",
+        "sourceUrl": "https://sammlung.staedelmuseum.de/en/work/italian-landscape-near-marino-in-autumn",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Italian_Landscape_near_Marino_in_Autumn_(SM_1499).png",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced",
+        "museumUrl": "https://sammlung.staedelmuseum.de/en/work/italian-landscape-near-marino-in-autumn"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/e/ed/Italian_Landscape_near_Marino_in_Autumn_%28SM_1499%29.png",
+        "contentType": "image/png",
+        "originalWidth": 3970,
+        "originalHeight": 2968,
+        "width": 2400,
+        "height": 1794,
+        "bytes": 1381430,
+        "sha256": "66ca2c848032f7885dc1a969da149034fc8712dc2ac0f0bcc4798b07e543f140"
+      },
+      "notes": []
+    },
+    {
+      "order": 54,
+      "requestedId": "monet-grainstacks-white-frost-effect",
+      "requestedTitle": "Grainstacks, White Frost Effect",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "monet-grainstacks-white-frost-effect",
+        "title": "Grainstacks, White Frost Effect",
+        "ticketTitle": "grainstacks, white frost effect",
+        "year": "1889",
+        "artist": "Claude Monet",
+        "collection": "Hill-Stead Museum, Farmington",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/monet-grainstacks-white-frost-effect.webp",
+        "sourceUrl": "https://hillstead.org/education/hill-stead-student-essay-prize/",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Monet_-_Grainstacks,_White_Frost_Effect_(1889)_Google_Art_Project.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced",
+        "museumUrl": "https://hillstead.org/education/hill-stead-student-essay-prize/"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/f/f2/Monet_-_Grainstacks%2C_White_Frost_Effect_%281889%29_Google_Art_Project.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 5947,
+        "originalHeight": 4200,
+        "width": 2400,
+        "height": 1695,
+        "bytes": 1568056,
+        "sha256": "17a027a9ac7a52e82ba6f3b61b258fd877beafeee1f41a710d11ff8908fcb0cf"
+      },
+      "notes": []
+    },
+    {
+      "order": 55,
+      "requestedId": "gogh-avenue-of-poplars-at-sunset",
+      "requestedTitle": "Avenue of Poplars at Sunset",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "gogh-avenue-of-poplars-at-sunset",
+        "title": "Avenue of Poplars at Sunset",
+        "ticketTitle": "avenue of poplars at sunset",
+        "year": "ottobre 1884",
+        "artist": "Vincent van Gogh",
+        "collection": "Kröller-Müller Museum, Otterlo",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/gogh-avenue-of-poplars-at-sunset.webp",
+        "sourceUrl": "https://krollermuller.nl/en/collection/vincent-van-gogh-lane-of-poplars-at-sunset-km-100-120",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Van_Gogh_-Pappelallee_bei_Sonnenuntergang.jpeg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced",
+        "museumUrl": "https://krollermuller.nl/en/collection/vincent-van-gogh-lane-of-poplars-at-sunset-km-100-120"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/4/4b/Van_Gogh_-Pappelallee_bei_Sonnenuntergang.jpeg",
+        "contentType": "image/jpeg",
+        "originalWidth": 1230,
+        "originalHeight": 1776,
+        "width": 1230,
+        "height": 1776,
+        "bytes": 853468,
+        "sha256": "85e06dcaadf6bdf5b8ad79ef6eaff972f34d48e37e06a90e5061512dcdb7e880"
+      },
+      "notes": [
+        "Corretto novembre → ottobre 1884 dalla scheda ufficiale Kröller-Müller."
+      ]
+    },
+    {
+      "order": 56,
+      "requestedId": "gogh-ravine",
+      "requestedTitle": "Ravine",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "gogh-ravine",
+        "title": "Ravine",
+        "ticketTitle": "ravine",
+        "year": "1889",
+        "artist": "Vincent van Gogh",
+        "collection": "Museum of Fine Arts, Boston",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/gogh-ravine.webp",
+        "sourceUrl": "https://www.mfa.org/collections/europe/missing-van-gogh-discovered",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Ravine.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced",
+        "museumUrl": "https://www.mfa.org/collections/europe/missing-van-gogh-discovered"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/2/28/Vincent_van_Gogh_-_Ravine.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 2280,
+        "originalHeight": 1793,
+        "width": 2280,
+        "height": 1793,
+        "bytes": 1062732,
+        "sha256": "2801fa9f44085f87d50f9eb512d368b27f0fc55fadff815c06b347ad38f91f74"
+      },
+      "notes": []
+    },
+    {
+      "order": 57,
+      "requestedId": "pissarro-the-cabbage-field-pontoise",
+      "requestedTitle": "The Cabbage Field, Pontoise",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "pissarro-the-cabbage-field-pontoise",
+        "title": "The Cabbage Field, Pontoise",
+        "ticketTitle": "the cabbage field, pontoise",
+        "year": "1873",
+        "artist": "Camille Pissarro",
+        "collection": "Museo Nacional Thyssen-Bornemisza, Madrid",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/pissarro-the-cabbage-field-pontoise.webp",
+        "sourceUrl": "https://www.museothyssen.org/en/collection/artists/pissarro-camille/cabbage-field-pontoise",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Camille_Pissarro_-_Le_champ_de_chou,_Pontoise.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced",
+        "museumUrl": "https://www.museothyssen.org/en/collection/artists/pissarro-camille/cabbage-field-pontoise"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/5/53/Camille_Pissarro_-_Le_champ_de_chou%2C_Pontoise.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 2000,
+        "originalHeight": 1498,
+        "width": 2000,
+        "height": 1498,
+        "bytes": 1151374,
+        "sha256": "614780aa352e72d2abac80c854679c0da629086199f352adc3c24959672cf266"
+      },
+      "notes": []
+    },
+    {
+      "order": 58,
+      "requestedId": "cezanne-autumn-landscape-barnes",
+      "requestedTitle": "Autumn Landscape (Paysage d’automne)",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "cezanne-autumn-landscape-barnes",
+        "title": "Autumn Landscape (Paysage d’automne)",
+        "ticketTitle": "autumn landscape (paysage d’automne)",
+        "year": "1883–1885",
+        "artist": "Paul Cézanne",
+        "collection": "Barnes Foundation, Philadelphia",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/cezanne-autumn-landscape-barnes.webp",
+        "sourceUrl": "https://collection.barnesfoundation.org/objects/6061/details",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Paul_C%C3%A9zanne_-_Autumn_Landscape_(Paysage_d'automne)_-_BF911_-_Barnes_Foundation.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced",
+        "museumUrl": "https://collection.barnesfoundation.org/objects/6061/details"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/1/1a/Paul_C%C3%A9zanne_-_Autumn_Landscape_%28Paysage_d%27automne%29_-_BF911_-_Barnes_Foundation.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 4096,
+        "originalHeight": 3173,
+        "width": 2400,
+        "height": 1859,
+        "bytes": 886106,
+        "sha256": "94461d25026f7a6fc8f4fa350a38657f915a5403adf58a1000b81ed04373f0b1"
+      },
+      "notes": []
+    },
+    {
+      "order": 59,
+      "requestedId": "monet-the-bodmer-oak-fontainebleau-forest",
+      "requestedTitle": "The Bodmer Oak, Fontainebleau Forest",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "monet-the-bodmer-oak-fontainebleau-forest",
+        "title": "The Bodmer Oak, Fontainebleau Forest",
+        "ticketTitle": "the bodmer oak, fontainebleau forest",
+        "year": "1865",
+        "artist": "Claude Monet",
+        "collection": "The Metropolitan Museum of Art, New York",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/monet-the-bodmer-oak-fontainebleau-forest.webp",
+        "sourceUrl": "https://www.metmuseum.org/art/collection/search/437131",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Monet_-_the-bodmer-oak-fontainebleau.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced",
+        "museumUrl": "https://www.metmuseum.org/art/collection/search/437131"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/f/fa/Monet_-_the-bodmer-oak-fontainebleau.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 5840,
+        "originalHeight": 4337,
+        "width": 2400,
+        "height": 1782,
+        "bytes": 1577102,
+        "sha256": "21bdbf4e932a648bcb7db0038969e73471fce3f4c7df23bad9cc009a6e551bda"
+      },
+      "notes": []
+    },
+    {
+      "order": 60,
+      "requestedId": "gauguin-les-alyscamps",
+      "requestedTitle": "Les Alyscamps",
+      "action": "AUTO_IMPORT",
+      "status": "primary",
+      "artwork": {
+        "id": "gauguin-les-alyscamps",
+        "title": "Les Alyscamps",
+        "ticketTitle": "les alyscamps",
+        "year": "1888",
+        "artist": "Paul Gauguin",
+        "collection": "Musée d’Orsay, Parigi",
+        "medium": "Olio su tela",
+        "imageUrl": "/images/seasonal/gauguin-les-alyscamps.webp",
+        "sourceUrl": "https://www.musee-orsay.fr/it/opere/les-alyscamps-276",
+        "linkKind": "museum",
+        "imageSourceUrl": "https://commons.wikimedia.org/wiki/File:Paul_Gauguin_085.jpg",
+        "sourceLicenseStatus": "Public domain / PD-Art; verificato sulla pagina Commons",
+        "revealPosition": "50% 50%",
+        "postcardPosition": "50% 50%",
+        "ticketAlignment": "xMidYMid",
+        "tone": "balanced",
+        "museumUrl": "https://www.musee-orsay.fr/it/opere/les-alyscamps-276"
+      },
+      "image": {
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/1/12/Paul_Gauguin_085.jpg",
+        "contentType": "image/jpeg",
+        "originalWidth": 2024,
+        "originalHeight": 2639,
+        "width": 1841,
+        "height": 2400,
+        "bytes": 680662,
+        "sha256": "d17db5857e9d9aa19d89aa250e7ff77eab02723c71ef4da255e129aee76c591c"
+      },
+      "notes": []
+    }
+  ],
+  "replacementManifest": "day-atlas_autumn_missing13_replacements.json",
+  "importPasses": {
+    "first": {
+      "primary": 43,
+      "fallback": 4,
+      "total": 47
+    },
+    "closure": {
+      "replacements": 13,
+      "total": 13
+    }
+  }
+}
