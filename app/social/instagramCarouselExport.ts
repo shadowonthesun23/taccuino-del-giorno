@@ -3,7 +3,7 @@ import { getDayOfYearInfo, getSeason } from '@/lib/date-utils';
 import type { InstagramDay } from '@/lib/social/instagram';
 import {
   INSTAGRAM_MASTER, INSTAGRAM_SLIDE, instagramFilenames, instagramImageGeometry, instagramSlideCrops,
-  type InstagramFraming,
+  instagramQuoteExcerpt, type InstagramFraming, type InstagramCarouselVariant,
 } from '@/lib/social/instagram-carousel';
 
 export type InstagramCanvasFonts = { editorial: string; signature: string };
@@ -66,6 +66,7 @@ function titleLines(context: CanvasRenderingContext2D, title: string, font: stri
 export function paintInstagramMaster(
   master: HTMLCanvasElement, image: HTMLImageElement, day: InstagramDay,
   framing: InstagramFraming, fonts: InstagramCanvasFonts,
+  variant: InstagramCarouselVariant = 'classic',
 ) {
   master.width = INSTAGRAM_MASTER.width;
   master.height = INSTAGRAM_MASTER.height;
@@ -107,7 +108,41 @@ export function paintInstagramMaster(
   fittedText(context, `${seasons[getSeason(day.date)]} · ${count.day}/${count.total}`, 1250, 160, 800, fonts.editorial, 48);
 
   const artwork = day.seasonalArtwork;
+  if (variant === 'quote') {
+    // The entire additional block is clipped to slide 1, including its shadow.
+    context.save();
+    context.beginPath();
+    context.rect(104, 480, 850, 460);
+    context.clip();
+    context.font = `48px ${fonts.editorial}`;
+    let excerpt = instagramQuoteExcerpt(day.data.citazione?.testo);
+    const wrap = (text: string) => {
+      const lines = [''];
+      for (const word of text.split(/\s+/u)) {
+        const last = lines.length - 1;
+        const candidate = [lines[last], word].filter(Boolean).join(' ');
+        if (lines[last] && context.measureText(candidate).width > 850) lines.push(word);
+        else lines[last] = candidate;
+      }
+      return lines;
+    };
+    // Account for actual font metrics rather than relying only on character count.
+    while (excerpt && wrap(excerpt).length > 4) {
+      excerpt = instagramQuoteExcerpt(day.data.citazione?.testo, excerpt.length - 8);
+    }
+    if (excerpt && excerpt !== '…') {
+      const lines = wrap(excerpt);
+      lines.forEach((line, index) => context.fillText(line, 104, 570 + index * 58, 850));
+      const author = day.data.citazione?.autore?.trim();
+      if (author) fittedText(context, `— ${author}`, 104, 570 + lines.length * 58 + 18, 850, fonts.editorial, 32);
+    }
+    context.restore();
+  }
   const title = titleLines(context, artwork?.title || '', fonts.editorial, 850);
+  if (variant === 'quote') {
+    const firstTitleBaseline = 1120 - (title.lines.length - 1) * (title.size + 6);
+    fittedText(context, 'OPERA DEL GIORNO', 104, firstTitleBaseline - title.size - 8, 850, fonts.editorial, 28);
+  }
   context.font = `${title.size}px ${fonts.editorial}`;
   title.lines.forEach((line, index) => context.fillText(line, 104, 1120 - (title.lines.length - 1 - index) * (title.size + 6), 850));
   fittedText(context, [artwork?.artist, artwork?.year].filter(Boolean).join(' · '), 104, 1204, 850, fonts.editorial, 40, true);
