@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { garamond, janeAust } from '@/lib/fonts';
 import { getSeasonalArtworkPostcardPosition } from '@/lib/seasonal-artwork';
 import type { InstagramDay } from '@/lib/social/instagram';
-import { clamp, DEFAULT_INSTAGRAM_FRAMING, instagramImageGeometry, type InstagramFraming } from '@/lib/social/instagram-carousel';
+import { clamp, DEFAULT_INSTAGRAM_FRAMING, INSTAGRAM_CAROUSEL_VARIANT_KEY, instagramImageGeometry, type InstagramFraming, type InstagramCarouselVariant } from '@/lib/social/instagram-carousel';
 import {
   canShareInstagramFiles, exportInstagramSlides, loadInstagramPainting, paintInstagramMaster, saveInstagramFile, shareInstagramFiles,
   type InstagramCanvasFonts,
@@ -26,6 +26,10 @@ export default function InstagramCarousel({ day }: { day: InstagramDay }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [painting, setPainting] = useState<{ image: HTMLImageElement; fonts: InstagramCanvasFonts } | null>(null);
   const [framing, setFraming] = useState(() => initialFraming(day));
+  const [variant, setVariant] = useState<InstagramCarouselVariant>(() => {
+    try { return window.sessionStorage.getItem(INSTAGRAM_CAROUSEL_VARIANT_KEY) === 'quote' ? 'quote' : 'classic'; }
+    catch { return 'classic'; }
+  });
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
@@ -67,12 +71,23 @@ export default function InstagramCarousel({ day }: { day: InstagramDay }) {
     if (!painting || !canvasRef.current) return;
     const frame = window.requestAnimationFrame(() => {
       try {
-        paintInstagramMaster(canvasRef.current!, painting.image, day, framing, painting.fonts);
+        paintInstagramMaster(canvasRef.current!, painting.image, day, framing, painting.fonts, variant);
         setReady(true);
       } catch (cause) { setError(cause instanceof Error ? cause.message : 'Esportazione non disponibile.'); }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [day, framing, painting]);
+  }, [day, framing, painting, variant]);
+
+  function changeVariant(next: InstagramCarouselVariant) {
+    if (next === variant || busy) return;
+    revision.current += 1;
+    setReady(false);
+    setFiles([]);
+    setMessage('');
+    setVariant(next);
+    try { window.sessionStorage.setItem(INSTAGRAM_CAROUSEL_VARIANT_KEY, next); }
+    catch { /* The current component still retains the selection if storage is unavailable. */ }
+  }
 
   function changeFraming(next: InstagramFraming) {
     revision.current += 1;
@@ -139,6 +154,10 @@ export default function InstagramCarousel({ day }: { day: InstagramDay }) {
       <span ref={editorialRef} className={`${styles.fontProbe} ${garamond.className}`} aria-hidden="true">Carta</span>
       <span ref={signatureRef} className={`${styles.fontProbe} ${janeAust.className}`} aria-hidden="true">Day Atlas</span>
       {day.seasonalArtwork ? <>
+        <div className={styles.styles} role="group" aria-label="Variante del carosello" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', marginBottom: 16 }}>
+          {([['classic', 'Classico'], ['quote', 'Con citazione']] as const).map(([value, label]) =>
+            <button key={value} type="button" aria-pressed={variant === value} disabled={busy} onClick={() => changeVariant(value)}>{label}</button>)}
+        </div>
         <div ref={stageRef} className={styles.stage} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp}>
           <canvas ref={canvasRef} width={2160} height={1350} aria-label={`Anteprima del carosello: ${day.seasonalArtwork.title}. Usa i controlli di inquadratura per spostare il quadro.`} />
           <span className={styles.cutGuide} aria-hidden="true" />

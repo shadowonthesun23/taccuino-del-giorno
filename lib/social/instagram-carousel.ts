@@ -1,6 +1,22 @@
 export const INSTAGRAM_MASTER = { width: 2160, height: 1350 } as const;
 export const INSTAGRAM_SLIDE = { width: 1080, height: 1350 } as const;
 
+export type InstagramCarouselVariant = 'classic' | 'quote';
+export const INSTAGRAM_CAROUSEL_VARIANT_KEY = 'day-atlas:instagram-carousel-variant';
+
+/** Keep an exact prefix of the saved quote; only shorten at sentence or word boundaries. */
+export function instagramQuoteExcerpt(value: string | undefined, limit = 220) {
+  const text = value?.trim().replace(/\s+/gu, ' ') || '';
+  if (text.length <= limit) return text;
+  const prefix = text.slice(0, Math.max(0, limit - 1));
+  const sentence = /[.!?](?=\s|$)/gu;
+  const endings = Array.from(prefix.matchAll(sentence));
+  const end = endings.at(-1)?.index;
+  if (end !== undefined && end >= limit / 2) return prefix.slice(0, end + 1);
+  const boundary = prefix.lastIndexOf(' ');
+  return boundary > 0 ? `${prefix.slice(0, boundary).replace(/[,;:–—-]+$/u, '')}…` : '…';
+}
+
 export function instagramSlideCrops() {
   return [0, INSTAGRAM_SLIDE.width].map((x) => ({ x, y: 0, ...INSTAGRAM_SLIDE }));
 }
