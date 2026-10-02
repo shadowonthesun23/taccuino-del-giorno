@@ -1102,7 +1102,7 @@ export default function SeasonalArtworkEditor() {
                       );
                     })}
                   </div>
-                  {period.id === 'late-autumn' ? <small>Questo sottoperiodo resta non configurato finché non vengono definite date e opere.</small> : null}
+                  {period.id === 'late-autumn' && (!period.start || !period.end) ? <small>Questo sottoperiodo resta non configurato finché non vengono definite date e opere.</small> : null}
                 </details>
               ) : null}
 
