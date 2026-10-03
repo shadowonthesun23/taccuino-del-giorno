@@ -60,7 +60,12 @@ assert.equal(dates.length, 89);
 assert.equal(new Set(dates).size, 89);
 const effectiveIds = dates.map((date) => getSeasonalArtwork('autumn', date)?.id);
 assert.ok(effectiveIds.every(Boolean), 'Empty autumn day');
+const earlyPeriod = collection.periods.find((period) => period.id === 'early-autumn');
+assert.deepEqual([...earlyPeriod.artworkIds].sort(), audit.calendar
+  .filter((row) => row.period === earlyPeriod.label).map((row) => row.finalId).sort(),
+  'Early autumn catalogue differs from the approved import');
 for (const [index, row] of audit.calendar.entries()) {
+  if (row.period === earlyPeriod.label) continue; // Published early rotation has its own date-by-date regression test.
   assert.equal(effectiveIds[index], row.finalId, `${row.date}: artwork differs from the approved calendar`);
 }
 assert.equal(getSeasonalArtwork('autumn', '2026-12-21'), undefined);

@@ -33,7 +33,7 @@ test('seasonal collections expose the verified autumn catalogue as dated periods
   assert.match(collection.periods[0]?.artworks[0]?.imageUrl ?? '', /\.webp$/u);
 });
 
-test('autumn assignments follow the audited manifest order and exclude blocked works', () => {
+test('autumn assignments preserve the audited catalogue and later period order', () => {
   const audit = JSON.parse(readFileSync(new URL('../docs/autumn-collection-import.json', import.meta.url), 'utf8'));
   const collection = getSeasonalArtworkCollection('autumn');
   const assigned = collection.periods.flatMap((period) => period.artworkIds);
@@ -43,16 +43,62 @@ test('autumn assignments follow the audited manifest order and exclude blocked w
   assert.ok(SEASONAL_ARTWORKS.summer?.some((artwork) => artwork.id === 'bruegel-harvesters'));
   assert.ok(statSync(new URL('../public/images/seasonal/bruegel-harvesters.webp', import.meta.url)).size > 0);
   for (const period of collection.periods) {
-    assert.deepEqual(period.artworkIds, audit.calendar
+    const auditedIds = audit.calendar
       .filter((row: { period: string; finalId: string | null }) => row.period === period.label && row.finalId)
-      .map((row: { finalId: string }) => row.finalId));
+      .map((row: { finalId: string }) => row.finalId);
+    if (period.id === 'early-autumn') {
+      assert.deepEqual([...period.artworkIds].sort(), auditedIds.sort());
+    } else {
+      assert.deepEqual(period.artworkIds, auditedIds);
+    }
   }
   for (const item of audit.items.filter((item: { status: string }) => item.status === 'blocked')) {
     assert.equal(assigned.includes(item.requestedId), false);
   }
   assert.equal(assigned.length, 89);
   for (const row of audit.calendar) {
+    if (row.period === collection.periods[0]?.label) continue; // Historical early rotation is checked below.
     assert.equal(getSeasonalArtwork('autumn', row.date)?.id, row.finalId, row.date);
+  }
+});
+
+test('early autumn freezes every published date and uses 23 unique works through October 15', () => {
+  const expected = [
+    ['2026-09-23', 'halle-vendanges-automne'],
+    ['2026-09-24', 'goya-vendimia-otono'],
+    ['2026-09-25', 'monet-autumn-argenteuil'],
+    ['2026-09-26', 'levitan-golden-autumn'],
+    ['2026-09-27', 'poussin-automne'],
+    ['2026-09-28', 'valckenborch-autumn-september'],
+    ['2026-09-29', 'cole-catskill-early-autumn'],
+    ['2026-09-30', 'renoir-autumn-landscape'],
+    ['2026-10-01', 'church-autumn'],
+    ['2026-10-02', 'homer-autumn-tree-tops'],
+    ['2026-10-03', 'arcimboldo-lautomne-autumn'],
+    ['2026-10-04', 'courbet-forest-in-autumn'],
+    ['2026-10-05', 'sisley-autumn-banks-of-the-seine-near-bougival'],
+    ['2026-10-06', 'pissarro-big-walnut-autumn-morning-eragny'],
+    ['2026-10-07', 'millet-haystacks-autumn'],
+    ['2026-10-08', 'chase-gathering-autumn-flowers'],
+    ['2026-10-09', 'boucher-autumn'],
+    ['2026-10-10', 'inness-early-autumn-montclair'],
+    ['2026-10-11', 'lacombe-autumn-the-chestnut-gatherers'],
+    ['2026-10-12', 'ranson-vignes-la-vigne'],
+    ['2026-10-13', 'robbins-autumn-leaves'],
+    ['2026-10-14', 'polenov-golden-autumn'],
+    ['2026-10-15', 'bastien-lepage-october'],
+  ] as const;
+  const resolved = expected.map(([date, id]) => {
+    const actual = getSeasonalArtwork('autumn', date)?.id;
+    assert.equal(actual, id, date);
+    return actual;
+  });
+  assert.equal(new Set(resolved).size, 23);
+  const runtimePeriods = JSON.parse(readFileSync(new URL('../docs/autumn-periods-runtime-patch.sql', import.meta.url), 'utf8')
+    .match(/\$periods\$([\s\S]*?)\$periods\$/u)![1]);
+  const config = sanitizeSeasonalArtworkConfig({ periods: { autumn: runtimePeriods } });
+  for (const [date, id] of expected) {
+    assert.equal(getSeasonalArtwork('autumn', date, config)?.id, id, `runtime: ${date}`);
   }
 });
 
