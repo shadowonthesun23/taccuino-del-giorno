@@ -63,7 +63,7 @@ test('rendering filters before search/grouping and today uses exact canonical da
   assert.match(source, /const oggi = getRomeDateIso\(\)/);
   assert.match(source, /getPublicArchiveItems\(archivio, oggi\)/);
   assert.match(source, /\? archivioPubblico\.filter/);
-  assert.match(source, /: archivioPubblico;/);
+  assert.match(source, /: archivioPubblico, \[archivioPubblico, archivioQueryPulita\]/);
   assert.match(source, /groupByMonth\(archivioFiltrato, lingua\)/);
   assert.match(source, /const isOggi = item\.data === oggi;/);
 });

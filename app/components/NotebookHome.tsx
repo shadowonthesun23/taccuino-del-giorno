@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Languages, CalendarDays, BookmarkCheck, Bookmark, Sun, Moon, Monitor, SlidersHorizontal, ChevronLeft, ChevronRight, X, Search, Feather, Quote, Type, Church, Music, Telescope, ExternalLink, FileDown, ChevronDown, Sparkles, BookOpen, Mail } from 'lucide-react';
@@ -35,7 +35,7 @@ import { DAILY_SEAL_COLORS, TICKET_DOWNLOAD_EVENT, VISITED_ARCHIVE_STORAGE_KEY, 
 import { t } from '@/lib/translation';
 import { formatDataItaliana, formatDataMultilingua, formatUtcDate, getRomeDateIso, getSavedVisitedDates, getMonthNumber, getDisplayDate, getDayOfYearInfo, getInitials, getSeason, formatExLibrisDate, isSeasonId, getMarginalia, normalizeArchiveText, parseIsoUtc } from '@/lib/date-utils';
 import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, proxiedImageUrl, type ThemeMode } from '@/lib/browser-utils';
-import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveEntryMark, getPublicArchiveItems } from '@/lib/archive-utils';
+import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveRenderGroups, getPublicArchiveItems } from '@/lib/archive-utils';
 import ArchivePortrait from './ArchivePortrait';
 import { extractTranslatableText, rebuildTranslatedData } from '@/lib/daily-translation';
 import { sanitizeAuthorDescription } from '@/lib/author-description';
@@ -72,6 +72,8 @@ const eagerImageProps = getImageLoadingProps(true);
 const lazyImageProps = getImageLoadingProps();
 const PRELOAD_EXIT_DURATION = 820;
 const ARCHIVE_POPOVER_MAX_HEIGHT = 480;
+const ARCHIVE_BATCH_SIZE = 45;
+const ARCHIVE_POPOVER_WIDTH = 440;
 const ARCHIVE_POPOVER_VIEWPORT_MARGIN = 16;
 const ARCHIVE_POPOVER_GAP = 10;
 let latestDayRequestId = 0;
@@ -474,6 +476,8 @@ function NotebookHomeContent({
   const [archivioLoading, setArchivioLoading] = useState(true);
   const [visitedArchiveDates, setVisitedArchiveDates] = useState<Set<string>>(getSavedVisitedDates);
   const [archivioQuery, setArchivioQuery] = useState('');
+  const [archiveHasOpened, setArchiveHasOpened] = useState(false);
+  const [archiveVisibleCount, setArchiveVisibleCount] = useState(ARCHIVE_BATCH_SIZE);
   const [dataSelezionata, setDataSelezionata] = useState<string | null>(null);
   const [requestedDate, setRequestedDate] = useState<string | null>(null);
   const [lingua, setLingua] = useState<LanguageCode>(initialLang);
@@ -513,6 +517,7 @@ function NotebookHomeContent({
   const mobileToolsRef = useRef<HTMLDivElement>(null);
   const mobileToolsTriggerRef = useRef<HTMLButtonElement>(null);
   const archivioScrollRef = useRef<HTMLDivElement>(null);
+  const archiveSentinelRef = useRef<HTMLDivElement>(null);
   const archiveSearchRef = useRef<HTMLInputElement>(null);
   const wasPopoverOpenRef = useRef(false);
   const footerRef = useRef<HTMLElement>(null);
@@ -648,7 +653,7 @@ function NotebookHomeContent({
       window.cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [popoverOpen, archivio, archivioQuery, lingua, checkArchivioScroll]);
+  }, [popoverOpen, archivio, archivioQuery, lingua, archiveVisibleCount, checkArchivioScroll]);
 
   useEffect(() => {
     if (!popoverOpen) return;
@@ -1163,7 +1168,7 @@ function NotebookHomeContent({
         ),
       );
     const panelWidth = Math.min(
-      360,
+      ARCHIVE_POPOVER_WIDTH,
       Math.max(1, viewportWidth - ARCHIVE_POPOVER_VIEWPORT_MARGIN * 2),
     );
     const desiredRight = viewportWidth - rect.right;
@@ -1173,18 +1178,21 @@ function NotebookHomeContent({
     );
 
     setArchivePopoverMaxHeight(maxHeight);
-    setPopoverPos({
-      top,
-      right: Math.min(
-        maxRight,
-        Math.max(ARCHIVE_POPOVER_VIEWPORT_MARGIN, desiredRight),
-      ),
-    });
+    const right = Math.min(
+      maxRight,
+      Math.max(ARCHIVE_POPOVER_VIEWPORT_MARGIN, desiredRight),
+    );
+    setPopoverPos((current) => current.top === top && current.right === right ? current : { top, right });
   }, []);
 
   const toggleArchive = (trigger: HTMLButtonElement) => {
     lastArchiveTriggerRef.current = trigger;
-    if (!popoverOpen) positionArchivePopover(trigger);
+    if (!popoverOpen) {
+      setArchiveHasOpened(true);
+      setArchiveVisibleCount(ARCHIVE_BATCH_SIZE);
+      if (archivioScrollRef.current) archivioScrollRef.current.scrollTop = 0;
+      positionArchivePopover(trigger);
+    }
     setPopoverOpen((current) => !current);
   };
 
@@ -1204,7 +1212,8 @@ function NotebookHomeContent({
     if (!popoverOpen) return;
 
     let frame: number | null = null;
-    const reposition = () => {
+    const reposition = (event: Event) => {
+      if (event.target instanceof Node && popoverRef.current?.contains(event.target)) return;
       if (frame !== null) return;
       frame = window.requestAnimationFrame(() => {
         frame = null;
@@ -1239,14 +1248,30 @@ function NotebookHomeContent({
   };
 
   const archivioQueryPulita = normalizeArchiveText(archivioQuery.trim());
-  const archivioPubblico = getPublicArchiveItems(archivio, oggi);
-  const archivioFiltrato = archivioQueryPulita
+  const archivioPubblico = useMemo(() => getPublicArchiveItems(archivio, oggi), [archivio, oggi]);
+  const archivioFiltrato = useMemo(() => archivioQueryPulita
     ? archivioPubblico.filter((item) => {
       const haystack = normalizeArchiveText(`${item.autore_giorno} ${formatDataItaliana(item.data)} ${item.data}`);
       return haystack.includes(archivioQueryPulita);
     })
-    : archivioPubblico;
-  const groupedArchivio = groupByMonth(archivioFiltrato, lingua);
+    : archivioPubblico, [archivioPubblico, archivioQueryPulita]);
+  const groupedArchivio = useMemo(() => groupByMonth(archivioFiltrato, lingua), [archivioFiltrato, lingua]);
+  const archiveRenderGroups = useMemo(() => getArchiveRenderGroups(groupedArchivio,
+    archiveHasOpened ? (archivioQueryPulita ? Infinity : archiveVisibleCount) : 0),
+  [groupedArchivio, archiveHasOpened, archivioQueryPulita, archiveVisibleCount]);
+  const archiveHasMore = !archivioQueryPulita && archiveVisibleCount < archivioFiltrato.length;
+  const archiveDateFormatter = useMemo(() => new Intl.DateTimeFormat(
+    ({ IT: 'it', EN: 'en-GB', FR: 'fr', DE: 'de', ES: 'es', PT: 'pt' }[lingua]),
+    { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }), [lingua]);
+
+  useEffect(() => {
+    if (!popoverOpen || !archiveHasMore || !archiveSentinelRef.current || !archivioScrollRef.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setArchiveVisibleCount((count) => Math.min(archivioFiltrato.length, count + ARCHIVE_BATCH_SIZE));
+    }, { root: archivioScrollRef.current, rootMargin: '0px 0px 240px 0px' });
+    observer.observe(archiveSentinelRef.current);
+    return () => observer.disconnect();
+  }, [popoverOpen, archiveHasMore, archiveVisibleCount, archivioFiltrato.length]);
   const dataExLibris = dataSelezionata ?? oggi;
   const dailyTrace = getHomeDailyTrace(data?.traccia_giorno, tracePreviewEnabled);
   const authorImageCrop = editorialMediaCrops.autore ?? DEFAULT_EDITORIAL_MEDIA_CROP;
@@ -1313,13 +1338,15 @@ function NotebookHomeContent({
       style={{
         top: `${popoverPos.top}px`,
         right: `${popoverPos.right}px`,
-        width: '360px',
+        width: `${ARCHIVE_POPOVER_WIDTH}px`,
         maxWidth: 'calc(100vw - 32px)',
         transformOrigin: 'top right',
         maxHeight: `${archivePopoverMaxHeight}px`,
         height: 'auto',
       }}
     >
+      {archivioPubblico.slice(0, 8).map((item) => item.foto_autore_url
+        ? <link key={item.data} rel="preload" as="image" href={item.foto_autore_url} /> : null)}
       <div className="archive-header">
         <div className="archive-heading">
           <CalendarDays className="archive-heading-icon" strokeWidth={1.45} aria-hidden="true" />
@@ -1338,7 +1365,11 @@ function NotebookHomeContent({
           <input
             ref={archiveSearchRef}
             value={archivioQuery}
-            onChange={(event) => setArchivioQuery(event.target.value)}
+            onChange={(event) => {
+              setArchivioQuery(event.target.value);
+              setArchiveVisibleCount(ARCHIVE_BATCH_SIZE);
+              if (archivioScrollRef.current) archivioScrollRef.current.scrollTop = 0;
+            }}
             placeholder={{ IT: 'Cerca autore o data', EN: 'Search author or date', FR: 'Rechercher un auteur ou une date', DE: 'Suche nach Autor oder Datum', ES: 'Buscar autor o fecha', PT: 'Buscar autor ou data' }[lingua] || 'Search author or date'}
             aria-label={{ IT: 'Cerca nell’archivio', EN: 'Search archive', FR: 'Rechercher dans les archives', DE: 'Im Archiv suchen', ES: 'Buscar en el archivo', PT: 'Pesquisar no arquivo' }[lingua] || 'Search archive'}
           />
@@ -1353,7 +1384,7 @@ function NotebookHomeContent({
           ) : archivioFiltrato.length === 0 ? (
             <p className={`archive-empty text-xs italic ${themeClasses.textMuted}`}>{({ IT: 'Nessun risultato trovato.', EN: 'No results found.', FR: 'Aucun résultat trouvé.', DE: 'Keine Ergebnisse gefunden.', ES: 'No se encontraron resultados.', PT: 'Nenhum risultato encontrado.' }[lingua] || 'No results found.')}</p>
           ) : (
-            Object.entries(groupedArchivio).map(([mese, items]) => {
+            archiveRenderGroups.map(({ month: mese, items, count, offset }) => {
               const firstItem = items[0];
               const monthNumber = getMonthNumber(firstItem.data);
               const monthMood = getArchiveMonthMood(firstItem.data, lingua);
@@ -1362,7 +1393,7 @@ function NotebookHomeContent({
               <div key={mese} className={`archive-month archive-month-${monthNumber}`}>
                 <div className="archive-month-tab">
                   <span className="archive-month-name">{mese}</span>
-                  <span className="archive-month-count">{items.length} {({ IT: ['giornata', 'giornate'], EN: ['day', 'days'], FR: ['journée', 'journées'], DE: ['Tag', 'Tage'], ES: ['día', 'días'], PT: ['dia', 'dias'] }[lingua])[items.length === 1 ? 0 : 1]}</span>
+                  <span className="archive-month-count">{count} {({ IT: ['giornata', 'giornate'], EN: ['day', 'days'], FR: ['journée', 'journées'], DE: ['Tag', 'Tage'], ES: ['día', 'días'], PT: ['dia', 'dias'] }[lingua])[count === 1 ? 0 : 1]}</span>
                   <span className="archive-month-note">{monthMood}</span>
                 </div>
                 <ul className="archive-list">
@@ -1370,7 +1401,6 @@ function NotebookHomeContent({
                     const isOggi = item.data === oggi;
                     const isSelezionato = item.data === dataSelezionata;
                     const isVisited = visitedArchiveDates.has(item.data);
-                    const archiveMark = getArchiveEntryMark(item);
                     return (
                       <li key={item.data}>
                         <button onClick={() => { if (!isSelezionato) caricaGiorno(item.data, Boolean(data)); else setPopoverOpen(false); }}
@@ -1379,12 +1409,12 @@ function NotebookHomeContent({
                             isSelezionato ? 'is-selected text-[#DE6B58]' : isDark ? 'text-[#D2C9B9]' : 'text-[#2A2522]'
                           } ${isOggi ? 'is-today' : ''} ${isVisited ? 'is-visited' : ''}`}
                           style={{ '--archive-entry-delay': `${80 + Math.min(index, 7) * 34}ms` } as CSSProperties}>
-                          <ArchivePortrait key={item.foto_autore_url || 'initials'} source={item.foto_autore_url} initials={archiveMark.initials} date={item.data} active={popoverOpen} />
+                          <ArchivePortrait key={item.foto_autore_url || 'initials'} source={item.foto_autore_url} initials={getInitials(item.autore_giorno).slice(0, 2)} eager={offset + index < 8} />
                           <span className="archive-entry-copy">
                             <span className="archive-entry-title">{item.autore_giorno}</span>
                             {isOggi && <span className="archive-entry-today">{({ IT: 'Oggi', EN: 'Today', FR: 'Aujourd’hui', DE: 'Heute', ES: 'Hoy', PT: 'Hoje' }[lingua])}</span>}
                           </span>
-                          <span className="archive-entry-date">{new Intl.DateTimeFormat(({ IT: 'it', EN: 'en-GB', FR: 'fr', DE: 'de', ES: 'es', PT: 'pt' }[lingua]), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${item.data}T12:00:00Z`))}</span>
+                          <span className="archive-entry-date">{archiveDateFormatter.format(new Date(`${item.data}T12:00:00Z`))}</span>
                           <span className="archive-entry-chevron" aria-hidden="true">›</span>
                         </button>
                       </li>
@@ -1395,6 +1425,7 @@ function NotebookHomeContent({
               );
             })
           )}
+          {archiveHasOpened && archiveHasMore && <div ref={archiveSentinelRef} className="archive-sentinel" aria-hidden="true" />}
         </div>
       </div>
     </div>,

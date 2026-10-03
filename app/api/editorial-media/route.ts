@@ -3,8 +3,10 @@ import { NextResponse } from 'next/server';
 import {
   sanitizeEditorialMediaCrops,
   sanitizeEditorialMediaOverrides,
+  getEditorialAuthorImage,
 } from '@/lib/editorial-media';
 import { getEditorAuthorization } from '@/lib/editor-auth';
+import { ARCHIVE_PORTRAIT_KEY, archivePortraitHash, createArchivePortraitVariant, readArchivePortraitVariant } from '@/lib/archive-portrait-image';
 
 type EditorialMediaPayload = {
   data?: unknown;
@@ -89,13 +91,28 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, data: dataIso, overrides: {}, crops: {} });
   }
 
+  const portraitSource = getEditorialAuthorImage(overrides, null);
+  let archivePortrait = null;
+  if (portraitSource) {
+    try {
+      const { data: previous } = await supabase.from('editorial_media_overrides')
+        .select(`thumbnail:overrides->${ARCHIVE_PORTRAIT_KEY}`).eq('data', dataIso)
+        .abortSignal(AbortSignal.timeout(3_000)).maybeSingle();
+      const saved = readArchivePortraitVariant(previous?.thumbnail);
+      archivePortrait = saved?.sourceHash === archivePortraitHash(portraitSource)
+        ? saved : await createArchivePortraitVariant(portraitSource);
+    } catch {
+      // Thumbnail failure must never prevent saving the original editorial image.
+      console.warn('Miniatura Archivio non disponibile; verrà usato il fallback.');
+    }
+  }
   const signal = AbortSignal.timeout(EDITORIAL_MEDIA_MUTATION_TIMEOUT_MS);
   try {
     const { error } = await supabase
       .from('editorial_media_overrides')
       .upsert({
         data: dataIso,
-        overrides,
+        overrides: archivePortrait ? { ...overrides, [ARCHIVE_PORTRAIT_KEY]: archivePortrait } : overrides,
         crops,
         updated_at: new Date().toISOString(),
       }, { onConflict: 'data' })

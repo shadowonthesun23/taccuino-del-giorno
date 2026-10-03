@@ -56,6 +56,17 @@ export function getArchiveEntryMark(item: ArchivioItem) {
   };
 }
 
+// Limit only rendering; month counts still describe the complete dataset.
+export function getArchiveRenderGroups(groups: Record<string, ArchivioItem[]>, limit: number) {
+  let offset = 0;
+  return Object.entries(groups).flatMap(([month, items]) => {
+    const visible = items.slice(0, Math.max(0, limit - offset));
+    const group = { month, items: visible, count: items.length, offset };
+    offset += items.length;
+    return visible.length ? [group] : [];
+  });
+}
+
 export function getSavedCards(): SavedCardItem[] {
   if (typeof window === 'undefined') return [];
   try {
