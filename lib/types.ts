@@ -124,6 +124,7 @@ export interface ArchivioItem {
   data: string;
   autore_giorno: string;
   foto_autore_url?: string | null;
+  authorArchivePosition?: { x: number; y: number; scale: number };
 }
 
 export type SavedSectionId = 'citazione' | 'parola' | 'santi' | 'traccia' | 'opera' | 'avvenimenti' | 'poesia' | 'bibbia' | 'musica' | 'apod';

@@ -62,7 +62,10 @@ export async function ensureArchivePortraitVariant(
     const raw = options.overrides ?? previous?.overrides ?? {};
     const overrides = sanitizeEditorialMediaOverrides(raw);
     const manual = getEditorialAuthorImage(overrides, null);
-    const saved = readArchivePortraitVariant(raw[ARCHIVE_PORTRAIT_KEY]);
+    const stored = readArchivePortraitVariant(raw[ARCHIVE_PORTRAIT_KEY]);
+    // Old variants have already lost part of the photo; positioning needs the
+    // complete image. Replace that single cached variant without touching its source.
+    const saved = stored?.version === 2 ? stored : null;
     const authorHash = archivePortraitHash(author.trim());
     // A stored automatic portrait is trusted only for the author who prepared it.
     if (!manual && options.reuseAutomatic && saved?.authorHash === authorHash) {

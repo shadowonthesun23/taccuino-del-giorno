@@ -23,7 +23,7 @@ const getPortrait = unstable_cache(async (date: string, version: string) => {
     { overrides: media?.overrides ?? {}, persist: false, reuseAutomatic: true });
   if (result.status !== 'ready') throw new Error('Portrait unavailable');
   return result.variant.dataUrl;
-}, ['archive-portrait-v2-author-bound'], { revalidate: 86_400 });
+}, ['archive-portrait-v3-uncropped'], { revalidate: 86_400 });
 
 export async function GET(request: Request) {
   const limited = rateLimit(request, 'archive-portrait', { limit: 240, windowMs: 60_000 });

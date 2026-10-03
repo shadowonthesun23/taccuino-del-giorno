@@ -1409,7 +1409,7 @@ function NotebookHomeContent({
                             isSelezionato ? 'is-selected text-[#DE6B58]' : isDark ? 'text-[#D2C9B9]' : 'text-[#2A2522]'
                           } ${isOggi ? 'is-today' : ''} ${isVisited ? 'is-visited' : ''}`}
                           style={{ '--archive-entry-delay': `${80 + Math.min(index, 7) * 34}ms` } as CSSProperties}>
-                          <ArchivePortrait key={item.foto_autore_url || 'initials'} source={item.foto_autore_url} initials={getInitials(item.autore_giorno).slice(0, 2)} eager={offset + index < 8} />
+                          <ArchivePortrait key={item.foto_autore_url || 'initials'} source={item.foto_autore_url} initials={getInitials(item.autore_giorno).slice(0, 2)} eager={offset + index < 8} position={item.authorArchivePosition} />
                           <span className="archive-entry-copy">
                             <span className="archive-entry-title">{item.autore_giorno}</span>
                             {isOggi && <span className="archive-entry-today">{({ IT: 'Oggi', EN: 'Today', FR: 'Aujourd’hui', DE: 'Heute', ES: 'Hoy', PT: 'Hoje' }[lingua])}</span>}

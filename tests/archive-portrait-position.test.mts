@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { DEFAULT_ARCHIVE_PORTRAIT_POSITION, dragArchivePortraitPosition, getArchivePortraitImageStyle, sanitizeArchivePortraitPosition } from '../lib/archive-portrait-position.ts';
+import { getEditorialMediaDocument, sanitizeEditorialMediaCrops, saveEditorialMediaDocument, getEditorialMediaCropImageStyle } from '../lib/editorial-media.ts';
+
+test('missing, null and invalid positions use center; valid coordinates are clamped', () => {
+  for (const value of [undefined, null, {}, { x: NaN, y: Infinity }]) {
+    assert.deepEqual(sanitizeArchivePortraitPosition(value), { x: 50, y: 50, scale: 1 });
+  }
+  assert.deepEqual(sanitizeArchivePortraitPosition({ x: -8, y: 150, scale: 3 }), { x: 0, y: 100, scale: 1.8 });
+  assert.deepEqual(sanitizeArchivePortraitPosition({ x: 25, y: 38, scale: 0.7 }), { x: 25, y: 38, scale: 1 });
+  assert.deepEqual(sanitizeArchivePortraitPosition({ x: 25, y: 38, zoom: 1 }), { x: 25, y: 38, scale: 1 });
+  assert.deepEqual(sanitizeEditorialMediaCrops({ autore_archivio: null }), {});
+});
+
+test('drag follows the photograph in either overflowing axis and clamps edges', () => {
+  const frame = { width: 160, height: 72 };
+  const portrait = { width: 320, height: 640 };
+  assert.deepEqual(dragArchivePortraitPosition({ x: 50, y: 50, scale: 1 }, { x: 20, y: 24.8 }, frame, portrait), { x: 50, y: 40, scale: 1 });
+  assert.deepEqual(dragArchivePortraitPosition({ x: 50, y: 50, scale: 1 }, { x: 0, y: -1000 }, frame, portrait), { x: 50, y: 100, scale: 1 });
+  const landscape = { width: 800, height: 200 };
+  assert.deepEqual(dragArchivePortraitPosition({ x: 50, y: 50, scale: 1 }, { x: 12.8, y: 20 }, frame, landscape), { x: 40, y: 50, scale: 1 });
+  assert.deepEqual(dragArchivePortraitPosition({ x: 50, y: 50, scale: 1 }, { x: 0, y: 0 }, frame, portrait), DEFAULT_ARCHIVE_PORTRAIT_POSITION);
+});
+
+test('zoom creates horizontal room for portraits and vertical room for landscapes', () => {
+  const frame = { width: 160, height: 72 };
+  const result = dragArchivePortraitPosition({ x: 50, y: 50, scale: 1.3 },
+    { x: 4.8, y: 34.4 }, frame, { width: 320, height: 640 });
+  assert.ok(Math.abs(result.x - 40) < 0.0001);
+  assert.ok(Math.abs(result.y - 40) < 0.0001);
+  assert.equal(result.scale, 1.3);
+  const landscape = dragArchivePortraitPosition({ x: 50, y: 50, scale: 1.3 },
+    { x: 0, y: 2.16 }, frame, { width: 800, height: 200 });
+  assert.ok(Math.abs(landscape.y - 40) < 0.0001);
+});
+
+test('shared image transform anchors the focal point while zooming, without uncovered viewport edges', () => {
+  for (const scale of [1, 1.3, 1.8]) {
+    for (const x of [0, 35, 50, 100]) {
+      const style = getArchivePortraitImageStyle({ x, y: 38, scale });
+      assert.equal(style.transform, `scale(${scale})`);
+      assert.equal(style.objectPosition, `${x}% 38%`);
+      assert.equal(style.transformOrigin, style.objectPosition);
+      for (const [dimension, frame, position] of [[160, 160, x / 100], [320, 72, 0.38]]) {
+        const offset = -(scale * dimension - frame) * position;
+        assert.ok(offset <= 0 && offset + scale * dimension >= frame);
+        assert.ok(Math.abs(offset + scale * dimension * position - frame * position) < 0.0001);
+      }
+    }
+  }
+});
+
+test('normal Media save/read round-trip restores Archive position independently of Home crops', () => {
+  const store = new Map<string, string>();
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { localStorage: {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => store.set(key, value),
+  } } });
+  try {
+    const home = { x: 32, y: 70, zoom: 1.3 };
+    const document = { overrides: { autore_source: 'https://example.com/source.jpg' },
+      crops: { autore: home, autore_archivio: { x: 63, y: 38, scale: 1.3 } } };
+    assert.equal(saveEditorialMediaDocument('2026-10-03', document), true);
+    assert.deepEqual(getEditorialMediaDocument('2026-10-03'), document);
+    const homeStyle = getEditorialMediaCropImageStyle(home);
+    saveEditorialMediaDocument('2026-10-03', { ...document, crops: { ...document.crops,
+      autore_archivio: { ...DEFAULT_ARCHIVE_PORTRAIT_POSITION } } });
+    assert.deepEqual(getEditorialMediaDocument('2026-10-03').crops.autore_archivio, { x: 50, y: 50, scale: 1 });
+    assert.deepEqual(getEditorialMediaCropImageStyle(home), homeStyle);
+    assert.deepEqual(sanitizeEditorialMediaCrops({ autore_archivio: { x: 10, y: 20 } }).autore_archivio, { x: 10, y: 20, scale: 1 });
+  } finally {
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+  }
+});
+
+test('Archive receives the saved position; source replacement leaves it intact', () => {
+  const api = readFileSync(new URL('../app/api/archivio/route.ts', import.meta.url), 'utf8');
+  const portrait = readFileSync(new URL('../app/components/ArchivePortrait.tsx', import.meta.url), 'utf8');
+  const editor = readFileSync(new URL('../app/editor/page.tsx', import.meta.url), 'utf8');
+  assert.match(api, /archive_position:crops->autore_archivio/);
+  assert.match(portrait, /style=\{getArchivePortraitImageStyle\(position\)\}/);
+  const replace = editor.slice(editor.indexOf('function updateMediaOverride'), editor.indexOf('function updateAuthorCrop'));
+  assert.doesNotMatch(replace, /delete next\.autore_archivio/);
+});

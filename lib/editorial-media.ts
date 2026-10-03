@@ -1,4 +1,5 @@
 import { isDailyTraceStorageUrl } from './daily-trace-storage.ts';
+import { sanitizeArchivePortraitPosition, type ArchivePortraitPosition } from './archive-portrait-position.ts';
 
 export const EDITORIAL_MEDIA_STORAGE_KEY = 'taccuino-editorial-media-v1';
 
@@ -22,13 +23,15 @@ export interface EditorialMediaCrop {
 
 export const EDITORIAL_MEDIA_CROP_IDS = [
   'autore',
+  'autore_archivio',
   'tavola_autore',
   'tavola_santi',
   'tavola_poesia',
 ] as const;
 
 export type EditorialMediaCropId = typeof EDITORIAL_MEDIA_CROP_IDS[number];
-export type EditorialMediaCrops = Partial<Record<EditorialMediaCropId, EditorialMediaCrop>>;
+export type EditorialMediaCrops = Partial<Record<Exclude<EditorialMediaCropId, 'autore_archivio'>, EditorialMediaCrop>>
+  & { autore_archivio?: ArchivePortraitPosition };
 export interface EditorialMediaDocument {
   overrides: EditorialMediaOverrides;
   crops: EditorialMediaCrops;
@@ -182,7 +185,9 @@ export function sanitizeEditorialMediaCrops(value: unknown): EditorialMediaCrops
   if (!isRecord(value)) return {};
 
   const entries = EDITORIAL_MEDIA_CROP_IDS.flatMap((cropId) => {
-    const crop = sanitizeEditorialMediaCrop(value[cropId]);
+    const crop = cropId === 'autore_archivio'
+      ? isRecord(value[cropId]) ? sanitizeArchivePortraitPosition(value[cropId]) : null
+      : sanitizeEditorialMediaCrop(value[cropId]);
     return crop ? [[cropId, crop] as const] : [];
   });
 

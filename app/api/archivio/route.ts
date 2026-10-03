@@ -4,6 +4,7 @@ import { getRomeDateIso } from '@/lib/date-utils';
 import { getEditorialAuthorImage, sanitizeEditorialMediaOverrides } from '@/lib/editorial-media';
 import { getAuthorMetadata } from '@/lib/author-metadata';
 import { archivePortraitVersion } from '@/lib/archive-portrait-image';
+import { sanitizeArchivePortraitPosition } from '@/lib/archive-portrait-position';
 
 export async function GET(request: Request) {
   try {
@@ -40,14 +41,15 @@ export async function GET(request: Request) {
     // Complete search index, without embedded full-size portraits.
     const { data: mediaRows, error: mediaError } = await supabase
       .from('editorial_media_overrides')
-      .select('data, updated_at')
+      .select('data, updated_at, archive_position:crops->autore_archivio')
       .lte('data', getRomeDateIso())
       .order('data', { ascending: false });
     if (mediaError) return NextResponse.json({ error: mediaError.message }, { status: 500 });
-    const mediaByDate = new Map((mediaRows ?? []).map((row) => [row.data, row.updated_at]));
+    const mediaByDate = new Map((mediaRows ?? []).map((row) => [row.data, row]));
     const items = (data ?? []).map((item) => ({
       ...item,
-      foto_autore_url: `/api/archivio/portrait?date=${item.data}&v=${archivePortraitVersion(item.autore_giorno, mediaByDate.get(item.data))}`,
+      foto_autore_url: `/api/archivio/portrait?date=${item.data}&v=${archivePortraitVersion(item.autore_giorno, mediaByDate.get(item.data)?.updated_at)}`,
+      authorArchivePosition: sanitizeArchivePortraitPosition(mediaByDate.get(item.data)?.archive_position),
     }));
 
     return NextResponse.json(items, { headers: { 'Cache-Control': 'no-store' } });

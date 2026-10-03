@@ -21,13 +21,14 @@ test('batches preserve order, complete month counts and all eventual days', () =
   assert.deepEqual(getArchiveRenderGroups(groupByMonth(results, 'IT'), Infinity).flatMap((group) => group.items), [days[140]]);
 });
 
-test('saved WebP is small, has fixed dimensions and does not alter the Home source', async () => {
+test('saved WebP is small, retains the complete source ratio and does not alter the Home source', async () => {
   const original = await sharp({ create: { width: 1180, height: 1400, channels: 3, background: '#80715b' } }).png().toBuffer();
   const source = `data:image/png;base64,${original.toString('base64')}`;
   const variant = await createArchivePortraitVariant(source);
   const bytes = Buffer.from(variant.dataUrl.split(',')[1], 'base64');
   const metadata = await sharp(bytes).metadata();
-  assert.deepEqual([metadata.width, metadata.height, metadata.format], [320, 160, 'webp']);
+  assert.deepEqual([metadata.width, metadata.height, metadata.format], [320, 380, 'webp']);
+  assert.equal(variant.version, 2);
   assert.ok(bytes.length < 10_000);
   assert.equal(variant.sourceHash, archivePortraitHash(source));
   assert.equal(readArchivePortraitVariant(variant)?.dataUrl, variant.dataUrl);

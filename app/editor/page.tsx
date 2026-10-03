@@ -16,6 +16,8 @@ import { EditorialDossierPanel } from './components/EditorialDossierPanel';
 import { EditorContentPanel, type EditorContentChange } from './components/EditorContentPanel';
 import { EditorPanelHeader, EditorShell, type EditorArea } from './components/EditorShell';
 import SeasonalArtworkEditor from './components/SeasonalArtworkEditor';
+import ArchivePortraitPositionEditor from './components/ArchivePortraitPositionEditor';
+import type { ArchivePortraitPosition } from '@/lib/archive-portrait-position';
 import workspaceStyles from './editorWorkspace.module.css';
 import { EDITORIAL_MEDIA_FIELDS } from '@/lib/editorial-order';
 import type { EditorialQualityContext, RecentEditorialMusic } from '@/lib/editorial-quality';
@@ -641,13 +643,19 @@ export default function EditorPage() {
     updateMediaCrop('autore', crop);
   }
 
-  function updateMediaCrop(cropId: EditorialMediaCropId, crop: EditorialMediaCrop) {
+  function updateMediaCrop(cropId: Exclude<EditorialMediaCropId, 'autore_archivio'>, crop: EditorialMediaCrop) {
     setMediaCrops((current) => ({ ...current, [cropId]: crop }));
     setMediaStatus('idle');
     setMediaMessage('');
   }
 
-  function resetMediaCrop(cropId: EditorialMediaCropId) {
+  function updateArchivePosition(position: ArchivePortraitPosition) {
+    setMediaCrops((current) => ({ ...current, autore_archivio: position }));
+    setMediaStatus('idle');
+    setMediaMessage('');
+  }
+
+  function resetMediaCrop(cropId: Exclude<EditorialMediaCropId, 'autore_archivio'>) {
     updateMediaCrop(cropId, DEFAULT_EDITORIAL_MEDIA_CROP);
   }
 
@@ -1388,6 +1396,13 @@ export default function EditorPage() {
                       ariaLabel="Ritaglia il ritratto dell’autore per la card della home"
                       imageAlt="Anteprima del ritaglio dell’autore per la card della home"
                       zoomLabel="Zoom del ritratto dell’autore per la card"
+                    />
+                  ) : null}
+                  {field.id === 'autore' && cropSource ? (
+                    <ArchivePortraitPositionEditor
+                      src={cropSource}
+                      position={mediaCrops.autore_archivio}
+                      onChange={updateArchivePosition}
                     />
                   ) : null}
                   </fieldset>

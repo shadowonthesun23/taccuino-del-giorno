@@ -6,7 +6,7 @@ import { isImageContentType, MAX_REMOTE_IMAGE_BYTES, trustedImageRedirectUrl, tr
 // Internal metadata in the existing overrides JSON; never replaces the Home source.
 export const ARCHIVE_PORTRAIT_KEY = '__archive_portrait';
 export interface ArchivePortraitVariant {
-  version: 1;
+  version: 1 | 2;
   sourceHash: string;
   authorHash?: string;
   dataUrl: string;
@@ -17,13 +17,13 @@ export function archivePortraitHash(value: string) {
 }
 
 export function archivePortraitVersion(author: string, updatedAt?: string | null) {
-  return archivePortraitHash(`webp-320x160-q65-attention-v2-author-bound:${author}:${updatedAt ?? ''}`);
+  return archivePortraitHash(`webp-uncropped-320x640-q65-v3:${author}:${updatedAt ?? ''}`);
 }
 
 export function readArchivePortraitVariant(value: unknown): ArchivePortraitVariant | null {
   if (!value || typeof value !== 'object') return null;
   const variant = value as Partial<ArchivePortraitVariant>;
-  return variant.version === 1 && typeof variant.sourceHash === 'string'
+  return (variant.version === 1 || variant.version === 2) && typeof variant.sourceHash === 'string'
     && /^[a-f0-9]{16}$/.test(variant.sourceHash)
     && (variant.authorHash === undefined || (typeof variant.authorHash === 'string' && /^[a-f0-9]{16}$/.test(variant.authorHash)))
     && typeof variant.dataUrl === 'string' && variant.dataUrl.length <= 90_000
@@ -85,10 +85,10 @@ async function portraitBytes(source: string): Promise<Buffer> {
 export async function createArchivePortraitVariant(source: string): Promise<ArchivePortraitVariant> {
   const bytes = await portraitBytes(source);
   const thumbnail = await sharp(bytes, { limitInputPixels: 40_000_000 })
-    .rotate().resize(320, 160, { fit: 'cover', position: 'attention' })
+    .rotate().resize(320, 640, { fit: 'inside', withoutEnlargement: true })
     .webp({ quality: 65, effort: 4 }).toBuffer();
   const variant: ArchivePortraitVariant = {
-    version: 1, sourceHash: archivePortraitHash(source),
+    version: 2, sourceHash: archivePortraitHash(source),
     dataUrl: `data:image/webp;base64,${thumbnail.toString('base64')}`,
   };
   if (!readArchivePortraitVariant(variant)) throw new Error('Thumbnail too large');
