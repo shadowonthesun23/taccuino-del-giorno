@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { getRenderableImageUrl } from '@/lib/editorial-media';
 
 // The caller keys this by source so a new portrait resets a failed load.
@@ -36,8 +37,23 @@ export default function ArchivePortrait({ source, initials, date, active }: { so
   return (
     <span ref={portraitRef} className="archive-entry-portrait" aria-hidden="true">
       {url && !failed ? (
-        // eslint-disable-next-line @next/next/no-img-element -- Small lazy portraits also accept existing editorial data URLs.
-        <img src={url} alt="" loading="lazy" decoding="async" width={46} height={52} onError={() => setFailed(true)} />
+        url.startsWith('data:') || url.startsWith('blob:') ? (
+          // Data and blob URLs cannot be fetched by Next's image optimizer.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={url} alt="" loading="lazy" decoding="async" width={46} height={52} onError={() => setFailed(true)} />
+        ) : (
+          <Image
+            src={url}
+            alt=""
+            width={46}
+            height={52}
+            sizes="46px"
+            quality={60}
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailed(true)}
+          />
+        )
       ) : <span className="archive-portrait-initials">{initials}</span>}
     </span>
   );
