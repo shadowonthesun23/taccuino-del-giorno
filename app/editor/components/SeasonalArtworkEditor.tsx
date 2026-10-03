@@ -470,18 +470,7 @@ function ArtworkCard({
 
   return (
     <article
-      className={`${styles.artworkCard} ${isExcluded ? styles.excludedCard : ''} ${outsideRotation ? styles.outsideRotationCard : ''} ${selected ? styles.selectedCard : ''} ${canReorder ? styles.reorderableCard : ''}`}
-      draggable={canReorder}
-      onDragStart={(event) => {
-        if (!canReorder) return;
-        const target = event.target as HTMLElement;
-        if (target.closest('button, input, select, details, summary, a, [data-focal-editor]')) {
-          event.preventDefault();
-          return;
-        }
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', artwork.id);
-      }}
+      className={`${styles.artworkCard} ${isExcluded ? styles.excludedCard : ''} ${outsideRotation ? styles.outsideRotationCard : ''} ${selected ? styles.selectedCard : ''}`}
       onDragOver={(event) => {
         if (!canReorder) return;
         event.preventDefault();
@@ -526,7 +515,16 @@ function ArtworkCard({
             </div>
             {canReorder ? (
               <div className={styles.orderActions}>
-                <span className={styles.dragHint}><GripVertical aria-hidden="true" /> Trascina</span>
+                <span
+                  className={styles.dragHint}
+                  draggable={canReorder}
+                  onDragStart={(event) => {
+                    if (!canReorder) return;
+                    event.stopPropagation();
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', artwork.id);
+                  }}
+                ><GripVertical aria-hidden="true" /> Trascina</span>
                 <button type="button" aria-label={`Sposta ${artwork.title} prima`} disabled={!onMoveEarlier} onClick={onMoveEarlier}><ChevronUp aria-hidden="true" /></button>
                 <button type="button" aria-label={`Sposta ${artwork.title} dopo`} disabled={!onMoveLater} onClick={onMoveLater}><ChevronDown aria-hidden="true" /></button>
               </div>

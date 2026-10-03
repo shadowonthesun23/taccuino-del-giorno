@@ -401,14 +401,6 @@
   box-shadow: 0 5px 16px rgba(35, 31, 28, 0.1);
 }
 
-.reorderableCard {
-  cursor: grab;
-}
-
-.reorderableCard:active {
-  cursor: grabbing;
-}
-
 .excludedCard {
   opacity: 0.68;
 }
@@ -667,11 +659,17 @@
 }
 
 .dragHint {
+  cursor: grab;
+  user-select: none;
   gap: 3px;
   margin-inline-end: 2px;
   color: var(--editor-muted);
   font-size: 10px;
   font-weight: 750;
+}
+
+.dragHint:active {
+  cursor: grabbing;
 }
 
 .dragHint svg {
