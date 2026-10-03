@@ -491,22 +491,11 @@ export default function SeasonalBookmark({
                 preserveAspectRatio="none"
                 aria-hidden="true"
               >
-                <defs>
-                  <filter id="ticket-ink-edge" x="-12%" y="-18%" width="124%" height="136%">
-                    <feTurbulence type="fractalNoise" baseFrequency="0.018 0.055" numOctaves="4" seed="17" result="paperNoise" />
-                    <feDisplacementMap in="SourceGraphic" in2="paperNoise" scale="13" xChannelSelector="R" yChannelSelector="B" result="roughEdge" />
-                    <feGaussianBlur in="roughEdge" stdDeviation="1.4" />
-                  </filter>
-                  <mask id="ticket-ink-mask">
-                    <rect x="7" y="6" width="390" height="214" rx="5" fill="white" filter="url(#ticket-ink-edge)" />
-                  </mask>
-                </defs>
                 <image
                   href={ticketArtworkImageUrl}
                   width="404"
                   height="226"
                   preserveAspectRatio={`${seasonalArtwork?.ticketAlignment ?? 'xMidYMid'} slice`}
-                  mask="url(#ticket-ink-mask)"
                 />
               </svg>
             ) : null}
@@ -525,6 +514,11 @@ export default function SeasonalBookmark({
                 <strong>{planetsLabel}</strong>
               </span>
               <span className="seasonal-bookmark-planet-list" aria-live="polite">
+                <span className="seasonal-bookmark-planet-columns" aria-hidden="true">
+                  <span>{{ IT: 'Pianeta', EN: 'Planet', FR: 'Planète', DE: 'Planet', ES: 'Planeta', PT: 'Planeta' }[lingua]}</span>
+                  <span>{{ IT: 'Direzione', EN: 'Direction', FR: 'Direction', DE: 'Richtung', ES: 'Dirección', PT: 'Direção' }[lingua]}</span>
+                  <span>{{ IT: 'Ora', EN: 'Time', FR: 'Heure', DE: 'Zeit', ES: 'Hora', PT: 'Hora' }[lingua]}</span>
+                </span>
                 {visiblePlanets === null ? (
                   <em>{t('readingSky', lingua)}</em>
                 ) : visiblePlanets.length > 0 ? visiblePlanets.map((planet) => (
@@ -538,20 +532,6 @@ export default function SeasonalBookmark({
                 )}
               </span>
             </span>
-            <button
-              type="button"
-              className="seasonal-bookmark-download notebook-action notebook-action-compact notebook-action-secondary"
-              data-ticket-export-ignore="true"
-              disabled={exportingTicket}
-              aria-label={t('downloadTicketAria', lingua)}
-              title={t('downloadTicket', lingua)}
-              onClick={() => void downloadTicket()}
-            >
-              {exportingTicket
-                ? <Loader2 aria-hidden="true" className="animate-spin" strokeWidth={1.7} />
-                : <FileDown aria-hidden="true" strokeWidth={1.7} />}
-              <span>{t('download', lingua)}</span>
-            </button>
           </span>
           <span className="seasonal-bookmark-stitch is-trailing" aria-hidden="true" />
           <span className={`seasonal-bookmark-tail ${seasonalArtwork ? 'has-artwork' : ''}`}>
@@ -656,16 +636,6 @@ export default function SeasonalBookmark({
                 <strong title={seasonalArtwork.title}>{seasonalArtwork.title}</strong>
                 <span className="artwork-artist">{seasonalArtwork.artist}</span>
                 <span className="artwork-year">{seasonalArtwork.year}</span>
-                <b>{
-                  {
-                    IT: `Opera ${season === 'spring' ? 'di primavera' : `d’${label.toLocaleLowerCase('it-IT')}`} · selezione del giorno`,
-                    EN: `${label} artwork · daily selection`,
-                    FR: `Œuvre de ${season === 'spring' ? 'printemps' : label.toLocaleLowerCase('fr-FR')} · sélection du jour`,
-                    DE: `${label}-Kunstwerk · tägliche Auswahl`,
-                    ES: `Obra de ${season === 'spring' ? 'primavera' : label.toLocaleLowerCase('es-ES')} · selección del día`,
-                    PT: `Obra de ${season === 'spring' ? 'primavera' : label.toLocaleLowerCase('pt-PT')} · seleção do dia`
-                  }[lingua] || `${label} artwork · daily selection`
-                }</b>
                 <em>{seasonalArtwork.medium} · {seasonalArtwork.collection}</em>
                 <small>{{ IT: 'Edizione', EN: 'Edition', FR: 'Édition', DE: 'Edition', ES: 'Edición', PT: 'Edição' }[lingua] || 'Edition'} {dayOfYear.day}/{dayOfYear.total}</small>
               </span>
@@ -678,6 +648,20 @@ export default function SeasonalBookmark({
             ) : null}
           </span>
         </span>
+        <button
+          type="button"
+          className="seasonal-bookmark-download notebook-action notebook-action-compact notebook-action-secondary"
+          data-ticket-export-ignore="true"
+          disabled={exportingTicket}
+          aria-label={t('downloadTicketAria', lingua)}
+          title={t('downloadTicket', lingua)}
+          onClick={() => void downloadTicket()}
+        >
+          {exportingTicket
+            ? <Loader2 aria-hidden="true" className="animate-spin" strokeWidth={1.7} />
+            : <FileDown aria-hidden="true" strokeWidth={1.7} />}
+          <span>{t('download', lingua)}</span>
+        </button>
       </aside>
       {preparedTicketDownload ? createPortal(
         <div className={`ticket-download-ready ${isDark ? 'is-dark' : ''}`} role="dialog" aria-modal="true" aria-labelledby="ticket-download-ready-title">

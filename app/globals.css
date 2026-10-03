@@ -5330,13 +5330,13 @@ body.museum-room-open :is(
 }
 
 .seasonal-bookmark-copy {
-  align-content: center;
+  align-content: start;
   display: grid;
-  gap: 13px;
+  gap: 12px;
   grid-column: 2;
   min-width: 0;
   opacity: 1;
-  padding: 15px 18px 13px 17px;
+  padding: 17px 18px;
   text-shadow: 0 1px rgba(255,255,255,0.22);
   transform: translateX(0);
   transition:
@@ -5349,10 +5349,7 @@ body.museum-room-open :is(
 
 .seasonal-bookmark-copy.has-artwork {
   color: var(--bookmark-ink);
-  text-shadow:
-    0 1px 2px rgba(255, 252, 239, 1),
-    0 0 4px rgba(255, 252, 239, 1),
-    0 0 7px rgba(247, 238, 216, 0.95);
+  text-shadow: 0 0 2px rgba(255, 250, 239, 0.65);
 }
 
 .seasonal-bookmark:not(.is-dark) .seasonal-bookmark-copy.has-artwork :is(
@@ -5361,7 +5358,6 @@ body.museum-room-open :is(
   .seasonal-bookmark-planets-heading,
   .seasonal-bookmark-planet-list
 ) {
-  filter: drop-shadow(0 0 3px rgba(250, 243, 226, 0.62));
   isolation: isolate;
   position: relative;
 }
@@ -5371,38 +5367,10 @@ body.museum-room-open :is(
   .seasonal-bookmark-planet-list
 ) {
   justify-self: start;
-  width: fit-content;
+  width: 100%;
 }
 
-/*
-.seasonal-bookmark:not(.is-dark) .seasonal-bookmark-copy.has-artwork :is(
-  .seasonal-bookmark-heading,
-  .seasonal-bookmark-astronomy > span,
-  .seasonal-bookmark-planets-heading,
-  .seasonal-bookmark-planet-list
-)::before {
-  background: linear-gradient(
-    92deg,
-    rgba(252,248,237,0.5) 0%,
-    rgba(250,244,228,0.38) 62%,
-    rgba(250,244,228,0.16) 86%,
-    transparent 100%
-  );
-  clip-path: polygon(
-    0 18%, 7% 8%, 17% 13%, 29% 5%, 43% 11%, 57% 4%, 71% 13%, 84% 7%, 100% 22%,
-    97% 79%, 86% 91%, 72% 84%, 58% 95%, 43% 87%, 28% 94%, 14% 85%, 2% 91%
-  );
-  content: "";
-  filter: blur(0.45px);
-  inset: -3px -7px -3px -7px;
-  pointer-events: none;
-  position: absolute;
-  transform: rotate(-0.25deg);
-  z-index: -1;
-}
-*/
-
-.seasonal-bookmark-copy.has-artwork > :not(.seasonal-bookmark-artwork, .seasonal-bookmark-artwork-wash, .seasonal-bookmark-download) {
+.seasonal-bookmark-copy.has-artwork > :not(.seasonal-bookmark-artwork, .seasonal-bookmark-artwork-wash) {
   position: relative;
   z-index: 2;
 }
@@ -5418,9 +5386,8 @@ body.museum-room-open :is(
 }
 
 .seasonal-bookmark-artwork-wash {
-  background:
-    linear-gradient(90deg, rgba(247,239,219,0.3) 0%, rgba(244,233,207,0.18) 48%, rgba(238,223,190,0.08) 100%),
-    radial-gradient(ellipse at 54% 45%, rgba(255,255,255,0.018), rgba(79,55,27,0.045));
+  /* A feathered pool of paper behind the type; the right side stays untouched. */
+  background: radial-gradient(ellipse at 12% 46%, rgba(250,246,235,0.48) 0%, rgba(250,246,235,0.28) 42%, transparent 74%);
   inset: 0;
   pointer-events: none;
   position: absolute;
@@ -5428,15 +5395,11 @@ body.museum-room-open :is(
 }
 
 .seasonal-bookmark.artwork-tone-bright .seasonal-bookmark-artwork-wash {
-  background:
-    linear-gradient(90deg, rgba(247,239,219,0.24) 0%, rgba(244,233,207,0.12) 48%, rgba(238,223,190,0.045) 100%),
-    radial-gradient(ellipse at 54% 45%, rgba(255,255,255,0.012), rgba(79,55,27,0.035));
+  background: radial-gradient(ellipse at 12% 46%, rgba(250,246,235,0.36) 0%, rgba(250,246,235,0.2) 42%, transparent 74%);
 }
 
 .seasonal-bookmark.artwork-tone-dense .seasonal-bookmark-artwork-wash {
-  background:
-    linear-gradient(90deg, rgba(247,239,219,0.38) 0%, rgba(244,233,207,0.24) 50%, rgba(238,223,190,0.12) 100%),
-    radial-gradient(ellipse at 54% 45%, rgba(255,255,255,0.026), rgba(79,55,27,0.065));
+  background: radial-gradient(ellipse at 12% 46%, rgba(250,246,235,0.56) 0%, rgba(250,246,235,0.32) 42%, transparent 74%);
 }
 
 .seasonal-bookmark-tail {
@@ -5453,41 +5416,47 @@ body.museum-room-open :is(
   align-items: stretch;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   grid-column: 3;
   height: 100%;
   min-height: 0;
   min-width: 0;
   overflow: hidden;
-  padding: 8px;
+  padding: 12px 10px;
   position: relative;
 }
 
 .seasonal-bookmark-download {
   align-items: center;
   appearance: none;
-  background: color-mix(in srgb, var(--ticket-stock) 58%, transparent);
+  background: var(--ticket-stock);
   border: 1px solid color-mix(in srgb, var(--bookmark-ink) 22%, transparent);
-  border-radius: 4px 5px 4px 6px;
+  border-radius: 7px;
   color: inherit;
   cursor: pointer;
   display: flex;
   flex: 0 0 auto;
-  gap: 4px;
-  bottom: 8px;
-  height: 23px;
+  gap: 6px;
+  top: calc(100% + 12px);
+  min-height: 30px;
   justify-content: center;
-  opacity: 0.76;
-  padding: 0 7px;
+  opacity: 0;
+  visibility: hidden;
+  padding: 6px 12px;
   transition: opacity 160ms ease, transform 180ms ease, background-color 160ms ease;
   position: absolute;
-  right: 10px;
-  width: 70px;
+  right: 0;
+  width: auto;
   z-index: 4;
 }
 
-.seasonal-bookmark-copy .seasonal-bookmark-download {
-  position: absolute;
+.seasonal-bookmark.is-open .seasonal-bookmark-download {
+  opacity: 1;
+  visibility: visible;
+}
+
+.seasonal-bookmark-download:active {
+  transform: scale(0.96);
 }
 
 .seasonal-bookmark-download svg {
@@ -5497,7 +5466,7 @@ body.museum-room-open :is(
 
 .seasonal-bookmark-download span {
   font-family: "IM Fell Double Pica", Georgia, serif;
-  font-size: 0.55rem;
+  font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.075em;
   text-transform: uppercase;
@@ -5509,7 +5478,7 @@ body.museum-room-open :is(
   background: color-mix(in srgb, var(--bookmark-ink) 9%, var(--ticket-stock));
   opacity: 1;
   outline: none;
-  transform: translateY(-1px) rotate(-2deg);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bookmark-ink) 25%, transparent);
 }
 
 .seasonal-bookmark-download:disabled {
@@ -5590,8 +5559,9 @@ body.museum-room-open :is(
 .seasonal-bookmark-artwork-caption {
   border-top: 1px solid color-mix(in srgb, var(--bookmark-ink) 18%, transparent);
   display: grid;
+  align-content: start;
   flex: 1 1 auto;
-  gap: 2px;
+  gap: 3px;
   min-height: 0;
   overflow: hidden;
   padding: 7px 1px 0;
@@ -5607,7 +5577,6 @@ body.museum-room-open :is(
 
 .seasonal-bookmark-artwork-caption strong,
 .seasonal-bookmark-artwork-caption span,
-.seasonal-bookmark-artwork-caption b,
 .seasonal-bookmark-artwork-caption em,
 .seasonal-bookmark-artwork-caption small {
   display: block;
@@ -5616,7 +5585,6 @@ body.museum-room-open :is(
 }
 
 .seasonal-bookmark-artwork-caption em,
-.seasonal-bookmark-artwork-caption b,
 .seasonal-bookmark-artwork-caption small,
 .seasonal-bookmark-qr-link small {
   font-family: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Consolas, monospace;
@@ -5629,15 +5597,15 @@ body.museum-room-open :is(
 
 .seasonal-bookmark-artwork-caption strong {
   display: -webkit-box;
-  font-size: 0.65rem;
-  font-weight: 800;
+  font-size: 0.73rem;
+  font-weight: 700;
   letter-spacing: 0.01em;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
 .seasonal-bookmark-artwork-caption .artwork-artist {
-  font-size: 0.58rem;
+  font-size: 0.63rem;
   font-style: italic;
   font-weight: 700;
   margin-top: 1px;
@@ -5646,8 +5614,8 @@ body.museum-room-open :is(
 
 .seasonal-bookmark-artwork-caption .artwork-year,
 .seasonal-bookmark-artwork-caption em {
-  font-size: 0.46rem;
-  opacity: 0.7;
+  font-size: 0.49rem;
+  opacity: 0.8;
 }
 
 .seasonal-bookmark-artwork-caption .artwork-year {
@@ -5655,28 +5623,19 @@ body.museum-room-open :is(
   margin-top: 0px;
 }
 
-.seasonal-bookmark-artwork-caption b {
-  border-top: 1px dotted color-mix(in srgb, var(--bookmark-ink) 15%, transparent);
-  font-size: 0.4rem;
-  font-weight: 800;
-  letter-spacing: 0.045em;
-  margin-top: 1px;
-  opacity: 0.62;
-  padding-top: 3px;
-  text-transform: uppercase;
-}
-
 .seasonal-bookmark-artwork-caption em {
   font-style: normal;
 }
 
 .seasonal-bookmark-artwork-caption small {
-  align-self: end;
-  font-size: 0.42rem;
-  font-weight: 800;
+  border-top: 1px solid color-mix(in srgb, var(--bookmark-ink) 16%, transparent);
+  font-size: 0.46rem;
+  font-weight: 500;
   letter-spacing: 0.03em;
-  margin-top: auto;
-  opacity: 0.54;
+  margin-top: 3px;
+  padding-top: 5px;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
   text-transform: uppercase;
 }
 
@@ -5744,21 +5703,16 @@ body.museum-room-open :is(
 }
 
 .seasonal-bookmark.is-dark .seasonal-bookmark-copy.has-artwork {
-  color: #eee2c8;
-  text-shadow:
-    0 1px 2px rgba(0, 0, 0, 1),
-    0 0 4px rgba(0, 0, 0, 0.95),
-    0 0 7px rgba(22, 18, 13, 0.9);
+  color: #f1eadc;
+  text-shadow: 0 1px 2px rgba(18, 20, 21, 0.7);
 }
 
 .seasonal-bookmark.is-dark .seasonal-bookmark-artwork {
-  opacity: 0.98;
+  opacity: 1;
 }
 
 .seasonal-bookmark.is-dark .seasonal-bookmark-artwork-wash {
-  background:
-    linear-gradient(90deg, rgba(22,20,17,0.42) 0%, rgba(28,24,19,0.3) 48%, rgba(24,21,17,0.16) 100%),
-    radial-gradient(ellipse at 54% 45%, rgba(255,255,255,0.012), rgba(0,0,0,0.1));
+  background: radial-gradient(ellipse at 12% 46%, rgba(25,27,28,0.54) 0%, rgba(25,27,28,0.32) 42%, transparent 74%);
 }
 
 .seasonal-bookmark:hover .seasonal-bookmark-copy,
@@ -5771,10 +5725,10 @@ body.museum-room-open :is(
 
 .seasonal-bookmark-label {
   align-self: center;
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.67rem;
+  font-weight: 700;
   grid-row: 2;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.22em;
   line-height: 1;
   text-transform: uppercase;
   transform: rotate(180deg);
@@ -5789,65 +5743,67 @@ body.museum-room-open :is(
   letter-spacing: 0.08em;
   opacity: 0.58;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .seasonal-bookmark-heading {
-  align-items: baseline;
-  display: flex;
-  gap: 10px;
-  justify-content: space-between;
-  padding-bottom: 7px;
+  display: grid;
+  gap: 4px;
+  max-width: 270px;
 }
 
 .seasonal-bookmark-date {
-  font-size: 1.16rem;
-  font-style: italic;
+  font-size: 1.3rem;
+  font-style: normal;
   font-weight: 700;
-  letter-spacing: 0.012em;
-  line-height: 1.05;
-  white-space: nowrap;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+  text-wrap: balance;
 }
 
 .seasonal-bookmark-season {
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.24em;
+  font-size: 0.53rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  grid-row: 1;
   line-height: 1;
   text-transform: uppercase;
 }
 
 .seasonal-bookmark-astronomy {
   display: grid;
-  font-size: 0.88rem;
-  gap: 6px;
+  font-size: 0.78rem;
+  gap: 4px;
+  max-width: 270px;
   letter-spacing: 0.006em;
-  line-height: 1.16;
+  line-height: 1.25;
 }
 
 .seasonal-bookmark-astronomy span {
   align-items: baseline;
   display: grid;
   gap: 7px;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: 88px minmax(0, 1fr);
 }
 
 .seasonal-bookmark-astronomy em {
-  font-size: 0.7rem;
+  font-size: 0.65rem;
   font-style: normal;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: 400;
+  letter-spacing: 0;
 }
 
 .seasonal-bookmark-astronomy strong {
-  font-weight: 700;
+  font-weight: 400;
   min-width: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .seasonal-bookmark-planets {
   display: grid;
-  gap: 6px;
-  padding-top: 10px;
+  gap: 5px;
+  max-width: 270px;
+  padding-top: 0;
 }
 
 .seasonal-bookmark-planets-heading {
@@ -5858,9 +5814,9 @@ body.museum-room-open :is(
 }
 
 .seasonal-bookmark-planets-heading > strong {
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.11em;
+  font-size: 0.59rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -5912,27 +5868,40 @@ body.museum-room-open :is(
 
 .seasonal-bookmark-planet-list {
   display: grid;
-  gap: 4px;
+  gap: 3px;
   min-height: 18px;
 }
 
-.seasonal-bookmark-planet-row {
+.seasonal-bookmark-planet-row,
+.seasonal-bookmark-planet-columns {
   display: grid;
   align-items: baseline;
   gap: 8px;
-  grid-template-columns: minmax(0, 1fr) max-content max-content;
-  font-size: 0.81rem;
-  line-height: 1.2;
+  grid-template-columns: minmax(0, 1fr) 70px 42px;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.seasonal-bookmark-planet-columns {
+  border-bottom: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  font-size: 0.5rem;
+  letter-spacing: 0.04em;
+  padding-bottom: 3px;
+}
+
+:is(.seasonal-bookmark-planet-row, .seasonal-bookmark-planet-columns) > :last-child {
+  text-align: right;
 }
 
 .seasonal-bookmark-planet-row > strong {
-  font-weight: 800;
+  font-weight: 400;
 }
 
 .seasonal-bookmark-planet-row > span,
 .seasonal-bookmark-planet-list > em {
-  font-size: 0.76rem;
-  font-style: italic;
+  font-size: 0.71rem;
+  font-style: normal;
 }
 
 .seasonal-bookmark-planet-row > span {
@@ -5945,7 +5914,7 @@ body.museum-room-open :is(
   font-style: italic;
   letter-spacing: 0.025em;
   opacity: 0.7;
-  padding-right: 76px;
+  padding-right: 0;
 }
 
 .seasonal-bookmark.season-spring {
@@ -6045,12 +6014,15 @@ body.museum-room-open :is(
 }
 
 .seasonal-bookmark:not(.is-dark) {
-  --bookmark-ink: #1f1f1f;
+  --bookmark-ink: #302c26;
+  --ticket-stock: #f4efe3;
+  --ticket-stub: #eae3d4;
+  --bookmark-edge: rgba(80, 69, 51, 0.18);
 }
 
 .seasonal-bookmark.is-dark {
   --bookmark-paper: #2a2927;
-  --bookmark-ink: #cdbb9c;
+  --bookmark-ink: #ded5c5;
   --bookmark-edge: rgba(205,187,156,0.16);
   --ticket-stock: #2a2927;
   --ticket-stub: #302e2a;
