@@ -37,6 +37,7 @@ import { formatDataItaliana, formatDataMultilingua, formatUtcDate, getRomeDateIs
 import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, proxiedImageUrl, type ThemeMode } from '@/lib/browser-utils';
 import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveRenderGroups, getPublicArchiveItems } from '@/lib/archive-utils';
 import ArchivePortrait from './ArchivePortrait';
+import ArchiveAuthorName from './ArchiveAuthorName';
 import { extractTranslatableText, rebuildTranslatedData } from '@/lib/daily-translation';
 import { sanitizeAuthorDescription } from '@/lib/author-description';
 import { activeAnnotations } from '@/lib/annotations';
@@ -1411,7 +1412,7 @@ function NotebookHomeContent({
                           style={{ '--archive-entry-delay': `${80 + Math.min(index, 7) * 34}ms` } as CSSProperties}>
                           <ArchivePortrait key={item.foto_autore_url || 'initials'} source={item.foto_autore_url} initials={getInitials(item.autore_giorno).slice(0, 2)} eager={offset + index < 8} position={item.authorArchivePosition} />
                           <span className="archive-entry-copy">
-                            <span className="archive-entry-title">{item.autore_giorno}</span>
+                            <ArchiveAuthorName name={item.autore_giorno} />
                             {isOggi && <span className="archive-entry-today">{({ IT: 'Oggi', EN: 'Today', FR: 'Aujourd’hui', DE: 'Heute', ES: 'Hoy', PT: 'Hoje' }[lingua])}</span>}
                           </span>
                           <span className="archive-entry-date">{archiveDateFormatter.format(new Date(`${item.data}T12:00:00Z`))}</span>
