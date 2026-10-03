@@ -1,4 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
+import { after } from 'next/server';
+import { scheduleArchivePortraitVariant } from '@/lib/archive-portrait-server';
 import {
   GoogleGenerativeAI,
   GoogleGenerativeAIAbortError,
@@ -1362,6 +1364,10 @@ Restituisci questo JSON:
     }
 
     console.info(`Salvataggio Supabase e /api/generate completati; ${getGenerationTiming(generationStartedAt)}.`);
+
+    // Schedule only after the successful day upsert. Neither scheduling nor image work
+    // may change the successful generation response.
+    scheduleArchivePortraitVariant(dataIso, getGeneratedAuthor({ autore_giorno: finalizedData.autore_giorno }), supabase, after);
 
     return new Response('Successo!');
   } catch (err) {

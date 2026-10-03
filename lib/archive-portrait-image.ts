@@ -8,6 +8,7 @@ export const ARCHIVE_PORTRAIT_KEY = '__archive_portrait';
 export interface ArchivePortraitVariant {
   version: 1;
   sourceHash: string;
+  authorHash?: string;
   dataUrl: string;
 }
 
@@ -16,7 +17,7 @@ export function archivePortraitHash(value: string) {
 }
 
 export function archivePortraitVersion(author: string, updatedAt?: string | null) {
-  return archivePortraitHash(`webp-320x160-q65-attention-v1:${author}:${updatedAt ?? ''}`);
+  return archivePortraitHash(`webp-320x160-q65-attention-v2-author-bound:${author}:${updatedAt ?? ''}`);
 }
 
 export function readArchivePortraitVariant(value: unknown): ArchivePortraitVariant | null {
@@ -24,6 +25,7 @@ export function readArchivePortraitVariant(value: unknown): ArchivePortraitVaria
   const variant = value as Partial<ArchivePortraitVariant>;
   return variant.version === 1 && typeof variant.sourceHash === 'string'
     && /^[a-f0-9]{16}$/.test(variant.sourceHash)
+    && (variant.authorHash === undefined || (typeof variant.authorHash === 'string' && /^[a-f0-9]{16}$/.test(variant.authorHash)))
     && typeof variant.dataUrl === 'string' && variant.dataUrl.length <= 90_000
     && /^data:image\/webp;base64,[a-z0-9+/=]+$/i.test(variant.dataUrl)
     ? variant as ArchivePortraitVariant : null;

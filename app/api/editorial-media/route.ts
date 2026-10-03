@@ -3,10 +3,9 @@ import { NextResponse } from 'next/server';
 import {
   sanitizeEditorialMediaCrops,
   sanitizeEditorialMediaOverrides,
-  getEditorialAuthorImage,
 } from '@/lib/editorial-media';
 import { getEditorAuthorization } from '@/lib/editor-auth';
-import { ARCHIVE_PORTRAIT_KEY, archivePortraitHash, createArchivePortraitVariant, readArchivePortraitVariant } from '@/lib/archive-portrait-image';
+import { prepareEditorialArchivePortrait } from '@/lib/archive-portrait-server';
 
 type EditorialMediaPayload = {
   data?: unknown;
@@ -71,7 +70,24 @@ export async function POST(request: Request) {
   const crops = sanitizeEditorialMediaCrops(payload.crops);
   const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-  if (Object.keys(overrides).length === 0 && Object.keys(crops).length === 0) {
+  // The client payload contains only public sections, never internal thumbnail metadata.
+  const readSignal = AbortSignal.timeout(EDITORIAL_MEDIA_MUTATION_TIMEOUT_MS);
+  let previousOverrides: Record<string, unknown> = {};
+  let author = '';
+  try {
+    const [{ data: previous, error }, { data: day, error: dayError }] = await Promise.all([
+      supabase.from('editorial_media_overrides').select('overrides').eq('data', dataIso).abortSignal(readSignal).maybeSingle(),
+      supabase.from('contenuti_giornalieri').select('autore_giorno').eq('data', dataIso).abortSignal(readSignal).maybeSingle(),
+    ]);
+    if (error || dayError) throw error ?? dayError;
+    previousOverrides = previous?.overrides ?? {};
+    author = day?.autore_giorno ?? '';
+  } catch (error) {
+    return mutationErrorResponse('lettura', error, readSignal);
+  }
+  const pendingOverrides = await prepareEditorialArchivePortrait(dataIso, author, supabase, overrides, previousOverrides);
+
+  if (Object.keys(pendingOverrides).length === 0 && Object.keys(crops).length === 0) {
     const signal = AbortSignal.timeout(EDITORIAL_MEDIA_MUTATION_TIMEOUT_MS);
     try {
       const { error } = await supabase
@@ -91,28 +107,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, data: dataIso, overrides: {}, crops: {} });
   }
 
-  const portraitSource = getEditorialAuthorImage(overrides, null);
-  let archivePortrait = null;
-  if (portraitSource) {
-    try {
-      const { data: previous } = await supabase.from('editorial_media_overrides')
-        .select(`thumbnail:overrides->${ARCHIVE_PORTRAIT_KEY}`).eq('data', dataIso)
-        .abortSignal(AbortSignal.timeout(3_000)).maybeSingle();
-      const saved = readArchivePortraitVariant(previous?.thumbnail);
-      archivePortrait = saved?.sourceHash === archivePortraitHash(portraitSource)
-        ? saved : await createArchivePortraitVariant(portraitSource);
-    } catch {
-      // Thumbnail failure must never prevent saving the original editorial image.
-      console.warn('Miniatura Archivio non disponibile; verrà usato il fallback.');
-    }
-  }
   const signal = AbortSignal.timeout(EDITORIAL_MEDIA_MUTATION_TIMEOUT_MS);
   try {
     const { error } = await supabase
       .from('editorial_media_overrides')
       .upsert({
         data: dataIso,
-        overrides: archivePortrait ? { ...overrides, [ARCHIVE_PORTRAIT_KEY]: archivePortrait } : overrides,
+        overrides: pendingOverrides,
         crops,
         updated_at: new Date().toISOString(),
       }, { onConflict: 'data' })
