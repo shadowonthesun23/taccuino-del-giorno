@@ -523,6 +523,22 @@ function ArtworkCard({
                     event.stopPropagation();
                     event.dataTransfer.effectAllowed = 'move';
                     event.dataTransfer.setData('text/plain', artwork.id);
+
+                    const card = event.currentTarget.closest('article');
+
+                    if (card instanceof HTMLElement) {
+                      const rect = card.getBoundingClientRect();
+                      const offsetX = Math.max(
+                        0,
+                        Math.min(event.clientX - rect.left, rect.width),
+                      );
+                      const offsetY = Math.max(
+                        0,
+                        Math.min(event.clientY - rect.top, rect.height),
+                      );
+
+                      event.dataTransfer.setDragImage(card, offsetX, offsetY);
+                    }
                   }}
                 ><GripVertical aria-hidden="true" /> Trascina</span>
                 <button type="button" aria-label={`Sposta ${artwork.title} prima`} disabled={!onMoveEarlier} onClick={onMoveEarlier}><ChevronUp aria-hidden="true" /></button>
