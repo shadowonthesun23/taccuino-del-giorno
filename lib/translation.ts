@@ -101,6 +101,14 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
   correspondencesLead: {
     IT: 'La parola di oggi è', EN: 'Today’s word is', FR: 'Le mot du jour est', DE: 'Das Wort des Tages ist', ES: 'La palabra de hoy es', PT: 'A palavra de hoje é'
   },
+  authorIntro: {
+    IT: 'L’autore di oggi è',
+    EN: 'The author of the day is',
+    FR: 'L’auteur du jour est',
+    DE: 'Der Autor des Tages ist',
+    ES: 'El autor del día es',
+    PT: 'O autor do dia é'
+  },
   correspondencesCopy: {
     IT: 'Parole, immagini e storie si raccolgono intorno all’autore del giorno.', EN: 'Words, images, and stories gather around the author of the day.', FR: 'Mots, images et histoires se rassemblent autour de l’auteur du jour.', DE: 'Worte, Bilder und Geschichten versammeln sich um den Autor des Tages.', ES: 'Palabras, imágenes e historias se reúnen en torno al autor del día.', PT: 'Palavras, imagens e histórias reúnem-se em torno do autor do dia.'
   },
