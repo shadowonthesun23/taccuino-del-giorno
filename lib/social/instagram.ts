@@ -40,11 +40,17 @@ export function instagramHashtags(day: InstagramDay) {
 /** Extract only an explicit identification from the saved biography; never summarize it. */
 export function instagramAuthorQualification(day: InstagramDay) {
   let opening = day.data.breve_descrizione?.trim().replace(/\s+/gu, ' ') || '';
-  // A chronological opening must end at its introductory comma, within the first sentence.
-  opening = opening.replace(/^(?:Nato|Nata|Scomparso|Scomparsa)\b[^.!?…]*?,\s*/iu, '');
-  const name = day.data.autore_giorno?.trim();
-  if (name && opening.toLocaleLowerCase('it-IT').startsWith(`${name.toLocaleLowerCase('it-IT')} `)) {
-    opening = opening.slice(name.length).trimStart();
+  const name = day.data.autore_giorno?.trim().replace(/\s+/gu, ' ');
+  const escapedName = name?.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+  const anchor = escapedName
+    ? new RegExp(`(?<![\\p{L}\\p{N}])${escapedName}(?=\\s)`, 'iu').exec(opening)
+    : null;
+  if (anchor) {
+    // Ignore the complete chronological/geographical preamble, including its commas.
+    opening = opening.slice(anchor.index + anchor[0].length).trimStart();
+  } else {
+    // Preserve the conservative fallback for biographies that omit the author's name.
+    opening = opening.replace(/^(?:Nato|Nata|Scomparso|Scomparsa)\b[^.!?…]*?,\s*/iu, '');
   }
   const identification = /^(?:è stato|è stata|fu)\s+(.+)/iu.exec(opening)?.[1];
   if (!identification) return '';

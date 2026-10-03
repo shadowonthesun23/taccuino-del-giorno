@@ -72,6 +72,28 @@ for (const example of biographyCases) test(`saved author context: ${example.name
   assert.equal(instagramAuthorRemembrance(current), example.remembrance);
 });
 
+const wolfeDay: InstagramDay = {
+  ...day, date: '2026-10-03',
+  data: { ...data, autore_giorno: 'Thomas Wolfe', breve_descrizione: 'Nato ad Asheville, nella Carolina del Nord, il 3 ottobre 1900, Thomas Wolfe è stato uno dei grandi narratori autobiografici statunitensi del Novecento. Nei suoi romanzi raccontò la propria esperienza.' },
+  authorMetadata: { imageUrl: null, gender: 'male', birthDate: '1900-10-03', deathDate: '1938-09-15' },
+};
+for (const [label, name, biography, qualification] of [
+  ['simple preamble', 'Nome Cognome', 'Nato il 3 ottobre 1900, Nome Cognome è stato uno scrittore statunitense. Altri dettagli.', 'uno scrittore statunitense'],
+  ['multiple commas', 'Thomas Wolfe', wolfeDay.data.breve_descrizione, 'uno dei grandi narratori autobiografici statunitensi del Novecento'],
+  ['female copula', 'Nome Cognome', 'Nata a Londra, in Inghilterra, Nome Cognome è stata una scrittrice britannica. Altri dettagli.', 'una scrittrice britannica'],
+  ['fu copula', 'Nome Cognome', 'Nato a Roma, nel Lazio, Nome Cognome fu un poeta e narratore italiano. Altri dettagli.', 'un poeta e narratore italiano'],
+  ['no explicit qualification', 'Nome Cognome', 'Nato a Roma, nel Lazio, Nome Cognome scrisse numerosi romanzi. Fu ricordato dai lettori.', ''],
+  ['initials and case-insensitive anchor', 'T. S. Eliot', 'Nato a Saint Louis, nel Missouri, t. s. eliot fu un poeta e critico letterario. Altri dettagli.', 'un poeta e critico letterario'],
+  ['partial name is not an anchor', 'Nome Cognome', 'Nato a Roma, nel Lazio, AltroNome Cognome è stato uno scrittore italiano.', ''],
+] as const) test(`author name anchors qualification: ${label}`, () => {
+  assert.equal(instagramAuthorQualification({ ...day, data: { ...data, autore_giorno: name, breve_descrizione: biography } }), qualification);
+});
+
+test('Thomas Wolfe caption preserves the qualification after the complete preamble', () => {
+  assert.equal(composeInstagramCaption(wolfeDay, thought).split('\n\n')[2],
+    'Oggi ricordiamo Thomas Wolfe, uno dei grandi narratori autobiografici statunitensi del Novecento, nato il 3 ottobre 1900.');
+});
+
 test('unrecognized, incomplete and long descriptions fall back without using later sentences', () => {
   for (const biography of [
     '', 'Una biografia non riconoscibile. È stata una delle maggiori narratrici dell’età vittoriana.',
