@@ -49,6 +49,7 @@ export default function SeasonalBookmark({
   const [isTicketOpen, setIsTicketOpen] = useState(initiallyOpen);
   const [isTicketClosing, setIsTicketClosing] = useState(false);
   const [preparedTicketDownload, setPreparedTicketDownload] = useState<{ url: string; filename: string } | null>(null);
+  const [artworkContrast, setArtworkContrast] = useState<{ key: string; isDark: boolean } | null>(null);
   const preparedTicketUrlRef = useRef<string | null>(null);
   const season = getSeason(dataIso);
   const seasonLabels: Record<SeasonId, Record<LanguageCode, string>> = {
@@ -87,12 +88,60 @@ export default function SeasonalBookmark({
   const seasonalArtwork = seasonalArtworkOverride ?? getLocalizedSeasonalArtwork(rawSeasonalArtwork, lingua);
   const artworkSourceUrl = seasonalArtwork?.sourceUrl || dayPermalink;
   const ticketArtworkImageUrl = seasonalArtwork?.imageUrl || '';
+  const ticketArtworkAlignment = seasonalArtwork?.ticketAlignment ?? 'xMidYMid';
+  const artworkContrastKey = `${ticketArtworkImageUrl}:${ticketArtworkAlignment}`;
+  const artworkNeedsLightText = isDark || (artworkContrast?.key === artworkContrastKey
+    ? artworkContrast.isDark
+    : seasonalArtwork?.tone === 'dense');
   const planetResultKey = `${dataIso}:${skyRegion}:${lingua}`;
   const visiblePlanets = planetResult?.key === planetResultKey ? planetResult.planets : null;
   const daylightValue = planetResult?.key === planetResultKey ? planetResult.daylight : null;
   const planetSummary = visiblePlanets?.length
     ? visiblePlanets.map((planet) => `${planet.name}, ${planet.direction}, ${planet.bestTime}`).join('. ')
     : t('noPlanets', lingua);
+
+  useEffect(() => {
+    if (!ticketArtworkImageUrl) return;
+    let cancelled = false;
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.onload = () => {
+      if (cancelled) return;
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 64;
+        canvas.height = 36;
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        if (!context || !image.naturalWidth || !image.naturalHeight) return;
+
+        // Match the SVG's "slice" crop and sample only the typography footprint.
+        const scale = Math.max(404 / image.naturalWidth, 226 / image.naturalHeight);
+        const width = image.naturalWidth * scale;
+        const height = image.naturalHeight * scale;
+        const x = ticketArtworkAlignment.includes('xMin') ? 0 : ticketArtworkAlignment.includes('xMax') ? 404 - width : (404 - width) / 2;
+        const y = ticketArtworkAlignment.includes('YMin') ? 0 : ticketArtworkAlignment.includes('YMax') ? 226 - height : (226 - height) / 2;
+        context.drawImage(image, x * 64 / 404, y * 36 / 226, width * 64 / 404, height * 36 / 226);
+        const { data } = context.getImageData(3, 3, 42, 30);
+        const linear = (channel: number) => {
+          const value = channel / 255;
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        };
+        let luminance = 0;
+        for (let pixel = 0; pixel < data.length; pixel += 4) {
+          luminance += 0.2126 * linear(data[pixel]) + 0.7152 * linear(data[pixel + 1]) + 0.0722 * linear(data[pixel + 2]);
+        }
+        setArtworkContrast({ key: artworkContrastKey, isDark: luminance / (data.length / 4) < 0.22 });
+      } catch {
+        // A CORS-restricted image keeps the editorial tone fallback.
+      }
+    };
+    image.src = ticketArtworkImageUrl;
+    return () => {
+      cancelled = true;
+      image.onload = null;
+      image.onerror = null;
+    };
+  }, [artworkContrastKey, ticketArtworkAlignment, ticketArtworkImageUrl]);
 
   useEffect(() => {
     const savedRegion = window.localStorage.getItem(SKY_REGION_STORAGE_KEY);
@@ -483,7 +532,7 @@ export default function SeasonalBookmark({
             <span className="seasonal-bookmark-serial">No. {ticketSerial}</span>
           </span>
           <span className="seasonal-bookmark-stitch" aria-hidden="true" />
-          <span className={`seasonal-bookmark-copy ${ticketArtworkImageUrl ? 'has-artwork' : ''}`}>
+          <span className={`seasonal-bookmark-copy ${ticketArtworkImageUrl ? `has-artwork ${artworkNeedsLightText ? 'artwork-text-light' : 'artwork-text-dark'}` : ''}`}>
             {ticketArtworkImageUrl ? (
               <svg
                 className="seasonal-bookmark-artwork"
