@@ -1,6 +1,7 @@
 import { renderOpenGraphImage } from '@/app/opengraph-image-shared';
+import { t } from '@/lib/translation';
 
-export const alt = 'Um dia para guardar: Cultura quotidiana para ler devagar e guardar';
+export const alt = `${t('dayTitle', 'PT')}: ${t('dayHeroSubtitle', 'PT')}`;
 
 export const size = {
   width: 1200,

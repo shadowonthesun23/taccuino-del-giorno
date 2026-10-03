@@ -1,14 +1,15 @@
 import { ImageResponse } from 'next/og';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { t } from '@/lib/translation';
+import type { LanguageCode } from '@/lib/types';
 
-export type OpenGraphLocale = 'IT' | 'EN' | 'FR' | 'DE' | 'ES' | 'PT';
+export type OpenGraphLocale = LanguageCode;
 
 type OpenGraphCopy = {
   eyebrow: string;
   titleLines: string[];
   titleFontSize: number;
-  summaryLines: [string, string];
   footer: string;
 };
 
@@ -17,60 +18,36 @@ const OPEN_GRAPH_COPY: Record<OpenGraphLocale, OpenGraphCopy> = {
     eyebrow: 'Cultura quotidiana',
     titleLines: ['Il giorno da', 'custodire'],
     titleFontSize: 134,
-    summaryLines: [
-      'Una frase, una poesia, un’immagine, una parola e una memoria.',
-      'Un passaggio di fede. Da custodire sulla carta o nel cuore.',
-    ],
     footer: 'Un foglio quotidiano di cultura, memoria e ascolto.',
   },
   EN: {
     eyebrow: 'Daily culture',
     titleLines: ['A day to', 'keep'],
     titleFontSize: 144,
-    summaryLines: [
-      'A line, a poem, an image, a word and a memory.',
-      'A passage of faith. To keep on paper or in the heart.',
-    ],
     footer: 'A daily page of culture, memory, and listening.',
   },
   FR: {
     eyebrow: 'Culture quotidienne',
     titleLines: ['Un jour à', 'garder'],
     titleFontSize: 136,
-    summaryLines: [
-      'Une phrase, un poème, une image, un mot et un souvenir.',
-      'Un passage de foi. À garder sur papier ou dans le cœur.',
-    ],
     footer: 'Une page quotidienne de culture, de mémoire et d’écoute.',
   },
   DE: {
     eyebrow: 'Tägliche Kultur',
     titleLines: ['Ein Tag zum', 'Bewahren'],
     titleFontSize: 130,
-    summaryLines: [
-      'Eine Zeile, ein Gedicht, ein Bild, ein Wort und eine Erinnerung.',
-      'Eine Glaubenspassage. Auf Papier oder im Herzen zu bewahren.',
-    ],
     footer: 'Ein tägliches Blatt für Kultur, Erinnerung und Zuhören.',
   },
   ES: {
     eyebrow: 'Cultura diaria',
     titleLines: ['Un día para', 'guardar'],
     titleFontSize: 132,
-    summaryLines: [
-      'Una frase, un poema, una imagen, una palabra y un recuerdo.',
-      'Un pasaje de fe. Para guardar en papel o en el corazón.',
-    ],
     footer: 'Una página diaria de cultura, memoria y escucha.',
   },
   PT: {
     eyebrow: 'Cultura quotidiana',
     titleLines: ['Um dia para', 'guardar'],
     titleFontSize: 128,
-    summaryLines: [
-      'Uma frase, um poema, uma imagem, uma palavra e uma memória.',
-      'Uma passagem de fé. Para guardar no papel ou no coração.',
-    ],
     footer: 'Uma página diária de cultura, memória e escuta.',
   },
 };
@@ -287,11 +264,7 @@ export function renderOpenGraphImage(locale: OpenGraphLocale) {
                 width: '1000px',
               }}
             >
-              {copy.summaryLines.map((line) => (
-                <div key={line} style={{ display: 'flex', whiteSpace: 'nowrap' }}>
-                  {line}
-                </div>
-              ))}
+              {t('dayHeroSubtitle', locale)}
             </div>
           </div>
           <div

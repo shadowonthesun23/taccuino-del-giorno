@@ -1,6 +1,7 @@
 import { renderOpenGraphImage } from '@/app/opengraph-image-shared';
+import { t } from '@/lib/translation';
 
-export const alt = 'A day to keep: daily culture to read slowly and cherish';
+export const alt = `${t('dayTitle', 'EN')}: ${t('dayHeroSubtitle', 'EN')}`;
 
 export const size = {
   width: 1200,

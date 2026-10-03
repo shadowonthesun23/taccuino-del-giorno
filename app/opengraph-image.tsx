@@ -1,6 +1,7 @@
 import { renderOpenGraphImage } from '@/app/opengraph-image-shared';
+import { t } from '@/lib/translation';
 
-export const alt = 'Il giorno da custodire: cultura quotidiana da leggere con calma e conservare';
+export const alt = `${t('dayTitle', 'IT')}: ${t('dayHeroSubtitle', 'IT')}`;
 
 export const size = {
   width: 1200,
