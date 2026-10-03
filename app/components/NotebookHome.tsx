@@ -1996,14 +1996,14 @@ function NotebookHomeContent({
                 </span>
               </h1>
               <p
-                className={`journal-hero-subtitle italic text-base sm:text-[1.05rem] leading-relaxed ${isDark ? 'text-[#D4D4D4]' : 'text-[#4A433F]'} mx-auto`}
+                className={`journal-hero-subtitle ${garamond.className} ${isDark ? 'text-[#D4D4D4]' : 'text-[#4A433F]'} mx-auto`}
                 style={{
                   textShadow: isDark
                     ? '0 1px 3px rgba(0,0,0,0.5)'
                     : '0 1px 1px rgba(255,252,242,0.75)',
                 }}
               >
-                {t('daySubtitle', lingua)}
+                {t('dayHeroSubtitle', lingua)}
               </p>
               {erroreTraduzioni && <p className="text-xs text-[#DE6B58] italic mt-2">{erroreTraduzioni}</p>}
               <WatercolorDivider isDark={isDark} accentColor={dailyAccent.color} />

@@ -3720,10 +3720,34 @@ body.museum-room-open .global-audio-trigger {
 
 .journal-hero-subtitle {
   max-width: 700px;
+  font-size: clamp(1rem, 0.94rem + 0.25vw, 1.125rem);
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0.012em;
+  line-height: 1.45;
+  text-wrap: balance;
 }
 
 .journal-hero .watercolor-divider {
-  margin-top: 16px;
+  width: clamp(340px, 60vw, 570px);
+  max-width: 100%;
+  margin: 14px auto 0;
+}
+
+.journal-hero .watercolor-divider svg {
+  height: 16px !important;
+}
+
+.journal-hero .watercolor-divider .stroke-main {
+  stroke-width: 2.2;
+}
+
+.journal-hero .watercolor-divider .stroke-edge {
+  stroke-width: 1;
+}
+
+.journal-hero .watercolor-divider .stroke-ghost {
+  opacity: 0.08;
 }
 
 .author-feature-layout {
@@ -10398,8 +10422,8 @@ body.museum-room-open :is(
   }
 
   .journal-hero-subtitle {
-    font-size: 0.97rem;
-    line-height: 1.55;
+    font-size: 1rem;
+    line-height: 1.45;
     margin-left: auto;
     margin-right: auto;
     max-width: 342px;

@@ -25,6 +25,14 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
   dayTitle: {
     IT: 'Il giorno da custodire', EN: 'A day to keep', FR: 'Un jour à garder', DE: 'Ein Tag zum Bewahren', ES: 'Un día para guardar', PT: 'Um dia para guardar'
   },
+  dayHeroSubtitle: {
+    IT: 'Parole, immagini e memorie scelte per attraversare il giorno.',
+    EN: 'Words, images and memories chosen to accompany you through the day.',
+    FR: 'Des mots, des images et des souvenirs choisis pour traverser la journée.',
+    DE: 'Worte, Bilder und Erinnerungen, die durch den Tag begleiten.',
+    ES: 'Palabras, imágenes y recuerdos elegidos para recorrer el día.',
+    PT: 'Palavras, imagens e memórias escolhidas para atravessar o dia.'
+  },
   daySubtitle: {
     IT: 'Ogni giorno porta con sé qualcosa da non perdere: una frase, una poesia, un’immagine, una parola, una memoria, un passaggio di fede. Uno spazio per raccoglierli, leggerli con calma e custodirli sulla carta o nel cuore.',
     EN: 'Every day carries something worth keeping: a line, a poem, an image, a word, a memory, a passage of faith. A quiet space to gather them, read slowly, and keep them on paper or in the heart.',
