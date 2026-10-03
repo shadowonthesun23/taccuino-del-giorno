@@ -15,6 +15,7 @@ import { normalizeEditorialQuoteText } from '@/lib/editorial-quote-text';
 import { EditorialDossierPanel } from './components/EditorialDossierPanel';
 import { EditorContentPanel, type EditorContentChange } from './components/EditorContentPanel';
 import { EditorPanelHeader, EditorShell, type EditorArea } from './components/EditorShell';
+import { EditorDayNavigation, useEditorDayIndex } from './components/EditorDayNavigation';
 import SeasonalArtworkEditor from './components/SeasonalArtworkEditor';
 import ArchivePortraitPositionEditor from './components/ArchivePortraitPositionEditor';
 import type { ArchivePortraitPosition } from '@/lib/archive-portrait-position';
@@ -292,6 +293,7 @@ export default function EditorPage() {
   const [maintenanceStatus, setMaintenanceStatus] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
   const [maintenanceMessage, setMaintenanceMessage] = useState('');
   const [activeArea, setActiveArea] = useState<EditorArea>('day');
+  const dayIndex = useEditorDayIndex(activeArea === 'day');
   const [dayExists, setDayExists] = useState(false);
   const [generationMode, setGenerationMode] = useState<GenerationMode>('automatic');
   const [generationAutomationEnabled, setGenerationAutomationEnabled] = useState<boolean | null>(null);
@@ -1214,11 +1216,8 @@ export default function EditorPage() {
             aside={generationMode === 'manual' && dayExists ? <span className={workspaceStyles.manualNotice}>MANUALE · protetta dal cron</span> : null}
           />
           <form className={workspaceStyles.dayForm} onSubmit={handleSubmit}>
+            <EditorDayNavigation date={date} onDateChange={setDate} index={dayIndex} />
             <div className={workspaceStyles.daySummary}>
-              <label className={workspaceStyles.field}>
-                <span>Data</span>
-                <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
-              </label>
               <div>
                 <span className={workspaceStyles.summaryLabel}>Stato giornata</span>
                 <strong>{generationControlStatus === 'loading' ? 'Verifica…' : !dayExists ? 'Non creata' : generationMode === 'manual' ? 'Manuale' : 'Automatica'}</strong>

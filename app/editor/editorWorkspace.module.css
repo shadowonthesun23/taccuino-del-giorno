@@ -343,7 +343,7 @@
 
 .daySummary {
   display: grid;
-  grid-template-columns: minmax(180px, 0.7fr) repeat(2, minmax(160px, 1fr));
+  grid-template-columns: minmax(180px, 0.8fr) minmax(280px, 1.2fr);
   gap: 12px;
   max-width: 900px;
 }
