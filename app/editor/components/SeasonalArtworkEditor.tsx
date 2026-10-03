@@ -467,10 +467,24 @@ function ArtworkCard({
   const imageSource = imageSourceLabel(artwork);
   const isExcluded = artwork.active === false;
   const canReorder = Boolean(onReorder && periodId && position);
+  const dragHandleArmedRef = useRef(false);
 
   return (
     <article
       className={`${styles.artworkCard} ${isExcluded ? styles.excludedCard : ''} ${outsideRotation ? styles.outsideRotationCard : ''} ${selected ? styles.selectedCard : ''}`}
+      draggable={canReorder}
+      onDragStart={(event) => {
+        if (!canReorder || !dragHandleArmedRef.current) {
+          event.preventDefault();
+          return;
+        }
+
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', artwork.id);
+      }}
+      onDragEnd={() => {
+        dragHandleArmedRef.current = false;
+      }}
       onDragOver={(event) => {
         if (!canReorder) return;
         event.preventDefault();
@@ -517,28 +531,16 @@ function ArtworkCard({
               <div className={styles.orderActions}>
                 <span
                   className={styles.dragHint}
-                  draggable={canReorder}
-                  onDragStart={(event) => {
+                  onPointerDown={(event) => {
                     if (!canReorder) return;
                     event.stopPropagation();
-                    event.dataTransfer.effectAllowed = 'move';
-                    event.dataTransfer.setData('text/plain', artwork.id);
-
-                    const card = event.currentTarget.closest('article');
-
-                    if (card instanceof HTMLElement) {
-                      const rect = card.getBoundingClientRect();
-                      const offsetX = Math.max(
-                        0,
-                        Math.min(event.clientX - rect.left, rect.width),
-                      );
-                      const offsetY = Math.max(
-                        0,
-                        Math.min(event.clientY - rect.top, rect.height),
-                      );
-
-                      event.dataTransfer.setDragImage(card, offsetX, offsetY);
-                    }
+                    dragHandleArmedRef.current = true;
+                  }}
+                  onPointerUp={() => {
+                    dragHandleArmedRef.current = false;
+                  }}
+                  onPointerCancel={() => {
+                    dragHandleArmedRef.current = false;
                   }}
                 ><GripVertical aria-hidden="true" /> Trascina</span>
                 <button type="button" aria-label={`Sposta ${artwork.title} prima`} disabled={!onMoveEarlier} onClick={onMoveEarlier}><ChevronUp aria-hidden="true" /></button>
