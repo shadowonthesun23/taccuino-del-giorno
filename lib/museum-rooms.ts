@@ -21,6 +21,24 @@ export const MUSEUM_ROOM_PRESETS: readonly MuseumRoomPreset[] = [
     // Temporarily active for local visual review with the existing room geometry.
     active: true,
   },
+  {
+    id: 'blue',
+    imageUrl: '/images/museum-room-blue-limestone.webp',
+    wallColor: '#506070',
+    active: true,
+  },
+  {
+    id: 'terra',
+    imageUrl: '/images/museum-room-sienna-parquet.webp',
+    wallColor: '#9a5c3f',
+    active: true,
+  },
+  {
+    id: 'mineral',
+    imageUrl: '/images/museum-room-mineral-stone.webp',
+    wallColor: '#c9c2b7',
+    active: true,
+  },
 ];
 
 /** Stable across renders, languages and viewports; never depends on the local clock. */
