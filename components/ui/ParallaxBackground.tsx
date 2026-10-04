@@ -10,6 +10,7 @@ import { useAudio } from '@/app/components/AudioProvider';
 import { SITE_WATERMARK } from '@/lib/constants';
 import { FileDown } from 'lucide-react';
 import type { MuseumRoomExportFormat } from './museumRoomExport';
+import { getMuseumRoomPreset } from '@/lib/museum-rooms';
 
 // Keep the line-only variant available for a one-line dark-mode swap.
 const darkNotebookBackground = '/images/sfondo-taccuino-dark-paper.webp';
@@ -105,6 +106,7 @@ export default function ParallaxBackground({
 }) {
   const rawArtwork = seasonalArtworkOverride ?? (season ? getSeasonalArtwork(season, dataIso) : undefined);
   const seasonalArtwork = seasonalArtworkOverride ?? getLocalizedSeasonalArtwork(rawArtwork, language);
+  const museumRoom = getMuseumRoomPreset(dataIso, seasonalArtwork?.id);
   const hasSeasonalReveal = Boolean(seasonalArtwork?.imageUrl);
   const { setAmbience } = useAudio();
   const imageRef = useRef<HTMLDivElement>(null);
@@ -667,8 +669,10 @@ export default function ParallaxBackground({
             isArtworkSolo ? 'is-open pointer-events-auto' : 'pointer-events-none'
           } ${isExitingSolo ? 'is-exiting' : ''} ${isArtworkZoomed ? 'is-close' : ''}`}
           style={{
+            '--museum-room-image': `url("${museumRoom.imageUrl}")`,
+            '--museum-room-color': museumRoom.wallColor,
             zIndex: isArtworkSolo ? 5 : isExitingSolo ? 20 : 5,
-          }}
+          } as React.CSSProperties}
           inert={!isArtworkSolo}
           onClick={isArtworkSolo && !museumPreview ? () => {
             closeArtworkZoom();

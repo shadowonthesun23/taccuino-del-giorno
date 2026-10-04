@@ -1,7 +1,7 @@
 /* A photographic architectural shell, separate from the unaltered artwork.
    The source skirting at 74% is displayed at 83%; keep the exhibit above it. */
 .museum-gallery-room {
-  background: #494b3c;
+  background: var(--museum-room-color, #494b3c);
   --museum-frame-rail: clamp(20px, 2.6vw, 36px);
   --museum-light-strength: 0.345;
   --museum-wall-variation: 0.03;
@@ -16,7 +16,7 @@
 }
 
 .museum-gallery-room .museum-wall-backdrop {
-  background: #494b3c url('/images/museum-room-sage.webp') center top / 100% 112% no-repeat;
+  background: var(--museum-room-color, #494b3c) var(--museum-room-image, url('/images/museum-room-sage.webp')) center top / 100% 112% no-repeat;
 }
 
 .museum-camera {

@@ -7,6 +7,16 @@ Generated with the built-in Imagegen tool on 2026-09-09; no runtime image-genera
 - `public/images/museum-room-sage.webp` — 1536 × 1024, 91,590 bytes.
 - `public/images/museum-frame-walnut.webp` — 1254 × 1254, 223,278 bytes. Only its border is rendered, with a nine-slice border image; the blank center is discarded. Slice positions were adjusted to the actual generated opening.
 
+## Room presets
+
+`lib/museum-rooms.ts` defines the room shell presets (`id`, `imageUrl`, `wallColor`, `active`). The initial rollout registers two rooms: `sage` (active, existing asset) and `ivory` (inactive, planned `/images/museum-room-ivory-oak.webp`). TODO: supply the definitive ivory/oak asset, check that its perspective and skirting align with Sage, confirm its fallback wall color, then set `active: true`.
+
+Only the architectural shell (wall and floor) changes. Artwork, frame, bench, plaque, CSS lighting, camera, zoom/pan and export controls remain separate and unchanged. Keep the same composition and geometry for every new shell; the existing desktop/mobile background sizing and position apply to all presets.
+
+Selection uses a stable hash of `museum-room:${dataIso}:${artworkId}` over active presets. The same date/artwork selects the same room in the home, editor preview and mobile, independently of language or render count. One active preset always selects that room; no active presets falls back to Sage. Missing date/artwork inputs use empty strings, never the runtime clock. Adding or reordering active presets can remap dates; keep the list order stable once published.
+
+`ParallaxBackground` sets `--museum-room-image` and `--museum-room-color` on the room root. CSS defaults to Sage when these properties are absent. Export already reads the resolved backdrop `background-image`, embeds it as a data URL and retains the root's inline variables in its clone, so it exports the selected shell without a separate selection step. To extend the collection, add a matching local asset and an active preset to the array.
+
 ## Final generation prompts
 
 ### Room
