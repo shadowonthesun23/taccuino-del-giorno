@@ -781,7 +781,9 @@ export default function EditorPage() {
 
       const artworkDataUrl = await resolveLocalAuthorArtwork(expectedArtwork, {
         onPreviewMissing: () => setMediaMessage('Nessun disegno pronto. Lo genero ora sul Mac…'),
-        onGenerationStarted: () => setMediaMessage('Generazione del ritratto in corso…'),
+        onGenerationStarted: (previewStatus) => setMediaMessage(previewStatus === 'stale'
+          ? 'Il disegno parcheggiato appartiene a una foto precedente. Lo rigenero…'
+          : 'Generazione del ritratto in corso…'),
         onGenerationInProgress: () => setMediaMessage('La generazione è già in corso. Attendo il risultato…'),
       });
 

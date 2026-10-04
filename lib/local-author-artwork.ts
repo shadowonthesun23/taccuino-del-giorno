@@ -23,7 +23,7 @@ export type LocalArtworkExpectation = {
 export type LocalArtworkResolverOptions = {
   fetchImpl?: typeof fetch;
   onPreviewMissing?: () => void;
-  onGenerationStarted?: () => void;
+  onGenerationStarted?: (previewStatus: 'missing' | 'stale') => void;
   onGenerationInProgress?: () => void;
   previewTimeoutMs?: number;
   generateTimeoutMs?: number;
@@ -78,32 +78,53 @@ function normalizeAuthorName(value: unknown) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-export function validateLocalArtworkResult(payload: LocalArtworkBridgePayload, expected: LocalArtworkExpectation) {
+function validateLocalArtworkPayload(payload: LocalArtworkBridgePayload, expected: LocalArtworkExpectation) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new Error('Il ponte locale ha restituito un payload non valido.');
+  }
   const artworkDataUrl = normalizeEditorialMediaValue(payload.dataUrl);
   if (!/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/i.test(artworkDataUrl)) {
     throw new Error('Il ponte locale non ha restituito un WebP valido.');
   }
 
-  if (artworkDataUrl === normalizeEditorialMediaValue(expected.sourceUrl)) {
+  if (
+    artworkDataUrl === normalizeEditorialMediaValue(expected.sourceUrl)
+    || artworkDataUrl === normalizeEditorialMediaValue(payload.sourceUrl)
+  ) {
     throw new Error('Il ponte locale ha restituito la foto sorgente invece del WebP generato.');
   }
 
-  if (
-    normalizeAuthorName(payload.data) !== expected.dataIso
-    || normalizeAuthorName(payload.authorName) !== expected.authorName
-    || normalizeEditorialMediaValue(payload.sourceUrl) !== expected.sourceUrl
-  ) {
+  if (!normalizeAuthorName(payload.authorName) || !normalizeEditorialMediaValue(payload.sourceUrl)) {
+    throw new Error('Il ponte locale ha restituito un payload senza autore o foto sorgente validi.');
+  }
+  if (normalizeAuthorName(payload.data) !== expected.dataIso) {
     throw new Error('Il disegno ricevuto non corrisponde alla data, all’autore o alla foto visualizzati.');
   }
-
   return artworkDataUrl;
 }
+
+function matchesLocalArtworkIdentity(payload: LocalArtworkBridgePayload, expected: LocalArtworkExpectation) {
+  return normalizeAuthorName(payload.authorName) === expected.authorName
+    && normalizeEditorialMediaValue(payload.sourceUrl) === expected.sourceUrl;
+}
+
+export function validateLocalArtworkResult(payload: LocalArtworkBridgePayload, expected: LocalArtworkExpectation) {
+  const artworkDataUrl = validateLocalArtworkPayload(payload, expected);
+  if (!matchesLocalArtworkIdentity(payload, expected)) {
+    throw new Error('Il disegno ricevuto non corrisponde alla data, all’autore o alla foto visualizzati.');
+  }
+  return artworkDataUrl;
+}
+
+type LocalArtworkPreview =
+  | { status: 'ready'; dataUrl: string }
+  | { status: 'missing' | 'stale' };
 
 async function fetchValidatedArtworkPreview(
   expected: LocalArtworkExpectation,
   fetchImpl: typeof fetch,
   previewTimeoutMs: number,
-) {
+): Promise<LocalArtworkPreview> {
   const { response, payload } = await requestLocalArtwork(
     `/preview?data=${encodeURIComponent(expected.dataIso)}`,
     {},
@@ -112,12 +133,16 @@ async function fetchValidatedArtworkPreview(
     fetchImpl,
   );
 
-  if (response.status === 404) return null;
+  if (response.status === 404) return { status: 'missing' };
   if (!response.ok) {
     throw new Error(getLocalArtworkResponseError(response, payload, 'Errore del ponte locale'));
   }
 
-  return validateLocalArtworkResult(payload, expected);
+  // Validate corruption and date errors before classifying an old identity as stale.
+  const dataUrl = validateLocalArtworkPayload(payload, expected);
+  return matchesLocalArtworkIdentity(payload, expected)
+    ? { status: 'ready', dataUrl }
+    : { status: 'stale' };
 }
 
 async function waitForValidatedArtworkPreview(
@@ -131,8 +156,8 @@ async function waitForValidatedArtworkPreview(
   const deadline = Date.now() + pollTimeoutMs;
 
   while (Date.now() < deadline) {
-    const artworkDataUrl = await fetchValidatedArtworkPreview(expected, fetchImpl, previewTimeoutMs);
-    if (artworkDataUrl) return artworkDataUrl;
+    const preview = await fetchValidatedArtworkPreview(expected, fetchImpl, previewTimeoutMs);
+    if (preview.status === 'ready') return preview.dataUrl;
 
     const remainingMs = deadline - Date.now();
     if (remainingMs <= 0) break;
@@ -156,10 +181,10 @@ export async function resolveLocalAuthorArtwork(
   }));
 
   const parkedArtwork = await fetchValidatedArtworkPreview(expected, fetchImpl, previewTimeoutMs);
-  if (parkedArtwork) return parkedArtwork;
+  if (parkedArtwork.status === 'ready') return parkedArtwork.dataUrl;
 
-  options.onPreviewMissing?.();
-  options.onGenerationStarted?.();
+  if (parkedArtwork.status === 'missing') options.onPreviewMissing?.();
+  options.onGenerationStarted?.(parkedArtwork.status);
 
   const generated = await requestLocalArtwork(
     '/generate',

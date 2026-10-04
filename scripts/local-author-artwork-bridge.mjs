@@ -120,9 +120,14 @@ async function runWorker(date, authorName, sourceUrl) {
   }
 }
 
+class ArtworkNotAvailableError extends Error {}
+
 async function readGeneratedArtwork(date) {
   const statePath = path.join(WORK_DIR, date, 'state.json');
   const state = JSON.parse(await readFile(statePath, 'utf8'));
+  if (state?.status === 'failed') {
+    throw new ArtworkNotAvailableError('Il worker non ha prodotto un disegno valido.');
+  }
   if (state.status !== 'success' || typeof state.outputPath !== 'string') {
     throw new Error('Il worker non ha prodotto un disegno valido.');
   }
@@ -211,7 +216,8 @@ async function handlePreview(request, response, origin) {
     sendJson(response, 200, { ok: true, data: date, ...artwork }, origin);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Disegno parcheggiato non disponibile.';
-    sendJson(response, 404, { error: message }, origin);
+    const status = error?.code === 'ENOENT' || error instanceof ArtworkNotAvailableError ? 404 : 502;
+    sendJson(response, status, { error: message }, origin);
   }
 }
 
