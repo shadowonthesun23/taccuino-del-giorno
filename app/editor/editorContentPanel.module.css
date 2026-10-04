@@ -150,6 +150,16 @@
   color: var(--editor-accent);
 }
 
+.sectionState[data-quality="suggestion"],
+.qualityDetails li[data-quality="suggestion"] {
+  color: var(--editor-muted);
+}
+
+.qualityDetails li[data-quality="incomplete"] {
+  border-inline-start: 2px dashed var(--editor-line);
+  padding-inline-start: 8px;
+}
+
 .qualitySummary,
 .qualityDetails {
   max-width: 860px;
@@ -163,6 +173,35 @@
 
 .qualitySummary {
   margin-bottom: 12px;
+}
+
+.qualityHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qualityCategories,
+.qualitySummary > small {
+  display: block;
+  margin-top: 5px;
+}
+
+.copyStatus:empty {
+  display: none;
+}
+
+.copyStatus {
+  display: block;
+  margin-top: 5px;
+}
+
+.qualityIssueLabel {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .qualitySummary strong,

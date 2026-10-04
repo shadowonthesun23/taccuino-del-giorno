@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { exportEditorialDossier, parseEditorialDossier, type EditorialDossier } from '@/lib/editorial-dossier';
 import { evaluateDailyEditorialQuality, type EditorialQualityContext } from '@/lib/editorial-quality';
 import type { ManualDayContent } from '@/lib/manual-day';
@@ -20,7 +20,7 @@ export function EditorialDossierPanel({ date, content, theme, context, busy, act
   const [confirming, setConfirming] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const locked = busy || using;
-  const quality = pending ? evaluateDailyEditorialQuality(pending.content, { ...context, date, mode: 'manual' }) : null;
+  const quality = useMemo(() => pending ? evaluateDailyEditorialQuality(pending.content, { ...context, date, theme: pending.theme, mode: 'manual' }) : null, [pending, context, date]);
   function importJson(text: string) {
     setPending(null);
     setError('');
@@ -79,7 +79,7 @@ export function EditorialDossierPanel({ date, content, theme, context, busy, act
         <p className={styles.dossierTheme}>{pending.theme || 'Tema non indicato'}</p>
         <div className={styles.dossierBadges}>
           <span>✓ {quality.sections.length} sezioni</span>
-          <span>{quality.totals.error + quality.totals.incomplete > 0 ? '○ Quality gate: errori/incompleti' : quality.totals.warning > 0 ? '⚠ Quality gate: warning' : '✓ Quality gate OK'}</span>
+          <span>{quality.totals.error + quality.totals.incomplete > 0 ? '○ Revisione: errori/incompleti' : quality.totals.warning > 0 ? '⚠ Revisione: da controllare' : quality.totals.suggestion > 0 ? '◇ Revisione: suggerimenti' : '✓ Revisione OK'}</span>
         </div>
       </div>
       {!active ? <div className={styles.dossierActivation}>

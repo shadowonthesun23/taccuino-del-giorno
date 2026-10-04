@@ -22,7 +22,8 @@ import ArchivePortraitPositionEditor from './components/ArchivePortraitPositionE
 import type { ArchivePortraitPosition } from '@/lib/archive-portrait-position';
 import workspaceStyles from './editorWorkspace.module.css';
 import { EDITORIAL_MEDIA_FIELDS } from '@/lib/editorial-order';
-import type { EditorialQualityContext, RecentEditorialMusic } from '@/lib/editorial-quality';
+import type { EditorialQualityContext } from '@/lib/editorial-quality';
+import type { EditorialQualityHistory } from '@/lib/editorial-quality-history';
 import {
   clearEditorialMediaOverrides,
   DEFAULT_EDITORIAL_MEDIA_CROP,
@@ -277,7 +278,7 @@ export default function EditorPage() {
   const [message, setMessage] = useState('');
   const [hasSnapshot, setHasSnapshot] = useState(false);
   const [previewData, setPreviewData] = useState<EditorPreviewData | null>(null);
-  const [qualityContext, setQualityContext] = useState<EditorialQualityContext>({ date: '', recentMusic: [], musicHistoryStatus: 'loading' });
+  const [qualityContext, setQualityContext] = useState<EditorialQualityContext>({ date: '', historyStatus: 'loading' });
   const [previewLoading, setPreviewLoading] = useState(false);
   const [mediaOverrides, setMediaOverrides] = useState<EditorialMediaOverrides>({});
   const [mediaCrops, setMediaCrops] = useState<EditorialMediaCrops>({});
@@ -317,14 +318,15 @@ export default function EditorPage() {
     let cancelled = false;
     fetch(`/api/editor/editorial-quality-context?data=${encodeURIComponent(date)}`, { cache: 'no-store', signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok) throw new Error('Storico musicale non disponibile.');
-        return response.json() as Promise<{ date: string; recentMusic: RecentEditorialMusic[] }>;
+        if (!response.ok) throw new Error('Storico editoriale non disponibile.');
+        return response.json() as Promise<EditorialQualityHistory>;
       })
       .then((result) => {
-        if (!cancelled && result.date === date) setQualityContext({ date, recentMusic: result.recentMusic, musicHistoryStatus: 'available' });
+        if (result.date !== date) throw new Error('La data dello storico non coincide.');
+        if (!cancelled) setQualityContext({ ...result, historyStatus: 'available', musicHistoryStatus: 'available' });
       })
       .catch(() => {
-        if (!cancelled) setQualityContext({ date, recentMusic: [], musicHistoryStatus: 'unavailable' });
+        if (!cancelled) setQualityContext({ date, historyStatus: 'unavailable', musicHistoryStatus: 'unavailable' });
       })
       .finally(() => window.clearTimeout(timeout));
     return () => { cancelled = true; window.clearTimeout(timeout); controller.abort(); };
@@ -1509,7 +1511,7 @@ export default function EditorPage() {
           theme={dossierTheme.date === date ? dossierTheme.theme : ''}
           active={dossierTheme.date === date && generationMode === 'manual'}
           unsaved={contentUnsaved}
-          context={qualityContext.date === date ? qualityContext : { date, musicHistoryStatus: 'loading' }}
+          context={qualityContext.date === date ? qualityContext : { date, historyStatus: 'loading' }}
           busy={generationControlStatus === 'loading' || generationControlStatus === 'saving' || manualSaveStatus === 'loading' || contentStatus === 'loading' || status === 'loading'}
           onUse={async (dossier) => {
             const applied = await activateEditorialDossier(dossier, date, generationMode === 'manual' && dayExists, handleCreateManualDay, (content) => {
@@ -1529,7 +1531,8 @@ export default function EditorPage() {
           mode={generationMode}
           value={editorContentValue}
           qualityContext={{
-            ...(qualityContext.date === date ? qualityContext : { date, recentMusic: [], musicHistoryStatus: 'loading' }),
+            ...(qualityContext.date === date ? qualityContext : { date, historyStatus: 'loading' }),
+            theme: dossierTheme.date === date ? dossierTheme.theme : '',
             ...(previewData?.autore_giorno === editorContentValue.autore_giorno ? {
               authorMetadata: { imageUrl: null, birthDate: previewData.autore_data_nascita ?? null, deathDate: previewData.autore_data_decesso ?? null, gender: 'unknown' },
             } : {}),

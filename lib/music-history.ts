@@ -2,6 +2,7 @@ export type RecentMusicHistoryEntry = {
   date: string;
   title: string;
   author: string;
+  genre?: string;
 };
 
 export type DailyMusicProposal = {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { ChevronDown, Plus, Save, Trash2, Upload } from 'lucide-react';
 import {
   annotationKey,
@@ -26,7 +26,8 @@ import type { DailyTraceCandidate } from '@/lib/types';
 import { addEditorialSaint, removeEditorialSaint, updateEditorialSaint } from '@/lib/editorial-saint-draft';
 import { getRenderableImageUrl } from '@/lib/editorial-media';
 import { EDITORIAL_SECTIONS, type EditorialSectionId } from '@/lib/editorial-order';
-import { evaluateDailyEditorialQuality, editorialQualityStateLabel, type EditorialQualityContext } from '@/lib/editorial-quality';
+import { evaluateDailyEditorialQuality, editorialQualityStateLabel, editorialQualitySeverityLabel, EDITORIAL_QUALITY_CATEGORY_LABELS, type EditorialQualityContext } from '@/lib/editorial-quality';
+import { buildEditorialReviewText } from '@/lib/editorial-dossier';
 
 export type EditorContentChange =
   | { section: 'root'; field: 'autore_giorno' | 'breve_descrizione' | 'keyword_arte_en'; value: string }
@@ -121,7 +122,10 @@ export function EditorContentPanel({
   const [traceUploadState, setTraceUploadState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [traceUploadMessage, setTraceUploadMessage] = useState('');
   const manual = mode === 'manual';
-  const quality = evaluateDailyEditorialQuality(value, { ...qualityContext, date, mode });
+  const quality = useMemo(() => evaluateDailyEditorialQuality(value, { ...qualityContext, date, mode }), [value, qualityContext, date, mode]);
+  const historyStatus = qualityContext.historyStatus ?? qualityContext.musicHistoryStatus;
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const events = value.avvenimenti.length ? value.avvenimenti : [''];
   const [annotationMode, setAnnotationMode] = useState<AnnotationMode>('off');
   const [annotationSets, setAnnotationSets] = useState<DailyAnnotationSets>({ auto: [], manual: [] });
@@ -176,7 +180,21 @@ export function EditorContentPanel({
     ? { annotationTarget: target, onAnnotate: annotate, annotationDisabled: annotationActionDisabled }
     : {};
 
-  useEffect(() => () => traceUploadControllerRef.current?.abort(), []);
+  useEffect(() => () => {
+    traceUploadControllerRef.current?.abort();
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+  }, []);
+
+  async function copyForReview() {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    try {
+      await navigator.clipboard.writeText(buildEditorialReviewText(value, { ...qualityContext, date, mode }, quality));
+      setCopyState('copied');
+      copyTimerRef.current = setTimeout(() => setCopyState('idle'), 2_000);
+    } catch {
+      setCopyState('error');
+    }
+  }
 
   function emitRoot(field: 'autore_giorno' | 'breve_descrizione' | 'keyword_arte_en', nextValue: string) {
     onChange({ section: 'root', field, value: nextValue });
@@ -476,11 +494,17 @@ export function EditorContentPanel({
       </section>
 
       <section className={styles.qualitySummary} aria-label="Revisione editoriale">
-        <strong>Revisione editoriale</strong>
-        <p>{quality.totals.ok === EDITORIAL_SECTIONS.length
-          ? qualityContext.musicHistoryStatus === 'loading' ? 'Controlli locali superati.' : 'Tutti i controlli essenziali sono superati.'
-          : [quality.totals.ok ? `${quality.totals.ok} OK` : '', quality.totals.warning ? `${quality.totals.warning} da controllare` : '', quality.totals.error ? `${quality.totals.error} con errori` : '', quality.totals.incomplete ? `${quality.totals.incomplete} incomplete` : ''].filter(Boolean).join(' · ')}</p>
-        {qualityContext.musicHistoryStatus === 'loading' ? <small>Controllo dello storico musicale in corso…</small> : null}
+        <div className={styles.qualityHeading}>
+          <strong>Revisione editoriale</strong>
+          <button type="button" className={styles.secondaryButton} onClick={() => void copyForReview()}>
+            {copyState === 'copied' ? 'Copiato' : 'Copia per revisione'}
+          </button>
+        </div>
+        <p>{[quality.totals.ok ? `${quality.totals.ok} OK` : '', quality.totals.warning ? `${quality.totals.warning} da controllare` : '', quality.totals.error ? `${quality.totals.error} con errori` : '', quality.totals.incomplete ? `${quality.totals.incomplete} incomplete` : '', quality.totals.suggestion ? `${quality.totals.suggestion} con suggerimenti` : ''].filter(Boolean).join(' · ')}</p>
+        {Object.values(quality.categoryTotals).some(Boolean) ? <small className={styles.qualityCategories}>{Object.entries(quality.categoryTotals).filter(([, count]) => count > 0).map(([category, count]) => `${count} ${EDITORIAL_QUALITY_CATEGORY_LABELS[category as keyof typeof EDITORIAL_QUALITY_CATEGORY_LABELS]}`).join(' · ')}</small> : null}
+        {historyStatus === 'loading' ? <small>Controllo dello storico editoriale in corso…</small> : null}
+        {historyStatus === 'unavailable' ? <small>Storico non disponibile: i controlli locali restano attivi.</small> : null}
+        <span className={styles.copyStatus} role="status">{copyState === 'copied' ? 'Copiato' : copyState === 'error' ? 'Copia non riuscita: verifica l’accesso agli appunti nel browser.' : ''}</span>
       </section>
 
       <div className={styles.accordion}>
@@ -504,7 +528,8 @@ export function EditorContentPanel({
                 {sectionQuality.issues.length ? <aside className={styles.qualityDetails} aria-label="Controllo editoriale">
                   <strong>Controllo editoriale</strong>
                   <ul>{sectionQuality.issues.map((issue, issueIndex) => <li key={`${issue.code}:${issue.field ?? issueIndex}`} data-quality={issue.severity}>
-                    <span aria-hidden="true">{issue.severity === 'error' ? '!' : issue.severity === 'warning' ? '⚠' : '○'}</span> {issue.message}
+                    <b className={styles.qualityIssueLabel}>{editorialQualitySeverityLabel(issue.severity)}{issue.category ? ` · ${EDITORIAL_QUALITY_CATEGORY_LABELS[issue.category]}` : ''}</b>
+                    <span>{issue.message}</span>
                   </li>)}</ul>
                 </aside> : null}
                 {renderSection(id)}

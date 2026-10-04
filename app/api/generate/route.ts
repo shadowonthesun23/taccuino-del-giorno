@@ -35,6 +35,7 @@ import {
 } from '@/lib/generation-control';
 import { isValidGeneratedSaintPayload, isValidResolvedSaintList, resolveGeneratedSaints } from '@/lib/editorial-saint-guards';
 import { formatRecentPoemExclusions } from '@/lib/poem-history';
+import { GENERIC_DAILY_WORDS } from '@/lib/editorial-rules';
 import { getRecentMusicHistory, musicHistoryWindowStart, repairMusicOnly, validateGeneratedMusic, type MusicHistoryIssue, type RecentMusicHistoryEntry } from '@/lib/music-history';
 import { fetchVaticanSaints, type VaticanSaintCandidate } from '@/lib/vatican-saints';
 
@@ -441,12 +442,6 @@ type RecentContentRecord = {
     testo?: unknown;
   } | null;
 };
-
-const GENERIC_DAILY_WORDS = new Set([
-  'amore', 'anima', 'bellezza', 'coraggio', 'coscienza', 'destino', 'fede',
-  'giustizia', 'identita', 'liberta', 'memoria', 'responsabilita', 'scelta',
-  'speranza', 'tempo', 'verita', 'vita', 'solitudine',
-]);
 
 const DAILY_WORD_EDITORIAL_RULES = `PAROLA DEL GIORNO: scegli un lemma italiano preciso, colto ma realmente attestato, capace di aprire una sfumatura inattesa del tema. NON usare il semplice nome astratto del tema e non proporre parole generiche come libertà, responsabilità, amore, speranza, fede, verità, vita, memoria, anima, coscienza, scelta, identità, tempo o solitudine. Privilegia termini lessicalmente interessanti, con un'etimologia verificabile e una definizione comprensibile. Non ripetere parole recenti.`;
 const DAILY_MUSIC_EDITORIAL_RULES = `Scegli un consiglio musicale coerente con il tema, non commerciale e non trap. Non rifugiarti automaticamente nella classica; usala solo quando è davvero la scelta più forte. Cerca varietà fra jazz, folk, cantautorato non mainstream, ambient/minimal, elettronica, post-rock, soul, blues, world music, colonne sonore d'autore, sperimentale accessibile, musica sacra non ovvia e indie. Evita brani e artisti troppo ovvi, radiofonici o da classifica. Rispetta integralmente la blacklist recente. In "chiave_ricerca" inserisci soltanto artista e titolo esatti, senza genere o commenti.`;
