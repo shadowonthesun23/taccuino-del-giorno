@@ -18,8 +18,8 @@ export const MUSEUM_ROOM_PRESETS: readonly MuseumRoomPreset[] = [
     id: 'ivory',
     imageUrl: '/images/museum-room-ivory-oak.webp',
     wallColor: '#e8dfcc',
-    // TODO: add the definitive ivory/oak shell with matching geometry, then activate.
-    active: false,
+    // Temporarily active for local visual review with the existing room geometry.
+    active: true,
   },
 ];
 
