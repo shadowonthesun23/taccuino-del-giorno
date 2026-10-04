@@ -387,6 +387,25 @@
   line-height: 1.5;
 }
 
+.libraryJson {
+  color: var(--editor-muted);
+  font-size: 12px;
+}
+
+.libraryJson summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.libraryJson summary:focus-visible {
+  outline: 2px solid var(--editor-accent);
+  outline-offset: 2px;
+}
+
+.libraryJson > div {
+  margin-top: 8px;
+}
+
 .saveButton {
   border-color: var(--editor-accent);
   background: var(--editor-accent);

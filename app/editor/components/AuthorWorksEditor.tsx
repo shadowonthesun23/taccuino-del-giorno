@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpen, Plus, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react';
 import {
   AUTHOR_WORKS_MAX_WORKS,
@@ -23,6 +23,8 @@ import type { BibliographicWorkCandidate } from '@/lib/author-works-bibliography
 import type { MediumItalianEditionSuggestion } from '@/lib/server/author-work-medium';
 import { acceptAuthorWorkResource } from '@/lib/author-work-access';
 import { getRenderableImageUrl } from '@/lib/editorial-media';
+import { parseAuthorLibraryDossier, exportAuthorLibraryDossier } from '@/lib/author-library-dossier';
+import { authorWorkCoverTargets, mergeRecoveredAuthorWorkCovers, type AuthorWorkCoverRecoveryResult } from '@/lib/author-work-cover-recovery';
 import styles from './AuthorWorksEditor.module.css';
 
 const COVER_UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -287,6 +289,87 @@ export function AuthorWorksEditor({
   const [uploadingCoverIndex, setUploadingCoverIndex] = useState<number | null>(null);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const activeAuthorRef = useRef('');
+  const jsonInputRef = useRef<HTMLInputElement>(null);
+  const importGenerationRef = useRef(0);
+  const draftWorksRef = useRef(draftWorks);
+  const [importingLibrary, setImportingLibrary] = useState(false);
+  const [recoveringCovers, setRecoveringCovers] = useState(false);
+  const [draftMetadata, setDraftMetadata] = useState<Pick<AuthorWorksCollection, 'subtitle' | 'quote' | 'featuredWorkId'> | null>(null);
+
+  useLayoutEffect(() => { draftWorksRef.current = draftWorks; }, [draftWorks]);
+
+  function currentLibrary() {
+    return {
+      authorName,
+      subtitle: draftMetadata ? draftMetadata.subtitle : collection?.subtitle,
+      quote: draftMetadata ? draftMetadata.quote : collection?.quote,
+      featuredWorkId: draftMetadata?.featuredWorkId ?? draftWorks[0]?.id,
+      works: draftWorks,
+    };
+  }
+
+  async function importLibrary(file: File) {
+    const targetAuthor = authorName.trim();
+    const generation = ++importGenerationRef.current;
+    const isCurrent = () => activeAuthorRef.current === targetAuthor && importGenerationRef.current === generation;
+    setImportingLibrary(true);
+    try {
+      if (file.size > 10 * 1024 * 1024) throw new Error('Il file JSON deve essere inferiore a 10 MB.');
+      const imported = parseAuthorLibraryDossier(await file.text(), targetAuthor);
+      if (!isCurrent()) return;
+      if (draftWorksRef.current.length && !window.confirm('Sostituire il draft corrente con la biblioteca importata?')) return;
+      setDraftWorks(imported.works);
+      setDraftMetadata({ subtitle: imported.subtitle, quote: imported.quote, featuredWorkId: imported.featuredWorkId });
+      setEditorOpen(true);
+      const works = authorWorkCoverTargets(imported.works);
+      const count = imported.works.length;
+      if (!works.length) {
+        setMessage({ tone: 'success', text: `${count} opere importate. Controlla e salva la raccolta.` });
+        return;
+      }
+      setRecoveringCovers(true);
+      setMessage({ tone: 'success', text: `${count} opere importate. Recupero copertine…` });
+      let result: AuthorWorkCoverRecoveryResult = { covers: [], warnings: [] };
+      try {
+        const response = await fetch('/api/editor/author-works/covers', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ authorName: targetAuthor, works }),
+          signal: AbortSignal.timeout(50_000),
+        });
+        if (response.ok) result = await response.json();
+      } catch { /* Keep the imported draft and paper fallback on failure. */ }
+      if (!isCurrent()) return;
+      const covers = Array.isArray(result.covers) ? result.covers : [];
+      const current = draftWorksRef.current;
+      const merged = mergeRecoveredAuthorWorkCovers(current, imported.works, covers);
+      const recovered = merged.filter((work, index) => work !== current[index]).length;
+      const fallback = merged.filter(work => !work.cover).length;
+      setDraftWorks(latest => isCurrent() ? mergeRecoveredAuthorWorkCovers(latest, imported.works, covers) : latest);
+      setMessage({ tone: 'success', text: recovered
+        ? `${count} opere importate · ${recovered} copertine recuperate · ${fallback} con fallback Day Atlas. Controlla e salva la raccolta.`
+        : `${count} opere importate · nessuna copertina certa trovata.${fallback ? ' Verrà usato il fallback Day Atlas.' : ''} Controlla e salva la raccolta.` });
+    } catch (error) {
+      if (isCurrent()) setMessage({ tone: 'error', text: error instanceof Error ? error.message : 'Importazione JSON non riuscita.' });
+    } finally {
+      if (isCurrent()) { setImportingLibrary(false); setRecoveringCovers(false); }
+    }
+  }
+
+  function exportLibrary() {
+    try {
+      const json = exportAuthorLibraryDossier(currentLibrary(), authorName);
+      const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `day-atlas-library-${normalizeAuthorWorksName(authorName).replace(/ /gu, '-')}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    } catch (error) {
+      setMessage({ tone: 'error', text: error instanceof Error ? error.message : 'Esportazione JSON non riuscita.' });
+    }
+  }
 
   const loadSuggestions = useCallback(async (targetAuthor: string) => {
     setEditorOpen(true);
@@ -325,6 +408,7 @@ export function AuthorWorksEditor({
           if (cancelled || activeAuthorRef.current !== targetAuthor) return;
           const savedCollection = sanitizeAuthorWorksCollection(result.collection, targetAuthor);
           setCollection(savedCollection);
+          setDraftMetadata(savedCollection ? { subtitle: savedCollection.subtitle, quote: savedCollection.quote, featuredWorkId: savedCollection.featuredWorkId } : null);
           setDraftWorks(savedCollection?.works ?? []);
           setLoading(false);
 
@@ -526,6 +610,7 @@ export function AuthorWorksEditor({
   function moveWork(index: number, direction: -1 | 1) {
     const target = index + direction;
     if (target < 0 || target >= draftWorks.length) return;
+    setDraftMetadata(current => current ? { ...current, featuredWorkId: undefined } : current);
     setDraftWorks((current) => {
       const next = [...current];
       [next[index], next[target]] = [next[target], next[index]];
@@ -542,13 +627,7 @@ export function AuthorWorksEditor({
       setMessage({ tone: 'error', text: 'Correggi gli ISBN non validi prima di salvare.' });
       return;
     }
-    const nextCollection = sanitizeAuthorWorksCollection({
-      authorName,
-      subtitle: collection?.subtitle,
-      quote: collection?.quote,
-      featuredWorkId: draftWorks[0]?.id,
-      works: draftWorks,
-    }, authorName);
+    const nextCollection = sanitizeAuthorWorksCollection(currentLibrary(), authorName);
     if (!nextCollection) {
       setMessage({ tone: 'error', text: 'Seleziona almeno un’opera con titolo valido.' });
       return;
@@ -591,6 +670,10 @@ export function AuthorWorksEditor({
       });
       if (!response.ok) throw new Error(await response.text() || 'Rimozione non riuscita.');
       setCollection(null);
+      importGenerationRef.current += 1;
+      setDraftMetadata(null);
+      setImportingLibrary(false);
+      setRecoveringCovers(false);
       setDraftWorks([]);
       setSuggestions([]);
       setMediumSuggestions([]);
@@ -634,6 +717,19 @@ export function AuthorWorksEditor({
         </div>
       </div>
 
+      <details className={styles.libraryJson}>
+        <summary>JSON biblioteca</summary>
+        <div className={styles.headingActions}>
+          <button type="button" disabled={loading || saving || importingLibrary} onClick={() => jsonInputRef.current?.click()}>Importa JSON</button>
+          <button type="button" disabled={loading || saving || !draftWorks.length} onClick={exportLibrary}>Esporta JSON</button>
+        </div>
+        <input ref={jsonInputRef} type="file" hidden accept=".json,application/json" onChange={event => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (file) void importLibrary(file);
+        }} />
+      </details>
+
       {collection && !editorOpen ? (
         <div className={styles.summaryList}>
           {collection.works.map((work) => (
@@ -651,7 +747,7 @@ export function AuthorWorksEditor({
           <div className={styles.editorHeader}>
             <div>
               <strong>Seleziona e cura le opere</strong>
-              <p>La prima opera sarà quella mostrata all’apertura della modale.</p>
+              <p>{draftMetadata?.featuredWorkId ? 'L’opera in evidenza del JSON sarà mostrata all’apertura della modale. Riordina per usare la prima.' : 'La prima opera sarà quella mostrata all’apertura della modale.'}</p>
             </div>
             <button type="button" className={styles.iconButton} aria-label="Chiudi modifica opere" onClick={() => setEditorOpen(false)}>
               <X aria-hidden="true" />
@@ -770,7 +866,7 @@ export function AuthorWorksEditor({
             <button type="button" className={styles.noCoverButton} disabled={saving || preparingDescriptions || completingWorkId !== null || !draftWorks.some((work) => !work.description?.trim() && (work.sourceDescription?.trim() || work.openLibraryWorkId))} onClick={() => void prepareDescriptions()}>
               {preparingDescriptions ? 'Preparo descrizioni…' : 'Prepara descrizioni'}
             </button>
-            <button type="button" className={styles.saveButton} disabled={saving || completingWorkId !== null || draftWorks.length === 0} onClick={() => void saveCollection()}>
+            <button type="button" className={styles.saveButton} disabled={saving || importingLibrary || recoveringCovers || completingWorkId !== null || draftWorks.length === 0} onClick={() => void saveCollection()}>
               {saving ? 'Salvataggio…' : 'Salva raccolta'}
             </button>
           </div>
