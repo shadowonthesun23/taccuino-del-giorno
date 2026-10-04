@@ -1,14 +1,16 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
-import { ExternalLink, Music2, Pause, Play, Volume2, VolumeX } from 'lucide-react';
-import { HOME_AMBIENT_METADATA } from '@/lib/audio-config';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import { ExternalLink, ListMusic, Music2, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
+import { hasMusicMoments, LEGACY_MUSIC_TRACK } from '@/lib/music-tracks';
+import { t } from '@/lib/translation';
 import type { LanguageCode } from '@/lib/types';
-import { useAudio } from './AudioProvider';
+import { useAudio, useHomeMusic } from './AudioProvider';
 
 interface AudioCopy {
   ambience: string;
   controls: string;
+  close: string;
   home: string;
   museum: string;
   mute: string;
@@ -20,12 +22,12 @@ interface AudioCopy {
 }
 
 const AUDIO_COPY: Record<LanguageCode, AudioCopy> = {
-  IT: { ambience: 'Atmosfera sonora', controls: 'Controlli audio', home: 'Stanza di lettura', museum: 'Sala museo', mute: 'Disattiva suono', pause: 'Pausa', play: 'Riproduci', source: 'Credito', unmute: 'Riattiva suono', volume: 'Volume' },
-  EN: { ambience: 'Sound atmosphere', controls: 'Audio controls', home: 'Reading room', museum: 'Museum room', mute: 'Mute', pause: 'Pause', play: 'Play', source: 'Credit', unmute: 'Unmute', volume: 'Volume' },
-  FR: { ambience: 'Atmosphère sonore', controls: 'Contrôles audio', home: 'Salle de lecture', museum: 'Salle du musée', mute: 'Couper le son', pause: 'Pause', play: 'Lecture', source: 'Crédit', unmute: 'Réactiver le son', volume: 'Volume' },
-  DE: { ambience: 'Klangatmosphäre', controls: 'Audiosteuerung', home: 'Lesezimmer', museum: 'Museumsraum', mute: 'Stummschalten', pause: 'Pause', play: 'Abspielen', source: 'Quelle', unmute: 'Ton einschalten', volume: 'Lautstärke' },
-  ES: { ambience: 'Atmósfera sonora', controls: 'Controles de audio', home: 'Sala de lectura', museum: 'Sala del museo', mute: 'Silenciar', pause: 'Pausa', play: 'Reproducir', source: 'Crédito', unmute: 'Activar sonido', volume: 'Volumen' },
-  PT: { ambience: 'Atmosfera sonora', controls: 'Controlos de áudio', home: 'Sala de leitura', museum: 'Sala do museu', mute: 'Silenciar', pause: 'Pausa', play: 'Reproduzir', source: 'Crédito', unmute: 'Ativar som', volume: 'Volume' },
+  IT: { ambience: 'Atmosfera sonora', controls: 'Controlli audio', close: 'Chiudi controlli audio', home: 'Stanza di lettura', museum: 'Sala museo', mute: 'Disattiva suono', pause: 'Pausa', play: 'Riproduci', source: 'Apri la fonte su', unmute: 'Riattiva suono', volume: 'Volume' },
+  EN: { ambience: 'Sound atmosphere', controls: 'Audio controls', close: 'Close audio controls', home: 'Reading room', museum: 'Museum room', mute: 'Mute', pause: 'Pause', play: 'Play', source: 'Open source on', unmute: 'Unmute', volume: 'Volume' },
+  FR: { ambience: 'Atmosphère sonore', controls: 'Contrôles audio', close: 'Fermer les contrôles audio', home: 'Salle de lecture', museum: 'Salle du musée', mute: 'Couper le son', pause: 'Pause', play: 'Lecture', source: 'Ouvrir la source sur', unmute: 'Réactiver le son', volume: 'Volume' },
+  DE: { ambience: 'Klangatmosphäre', controls: 'Audiosteuerung', close: 'Audiosteuerung schließen', home: 'Lesezimmer', museum: 'Museumsraum', mute: 'Stummschalten', pause: 'Pause', play: 'Abspielen', source: 'Quelle öffnen auf', unmute: 'Ton einschalten', volume: 'Lautstärke' },
+  ES: { ambience: 'Atmósfera sonora', controls: 'Controles de audio', close: 'Cerrar controles de audio', home: 'Sala de lectura', museum: 'Sala del museo', mute: 'Silenciar', pause: 'Pausa', play: 'Reproducir', source: 'Abrir la fuente en', unmute: 'Activar sonido', volume: 'Volumen' },
+  PT: { ambience: 'Atmosfera sonora', controls: 'Controlos de áudio', close: 'Fechar controlos de áudio', home: 'Sala de leitura', museum: 'Sala do museu', mute: 'Silenciar', pause: 'Pausa', play: 'Reproduzir', source: 'Abrir a fonte no', unmute: 'Ativar som', volume: 'Volume' },
 };
 
 const MUSEUM_AUDIO_COPY: Record<LanguageCode, { label: string; on: string; off: string }> = {
@@ -37,71 +39,88 @@ const MUSEUM_AUDIO_COPY: Record<LanguageCode, { label: string; on: string; off: 
   PT: { label: 'Ambiente', on: 'Desativar o ambiente do museu', off: 'Ativar o ambiente do museu' },
 };
 
-type CompactAudioPosition = { right: number; top: number } | null;
-
 export default function GlobalAudioControl({ language }: { language: LanguageCode }) {
   const { activeAmbience, enabled, masterVolume, muted, setEnabled, setMasterVolume, setMuted } = useAudio();
+  const { musicTracks, currentMusicTrack, selectMusicTrack, musicCurrentTime, musicDuration, seekMusic } = useHomeMusic();
   const [open, setOpen] = useState(false);
-  const [compactPosition, setCompactPosition] = useState<CompactAudioPosition>(null);
+  const [momentsOpen, setMomentsOpen] = useState(false);
+  const momentsTriggerRef = useRef<HTMLButtonElement>(null);
+  const momentsListRef = useRef<HTMLDivElement>(null);
+  const [menuBottom, setMenuBottom] = useState<number | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const playPauseRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
+  const momentsId = useId();
+
   const copy = AUDIO_COPY[language] ?? AUDIO_COPY.EN;
   const museumCopy = MUSEUM_AUDIO_COPY[language] ?? MUSEUM_AUDIO_COPY.EN;
   const audible = enabled && !muted && masterVolume > 0;
+  const moment = currentMusicTrack?.id === LEGACY_MUSIC_TRACK.id && currentMusicTrack.moment === LEGACY_MUSIC_TRACK.moment
+    ? copy.home : currentMusicTrack?.moment;
 
   useEffect(() => {
-    if (activeAmbience === 'museum') setOpen(false);
+    if (!momentsOpen) return;
+    const frame = window.requestAnimationFrame(() => {
+      const selected = momentsListRef.current?.querySelector<HTMLButtonElement>('[aria-current="true"]');
+      (selected ?? momentsListRef.current?.querySelector('button'))?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [momentsOpen]);
+
+  useEffect(() => {
+    if (activeAmbience !== 'museum') return;
+    const frame = window.requestAnimationFrame(() => { setOpen(false); setMomentsOpen(false); });
+    return () => window.cancelAnimationFrame(frame);
   }, [activeAmbience]);
 
   useEffect(() => {
-    if (activeAmbience === 'museum') {
-      setCompactPosition(null);
-      return;
-    }
+    if (activeAmbience === 'museum') return;
 
+    const panel = document.querySelector<HTMLElement>('.top-control-panel');
+    const mobileTools = document.querySelector<HTMLElement>('.mobile-tools');
+    const mobileMenu = mobileTools?.querySelector<HTMLElement>('.mobile-tools-menu');
     let frame: number | null = null;
     const updatePosition = () => {
       if (frame !== null) window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(() => {
         frame = null;
-        const panel = document.querySelector<HTMLElement>('.top-control-panel');
-        const surfaceSwitch = panel?.querySelector<HTMLElement>('.daily-surface-switch');
-        const firstControl = panel?.querySelector<HTMLElement>('.top-control-button');
-        if (!panel || !surfaceSwitch || !firstControl) {
-          setCompactPosition(null);
-          return;
+        // Measure the actual menu footprint, including its second row.
+        // The mobile flyout is absolute, so measure it separately when open.
+        const surfaces = [panel, mobileTools];
+        let bottom = 0;
+        for (const surface of surfaces) {
+          if (!surface) continue;
+          const rect = surface.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) bottom = Math.max(bottom, rect.bottom);
         }
-
-        const switchRect = surfaceSwitch.getBoundingClientRect();
-        const firstRect = firstControl.getBoundingClientRect();
-        const switchIsVisible = switchRect.width > 0 && switchRect.height > 0;
-        const switchIsOnSecondRow = switchRect.top > firstRect.top + 8;
-
-        if (!switchIsVisible || !switchIsOnSecondRow) {
-          setCompactPosition(null);
-          return;
+        if (mobileTools?.classList.contains('is-open') && mobileMenu && mobileTools.offsetWidth > 0) {
+          // Use layout dimensions so the opening animation cannot put the
+          // menu's final edge over the audio control.
+          bottom = Math.max(bottom, mobileTools.getBoundingClientRect().top + mobileMenu.offsetTop + mobileMenu.offsetHeight);
         }
-
-        setCompactPosition({
-          right: Math.max(16, window.innerWidth - switchRect.left + 8),
-          top: switchRect.top,
-        });
+        setMenuBottom(bottom);
       });
     };
 
-    updatePosition();
-    window.addEventListener('resize', updatePosition);
     const resizeObserver = new ResizeObserver(updatePosition);
-    const panel = document.querySelector<HTMLElement>('.top-control-panel');
-    const surfaceSwitch = panel?.querySelector<HTMLElement>('.daily-surface-switch');
-    if (panel) resizeObserver.observe(panel);
-    if (surfaceSwitch) resizeObserver.observe(surfaceSwitch);
+    const mutationObserver = new MutationObserver(updatePosition);
+    for (const surface of [panel, mobileTools, mobileMenu]) {
+      if (!surface) continue;
+      resizeObserver.observe(surface);
+      mutationObserver.observe(surface, { attributes: true, attributeFilter: ['class', 'style'] });
+      surface.addEventListener('transitionend', updatePosition);
+    }
+    window.addEventListener('resize', updatePosition);
+    updatePosition();
 
     return () => {
       window.removeEventListener('resize', updatePosition);
       resizeObserver.disconnect();
+      mutationObserver.disconnect();
+      for (const surface of [panel, mobileTools, mobileMenu]) {
+        surface?.removeEventListener('transitionend', updatePosition);
+      }
       if (frame !== null) window.cancelAnimationFrame(frame);
     };
   }, [activeAmbience, language]);
@@ -110,12 +129,13 @@ export default function GlobalAudioControl({ language }: { language: LanguageCod
     if (!open) return;
     const focusFrame = window.requestAnimationFrame(() => playPauseRef.current?.focus());
     const handlePointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      if (!rootRef.current?.contains(event.target as Node)) { setOpen(false); setMomentsOpen(false); }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
       event.preventDefault();
       setOpen(false);
+      setMomentsOpen(false);
       triggerRef.current?.focus();
     };
     document.addEventListener('pointerdown', handlePointerDown, true);
@@ -153,77 +173,153 @@ export default function GlobalAudioControl({ language }: { language: LanguageCod
     );
   }
 
+  if (!currentMusicTrack) return null;
+
   return (
     <div
       ref={rootRef}
-      className={`global-audio-control ${open ? 'is-open' : ''} ${audible ? 'is-audible' : ''} is-home`}
-      style={compactPosition ? { right: `${compactPosition.right}px`, top: `${compactPosition.top}px` } : undefined}
+      className="global-audio-control"
+      style={{
+        '--audio-menu-bottom': `${menuBottom ?? 0}px`,
+        visibility: menuBottom === null ? 'hidden' : undefined,
+      } as CSSProperties}
       data-scene-safe="interactive"
     >
       {open ? (
-        <section className="global-audio-popover" role="dialog" aria-modal="false" aria-labelledby={titleId}>
-          <Music2 className="global-audio-mark" aria-hidden="true" />
+        <section
+          id={titleId}
+          className="global-audio-popover backdrop-blur-sm"
+          role="dialog"
+          aria-modal="false"
+          aria-label={copy.controls}
+        >
+          {hasMusicMoments(musicTracks) ? (
+            <button
+              ref={momentsTriggerRef}
+              type="button"
+              className="global-audio-moments-trigger global-audio-action"
+              aria-label={t('audioMomentsTitle', language)}
+              title={t('audioMomentsTitle', language)}
+              aria-expanded={momentsOpen}
+              aria-controls={momentsOpen ? momentsId : undefined}
+              onClick={() => setMomentsOpen((current) => !current)}
+            ><ListMusic aria-hidden="true" /></button>
+          ) : <Music2 className="global-audio-mark" aria-hidden="true" />}
           <div className="global-audio-track">
-            <strong id={titleId}>{HOME_AMBIENT_METADATA.title}</strong>
-            {HOME_AMBIENT_METADATA.artist ? <span>{HOME_AMBIENT_METADATA.artist}</span> : null}
-            <small title={copy.ambience}>{copy.home}</small>
+            <strong title={`${currentMusicTrack.title} · ${currentMusicTrack.artist}`}>{currentMusicTrack.title}</strong>
+            <div className="global-audio-metadata">
+              <small title={moment}>{moment}</small>
+            </div>
           </div>
-
-          <div className="global-audio-actions">
-            <button
-              ref={playPauseRef}
-              type="button"
-              className="global-audio-action is-primary"
-              aria-label={enabled ? copy.pause : copy.play}
-              onClick={() => setEnabled(!enabled)}
-            >
-              {enabled ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-            </button>
-            <button
-              type="button"
-              className="global-audio-action"
-              aria-label={muted ? copy.unmute : copy.mute}
-              aria-pressed={muted}
-              onClick={() => setMuted(!muted)}
-            >
-              {muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
-            </button>
-          </div>
-
-          <label className="global-audio-volume !w-[52px]">
-            <span className="sr-only">{copy.volume}</span>
+          <button
+            type="button"
+            ref={playPauseRef}
+            className="global-audio-action"
+            aria-label={enabled ? copy.pause : copy.play}
+            aria-pressed={enabled}
+            title={enabled ? copy.pause : copy.play}
+            onClick={() => setEnabled(!enabled)}
+          >
+            {enabled ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+          </button>
+          <label className="global-audio-volume">
+            <span className="sr-only">{t('audioProgress', language)}</span>
             <input
               type="range"
               min="0"
-              max="1"
-              step="0.05"
-              value={masterVolume}
-              aria-label={copy.volume}
-              className="!h-4 w-full cursor-pointer appearance-none bg-transparent [&::-webkit-slider-runnable-track]:h-px [&::-webkit-slider-runnable-track]:rounded-none [&::-webkit-slider-runnable-track]:bg-[#8f7d6b66] [&::-webkit-slider-thumb]:-mt-[3.5px] [&::-webkit-slider-thumb]:h-2 [&::-webkit-slider-thumb]:w-2 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#a65b4e] [&::-webkit-slider-thumb]:shadow-none [&::-moz-range-track]:h-px [&::-moz-range-track]:rounded-none [&::-moz-range-track]:bg-[#8f7d6b66] [&::-moz-range-progress]:h-px [&::-moz-range-progress]:bg-[#a65b4e] [&::-moz-range-thumb]:h-2 [&::-moz-range-thumb]:w-2 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-[#a65b4e]"
-              onChange={(event) => setMasterVolume(Number(event.currentTarget.value))}
+              max="100"
+              step="0.1"
+              value={musicDuration > 0 ? Math.min(100, musicCurrentTime / musicDuration * 100) : 0}
+              disabled={musicDuration <= 0}
+              aria-label={t('audioProgress', language)}
+              title={t('audioProgress', language)}
+              onChange={(event) => seekMusic(Number(event.currentTarget.value) / 100 * musicDuration)}
             />
           </label>
-
-          {HOME_AMBIENT_METADATA.sourceUrl ? (
-            <a className="global-audio-credit" href={HOME_AMBIENT_METADATA.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={`${copy.source}: ${HOME_AMBIENT_METADATA.sourceLabel}`} title={`${copy.source}: ${HOME_AMBIENT_METADATA.sourceLabel}`}>
-              <span>{HOME_AMBIENT_METADATA.sourceLabel}</span>
+          <div className="global-audio-volume-control">
+          <button
+            type="button"
+            className="global-audio-action"
+            aria-label={muted ? copy.unmute : copy.mute}
+            aria-pressed={muted}
+            title={muted ? copy.unmute : copy.mute}
+            onClick={() => setMuted(!muted)}
+          >
+            {muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
+          </button>
+          <label className="global-audio-volume-adjustment backdrop-blur-sm">
+            <span>{copy.volume}</span>
+            <input type="range" min="0" max="1" step="0.05" value={masterVolume}
+              aria-label={copy.volume} onChange={(event) => setMasterVolume(Number(event.currentTarget.value))} />
+          </label>
+          </div>
+          {currentMusicTrack.sourceUrl ? (
+            <a
+              className="global-audio-credit"
+              href={currentMusicTrack.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${copy.source} ${currentMusicTrack.sourceName || currentMusicTrack.title}`}
+              title={`${copy.source} ${currentMusicTrack.sourceName || currentMusicTrack.title}`}
+            >
               <ExternalLink aria-hidden="true" />
             </a>
           ) : null}
+          {momentsOpen && hasMusicMoments(musicTracks) ? (
+            <div
+              ref={momentsListRef}
+              id={momentsId}
+              className="global-audio-moments backdrop-blur-sm"
+              role="group"
+              aria-label={t('audioMomentsTitle', language)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  setMomentsOpen(false);
+                  momentsTriggerRef.current?.focus();
+                  return;
+                }
+                const buttons = Array.from(momentsListRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? []);
+                const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+                const next = event.key === 'ArrowDown' ? Math.min(buttons.length - 1, index + 1)
+                  : event.key === 'ArrowUp' ? Math.max(0, index - 1)
+                  : event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : -1;
+                if (next >= 0) { event.preventDefault(); buttons[next]?.focus(); }
+              }}
+            >
+              <p>{t('audioMomentsTitle', language)}</p>
+              {musicTracks.map((track, index) => (
+                <button
+                  key={track.id}
+                  type="button"
+                  aria-current={track.id === currentMusicTrack.id ? 'true' : undefined}
+                  onClick={() => {
+                    selectMusicTrack(track.id);
+                    setMomentsOpen(false);
+                    momentsTriggerRef.current?.focus();
+                  }}
+                >
+                  <span className="global-audio-moment-number">{String(index + 1).padStart(2, '0')}</span>
+                  <span><strong>{track.title}</strong>{track.moment ? <small>{track.moment}</small> : null}</span>
+                  {track.id === currentMusicTrack.id ? <Play aria-hidden="true" /> : null}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </section>
       ) : null}
-
       <button
         ref={triggerRef}
         type="button"
-        className="global-audio-trigger notebook-action notebook-action-icon"
-        aria-label={copy.controls}
+        className="global-audio-trigger top-control-button notebook-action notebook-action-icon backdrop-blur-sm"
+        aria-label={open ? copy.close : copy.controls}
         aria-expanded={open}
+        aria-controls={open ? titleId : undefined}
         aria-haspopup="dialog"
-        title={copy.controls}
-        onClick={() => setOpen((current) => !current)}
+        title={open ? copy.close : copy.controls}
+        onClick={() => { setOpen((current) => !current); setMomentsOpen(false); }}
       >
-        {audible ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
+        {open ? <X aria-hidden="true" /> : <Music2 aria-hidden="true" />}
       </button>
     </div>
   );

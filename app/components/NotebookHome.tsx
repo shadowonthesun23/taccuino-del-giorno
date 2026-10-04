@@ -26,7 +26,7 @@ import { TypewriterText, DecorativeInitialText, EditorialQuoteText } from '@/com
 import { XIcon, InstagramIcon, CoffeeIcon, SpotifyIcon, YouTubeIcon } from '@/components/ui/Icons';
 import WatercolorDivider from '@/components/ui/WatercolorDivider';
 import GlobalAudioControl from './GlobalAudioControl';
-import { AudioProvider } from './AudioProvider';
+import { AudioProvider, HomeMusicSync } from './AudioProvider';
 
 // Library utilities & types
 import type { SaintArtwork } from '@/lib/saint-artwork';
@@ -1657,6 +1657,7 @@ function NotebookHomeContent({
     <>
       {loadingScreen}
       <ParallaxBackground season={season} dataIso={dataExLibris} seasonalArtworkOverride={seasonalArtwork} showEspresso captionClassName={garamond.className} language={lingua} sealColor={currentSealColor} sceneDraft={sceneDraft} sceneViewport={sceneViewport} forceSeasonalArtwork={editorSeasonalPreview} editorHideContent={editorTavolaPreview && editorTavolaContentsHidden} museumPreview={editorMuseumPreview}>
+      <HomeMusicSync tracks={data.music_tracks} date={dataExLibris} />
       <div
         ref={journalMaterialRef}
         className={`journal-material journal-material-${season} min-h-screen overflow-x-clip bg-transparent ${themeClasses.text} ${garamond.className} pt-6 md:pt-7 pb-0 px-4 md:px-8 ${themeClasses.selection} relative transition-colors duration-300`}

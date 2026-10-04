@@ -1,6 +1,14 @@
 import type { LanguageCode } from './types';
 
 export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
+  audioMomentsTitle: {
+    IT: 'Momenti musicali', EN: 'Musical moments', FR: 'Moments musicaux',
+    DE: 'Musikalische Momente', ES: 'Momentos musicales', PT: 'Momentos musicais',
+  },
+  audioProgress: {
+    IT: 'Avanzamento del brano', EN: 'Track progress', FR: 'Progression du morceau',
+    DE: 'Titelfortschritt', ES: 'Progreso del tema', PT: 'Progresso da faixa',
+  },
   almanac: {
     IT: 'Effemeridi', EN: 'Almanac', FR: 'Éphémérides', DE: 'Almanach', ES: 'Efemérides', PT: 'Efemérides'
   },

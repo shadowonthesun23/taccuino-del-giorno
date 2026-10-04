@@ -24,6 +24,8 @@ import {
   type AmbientTrack,
   type AudioEffect,
 } from '@/lib/audio-config';
+import { normalizeMusicTracks, type MusicTrack } from '@/lib/music-tracks';
+import { MusicPlaybackSequence } from '@/lib/music-playback';
 
 type AudioElements<T extends string> = Partial<Record<T, HTMLAudioElement>>;
 
@@ -39,13 +41,31 @@ interface AudioContextValue {
   setMuted: (muted: boolean) => void;
 }
 
+interface HomeMusicContextValue {
+  musicTracks: MusicTrack[];
+  currentMusicTrack: MusicTrack | null;
+  musicCurrentTime: number;
+  musicDuration: number;
+  setHomeMusic: (tracks: unknown, date: string) => void;
+  selectMusicTrack: (id: string) => void;
+  seekMusic: (seconds: number) => void;
+}
+
 const AudioContext = createContext<AudioContextValue | null>(null);
+const HomeMusicContext = createContext<HomeMusicContextValue | null>(null);
 
 export function AudioProvider({ children }: { children: ReactNode }) {
   const [enabled, setEnabledState] = useState(false);
   const [activeAmbience, setActiveAmbience] = useState<AmbientTrack>('home');
   const [masterVolume, setMasterVolumeState] = useState<number>(AUDIO_LEVELS.master);
   const [muted, setMutedState] = useState(false);
+  const [musicTracks, setMusicTracks] = useState(() => normalizeMusicTracks(null));
+  const [currentMusicTrack, setCurrentMusicTrack] = useState<MusicTrack | null>(musicTracks[0]);
+  const [musicCurrentTime, setMusicCurrentTime] = useState(0);
+  const [musicDuration, setMusicDuration] = useState(0);
+  const musicTracksRef = useRef(musicTracks);
+  const homeSequenceRef = useRef<MusicPlaybackSequence | null>(null);
+  const homeLibraryKeyRef = useRef('');
   const ambienceRef = useRef<AudioElements<AmbientTrack>>({});
   const effectsRef = useRef<AudioElements<AudioEffect>>({});
   const enabledRef = useRef(false);
@@ -104,6 +124,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 
   const transitionTo = useCallback((track: AmbientTrack) => {
     if (!enabledRef.current || mutedRef.current || !activatedRef.current || document.hidden) return;
+    if (track === 'home' && !homeSequenceRef.current?.currentTrack) return;
 
     stopTransition();
     const intent = transitionIntentRef.current;
@@ -113,8 +134,10 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     const startedAt = performance.now();
 
     if (targetAudio?.paused) {
+      const revision = homeSequenceRef.current?.revision;
       targetAudio.volume = 0;
       void targetAudio.play().catch(() => {
+        if (track === 'home' && revision !== homeSequenceRef.current?.revision) return;
         if (intent !== transitionIntentRef.current) return;
         targetAudio.pause();
         targetAudio.volume = 0;
@@ -149,16 +172,20 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     activatedRef.current = true;
     const activeTrack = activeAmbienceRef.current;
     const activeAudio = ambienceRef.current[activeTrack];
+    const revision = homeSequenceRef.current?.revision;
+    if (activeTrack === 'home' && !homeSequenceRef.current?.currentTrack) return;
 
     for (const [track, audio] of Object.entries(ambienceRef.current) as [AmbientTrack, HTMLAudioElement][]) {
       if (track === activeTrack) continue;
       audio.volume = 0;
       void audio.play()
         .then(() => {
+          if (track === 'home' && revision !== homeSequenceRef.current?.revision) return;
           if (!mountedRef.current || track === activeAmbienceRef.current) return;
           audio.pause();
         })
         .catch(() => {
+          if (track === 'home' && revision !== homeSequenceRef.current?.revision) return;
           audio.pause();
           audio.volume = 0;
         });
@@ -171,6 +198,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     activeAudio.volume = 0;
     void activeAudio.play()
       .then(() => {
+        if (activeTrack === 'home' && revision !== homeSequenceRef.current?.revision) return;
         if (!mountedRef.current || !enabledRef.current || mutedRef.current || !activatedRef.current) {
           activeAudio.pause();
           return;
@@ -178,6 +206,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
         transitionTo(activeAmbienceRef.current);
       })
       .catch(() => {
+        if (activeTrack === 'home' && revision !== homeSequenceRef.current?.revision) return;
         activeAudio.pause();
         activeAudio.volume = 0;
       });
@@ -214,6 +243,37 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     transitionTo(track);
   }, [transitionTo]);
 
+  const selectMusicTrack = useCallback((id: string) => {
+    if (!homeSequenceRef.current?.tracks.some((track) => track.id === id)) return;
+    if (homeSequenceRef.current.currentTrack?.id === id) return;
+    stopTransition();
+    const continuePlaying = activeAmbienceRef.current === 'home' && enabledRef.current
+      && activatedRef.current && !mutedRef.current && !document.hidden;
+    homeSequenceRef.current.select(id, continuePlaying);
+  }, [stopTransition]);
+
+  const setHomeMusic = useCallback((value: unknown, date: string) => {
+    const tracks = normalizeMusicTracks(value);
+    const key = `${date}:${JSON.stringify(tracks)}`;
+    if (homeLibraryKeyRef.current === key) return;
+    homeLibraryKeyRef.current = key;
+    musicTracksRef.current = tracks;
+    setMusicTracks(tracks);
+    stopTransition();
+    const continuePlaying = activeAmbienceRef.current === 'home' && enabledRef.current
+      && activatedRef.current && !mutedRef.current && !document.hidden;
+    homeSequenceRef.current?.replace(tracks, continuePlaying);
+    if (!tracks.length && activeAmbienceRef.current === 'home') setEnabled(false);
+  }, [setEnabled, stopTransition]);
+
+  const seekMusic = useCallback((seconds: number) => {
+    const audio = ambienceRef.current.home;
+    if (!audio || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+    const nextTime = Math.max(0, Math.min(audio.duration, seconds));
+    audio.currentTime = nextTime;
+    setMusicCurrentTime(nextTime);
+  }, []);
+
   const playEffect = useCallback((effect: AudioEffect) => {
     if (document.hidden) return;
     const audio = effectsRef.current[effect];
@@ -244,11 +304,32 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     for (const [track, src] of Object.entries(AUDIO_ASSETS.ambience) as [AmbientTrack, string | null][]) {
       if (!src) continue;
       const audio = new Audio(src);
-      audio.loop = true;
+      audio.loop = track === 'museum';
       audio.preload = 'none';
       audio.volume = 0;
       ambienceRef.current[track] = audio;
     }
+    const homeAudio = ambienceRef.current.home;
+    const syncProgress = () => {
+      setMusicCurrentTime(homeAudio?.currentTime ?? 0);
+      setMusicDuration(homeAudio && Number.isFinite(homeAudio.duration) ? homeAudio.duration : 0);
+    };
+    if (homeAudio) {
+      homeSequenceRef.current = new MusicPlaybackSequence(homeAudio, musicTracksRef.current, (track) => {
+        setCurrentMusicTrack(track);
+        setMusicCurrentTime(0);
+        setMusicDuration(0);
+      }, activateFromGesture);
+      homeAudio.addEventListener('timeupdate', syncProgress);
+      homeAudio.addEventListener('loadedmetadata', syncProgress);
+      homeAudio.addEventListener('durationchange', syncProgress);
+    }
+    const handleMusicEnded = () => {
+      if (activeAmbienceRef.current !== 'home' || !enabledRef.current) return;
+      stopTransition();
+      if (!homeSequenceRef.current?.ended(!mutedRef.current && !document.hidden)) setEnabled(false);
+    };
+    homeAudio?.addEventListener('ended', handleMusicEnded);
     for (const [effect, src] of Object.entries(AUDIO_ASSETS.effects) as [AudioEffect, string | null][]) {
       if (!src) continue;
       const audio = new Audio(src);
@@ -279,6 +360,11 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       mountedRef.current = false;
       window.cancelAnimationFrame(preferenceFrame);
       stopTransition();
+      homeAudio?.removeEventListener('timeupdate', syncProgress);
+      homeAudio?.removeEventListener('loadedmetadata', syncProgress);
+      homeAudio?.removeEventListener('durationchange', syncProgress);
+      homeAudio?.removeEventListener('ended', handleMusicEnded);
+      homeSequenceRef.current = null;
       for (const audio of [...Object.values(ambienceRef.current), ...Object.values(effectsRef.current)]) {
         audio.pause();
         audio.removeAttribute('src');
@@ -287,7 +373,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       ambienceRef.current = {};
       effectsRef.current = {};
     };
-  }, [stopTransition]);
+  }, [activateFromGesture, setEnabled, stopTransition]);
 
   useEffect(() => {
     const handleSurfaceSwitch = (event: MouseEvent) => {
@@ -338,11 +424,35 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     setMuted,
   }), [activeAmbience, enabled, masterVolume, muted, playEffect, setAmbience, setEnabled, setMasterVolume, setMuted]);
 
-  return <AudioContext.Provider value={value}>{children}</AudioContext.Provider>;
+  // Progress events must not re-render the museum, postcards or paper effects.
+  const musicValue = useMemo<HomeMusicContextValue>(() => ({
+    musicTracks,
+    currentMusicTrack,
+    musicCurrentTime,
+    musicDuration,
+    setHomeMusic,
+    selectMusicTrack,
+    seekMusic,
+  }), [musicTracks, currentMusicTrack, musicCurrentTime, musicDuration, setHomeMusic, selectMusicTrack, seekMusic]);
+
+  return <AudioContext.Provider value={value}><HomeMusicContext.Provider value={musicValue}>{children}</HomeMusicContext.Provider></AudioContext.Provider>;
 }
 
 export function useAudio() {
   const context = useContext(AudioContext);
   if (!context) throw new Error('useAudio must be used within AudioProvider');
   return context;
+}
+
+export function useHomeMusic() {
+  const context = useContext(HomeMusicContext);
+  if (!context) throw new Error('useHomeMusic must be used within AudioProvider');
+  return context;
+}
+
+/** Subscribe here so time updates never re-render the entire notebook. */
+export function HomeMusicSync({ tracks, date }: { tracks: unknown; date: string }) {
+  const { setHomeMusic } = useHomeMusic();
+  useEffect(() => { setHomeMusic(tracks, date); }, [setHomeMusic, tracks, date]);
+  return null;
 }

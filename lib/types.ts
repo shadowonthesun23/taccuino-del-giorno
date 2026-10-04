@@ -2,6 +2,7 @@ import type { Artwork } from './artwork';
 import type { SaintArtwork } from './saint-artwork';
 import type { AuthorWorksCollection } from './author-works';
 import type { AnnotationMode, DailyAnnotationSets } from './annotations';
+import type { MusicTrack } from './music-tracks';
 
 export type LanguageCode = 'IT' | 'EN' | 'FR' | 'DE' | 'ES' | 'PT';
 export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -109,6 +110,7 @@ export interface DatiTaccuino {
   bibbia: { testo: string; fonte: string; nota: string };
   poesia: { testo: string; autore: string; fonte: string; nota: string };
   musica: { brano: string; autore: string; genere: string; motivo: string; chiave_ricerca: string };
+  music_tracks?: MusicTrack[] | null;
   keyword_arte_en?: string | null;
   traccia_giorno?: DailyTrace | null;
   annotation_mode?: AnnotationMode;

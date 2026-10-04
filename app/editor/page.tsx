@@ -17,6 +17,7 @@ import { EditorContentPanel, type EditorContentChange } from './components/Edito
 import { EditorPanelHeader, EditorShell, type EditorArea } from './components/EditorShell';
 import { EditorDayNavigation, useEditorDayIndex } from './components/EditorDayNavigation';
 import SeasonalArtworkEditor from './components/SeasonalArtworkEditor';
+import MusicMomentsEditor from './components/MusicMomentsEditor';
 import ArchivePortraitPositionEditor from './components/ArchivePortraitPositionEditor';
 import type { ArchivePortraitPosition } from '@/lib/archive-portrait-position';
 import workspaceStyles from './editorWorkspace.module.css';
@@ -1411,6 +1412,14 @@ export default function EditorPage() {
               );
             })}
           </div>
+
+          <MusicMomentsEditor
+            key={`${date}:${previewLoading ? 'loading' : 'ready'}`}
+            date={date.trim()}
+            initialTracks={previewData?.music_tracks}
+            available={!previewLoading && previewData?.data === date.trim()}
+            onSaved={(tracks) => setPreviewData((current) => current?.data === date.trim() ? { ...current, music_tracks: tracks } : current)}
+          />
 
           {(getEditorialAuthorImage(mediaOverrides, previewData?.foto_autore_url)
             || normalizeEditorialMediaValue(mediaOverrides.santi) || saintImageSource
