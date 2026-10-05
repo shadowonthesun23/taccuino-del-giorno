@@ -206,6 +206,23 @@ test('the real 5 October snapshot preserves all six editorial verses and omits i
   assert.equal(getShareTextUnits(DEV_POEM.body, 'verse').length, 6);
   for (const format of ['post', 'story'] as ShareFormat[]) for (const theme of ['light', 'dark'] as ShareTheme[]) {
     const { layout, pages } = await renderPoemShare(DEV_POEM, { format, theme });
+    // Structural checkpoint of the approved template, using the bundled fonts.
+    assert.deepEqual({
+      width: layout.width, height: layout.height, safeArea: layout.safeArea,
+      inset: layout.inset, contentWidth: layout.contentWidth,
+      headerHeight: layout.headerHeight, bodyTop: layout.bodyTop,
+      verseGroups: layout.pages.map(page => page.units.map(unit => unit.id)),
+    }, format === 'post' ? {
+      width: 1080, height: 1350, safeArea: { top: 76, bottom: 64, left: 84, right: 84 },
+      inset: 84, contentWidth: 912, headerHeight: 315, bodyTop: 425,
+      verseGroups: [['verse-0', 'verse-1', 'verse-2', 'verse-3'], ['verse-4', 'verse-5']],
+    } : {
+      width: 1080, height: 1920, safeArea: { top: 250, bottom: 250, left: 72, right: 72 },
+      inset: 84, contentWidth: 912, headerHeight: 317, bodyTop: 601,
+      verseGroups: [['verse-0', 'verse-1', 'verse-2', 'verse-3', 'verse-4', 'verse-5']],
+    });
+    assert.equal(pages.length, format === 'post' ? 2 : 1);
+    assert.equal(layout.theme, theme);
     assertIntact(layout, DEV_POEM);
     for (const page of pages) assertStorySafeArea(layout, page.boxes);
   }

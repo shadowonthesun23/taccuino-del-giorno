@@ -3,21 +3,28 @@ export type ShareTheme = 'light' | 'dark';
 export type ShareContentType = 'poem' | 'quote' | 'word' | 'bible' | 'author' | 'saint' | 'event';
 export type ShareSeal = 'editorial' | 'day' | 'archive-cream' | 'archive-knockout';
 
-export interface PoemSharePayload {
-  type: 'poem';
+export interface ShareEditorialPayload {
   label: string;
   title?: string;
-  author: string;
   body: string;
   source: string;
-  note?: string;
   date: string;
   url: string;
   seal: 'editorial';
 }
 
-// Other content types are reserved; only the poem renderer is implemented.
-export type SharePayload = PoemSharePayload;
+export interface PoemSharePayload extends ShareEditorialPayload {
+  type: 'poem';
+  author: string;
+  note?: string;
+}
+
+export interface BibleSharePayload extends ShareEditorialPayload {
+  type: 'bible';
+}
+
+// Other content types are reserved; only these two documents are implemented.
+export type SharePayload = PoemSharePayload | BibleSharePayload;
 
 export interface ShareRenderOptions {
   format: ShareFormat;
@@ -45,14 +52,17 @@ export interface ShareMeasuredUnit extends ShareTextUnit {
   height: number;
 }
 
-export interface PoemSharePage {
+export interface SharePageBase {
   index: number;
   total: number;
-  units: ShareMeasuredUnit[];
   contentHeight: number;
 }
 
-export interface PoemShareLayout extends ShareRenderOptions {
+export interface PoemSharePage extends SharePageBase {
+  units: ShareMeasuredUnit[];
+}
+
+export interface ShareLayoutFrame extends ShareRenderOptions {
   width: number;
   height: number;
   safeArea: ShareSafeArea;
@@ -63,9 +73,39 @@ export interface PoemShareLayout extends ShareRenderOptions {
   bodyTop: number;
   footerTop: number;
   bodyCapacity: number;
-  noteHeadingHeight: number;
-  pages: PoemSharePage[];
 }
+
+export interface ShareDocumentLayout<Page extends SharePageBase> extends ShareLayoutFrame {
+  pages: Page[];
+}
+
+export interface PoemShareLayout extends ShareDocumentLayout<PoemSharePage> {
+  noteHeadingHeight: number;
+}
+
+export interface BibleParagraph {
+  id: string;
+  paragraph: number;
+  text: string;
+  ending: string;
+  raw: string;
+}
+
+export interface BibleShareBlock {
+  id: string;
+  paragraph: number;
+  text: string;
+  raw: string;
+  height: number;
+  continued: boolean;
+  breakAfter: 'paragraph' | 'sentence' | 'word';
+}
+
+export interface BibleSharePage extends SharePageBase {
+  blocks: BibleShareBlock[];
+}
+
+export type BibleShareLayout = ShareDocumentLayout<BibleSharePage>;
 
 export interface ShareLayoutBox {
   name: string;

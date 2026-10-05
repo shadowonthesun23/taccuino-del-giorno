@@ -39,7 +39,7 @@
   max-width: 1320px;
 }
 
-.group h2 {
+.group h3 {
   border-bottom: 1px solid #cbbda8;
   font-size: 24px;
   font-weight: 400;
@@ -107,4 +107,24 @@
 
 @media (max-width: 760px) {
   .grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.document {
+  margin-bottom: 64px;
+}
+
+.documentHeading {
+  margin: 0 auto 28px;
+  max-width: 1320px;
+}
+
+.documentHeading h2 {
+  font-size: 38px;
+  font-weight: 400;
+  margin: 0 0 8px;
+}
+
+.documentHeading p {
+  font-size: 18px;
+  margin: 0;
 }
