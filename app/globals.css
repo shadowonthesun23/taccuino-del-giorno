@@ -17288,19 +17288,19 @@ body.museum-room-open :is(
 }
 
 .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-caption .correspondence-author-full-description {
-  color: #64584f;
+  color: #40362f;
   display: -webkit-box;
-  font-size: clamp(0.94rem, 1vw, 1.02rem);
+  font-size: clamp(1.05rem, 1.25vw, 1.12rem);
   font-style: normal;
-  line-height: 1.48;
-  max-width: 38ch;
+  line-height: 1.42;
+  max-width: 34ch;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
 }
 
 .daily-correspondences-sheet.is-dark:not(.daily-correspondences-export) .correspondence-author-caption .correspondence-author-full-description {
-  color: #c2b6a6;
+  color: #dfd2bf;
 }
 
 .daily-correspondences-sheet:not(.daily-correspondences-export) .correspondence-author-label {
