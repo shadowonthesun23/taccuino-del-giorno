@@ -1,12 +1,15 @@
-import Image from 'next/image';
 import { notFound } from 'next/navigation';
+import { SharePreviewControls } from '@/components/share/SharePreviewControls';
+import { SharePreviewPages } from '@/components/share/SharePreviewPages';
 import { garamond, janeAust } from '@/lib/fonts';
 import { DEV_POEM, isSharePreviewEnabled } from '@/lib/share/dev-fixture';
 import { DEV_BIBLE } from '@/lib/share/dev-bible-fixture';
-import { formatSharePage } from '@/lib/share/metadata';
+import { DEV_QUOTE_CASES } from '@/lib/share/dev-quote-fixture';
+import { getSharePreviewSelection, SHARE_PREVIEW_CONTENTS, type SharePreviewQuery } from '@/lib/share/dev-preview';
+import { QUOTE_COMPOSITIONS } from '@/lib/share/quote';
 import { renderPoemShare } from '@/lib/share/render.server';
 import { renderBibleShare } from '@/lib/share/bible-render.server';
-import type { ShareRenderOptions } from '@/lib/share/types';
+import { renderQuoteShare } from '@/lib/share/quote-render.server';
 import styles from '@/components/share/SharePreview.module.css';
 
 export const runtime = 'nodejs';
@@ -16,77 +19,61 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-const variants: ShareRenderOptions[] = [
-  { format: 'post', theme: 'light' }, { format: 'post', theme: 'dark' },
-  { format: 'story', theme: 'light' }, { format: 'story', theme: 'dark' },
-];
-
-export default async function ShareDevelopmentPreview() {
+export default async function ShareDevelopmentPreview({ searchParams }: {
+  searchParams: Promise<SharePreviewQuery>;
+}) {
   if (!isSharePreviewEnabled()) notFound();
-  const [poem, bible] = await Promise.all([
-    Promise.all(variants.map(options => renderPoemShare(DEV_POEM, options))),
-    Promise.all(variants.map(options => renderBibleShare(DEV_BIBLE, options))),
-  ]);
-  const documents = [
-    { label: 'Poesia', description: 'Rabindranath Tagore · Gitanjali, 36 · 5 ottobre 2026', payload: DEV_POEM, renders: poem },
-    { label: 'Bibbia', description: 'Luca 10,25–37 · CEI 2008 · 4 ottobre 2026', payload: DEV_BIBLE, renders: bible },
-  ];
+  const selection = getSharePreviewSelection(await searchParams);
+  const options = { format: selection.format, theme: selection.theme };
+  const quote = DEV_QUOTE_CASES.find(fixture => fixture.key === selection.fixture) ?? DEV_QUOTE_CASES[0];
+  const compositionLabel = QUOTE_COMPOSITIONS[selection.composition].label;
+  // Only the selected document/format/theme is rendered; the controls do not alter renderer geometry.
+  const documents = {
+    poem: {
+      description: 'Rabindranath Tagore · Gitanjali, 36 · 5 ottobre 2026',
+      title: DEV_POEM.title || DEV_POEM.source,
+      filename: `day-atlas-poem-${DEV_POEM.date}`,
+      render: () => renderPoemShare(DEV_POEM, options),
+    },
+    bible: {
+      description: 'Luca 10,25–37 · CEI 2008 · 4 ottobre 2026',
+      title: DEV_BIBLE.source,
+      filename: `day-atlas-bible-${DEV_BIBLE.date}`,
+      render: () => renderBibleShare(DEV_BIBLE, options),
+    },
+    quote: {
+      description: quote.label,
+      title: `${quote.payload.quoteAuthor} · ${compositionLabel}`,
+      filename: `day-atlas-quote-${quote.payload.date}-${selection.composition}`,
+      render: () => renderQuoteShare(quote.payload, { ...options, composition: selection.composition }),
+    },
+  };
+  const document = documents[selection.content];
+  const { layout, pages } = await document.render();
   return (
     <main className={`${styles.root} ${garamond.className}`}>
       <header className={styles.header}>
         <span className={`${styles.eyebrow} font-mono`}>Day Atlas · Laboratorio locale</span>
         <h1 className={janeAust.className}>Parole da custodire</h1>
-        <p>Poesia e Bibbia dai dati editoriali salvati, conservati integralmente e senza note editoriali.</p>
-        <p>Ogni anteprima è il PNG finale: Post 1080×1350 e Story 1080×1920, ciascuno in Light e Dark. Il tema del sito non cambia le immagini.</p>
-        <p>Font dai file esistenti; metadati in {poem[0].monoDescription}. Nessun font aggiunto.</p>
+        <p>Scegli contenuto, formato e tema dell’immagine. Ogni anteprima è il PNG finale con il testo completo.</p>
       </header>
-      <label className={`${styles.safeAreaControl} font-mono`}>
-        <input type="checkbox" className={styles.safeAreaToggle} defaultChecked />
-        Mostra area sicura Story · 250 px sopra e sotto, 72 px ai lati · guide escluse dai PNG
-      </label>
-      {documents.map(({ label, description, payload, renders }) => (
-        <section key={payload.type} className={styles.document} data-share-document={payload.type}>
-          <header className={styles.documentHeading}>
-            <h2>{label}</h2>
-            <p>{description}</p>
-          </header>
-          <div className={styles.grid}>
-            {renders.map(({ layout, pages }) => (
-              <section key={`${layout.format}-${layout.theme}`} className={styles.group}>
-                <h3>{layout.format === 'post' ? 'Post' : 'Story'} · {layout.theme === 'light' ? 'Light' : 'Dark'}</h3>
-                {pages.map(({ page, png }) => {
-                  const src = `data:image/png;base64,${png.toString('base64')}`;
-                  return (
-                    <figure key={page.index} className={styles.figure}>
-                      <div className={styles.imageFrame}>
-                        <Image
-                          src={src} width={layout.width} height={layout.height} unoptimized
-                          alt={`${payload.title || payload.source} · ${layout.format} ${layout.theme} · pagina ${page.index} di ${page.total}`}
-                        />
-                        {layout.format === 'story' && (
-                          <div
-                            aria-hidden="true" data-share-safe-area="story" className={styles.safeAreaOverlay}
-                            style={{
-                              top: `${layout.safeArea.top / layout.height * 100}%`,
-                              bottom: `${layout.safeArea.bottom / layout.height * 100}%`,
-                              left: `${layout.safeArea.left / layout.width * 100}%`,
-                              right: `${layout.safeArea.right / layout.width * 100}%`,
-                            }}
-                          />
-                        )}
-                      </div>
-                      <figcaption className={`${styles.caption} font-mono`}>
-                        <span>{formatSharePage(page.index, page.total)} · {layout.width}×{layout.height}</span>
-                        <a href={src} download={`day-atlas-${payload.type}-${payload.date}-${layout.format}-${layout.theme}-${String(page.index).padStart(2, '0')}.png`}>Scarica PNG di prova</a>
-                      </figcaption>
-                    </figure>
-                  );
-                })}
-              </section>
-            ))}
-          </div>
-        </section>
-      ))}
+      <SharePreviewControls selection={selection} />
+      {layout.format === 'story' && (
+        <label className={`${styles.safeAreaControl} font-mono`}>
+          <input type="checkbox" className={styles.safeAreaToggle} defaultChecked />
+          Mostra area sicura Story · 250 px sopra e sotto, 72 px ai lati · guide escluse dai PNG
+        </label>
+      )}
+      <section className={styles.document} data-share-document={selection.content}
+        data-share-composition={selection.content === 'quote' ? selection.composition : undefined}
+        data-share-fixture={selection.content === 'quote' ? quote.key : undefined}
+        data-share-format={layout.format} data-share-theme={layout.theme}>
+        <header className={styles.documentHeading}>
+          <h2>{SHARE_PREVIEW_CONTENTS[selection.content]}{selection.content === 'quote' ? ` · ${compositionLabel}` : ''}</h2>
+          <p>{document.description}</p>
+        </header>
+        <SharePreviewPages layout={layout} pages={pages} title={document.title} filename={document.filename} />
+      </section>
     </main>
   );
 }

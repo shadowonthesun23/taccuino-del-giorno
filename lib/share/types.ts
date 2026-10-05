@@ -23,8 +23,25 @@ export interface BibleSharePayload extends ShareEditorialPayload {
   type: 'bible';
 }
 
-// Other content types are reserved; only these two documents are implemented.
-export type SharePayload = PoemSharePayload | BibleSharePayload;
+export interface QuoteSharePayload {
+  type: 'quote';
+  dayAuthor: string;
+  quoteAuthor: string;
+  quoteText: string;
+  quoteSource: string;
+  shortBio: string;
+  date: string;
+  url: string;
+  seal: 'editorial';
+}
+
+export type QuoteShareComposition = 'editorial' | 'signature';
+export interface QuoteShareRenderOptions extends ShareRenderOptions {
+  composition: QuoteShareComposition;
+}
+
+// Other content types are reserved; only these three documents are implemented.
+export type SharePayload = PoemSharePayload | BibleSharePayload | QuoteSharePayload;
 
 export interface ShareRenderOptions {
   format: ShareFormat;
@@ -106,6 +123,39 @@ export interface BibleSharePage extends SharePageBase {
 }
 
 export type BibleShareLayout = ShareDocumentLayout<BibleSharePage>;
+
+export interface QuoteParagraph {
+  id: string;
+  paragraph: number;
+  text: string;
+  ending: string;
+  raw: string;
+}
+
+export interface QuoteShareBlock {
+  id: string;
+  paragraph: number;
+  text: string;
+  raw: string;
+  height: number;
+  continued: boolean;
+  breakAfter: 'paragraph' | 'sentence' | 'word';
+}
+
+export interface QuoteSharePage extends SharePageBase {
+  blocks: QuoteShareBlock[];
+  quoteHeight: number;
+  quoteCapacity: number;
+  creditsHeight: number;
+  showBio: boolean;
+}
+
+export interface QuoteShareLayout extends ShareDocumentLayout<QuoteSharePage> {
+  composition: QuoteShareComposition;
+  quoteWidth: number;
+  firstPageCapacity: number;
+  continuationCapacity: number;
+}
 
 export interface ShareLayoutBox {
   name: string;

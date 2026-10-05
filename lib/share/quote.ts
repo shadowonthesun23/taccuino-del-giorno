@@ -1,0 +1,55 @@
+import type { DatiTaccuino } from '../types.ts';
+import { ShareLayoutError, type QuoteParagraph, type QuoteShareBlock, type QuoteShareComposition, type QuoteSharePayload } from './types.ts';
+
+export const DEFAULT_QUOTE_COMPOSITION: QuoteShareComposition = 'editorial';
+
+export const QUOTE_COMPOSITIONS = {
+  editorial: {
+    label: 'Editoriale', quote: { post: 52, story: 54 }, lineHeight: 1.42,
+    author: { post: 80, story: 84 }, source: { post: 28, story: 30 }, bio: { post: 30, story: 32 },
+    quoteInset: 0, bioWidth: 850, alignment: 'left', quoteAlignment: 'left', authorPaddingRight: 0, creditsGap: 36,
+  },
+  signature: {
+    label: 'Firma', quote: { post: 54, story: 56 }, lineHeight: 1.48,
+    author: { post: 102, story: 108 }, source: { post: 28, story: 30 }, bio: { post: 30, story: 32 },
+    quoteInset: 36, bioWidth: 912, alignment: 'left', quoteAlignment: 'center', authorPaddingRight: 16, creditsGap: 40,
+  },
+} as const;
+export const QUOTE_SPACE = { paragraphGap: 26, creditsInnerGap: 16 } as const;
+
+/** Select one complete saved sentence; quote text itself is never shortened. */
+export function getShortQuoteBio(description: string, author?: string): string {
+  const first = new Intl.Segmenter('it', { granularity: 'sentence' }).segment(description)[Symbol.iterator]().next().value;
+  const sentence = first?.segment.trim() ?? '';
+  const nameStart = author ? sentence.indexOf(author) : -1;
+  // Omit a saved day-relative preamble; the remaining author statement is verbatim.
+  return nameStart > 0 && /^(?:Nato|Nata|Scomparso|Scomparsa)\b.*\b(?:questo giorno|questa data)\b/u.test(sentence)
+    ? sentence.slice(nameStart) : sentence;
+}
+
+export function createQuoteSharePayload(
+  day: Pick<DatiTaccuino, 'autore_giorno' | 'breve_descrizione' | 'citazione'>,
+  options: { date: string; url: string; shortBio?: string },
+): QuoteSharePayload {
+  const sameAuthor = day.autore_giorno.trim().toLocaleLowerCase('it') === day.citazione.autore.trim().toLocaleLowerCase('it');
+  if (!sameAuthor && options.shortBio === undefined) {
+    throw new ShareLayoutError('Autore del giorno e autore della citazione sono diversi: serve una biografia reale dell’autore della citazione.');
+  }
+  return {
+    type: 'quote', dayAuthor: day.autore_giorno, quoteAuthor: day.citazione.autore,
+    quoteText: day.citazione.testo, quoteSource: day.citazione.fonte,
+    shortBio: options.shortBio ?? getShortQuoteBio(day.breve_descrizione, day.citazione.autore),
+    date: options.date, url: options.url, seal: 'editorial',
+  };
+}
+
+export function getQuoteParagraphs(text: string): QuoteParagraph[] {
+  return Array.from(text.matchAll(/([^\r\n]*)(\r\n|\n|\r|$)/gu))
+    .filter(match => match[0]).map((match, paragraph) => ({
+      id: `quote-${paragraph}`, paragraph, text: match[1], ending: match[2], raw: match[0],
+    }));
+}
+
+export function quoteBlockGap(previous: Pick<QuoteShareBlock, 'text'> | undefined, next: Pick<QuoteShareBlock, 'text'>): number {
+  return previous?.text.trim() && next.text.trim() ? QUOTE_SPACE.paragraphGap : 0;
+}
