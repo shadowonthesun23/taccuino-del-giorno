@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Instrument_Sans } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { ThemeProvider } from "./components/ThemeProvider";
+import { getCanonicalBaseUrl } from '@/lib/public-urls';
 import "./globals.css";
 
 const geistSans = Geist({
@@ -20,11 +21,7 @@ const instrumentSans = Instrument_Sans({
   display: "swap",
 });
 
-const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
-  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-  : process.env.VERCEL_URL
-    ? `https://${process.env.VERCEL_URL}`
-    : "http://localhost:3000";
+const siteUrl = getCanonicalBaseUrl();
 
 const themeBootstrapScript = `
 (() => {

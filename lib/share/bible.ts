@@ -1,4 +1,5 @@
 import type { DatiTaccuino } from '../types.ts';
+import { getPublicShareUrl } from '../public-urls.ts';
 import type { BibleParagraph, BibleShareBlock, BibleSharePayload } from './types.ts';
 
 export const BIBLE_TYPE = {
@@ -19,12 +20,12 @@ export function getBibleShareReference(source: string): { book: string; passage?
 /** Keep the entire stored passage and reference. Editorial notes are not share data. */
 export function createBibleSharePayload(
   day: Pick<DatiTaccuino, 'bibbia'>,
-  options: { date: string; url: string; title?: string },
+  options: { date: string; url?: string; title?: string },
 ): BibleSharePayload {
   return {
     type: 'bible', label: 'Parola di Dio', title: options.title,
     body: day.bibbia.testo, source: day.bibbia.fonte,
-    date: options.date, url: options.url, seal: 'editorial',
+    date: options.date, url: getPublicShareUrl('bible', options.date), seal: 'editorial',
   };
 }
 

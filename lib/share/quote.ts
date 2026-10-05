@@ -1,4 +1,5 @@
 import type { DatiTaccuino } from '../types.ts';
+import { getPublicShareUrl } from '../public-urls.ts';
 import { ShareLayoutError, type QuoteParagraph, type QuoteShareBlock, type QuoteShareComposition, type QuoteSharePayload } from './types.ts';
 
 export const DEFAULT_QUOTE_COMPOSITION: QuoteShareComposition = 'editorial';
@@ -29,7 +30,7 @@ export function getShortQuoteBio(description: string, author?: string): string {
 
 export function createQuoteSharePayload(
   day: Pick<DatiTaccuino, 'autore_giorno' | 'breve_descrizione' | 'citazione'>,
-  options: { date: string; url: string; shortBio?: string },
+  options: { date: string; url?: string; shortBio?: string },
 ): QuoteSharePayload {
   const sameAuthor = day.autore_giorno.trim().toLocaleLowerCase('it') === day.citazione.autore.trim().toLocaleLowerCase('it');
   if (!sameAuthor && options.shortBio === undefined) {
@@ -39,7 +40,7 @@ export function createQuoteSharePayload(
     type: 'quote', dayAuthor: day.autore_giorno, quoteAuthor: day.citazione.autore,
     quoteText: day.citazione.testo, quoteSource: day.citazione.fonte,
     shortBio: options.shortBio ?? getShortQuoteBio(day.breve_descrizione, day.citazione.autore),
-    date: options.date, url: options.url, seal: 'editorial',
+    date: options.date, url: getPublicShareUrl('quote', options.date), seal: 'editorial',
   };
 }
 

@@ -29,6 +29,7 @@ export function QuoteShareCredits(
 ) {
   const typography = QUOTE_COMPOSITIONS[options.composition];
   const palette = SHARE_PALETTES[options.theme];
+  const pageNumber = formatSharePage(index, total);
   const text: CSSProperties = { ...column, width, whiteSpace: 'pre-wrap', wordBreak: 'break-word', textAlign: typography.alignment };
   return h('div', { 'data-share-box': 'quote-credits', style: {
     ...column, width, gap: QUOTE_SPACE.creditsInnerGap,
@@ -47,16 +48,16 @@ export function QuoteShareCredits(
     ...text, width: Math.min(width, typography.bioWidth), fontFamily: SHARE_FONTS.editorial,
     fontSize: typography.bio[options.format], fontWeight: 400, fontStyle: 'normal', lineHeight: 1.45, color: palette.muted,
   } }, payload.shortBio) : null,
-  h('div', { 'data-share-box': 'quote-page-number', style: {
+  pageNumber ? h('div', { 'data-share-box': 'quote-page-number', style: {
     ...text, fontFamily: SHARE_FONTS.mono, fontSize: SHARE_TYPE.metadata,
     lineHeight: 1.4, color: palette.muted,
-  } }, formatSharePage(index, total)),
+  } }, pageNumber) : null,
   );
 }
 
 export function QuoteShareFooter(payload: QuoteSharePayload, width: number, options: QuoteShareRenderOptions, sealDataUrl: string) {
   // The italic quote source belongs after the signature, not in the technical footer.
-  return ShareDocumentFooter({ source: '', date: payload.date, url: payload.url }, width, options.theme, sealDataUrl);
+  return ShareDocumentFooter({ source: '', date: payload.date, url: payload.url }, width, options.theme, sealDataUrl, options.format);
 }
 
 export function QuoteShareDocument(payload: QuoteSharePayload, layout: QuoteShareLayout, page: QuoteSharePage, sealDataUrl: string) {

@@ -11,7 +11,6 @@ export const DEV_POEM = createPoemSharePayload({
   },
 }, {
   date: '2026-10-05', title: 'Gitanjali, 36',
-  url: 'https://dayatlas.vercel.app/?data=2026-10-05#poesia',
 });
 
 export function isSharePreviewEnabled(): boolean {

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { DEV_QUOTE_CASES } from '@/lib/share/dev-quote-fixture';
+import { DEV_WORD_CASES } from '@/lib/share/dev-word-fixture';
 import { getSharePreviewHref, SHARE_PREVIEW_CONTENTS, type SharePreviewSelection } from '@/lib/share/dev-preview';
 import { QUOTE_COMPOSITIONS } from '@/lib/share/quote';
 import styles from './SharePreview.module.css';
@@ -32,10 +33,14 @@ export function SharePreviewControls({ selection }: { selection: SharePreviewSel
   return (
     <div className={styles.controls}>
       <Choices selection={selection} field="content" label="Contenuto"
-        choices={(['poem', 'bible', 'quote'] as const).map(value => ({ value, label: SHARE_PREVIEW_CONTENTS[value] }))} />
+        choices={(['poem', 'bible', 'quote', 'word'] as const).map(value => ({ value, label: SHARE_PREVIEW_CONTENTS[value] }))} />
       {selection.content === 'quote' && (
         <Choices selection={selection} field="composition" label="Composizione"
           choices={(['editorial', 'signature'] as const).map(value => ({ value, label: QUOTE_COMPOSITIONS[value].label }))} />
+      )}
+      {selection.content === 'word' && (
+        <Choices selection={selection} field="fixture" label="Esempio"
+          choices={DEV_WORD_CASES.map(fixture => ({ value: fixture.key, label: fixture.label }))} />
       )}
       <Choices selection={selection} field="format" label="Formato"
         choices={[{ value: 'post', label: 'Post' }, { value: 'story', label: 'Story' }]} />

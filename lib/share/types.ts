@@ -35,13 +35,24 @@ export interface QuoteSharePayload {
   seal: 'editorial';
 }
 
+export interface WordSharePayload {
+  type: 'word';
+  lemma: string;
+  definition: string;
+  etymology?: string;
+  example?: string;
+  date: string;
+  url: string;
+  seal: 'day' | 'editorial';
+}
+
 export type QuoteShareComposition = 'editorial' | 'signature';
 export interface QuoteShareRenderOptions extends ShareRenderOptions {
   composition: QuoteShareComposition;
 }
 
-// Other content types are reserved; only these three documents are implemented.
-export type SharePayload = PoemSharePayload | BibleSharePayload | QuoteSharePayload;
+// Other content types remain reserved.
+export type SharePayload = PoemSharePayload | BibleSharePayload | QuoteSharePayload | WordSharePayload;
 
 export interface ShareRenderOptions {
   format: ShareFormat;
@@ -156,6 +167,27 @@ export interface QuoteShareLayout extends ShareDocumentLayout<QuoteSharePage> {
   firstPageCapacity: number;
   continuationCapacity: number;
 }
+
+export type WordShareSection = 'definition' | 'etymology' | 'example';
+
+export interface WordShareBlock {
+  id: string;
+  section: WordShareSection;
+  paragraph: number;
+  text: string;
+  /** Exact source characters, including whitespace and paragraph separators. */
+  raw: string;
+  height: number;
+  showLabel: boolean;
+  continued: boolean;
+  breakAfter: 'paragraph' | 'sentence' | 'word';
+}
+
+export interface WordSharePage extends SharePageBase {
+  blocks: WordShareBlock[];
+}
+
+export type WordShareLayout = ShareDocumentLayout<WordSharePage>;
 
 export interface ShareLayoutBox {
   name: string;

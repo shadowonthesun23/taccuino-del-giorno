@@ -12,30 +12,22 @@ export interface ShareAssets {
 }
 
 let assetsPromise: Promise<ShareAssets> | undefined;
+let dayAssetsPromise: Promise<ShareAssets> | undefined;
 
 /** Read existing assets. The dark seal is derived in memory; no master is written. */
-export function loadShareAssets(): Promise<ShareAssets> {
+export function loadShareAssets(seal: 'editorial' | 'day' = 'editorial'): Promise<ShareAssets> {
+  if (seal === 'day') {
+    dayAssetsPromise ??= Promise.all([
+      loadShareAssets(), readFile(join(process.cwd(), 'public/brand/day-atlas/seals/seal-day.png')).then(createSealRenderCopies),
+    ]).then(([assets, copies]) => ({ ...assets, ...copies }));
+    return dayAssetsPromise;
+  }
   assetsPromise ??= readShareAssets();
   return assetsPromise;
 }
 
-async function readShareAssets(): Promise<ShareAssets> {
-  const monoPath = process.env.SHARE_MONO_FONT_PATH
-    || (process.platform === 'darwin' ? '/System/Library/Fonts/Supplemental/Courier New.ttf' : '');
-  if (!monoPath) {
-    throw new Error('Il renderer locale richiede un monospace di sistema: configurare SHARE_MONO_FONT_PATH senza aggiungere font al progetto.');
-  }
-  const [jane, regular, italic, mono, seal] = await Promise.all([
-    readFile(join(process.cwd(), 'public/fonts/JaneAust.ttf')),
-    readFile(join(process.cwd(), 'public/fonts/IMFellDoublePica-Regular.ttf')),
-    readFile(join(process.cwd(), 'public/fonts/IMFellDoublePica-Italic.ttf')),
-    // This font belongs to the local operating system, not a deployable asset.
-    // Excluding its configurable path from tracing avoids tracing the whole repo.
-    readFile(/* turbopackIgnore: true */ monoPath),
-    readFile(join(process.cwd(), 'public/brand/day-atlas/seals/seal-editorial.png')),
-  ]);
-  // Only the render copy changes colour. Keep the original alpha, dimensions and
-  // distressed silhouette, with no rectangle, shadow or additional background.
+async function createSealRenderCopies(seal: Buffer): Promise<Pick<ShareAssets, 'sealDataUrl' | 'darkSealDataUrl'>> {
+  // Keep the exact master alpha and silhouette, changing RGB only in memory.
   const { data: darkSealPixels, info } = await sharp(seal).toColourspace('srgb').ensureAlpha()
     .raw().toBuffer({ resolveWithObject: true });
   const ivory = Buffer.from(SHARE_PALETTES.dark.ink.replace('#', ''), 'hex');
@@ -48,14 +40,30 @@ async function readShareAssets(): Promise<ShareAssets> {
     raw: { width: info.width, height: info.height, channels: 4 },
   }).png().toBuffer();
   return {
+    sealDataUrl: `data:image/png;base64,${seal.toString('base64')}`,
+    darkSealDataUrl: `data:image/png;base64,${darkSeal.toString('base64')}`,
+  };
+}
+
+async function readShareAssets(): Promise<ShareAssets> {
+  const [jane, regular, italic, mono, seal] = await Promise.all([
+    readFile(join(process.cwd(), 'public/fonts/JaneAust.ttf')),
+    readFile(join(process.cwd(), 'public/fonts/IMFellDoublePica-Regular.ttf')),
+    readFile(join(process.cwd(), 'public/fonts/IMFellDoublePica-Italic.ttf')),
+    // Official static Regular 400, bundled with its OFL; no OS font or runtime fetch.
+    // vercel/geist-font@10dc7658f13c38a474cde201bb09a4617267545b
+    readFile(join(process.cwd(), 'public/fonts/GeistMono-Regular.ttf')),
+    readFile(join(process.cwd(), 'public/brand/day-atlas/seals/seal-editorial.png')),
+  ]);
+  const copies = await createSealRenderCopies(seal);
+  return {
     fonts: [
       { name: SHARE_FONTS.display, data: jane, weight: 400, style: 'normal' },
       { name: SHARE_FONTS.editorial, data: regular, weight: 400, style: 'normal' },
       { name: SHARE_FONTS.editorial, data: italic, weight: 400, style: 'italic' },
       { name: SHARE_FONTS.mono, data: mono, weight: 400, style: 'normal' },
     ],
-    sealDataUrl: `data:image/png;base64,${seal.toString('base64')}`,
-    darkSealDataUrl: `data:image/png;base64,${darkSeal.toString('base64')}`,
-    monoDescription: process.env.SHARE_MONO_FONT_PATH ? 'Monospace di sistema configurato' : 'Courier New del sistema',
+    ...copies,
+    monoDescription: 'Geist Mono Regular 400 (TTF locale)',
   };
 }

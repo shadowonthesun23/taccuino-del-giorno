@@ -10,5 +10,4 @@ export const DEV_BIBLE = createBibleSharePayload({
   },
 }, {
   date: '2026-10-04',
-  url: 'https://dayatlas.vercel.app/?data=2026-10-04#bibbia',
 });

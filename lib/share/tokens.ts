@@ -32,6 +32,7 @@ export const SHARE_TYPE = {
   eyebrow: 22, title: 82, author: { post: 56, story: 58 },
   body: 46, bodyLineHeight: 1.42,
   metadata: 21, metadataLineHeight: 1.45,
+  date: { post: 24, story: 26 },
 } as const;
 
 export const SHARE_SPACE = {

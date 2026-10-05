@@ -62,6 +62,7 @@ interface CardProps {
   socialExportVariant?: 'default' | 'word';
   socialExportLayout?: SocialExportLayoutHint;
   floatingContent?: React.ReactNode;
+  shareAction?: React.ReactNode;
 }
 
 export default function Card({
@@ -80,11 +81,13 @@ export default function Card({
   socialExportVariant = 'default',
   socialExportLayout,
   floatingContent,
+  shareAction,
 }: CardProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const [exporting, setExporting] = useState(false);
   const isWordExport = socialExportVariant === 'word';
   const hasExport = Boolean(filename || onExport);
+  const hasWordShareActions = id === 'parola' && Boolean(shareAction);
 
   const handleExport = useCallback(async () => {
     if (exporting) return;
@@ -349,17 +352,9 @@ export default function Card({
     }
   }, [exportDate, exporting, filename, id, isDark, isWordExport, onExport, socialExportLayout, socialExportVariant]);
 
-  return (
-    <div id={id} className={`${className}${floatingContent ? ' has-floating-card-content' : ''}`}>
-      <section
-        ref={sectionRef}
-        data-scene-safe="content"
-        className={`${garamond.className} ${
-          isDark ? 'bg-[#2A2A2A]/90 border-white/10' : 'bg-[#FDFCF8] border-[#EBE5DB]'
-        } border rounded-2xl p-6 md:p-8 card-paper-shadow editorial-card relative group h-full ${id ? `card-section-${id}` : ''}`}
-      >
-
-        {hasExport && (
+  const cardActions = (
+    <>
+      {shareAction ?? (hasExport && (
           <button
             data-export-ignore
             onClick={handleExport}
@@ -376,9 +371,9 @@ export default function Card({
               <Download className="w-3.5 h-3.5" />
             )}
           </button>
-        )}
+      ))}
 
-        {onToggleSaved && (
+      {onToggleSaved && (
           <button
             type="button"
             data-export-ignore
@@ -386,7 +381,7 @@ export default function Card({
             aria-label={isSaved ? 'Rimuovi dalle cose custodite' : saveLabel}
             data-label={isSaved ? 'Rimuovi dalle cose custodite' : saveLabel}
             aria-pressed={isSaved}
-            className={`card-save-button notebook-action notebook-action-compact notebook-action-icon ${hasExport ? 'has-export' : ''} ${isDark ? 'is-dark' : ''} ${isSaved ? 'is-saved' : ''}`}
+            className={`card-save-button notebook-action notebook-action-compact notebook-action-icon ${hasExport && !hasWordShareActions ? 'has-export' : ''} ${isDark ? 'is-dark' : ''} ${isSaved ? 'is-saved' : ''}`}
           >
             {isSaved ? (
               <BookmarkCheck className="w-3.5 h-3.5" aria-hidden="true" />
@@ -394,7 +389,22 @@ export default function Card({
               <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
             )}
           </button>
-        )}
+      )}
+    </>
+  );
+
+  return (
+    <div id={id} className={`${className}${floatingContent ? ' has-floating-card-content' : ''}`}>
+      <section
+        ref={sectionRef}
+        data-scene-safe="content"
+        className={`${garamond.className} ${
+          isDark ? 'bg-[#2A2A2A]/90 border-white/10' : 'bg-[#FDFCF8] border-[#EBE5DB]'
+        } border rounded-2xl p-6 md:p-8 card-paper-shadow editorial-card relative group h-full ${id ? `card-section-${id}` : ''}${hasWordShareActions ? ' card-has-share-actions' : ''}`}
+      >
+        {hasWordShareActions ? (
+          <div className="card-share-actions" data-export-ignore>{cardActions}</div>
+        ) : cardActions}
 
         <span className="card-export-watermark" aria-hidden="true">{SITE_WATERMARK}</span>
 

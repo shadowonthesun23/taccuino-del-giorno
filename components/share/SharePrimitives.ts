@@ -1,11 +1,11 @@
 import { createElement as h, type CSSProperties } from 'react';
 import { formatShareDate } from '../../lib/share/metadata.ts';
 import { SHARE_FONTS, SHARE_PALETTES, SHARE_SPACE, SHARE_TYPE } from '../../lib/share/tokens.ts';
-import type { ShareEditorialPayload, ShareTheme } from '../../lib/share/types.ts';
+import type { ShareEditorialPayload, ShareFormat, ShareTheme } from '../../lib/share/types.ts';
 
 const column: CSSProperties = { display: 'flex', flexDirection: 'column', flexShrink: 0 };
 
-export function ShareDocumentFooter(payload: Pick<ShareEditorialPayload, 'source' | 'date' | 'url'>, width: number, theme: ShareTheme, sealDataUrl: string) {
+export function ShareDocumentFooter(payload: Pick<ShareEditorialPayload, 'source' | 'date' | 'url'>, width: number, theme: ShareTheme, sealDataUrl: string, format: ShareFormat) {
   const palette = SHARE_PALETTES[theme];
   const metadata: CSSProperties = {
     display: 'flex', fontFamily: SHARE_FONTS.mono, fontSize: SHARE_TYPE.metadata,
@@ -25,7 +25,11 @@ export function ShareDocumentFooter(payload: Pick<ShareEditorialPayload, 'source
           display: 'flex', fontFamily: SHARE_FONTS.editorial, fontSize: 27,
           fontStyle: 'italic', lineHeight: 1.3, color: palette.ink,
         } }, 'Il giorno da custodire'),
-        h('div', { 'data-share-box': 'date', style: { ...metadata, width: leftWidth, marginTop: 8 } }, formatShareDate(payload.date)),
+        h('div', { 'data-share-box': 'date', style: {
+          ...metadata, width: leftWidth, marginTop: 8, fontSize: SHARE_TYPE.date[format],
+          // Keep the existing measured row height: only the date glyphs grow.
+          lineHeight: `${SHARE_TYPE.metadata * SHARE_TYPE.metadataLineHeight}px`,
+        } }, formatShareDate(payload.date)),
         h('div', { 'data-share-box': 'url', style: { ...metadata, width: leftWidth } }, payload.url),
       ),
       h('div', { 'data-share-box': 'seal', style: {

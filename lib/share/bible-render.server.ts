@@ -14,11 +14,13 @@ export async function layoutBibleShare(
   if (!payload.body.trim()) throw new ShareLayoutError('Il testo editoriale del passo biblico è vuoto.');
   const canvas = getShareFrame(options);
   const paragraphs = getBibleParagraphs(payload.body);
-  const { frame, heights } = await measureShareDocument(canvas, assets, [
-    BibleShareHeader(payload, canvas.contentWidth, options.theme, options.format),
-    ShareDocumentFooter(payload, canvas.contentWidth, options.theme, getShareSeal(assets, options)),
+  const measured = await measureShareDocument(canvas, assets, [
+    BibleShareHeader(payload, canvas.contentWidth, options.theme, options.format, 1, 2),
+    ShareDocumentFooter(payload, canvas.contentWidth, options.theme, getShareSeal(assets, options), options.format),
     ...paragraphs.map(paragraph => BibleShareParagraph(paragraph, canvas.contentWidth, options.theme)),
   ], BIBLE_TYPE.body * BIBLE_TYPE.bodyLineHeight);
+  const { heights } = measured;
+  let frame = measured.frame;
   const cache = new Map<string, number>();
   for (const paragraph of paragraphs) {
     const height = heights.get(paragraph.id);
@@ -36,7 +38,15 @@ export async function layoutBibleShare(
     cache.set(text, height);
     return height;
   };
-  return { ...frame, pages: await paginateBibleParagraphs(paragraphs, frame.bodyCapacity, measure) };
+  let pages = await paginateBibleParagraphs(paragraphs, frame.bodyCapacity, measure);
+  if (pages.length === 1) {
+    ({ frame } = await measureShareDocument(canvas, assets, [
+      BibleShareHeader(payload, canvas.contentWidth, options.theme, options.format),
+      ShareDocumentFooter(payload, canvas.contentWidth, options.theme, getShareSeal(assets, options), options.format),
+    ], BIBLE_TYPE.body * BIBLE_TYPE.bodyLineHeight));
+    pages = await paginateBibleParagraphs(paragraphs, frame.bodyCapacity, measure);
+  }
+  return { ...frame, pages };
 }
 
 export async function renderBibleShare(payload: BibleSharePayload, options: ShareRenderOptions) {

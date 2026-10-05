@@ -10,7 +10,7 @@ export const DEV_QUOTE = createQuoteSharePayload({
     "autore": "Denis Diderot"
   }
 }, {
-  date: '2026-10-05', url: 'https://dayatlas.vercel.app/?data=2026-10-05',
+  date: '2026-10-05',
 });
 
 export const DEV_LONG_QUOTE = createQuoteSharePayload({
@@ -22,7 +22,7 @@ export const DEV_LONG_QUOTE = createQuoteSharePayload({
     "autore": "Stanisław Lem"
   }
 }, {
-  date: '2026-09-12', url: 'https://dayatlas.vercel.app/?data=2026-09-12',
+  date: '2026-09-12',
 });
 
 export const DEV_QUOTE_CASES = [

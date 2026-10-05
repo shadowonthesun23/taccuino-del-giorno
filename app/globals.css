@@ -2834,7 +2834,7 @@ body {
   padding: 0;
   pointer-events: none;
   position: absolute;
-  right: 12px;
+  right: var(--card-action-inline-inset, 12px);
   top: 12px;
   transition:
     background-color 180ms ease,
@@ -20990,6 +20990,41 @@ body.museum-room-open :is(
   z-index: 20;
 }
 
+/* Keep the Word Share pair on one anchor, with the existing 38px controls
+   and 14px separation used by the other Home Share cards. */
+.card-section-parola.card-has-share-actions > .card-share-actions {
+  display: flex;
+  gap: 14px;
+  position: absolute;
+  right: var(--card-action-inline-inset, 12px);
+  top: 12px;
+  z-index: 20;
+}
+
+.card-section-parola.card-has-share-actions > .card-share-actions > .card-save-button {
+  flex-shrink: 0;
+  position: relative;
+  right: auto;
+  top: auto;
+}
+
+.card-section-parola.card-has-share-actions > .card-section-heading {
+  /* Match the Quote heading's reservation, including the extended hit area. */
+  padding-right: calc(var(--card-action-inline-inset, 12px) + 52px + 38px + 6px);
+}
+
+.card-section-parola.card-has-share-actions .section-typewriter-badge {
+  max-width: 100%;
+}
+
+.card-section-parola.card-has-share-actions .section-typewriter-badge > span:not(.badge-tape-bg) {
+  min-width: 0;
+}
+
+.card-section-parola.card-has-share-actions .home-section-script-title {
+  white-space: normal;
+}
+
 @media (hover: none), (pointer: coarse) {
   .card-section-parola > .card-export-button,
   .card-section-parola > .card-save-button {
@@ -22907,10 +22942,11 @@ body.museum-room-open :is(
 
 @media (max-width: 767px) {
   .author-feature > .relative.z-10 {
+    --author-mobile-inline-padding: 1.15rem;
     border-left-width: 0;
     border-right-width: 0;
     margin-inline: -1rem;
-    padding: 1.75rem 1.15rem 1.5rem;
+    padding: 1.75rem var(--author-mobile-inline-padding) 1.5rem;
   }
 
   .author-feature h2:not(.author-social-name) {
@@ -22928,6 +22964,29 @@ body.museum-room-open :is(
 
   .author-feature #citazione .card-section-heading {
     margin-bottom: clamp(1.45rem, 5vw, 1.8rem);
+    /* The quote has no own padding: reserve the same 38px pair, 14px gap
+       and 6px extended hit area without moving its text toward the controls. */
+    min-height: calc(12px + 38px + 6px);
+    padding-right: calc(var(--card-action-inline-inset) + 52px + 38px + 6px);
+  }
+
+  .author-feature #citazione > .editorial-card {
+    /* Anchor to the visible author/quote paper, cancelling only its existing
+       inline padding. Controls retain the shared 12px right/top offsets. */
+    --card-action-inline-inset: calc(12px - var(--author-mobile-inline-padding));
+  }
+
+  .author-feature #citazione .section-typewriter-badge {
+    max-width: 100%;
+  }
+
+  .author-feature #citazione .section-typewriter-badge > span:not(.badge-tape-bg) {
+    min-width: 0;
+  }
+
+  .author-feature #citazione .quote-section-script-title {
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 
   .editorial-card:not(.social-export-card) {

@@ -37,6 +37,8 @@ function assertIntact(layout: PoemShareLayout, payload: PoemSharePayload) {
 }
 
 function assertStorySafeArea(layout: PoemShareLayout, boxes: ShareLayoutBox[]) {
+  assert.equal(boxes.some(box => box.name === 'page-number'), layout.pages.length > 1);
+  if (layout.pages.length === 1) assert.equal(boxes.find(box => box.name === 'eyebrow')?.width, layout.contentWidth);
   if (layout.format !== 'story') return;
   assert.deepEqual(layout.safeArea, { top: 250, bottom: 250, left: 72, right: 72 });
   const page = boxes.find(box => box.name === 'page')!;
@@ -46,7 +48,7 @@ function assertStorySafeArea(layout: PoemShareLayout, boxes: ShareLayoutBox[]) {
     assert.ok(box.top + box.height <= 1670, `${box.name} is below the safe area`);
     assert.ok(box.left >= 72 && box.left + box.width <= 1008, `${box.name} exceeds the lateral margins`);
   }
-  for (const name of ['eyebrow', 'page-number', 'title', 'author', 'author-rule', 'content', 'source', 'footer', 'date', 'url', 'seal']) {
+  for (const name of ['eyebrow', 'title', 'author', 'author-rule', 'content', 'source', 'footer', 'date', 'url', 'seal']) {
     assert.ok(boxes.some(box => box.name === name), `Missing important block: ${name}`);
   }
 }
@@ -271,7 +273,7 @@ test('Story paginates using 1420 editorial pixels; Post keeps its own margins', 
 });
 
 test('the export guard rejects important Story blocks outside any safe-area edge', async () => {
-  const { layout, pages } = await renderPoemShare(shortPoem, { format: 'story', theme: 'dark' });
+  const { layout, pages } = await renderPoemShare(longPoem, { format: 'story', theme: 'dark' });
   for (const [name, patch] of [
     ['eyebrow', { top: 249 }],
     ['seal', { top: 1670 - SHARE_SPACE.sealSize + 1 }],
@@ -301,13 +303,13 @@ test('Story PNGs keep only full-bleed paper in the reserved bands, without previ
   }
 });
 
-test('font bytes are the existing Jane Austen/IM Fell and system mono; only true 400 weights are loaded', async () => {
+test('font bytes are existing Jane Austen/IM Fell and bundled Geist Mono; only true 400 weights are loaded', async () => {
   const assets = await loadShareAssets();
   assert.deepEqual(assets.fonts.map((font) => [font.name, font.weight, font.style]), [
     [SHARE_FONTS.display, 400, 'normal'], [SHARE_FONTS.editorial, 400, 'normal'],
     [SHARE_FONTS.editorial, 400, 'italic'], [SHARE_FONTS.mono, 400, 'normal'],
   ]);
-  const paths = ['public/fonts/JaneAust.ttf', 'public/fonts/IMFellDoublePica-Regular.ttf', 'public/fonts/IMFellDoublePica-Italic.ttf'];
+  const paths = ['public/fonts/JaneAust.ttf', 'public/fonts/IMFellDoublePica-Regular.ttf', 'public/fonts/IMFellDoublePica-Italic.ttf', 'public/fonts/GeistMono-Regular.ttf'];
   for (const [index, path] of paths.entries()) {
     assert.deepEqual(assets.fonts[index].data, await readFile(path));
   }
@@ -320,7 +322,9 @@ test('font bytes are the existing Jane Austen/IM Fell and system mono; only true
       fixedPitch = mono.readUInt32BE(mono.readUInt32BE(entry + 8) + 12) !== 0;
     }
   }
-  assert.ok(fixedPitch, 'The renderer fallback must be an actual monospace font.');
+  assert.ok(fixedPitch, 'The bundled Geist face must be an actual monospace font.');
+  assert.equal(createHash('sha256').update(mono).digest('hex'), '5a0de4b3d54ab272f76a1d8c84b7fb24c67bbec6591d5300e61c7bc10094b6c8');
+  assert.equal(assets.monoDescription, 'Geist Mono Regular 400 (TTF locale)');
 });
 
 test('the master seal is embedded unchanged and all four approved masters retain their hashes', async () => {
@@ -379,10 +383,11 @@ test('both paper themes have restrained grain beneath unchanged ink in Post and 
   }
 });
 
-test('the same input renders deterministically and page numbering never abbreviates its total', async () => {
+test('the same input renders deterministically; counters omit a single page and never abbreviate multipage totals', async () => {
   const first = await renderPoemShare(shortPoem, { format: 'post', theme: 'light' });
   const second = await renderPoemShare(shortPoem, { format: 'post', theme: 'light' });
   assert.deepEqual(first.pages[0].png, second.pages[0].png);
+  assert.equal(formatSharePage(1, 1), '');
   assert.equal(formatSharePage(1, 3), '01 / 03');
   assert.equal(formatSharePage(100, 120), '100 / 120');
 });

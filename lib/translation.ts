@@ -1,6 +1,69 @@
 import type { LanguageCode } from './types';
 
 export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
+  share: {
+    IT: 'Condividi', EN: 'Share', FR: 'Partager', DE: 'Teilen', ES: 'Compartir', PT: 'Partilhar',
+  },
+  shareMode: {
+    IT: 'Modalità di condivisione', EN: 'Share mode', FR: 'Mode de partage', DE: 'Teilmodus', ES: 'Modo de compartir', PT: 'Modo de partilha',
+  },
+  shareImage: {
+    IT: 'Immagine', EN: 'Image', FR: 'Image', DE: 'Bild', ES: 'Imagen', PT: 'Imagem',
+  },
+  shareText: {
+    IT: 'Testo', EN: 'Text', FR: 'Texte', DE: 'Text', ES: 'Texto', PT: 'Texto',
+  },
+  shareLink: {
+    IT: 'Link', EN: 'Link', FR: 'Lien', DE: 'Link', ES: 'Enlace', PT: 'Ligação',
+  },
+  shareFormat: {
+    IT: 'Formato immagine', EN: 'Image format', FR: 'Format de l’image', DE: 'Bildformat', ES: 'Formato de imagen', PT: 'Formato da imagem',
+  },
+  shareImageTheme: {
+    IT: 'Tema dell’immagine', EN: 'Image theme', FR: 'Thème de l’image', DE: 'Bildthema', ES: 'Tema de la imagen', PT: 'Tema da imagem',
+  },
+  shareLight: {
+    IT: 'Chiaro', EN: 'Light', FR: 'Clair', DE: 'Hell', ES: 'Claro', PT: 'Claro',
+  },
+  shareDark: {
+    IT: 'Scuro', EN: 'Dark', FR: 'Sombre', DE: 'Dunkel', ES: 'Oscuro', PT: 'Escuro',
+  },
+  shareComposition: {
+    IT: 'Composizione', EN: 'Composition', FR: 'Composition', DE: 'Komposition', ES: 'Composición', PT: 'Composição',
+  },
+  shareEditorial: {
+    IT: 'Editoriale', EN: 'Editorial', FR: 'Éditoriale', DE: 'Editorial', ES: 'Editorial', PT: 'Editorial',
+  },
+  shareSignature: {
+    IT: 'Firma', EN: 'Signature', FR: 'Signature', DE: 'Signatur', ES: 'Firma', PT: 'Assinatura',
+  },
+  shareCopy: {
+    IT: 'Copia', EN: 'Copy', FR: 'Copier', DE: 'Kopieren', ES: 'Copiar', PT: 'Copiar',
+  },
+  shareCopied: {
+    IT: 'Copiato', EN: 'Copied', FR: 'Copié', DE: 'Kopiert', ES: 'Copiado', PT: 'Copiado',
+  },
+  shareSaved: {
+    IT: 'Download avviato', EN: 'Download started', FR: 'Téléchargement lancé', DE: 'Download gestartet', ES: 'Descarga iniciada', PT: 'Transferência iniciada',
+  },
+  sharePreparing: {
+    IT: 'Preparazione immagine…', EN: 'Preparing image…', FR: 'Préparation de l’image…', DE: 'Bild wird vorbereitet…', ES: 'Preparando imagen…', PT: 'A preparar a imagem…',
+  },
+  sharePreviewError: {
+    IT: 'Anteprima non disponibile.', EN: 'Preview unavailable.', FR: 'Aperçu indisponible.', DE: 'Vorschau nicht verfügbar.', ES: 'Vista previa no disponible.', PT: 'Pré-visualização indisponível.',
+  },
+  shareRetry: {
+    IT: 'Riprova', EN: 'Retry', FR: 'Réessayer', DE: 'Erneut versuchen', ES: 'Reintentar', PT: 'Tentar novamente',
+  },
+  shareActionError: {
+    IT: 'Operazione non riuscita. Riprova.', EN: 'Action failed. Try again.', FR: 'Échec de l’action. Réessayez.', DE: 'Aktion fehlgeschlagen. Erneut versuchen.', ES: 'La acción ha fallado. Inténtalo de nuevo.', PT: 'A ação falhou. Tenta novamente.',
+  },
+  sharePreviousPage: {
+    IT: 'Pagina precedente', EN: 'Previous page', FR: 'Page précédente', DE: 'Vorherige Seite', ES: 'Página anterior', PT: 'Página anterior',
+  },
+  shareNextPage: {
+    IT: 'Pagina successiva', EN: 'Next page', FR: 'Page suivante', DE: 'Nächste Seite', ES: 'Página siguiente', PT: 'Página seguinte',
+  },
   audioMomentsTitle: {
     IT: 'Momenti musicali', EN: 'Musical moments', FR: 'Moments musicaux',
     DE: 'Musikalische Momente', ES: 'Momentos musicales', PT: 'Momentos musicais',

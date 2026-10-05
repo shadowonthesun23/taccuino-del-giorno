@@ -26,18 +26,21 @@ export async function layoutQuoteShare(
     QuoteShareFooter(payload, canvas.contentWidth, options, getShareSeal(assets, options)),
     ...paragraphs.map(paragraph => QuoteShareParagraph(paragraph, quoteWidth, options)),
   ], minimum);
-  const creditsHeight = async (showBio: boolean) => {
-    const measured = await measureShareNodes([QuoteShareCredits(payload, canvas.contentWidth, options, showBio)], canvas.contentWidth, assets);
+  const creditsHeight = async (showBio: boolean, total: number) => {
+    const measured = await measureShareNodes([QuoteShareCredits(payload, canvas.contentWidth, options, showBio, 1, total)], canvas.contentWidth, assets);
     const height = measured.get('quote-credits');
     if (height === undefined) throw new ShareLayoutError('Misura mancante dell’attribuzione della citazione.');
     return height;
   };
-  const firstCredits = await creditsHeight(true), continuationCredits = await creditsHeight(false);
-  const firstPageCapacity = frame.bodyCapacity - typography.creditsGap - firstCredits;
-  const continuationCapacity = frame.bodyCapacity - typography.creditsGap - continuationCredits;
-  if (firstPageCapacity < minimum || continuationCapacity < minimum) {
-    throw new ShareLayoutError('Attribuzione o biografia occupano lo spazio della citazione. Nessun contenuto è stato troncato.');
-  }
+  const measureCapacities = async (total: number) => {
+    const firstCredits = await creditsHeight(true, total), continuationCredits = await creditsHeight(false, total);
+    const firstPageCapacity = frame.bodyCapacity - typography.creditsGap - firstCredits;
+    const continuationCapacity = frame.bodyCapacity - typography.creditsGap - continuationCredits;
+    if (firstPageCapacity < minimum || continuationCapacity < minimum) {
+      throw new ShareLayoutError('Attribuzione o biografia occupano lo spazio della citazione. Nessun contenuto è stato troncato.');
+    }
+    return { firstCredits, continuationCredits, firstPageCapacity, continuationCapacity };
+  };
   const cache = new Map(paragraphs.map(paragraph => [paragraph.text, heights.get(paragraph.id)!]));
   const measure = async (text: string) => {
     const cached = cache.get(text);
@@ -48,7 +51,17 @@ export async function layoutQuoteShare(
     cache.set(text, height);
     return height;
   };
-  const textPages = await paginateQuoteParagraphs(paragraphs, index => index === 1 ? firstPageCapacity : continuationCapacity, measure);
+  // Preserve the approved multipage split. When the complete quote fits one
+  // image, refund the counter and its gap in the final measured layout.
+  let capacities = await measureCapacities(2);
+  const paginate = () => paginateQuoteParagraphs(paragraphs,
+    index => index === 1 ? capacities.firstPageCapacity : capacities.continuationCapacity, measure);
+  let textPages = await paginate();
+  if (textPages.length === 1) {
+    capacities = await measureCapacities(1);
+    textPages = await paginate();
+  }
+  const { firstCredits, continuationCredits, firstPageCapacity, continuationCapacity } = capacities;
   return {
     ...frame, composition: options.composition, quoteWidth, firstPageCapacity, continuationCapacity,
     pages: textPages.map((page, index) => ({

@@ -14,6 +14,7 @@ export function SharePreviewPages({ layout, pages, title, filename }: {
     <div className={styles.pages}>
       {pages.map(({ page, png }) => {
         const src = `data:image/png;base64,${png.toString('base64')}`;
+        const pageNumber = formatSharePage(page.index, page.total);
         return (
           <figure key={page.index} className={styles.figure} data-preview-page={page.index}>
             <div className={styles.imageFrame}>
@@ -30,7 +31,7 @@ export function SharePreviewPages({ layout, pages, title, filename }: {
               )}
             </div>
             <figcaption className={`${styles.caption} font-mono`}>
-              <span>{formatSharePage(page.index, page.total)} · {layout.width}×{layout.height}</span>
+              <span>{pageNumber && `${pageNumber} · `}{layout.width}×{layout.height}</span>
               <a href={src} download={`${filename}-${layout.format}-${layout.theme}-${String(page.index).padStart(2, '0')}.png`}>Scarica PNG di prova</a>
             </figcaption>
           </figure>

@@ -1,0 +1,110 @@
+import { formatShareDate } from './metadata.ts';
+import { isSameOriginRequest } from '../editor-origin.ts';
+import type { ShareImageRequest } from './home.ts';
+import type { SharePayload } from './types.ts';
+import { getPublicShareUrl } from '../public-urls.ts';
+
+export const MAX_SHARE_REQUEST_BYTES = 65_536;
+const MAX_TEXT_LENGTH = 16_000;
+
+export class ShareRequestError extends Error {
+  status: number;
+  constructor(message: string, status = 400) { super(message); this.name = 'ShareRequestError'; this.status = status; }
+}
+
+function record(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ShareRequestError('Richiesta Share non valida.');
+  return value as Record<string, unknown>;
+}
+function text(value: unknown, name: string, maximum: number, required = false): string {
+  if (typeof value !== 'string' || (required && !value.trim()) || value.length > maximum || /\u0000/u.test(value)) {
+    throw new ShareRequestError(`Campo Share non valido: ${name}.`, value && typeof value === 'string' && value.length > maximum ? 413 : 400);
+  }
+  return value;
+}
+
+/** Whitelist fields without changing any editorial text; optional notes never reach an export. */
+export function parseShareImageRequest(input: unknown): ShareImageRequest {
+  const value = record(input), data = record(value.payload), options = record(value.options);
+  const validSeal = data.type === 'word' ? ['day', 'editorial'].includes(String(data.seal)) : data.seal === 'editorial';
+  if (!['poem', 'bible', 'quote', 'word'].includes(String(data.type)) || !validSeal) {
+    throw new ShareRequestError('Contenuto Share non supportato.');
+  }
+  if (!['post', 'story'].includes(String(options.format)) || !['light', 'dark'].includes(String(options.theme))) {
+    throw new ShareRequestError('Formato o tema Share non supportato.');
+  }
+  if (data.type === 'quote' ? !['editorial', 'signature'].includes(String(options.composition)) : options.composition !== undefined) {
+    throw new ShareRequestError('Composizione Share non valida.');
+  }
+  const date = text(data.date, 'date', 10, true);
+  try { formatShareDate(date); } catch { throw new ShareRequestError('Data Share non valida.'); }
+  const submittedUrl = text(data.url, 'url', 2_048, true);
+  try {
+    const parsed = new URL(submittedUrl);
+    if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password) throw new Error();
+  } catch { throw new ShareRequestError('URL Share non valido.'); }
+  const url = getPublicShareUrl(data.type as SharePayload['type'], date);
+  const common = { date, url, seal: 'editorial' as const };
+  let payload: SharePayload;
+  if (data.type === 'word') {
+    payload = {
+      date, url, type: 'word', seal: data.seal as 'day' | 'editorial',
+      lemma: text(data.lemma, 'lemma', 1_000, true), definition: text(data.definition, 'definition', MAX_TEXT_LENGTH, true),
+      ...(data.etymology !== undefined ? { etymology: text(data.etymology, 'etymology', MAX_TEXT_LENGTH) } : {}),
+      ...(data.example !== undefined ? { example: text(data.example, 'example', MAX_TEXT_LENGTH) } : {}),
+    };
+  } else if (data.type === 'quote') {
+    payload = {
+      ...common, type: 'quote', dayAuthor: text(data.dayAuthor, 'dayAuthor', 300),
+      quoteAuthor: text(data.quoteAuthor, 'quoteAuthor', 300, true), quoteText: text(data.quoteText, 'quoteText', MAX_TEXT_LENGTH, true),
+      quoteSource: text(data.quoteSource, 'quoteSource', 1_000), shortBio: text(data.shortBio, 'shortBio', 2_000),
+    };
+  } else {
+    const editorial = {
+      ...common, label: text(data.label, 'label', 100, true), body: text(data.body, 'body', MAX_TEXT_LENGTH, true),
+      source: text(data.source, 'source', 1_000),
+      ...(data.title !== undefined ? { title: text(data.title, 'title', 1_000) } : {}),
+    };
+    payload = data.type === 'poem'
+      ? { ...editorial, type: 'poem', author: text(data.author, 'author', 300, true) }
+      : { ...editorial, type: 'bible' };
+  }
+  return {
+    payload,
+    options: { format: options.format as 'post' | 'story', theme: options.theme as 'light' | 'dark',
+      ...(data.type === 'quote' ? { composition: options.composition as 'editorial' | 'signature' } : {}) },
+  };
+}
+
+export async function readShareImageRequest(request: Request): Promise<ShareImageRequest> {
+  if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') {
+    throw new ShareRequestError('La richiesta deve contenere JSON.', 415);
+  }
+  const origin = request.headers.get('origin');
+  if (!isSameOriginRequest(origin, request.url, request.headers) || request.headers.get('sec-fetch-site') === 'cross-site') {
+    throw new ShareRequestError('Origine Share non consentita.', 403);
+  }
+  if (Number(request.headers.get('content-length')) > MAX_SHARE_REQUEST_BYTES) throw new ShareRequestError('Contenuto Share troppo grande.', 413);
+  const reader = request.body?.getReader();
+  if (!reader) throw new ShareRequestError('Richiesta Share vuota.');
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      length += chunk.value.byteLength;
+      if (length > MAX_SHARE_REQUEST_BYTES) {
+        await reader.cancel();
+        throw new ShareRequestError('Contenuto Share troppo grande.', 413);
+      }
+      chunks.push(chunk.value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+  let value: unknown;
+  try { value = JSON.parse(new TextDecoder().decode(bytes)); } catch { throw new ShareRequestError('JSON Share non valido.'); }
+  return parseShareImageRequest(value);
+}

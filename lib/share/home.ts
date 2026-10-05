@@ -1,0 +1,96 @@
+import type { DatiTaccuino } from '../types.ts';
+import { getPublicShareUrl } from '../public-urls.ts';
+import { createBibleSharePayload } from './bible.ts';
+import { formatShareDate } from './metadata.ts';
+import { createPoemSharePayload } from './poem.ts';
+import { createQuoteSharePayload } from './quote.ts';
+import { createWordSharePayload } from './word.ts';
+import type { QuoteShareComposition, ShareFormat, SharePayload, ShareRenderOptions, ShareTheme } from './types.ts';
+
+export type HomeShareType = SharePayload['type'];
+export type ShareMode = 'image' | 'text' | 'link';
+export interface SharePreferences extends ShareRenderOptions { composition: QuoteShareComposition }
+export interface ShareImageOptions extends ShareRenderOptions { composition?: QuoteShareComposition }
+export interface ShareImageRequest { payload: SharePayload; options: ShareImageOptions }
+export interface ShareImageManifest {
+  type: HomeShareType;
+  format: ShareFormat;
+  theme: ShareTheme;
+  composition?: QuoteShareComposition;
+  width: number;
+  height: number;
+  text: string;
+  url: string;
+  pages: { index: number; field: string; filename: string }[];
+}
+
+// Browser-session memory only. First opening inherits Home; subsequent openings retain the export choice.
+let sessionPreferences: SharePreferences | undefined;
+export function getSharePreferences(homeTheme: ShareTheme): SharePreferences {
+  return { ...(sessionPreferences ?? { format: 'post', theme: homeTheme, composition: 'editorial' }) };
+}
+export function rememberSharePreferences(preferences: SharePreferences): void {
+  sessionPreferences = { ...preferences };
+}
+export function getShareImageOptions(type: HomeShareType, preferences: SharePreferences): ShareImageOptions {
+  return {
+    format: preferences.format, theme: preferences.theme,
+    ...(type === 'quote' ? { composition: preferences.composition } : {}),
+  };
+}
+
+/** Sharing uses the public origin, independently of the local navigation URL. */
+export function getHomeShareUrl(date: string, type: HomeShareType): string {
+  return getPublicShareUrl(type, date);
+}
+
+export function withCanonicalShareUrl<T extends SharePayload>(payload: T): T {
+  return { ...payload, url: getPublicShareUrl(payload.type, payload.date) };
+}
+
+export function createHomeSharePayload(type: HomeShareType, day: DatiTaccuino, options: { date: string; url?: string }): SharePayload {
+  if (type === 'poem') {
+    // The daily schema has no separate poem title: its saved source is the only authentic heading available.
+    return createPoemSharePayload(day, { ...options, title: day.poesia.fonte || undefined, includeNote: false });
+  }
+  if (type === 'bible') return createBibleSharePayload(day, options);
+  if (type === 'word') return createWordSharePayload(day, options);
+  const sameAuthor = day.autore_giorno.trim().toLocaleLowerCase('it') === day.citazione.autore.trim().toLocaleLowerCase('it');
+  // Never attach the day author's bio to a different quote author. Text/link remain usable;
+  // the approved image renderer explicitly reports missing authentic metadata instead of inventing it.
+  return createQuoteSharePayload(day, { ...options, ...(!sameAuthor ? { shortBio: '' } : {}) });
+}
+
+export function getShareTitle(payload: SharePayload): string {
+  if (payload.type === 'word') return payload.lemma;
+  return payload.type === 'quote' ? payload.quoteAuthor : payload.title || payload.source || payload.label;
+}
+
+const shareHashtags = '#dayatlas #ilgiornodacustodire';
+
+/** Preserve the complete saved body, including verses, paragraph breaks and original punctuation. */
+export function getShareText(payload: SharePayload): string {
+  payload = withCanonicalShareUrl(payload);
+  if (payload.type === 'word') {
+    return [
+      'PAROLA DEL GIORNO', payload.lemma, payload.definition,
+      payload.etymology?.trim() ? `Etimologia: ${payload.etymology}` : '',
+      payload.example, shareHashtags, payload.url,
+    ].filter((part): part is string => typeof part === 'string' && !!part.trim()).join('\n\n');
+  }
+  if (payload.type === 'quote') {
+    const attribution = [payload.quoteAuthor, payload.quoteSource].filter(part => part.trim()).join(' — ');
+    return [`“${payload.quoteText}”\n${attribution}`, payload.shortBio, shareHashtags, payload.url]
+      .filter(part => part.trim()).join('\n\n');
+  }
+  const content = payload.type === 'poem'
+    ? [[payload.title || payload.label, payload.author].filter(part => part.trim()).join('\n'), payload.body, payload.source]
+    : [payload.title || payload.source, payload.body, payload.source];
+  return [...content, `Day Atlas · ${formatShareDate(payload.date)}`, shareHashtags, payload.url]
+    .filter(part => part.trim()).join('\n\n');
+}
+
+export function getShareFilename(payload: SharePayload, options: ShareImageOptions, page?: number): string {
+  const composition = payload.type === 'quote' ? `-${options.composition}` : '';
+  return `day-atlas-${payload.type}-${payload.date}-${options.format}-${options.theme}${composition}${page ? `-${String(page).padStart(2, '0')}.png` : '.zip'}`;
+}

@@ -11,16 +11,17 @@ const column: CSSProperties = { display: 'flex', flexDirection: 'column', flexSh
 
 export function PoemShareHeader(payload: PoemSharePayload, width: number, theme: ShareTheme, format: ShareFormat, index = 1, total = 1) {
   const palette = SHARE_PALETTES[theme];
+  const pageNumber = formatSharePage(index, total);
   return h('div', { 'data-share-box': 'header', style: { ...column, width, gap: 20, color: palette.ink } },
     h('div', { style: { display: 'flex', width, justifyContent: 'space-between', gap: 24 } },
       h('div', { 'data-share-box': 'eyebrow', style: {
         display: 'flex', flex: 1, fontFamily: SHARE_FONTS.mono, fontSize: SHARE_TYPE.eyebrow,
         lineHeight: 1.4, letterSpacing: 1.4, textTransform: 'uppercase', color: palette.accent, wordBreak: 'break-word',
       } }, payload.label),
-      h('div', { 'data-share-box': 'page-number', style: {
+      pageNumber ? h('div', { 'data-share-box': 'page-number', style: {
         display: 'flex', flexShrink: 0, fontFamily: SHARE_FONTS.mono, fontSize: SHARE_TYPE.metadata,
         lineHeight: 1.4, color: palette.muted,
-      } }, formatSharePage(index, total)),
+      } }, pageNumber) : null,
     ),
     h('div', { 'data-share-box': 'title', style: {
       ...column, width, paddingTop: 8, paddingBottom: 4, fontFamily: SHARE_FONTS.display,
@@ -54,6 +55,6 @@ export function PoemShareDocument(payload: PoemSharePayload, layout: PoemShareLa
   return ShareDocumentBase(layout,
     PoemShareHeader(payload, layout.contentWidth, layout.theme, layout.format, page.index, page.total),
     content,
-    PoemShareFooter(payload, layout.contentWidth, layout.theme, sealDataUrl),
+    PoemShareFooter(payload, layout.contentWidth, layout.theme, sealDataUrl, layout.format),
   );
 }

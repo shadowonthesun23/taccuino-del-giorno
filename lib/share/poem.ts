@@ -1,16 +1,17 @@
 import type { DatiTaccuino } from '../types.ts';
+import { getPublicShareUrl } from '../public-urls.ts';
 import type { PoemSharePayload, ShareTextUnit } from './types.ts';
 
 /** Use the editorial record, never a saved-card excerpt or an export's display text. */
 export function createPoemSharePayload(
   day: Pick<DatiTaccuino, 'poesia'>,
-  options: { date: string; url: string; title?: string; includeNote?: boolean },
+  options: { date: string; url?: string; title?: string; includeNote?: boolean },
 ): PoemSharePayload {
   return {
     type: 'poem', label: 'Poesia del giorno', title: options.title,
     author: day.poesia.autore, body: day.poesia.testo, source: day.poesia.fonte,
     note: options.includeNote === false ? undefined : day.poesia.nota || undefined,
-    date: options.date, url: options.url, seal: 'editorial',
+    date: options.date, url: getPublicShareUrl('poem', options.date), seal: 'editorial',
   };
 }
 

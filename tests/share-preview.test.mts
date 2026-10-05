@@ -45,7 +45,7 @@ test('Unknown and ambiguous preview query values safely use supported defaults',
 });
 
 test('Preview exposes the approved human labels Editoriale and Firma without technical alignment names', () => {
-  assert.deepEqual(Object.values(SHARE_PREVIEW_CONTENTS), ['Poesia', 'Bibbia', 'Citazione']);
+  assert.deepEqual(Object.values(SHARE_PREVIEW_CONTENTS), ['Poesia', 'Bibbia', 'Citazione', 'Parola']);
   assert.deepEqual(Object.keys(QUOTE_COMPOSITIONS), ['editorial', 'signature']);
   assert.deepEqual(Object.values(QUOTE_COMPOSITIONS).map(composition => composition.label), ['Editoriale', 'Firma']);
 });

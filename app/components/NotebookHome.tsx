@@ -10,6 +10,7 @@ import AuthorExportCard from './AuthorExportCard';
 import SaintExportCard, { type SaintExportCardHandle } from './SaintExportCard';
 import ReadingExportCard, { type ReadingExportCardHandle } from './ReadingExportCard';
 import Card from './Card';
+import { ShareButton } from '@/components/share/ShareButton';
 import ParallaxBackground from '@/components/ui/ParallaxBackground';
 import SeasonalBookmark from './SeasonalBookmark';
 import DailyPostcard from './DailyPostcard';
@@ -35,6 +36,8 @@ import { DAILY_SEAL_COLORS, TICKET_DOWNLOAD_EVENT, VISITED_ARCHIVE_STORAGE_KEY, 
 import { t } from '@/lib/translation';
 import { formatDataItaliana, formatDataMultilingua, formatUtcDate, getRomeDateIso, getSavedVisitedDates, getMonthNumber, getDisplayDate, getDayOfYearInfo, getInitials, getSeason, formatExLibrisDate, isSeasonId, getMarginalia, normalizeArchiveText, parseIsoUtc } from '@/lib/date-utils';
 import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, proxiedImageUrl, type ThemeMode } from '@/lib/browser-utils';
+import { getCanonicalBaseUrl, getCanonicalDayUrl, getHomeDayEntry, getHomeDayNavigationUrl, parsePublicDayPath, type PublicDayLocation } from '@/lib/public-urls';
+import { scheduleDayArrival } from '@/lib/day-navigation';
 import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveRenderGroups, getPublicArchiveItems } from '@/lib/archive-utils';
 import ArchivePortrait from './ArchivePortrait';
 import ArchiveAuthorName from './ArchiveAuthorName';
@@ -439,6 +442,7 @@ function ThemeModeSelector({
 }
 
 interface NotebookHomeProps {
+  initialDay?: PublicDayLocation;
   initialLang?: LanguageCode;
   sceneDraft?: SceneDraft;
   sceneViewport?: SceneViewport;
@@ -446,6 +450,7 @@ interface NotebookHomeProps {
 }
 
 function NotebookHomeContent({
+  initialDay,
   initialLang = 'IT',
   sceneDraft,
   sceneViewport,
@@ -494,6 +499,7 @@ function NotebookHomeContent({
   const [pageTurnPhase, setPageTurnPhase] = useState<'idle' | 'covering' | 'revealing'>('idle');
   const [contentKey, setContentKey] = useState(0);
   const [isMounted, setIsMounted] = useState(false);
+  const pendingDayArrival = useRef<{ requestId: number; anchor?: string } | null>(null);
   const [editorArtworkPreview, setEditorArtworkPreview] = useState<ReturnType<typeof sanitizeSeasonalArtworkPreview>>(undefined);
   const [editorTavolaContentsHidden, setEditorTavolaContentsHidden] = useState(false);
   const tracePreviewEnabled = process.env.NODE_ENV === 'development'
@@ -883,8 +889,9 @@ function NotebookHomeContent({
     };
   }, [isDark]);
 
-  const caricaGiorno = (dataIso: string | null, usePageTurn = false, targetSection = 'autore') => {
+  const caricaGiorno = (dataIso: string | null, usePageTurn = false, targetSection?: string) => {
     const requestId = ++latestDayRequestId;
+    pendingDayArrival.current = { requestId, anchor: targetSection };
     setRequestedDate(dataIso ?? getRomeDateIso());
     if (usePageTurn) {
       setIsPreloadExiting(false);
@@ -928,17 +935,19 @@ function NotebookHomeContent({
         const nextData = resolvedAuthorImage
           ? { ...dati, foto_autore_url: resolvedAuthorImage }
           : dati;
-        setData(nextData); setDataOriginale(nextData); setEditorialMedia(editorialMediaForDay); setEditorialMediaCrops(editorialMediaCropsForDay); setDataSelezionata(dataIso); setLoading(false); setActiveSection(targetSection); setContentKey(k => k + 1);
+        setData(nextData); setDataOriginale(nextData); setEditorialMedia(editorialMediaForDay); setEditorialMediaCrops(editorialMediaCropsForDay); setDataSelezionata(dataIso); setLoading(false); setActiveSection(targetSection ?? 'autore'); setContentKey(k => k + 1);
         if (!usePageTurn) {
           setIsPreloadExiting(true);
           window.setTimeout(() => {
             if (requestId === latestDayRequestId) setIsPreloadExiting(false);
           }, PRELOAD_EXIT_DURATION);
         }
-        const nextUrl = new URL(window.location.href);
-        if (dataIso) nextUrl.searchParams.set('data', dataIso);
-        else nextUrl.searchParams.delete('data');
+        const nextUrl = getHomeDayNavigationUrl(window.location.href, dataIso, targetSection, oggi);
         window.history.replaceState(window.history.state, '', nextUrl);
+        const publicDay = parsePublicDayPath(new URL(nextUrl).pathname);
+        const canonical = publicDay?.date ?? dataIso;
+        document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute('href',
+          canonical ? getCanonicalDayUrl(canonical) : `${getCanonicalBaseUrl()}/`);
 
         // Caricamento asincrono in background dell'APOD
         setApodLoading(true);
@@ -967,13 +976,6 @@ function NotebookHomeContent({
             if (requestId === latestDayRequestId) setApodLoading(false);
           });
         rememberVisitedDate(dataIso ?? oggi);
-        if (targetSection === 'autore') {
-          window.scrollTo({ top: 0, behavior: usePageTurn ? 'auto' : 'smooth' });
-        } else {
-          window.setTimeout(() => {
-            document.getElementById(targetSection)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }, usePageTurn ? 880 : 120);
-        }
         if (usePageTurn) {
           window.requestAnimationFrame(() => {
             window.requestAnimationFrame(() => setPageTurnPhase('revealing'));
@@ -1091,6 +1093,15 @@ function NotebookHomeContent({
   }, [dataOriginale, dataSelezionata, translationsCache]);
 
   useEffect(() => {
+    const arrival = pendingDayArrival.current;
+    if (!isMounted || loading || isPreloadExiting || isTurningPage || !data || !arrival) return;
+    if (arrival.requestId !== latestDayRequestId) return;
+    return scheduleDayArrival(arrival.anchor, () => {
+      if (pendingDayArrival.current === arrival) pendingDayArrival.current = null;
+    });
+  }, [isMounted, loading, isPreloadExiting, isTurningPage, data, contentKey]);
+
+  useEffect(() => {
     let mountedTimer: number | undefined;
     if (typeof window !== 'undefined') {
       mountedTimer = window.setTimeout(() => {
@@ -1098,11 +1109,8 @@ function NotebookHomeContent({
       }, 0);
     }
     const loadTimer = window.setTimeout(() => {
-      const requestedDate = new URLSearchParams(window.location.search).get('data');
-      const initialDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
-        ? requestedDate
-        : null;
-      caricaGiorno(initialDate);
+      const entry = getHomeDayEntry(window.location.href, initialDay);
+      caricaGiorno(entry.date, false, entry.anchor);
       fetch('/api/archivio')
         .then(res => res.ok ? res.json() : [])
         .then(setArchivio)
@@ -2125,6 +2133,7 @@ function NotebookHomeContent({
         isDark={isDark}
         className="scroll-mt-28"
         exportDate={formatExLibrisDate(dataExLibris)}
+        shareAction={<ShareButton type="quote" data={data} date={dataExLibris} isDark={isDark} lingua={lingua} />}
         isSaved={isCardSaved('citazione')}
         onToggleSaved={() => saveCard('citazione', `${{ IT: 'Citazione di', EN: 'Quote by', FR: 'Citation de', DE: 'Zitat von', ES: 'Cita de', PT: 'Citação de' }[lingua] || 'Quote by'} ${data.citazione.autore}`, data.citazione.testo, data.citazione.fonte)}
       >
@@ -2198,6 +2207,7 @@ function NotebookHomeContent({
           <div className="editorial-card-stack" data-has-trace={dailyTrace ? 'true' : 'false'}>
 
             <Card key={`${dataExLibris}:parola`} id="parola" title={<span className={`${janeAust.className} home-section-script-title`}>{t('wordCard', lingua)}</span>} icon={Type} isDark={isDark} className="scroll-mt-28"
+              shareAction={<ShareButton type="word" data={data} date={dataExLibris} isDark={isDark} lingua={lingua} />}
               filename={`parola-${data.parola_giorno.parola.toLowerCase()}`}
               exportDate={formatExLibrisDate(dataExLibris)}
               socialExportVariant="word"
@@ -2236,9 +2246,7 @@ function NotebookHomeContent({
 
 
             {data.poesia.testo.trim() ? <Card key={`${dataExLibris}:poesia`} id="poesia" title={<span className={`${janeAust.className} home-section-script-title`}>{t('poemCard', lingua)}</span>} icon={Feather} isDark={isDark} className="scroll-mt-28"
-              onExport={async () => {
-                await poemExportCardRef.current?.exportImage();
-              }}
+              shareAction={<ShareButton type="poem" data={data} date={dataExLibris} isDark={isDark} lingua={lingua} />}
               isSaved={isCardSaved('poesia')}
               onToggleSaved={() => saveCard('poesia', data.poesia.fonte || t('poemCard', lingua), data.poesia.testo.slice(0, 180), data.poesia.autore)}>
               <div className={`reading-card-layout ${poemImageUrl ? 'has-image' : ''}`}>
@@ -2292,9 +2300,7 @@ function NotebookHomeContent({
               </Card> : null}
 
             <Card key={`${dataExLibris}:bibbia`} id="bibbia" title={<span className={`${janeAust.className} home-section-script-title`}>{t('bibleCard', lingua)}</span>} icon={BookOpen} isDark={isDark} className="scroll-mt-28"
-              onExport={async () => {
-                await bibleExportCardRef.current?.exportImage();
-              }}
+              shareAction={<ShareButton type="bible" data={data} date={dataExLibris} isDark={isDark} lingua={lingua} />}
               isSaved={isCardSaved('bibbia')}
               onToggleSaved={() => saveCard('bibbia', data.bibbia.fonte, data.bibbia.testo.slice(0, 180))}>
               <div className="reading-card-layout reading-card-layout-bible">

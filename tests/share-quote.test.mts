@@ -3,11 +3,13 @@ import test from 'node:test';
 import { Children, isValidElement, type CSSProperties, type ReactNode } from 'react';
 import sharp from 'sharp';
 import { QuoteShareCredits, QuoteShareDocument, QuoteShareParagraph } from '../components/share/QuoteShareDocument.ts';
+import { loadShareAssets } from '../lib/share/assets.server.ts';
 import { DEV_LONG_QUOTE, DEV_QUOTE } from '../lib/share/dev-quote-fixture.ts';
-import { createQuoteSharePayload, getQuoteParagraphs, getShortQuoteBio, QUOTE_COMPOSITIONS } from '../lib/share/quote.ts';
+import { createQuoteSharePayload, getQuoteParagraphs, getShortQuoteBio, QUOTE_COMPOSITIONS, QUOTE_SPACE } from '../lib/share/quote.ts';
 import { paginateQuoteParagraphs } from '../lib/share/quote-pagination.ts';
 import { layoutQuoteShare, renderQuoteShare } from '../lib/share/quote-render.server.ts';
-import { SHARE_FONTS, SHARE_FORMATS, SHARE_PALETTES, SHARE_SPACE } from '../lib/share/tokens.ts';
+import { measureShareNodes } from '../lib/share/renderer.server.ts';
+import { SHARE_FONTS, SHARE_FORMATS, SHARE_PALETTES, SHARE_SPACE, SHARE_TYPE } from '../lib/share/tokens.ts';
 import {
   ShareLayoutError, type QuoteShareLayout, type QuoteSharePayload, type QuoteShareComposition,
   type ShareFormat, type ShareLayoutBox, type ShareTheme,
@@ -91,7 +93,14 @@ function assertBounds(layout: QuoteShareLayout, boxes: ShareLayoutBox[], showBio
         'Both saved fixture bios fit two readable lines without shortening their content.');
     }
   }
-  for (const name of ['quote-author', 'quote-source', 'quote-page-number', 'footer', 'date', 'url', 'seal']) {
+  assert.equal(boxes.some(box => box.name === 'quote-page-number'), layout.pages.length > 1);
+  if (layout.pages.length === 1) {
+    const credits = boxes.find(box => box.name === 'quote-credits')!;
+    const bio = boxes.find(box => box.name === 'quote-bio')!;
+    assert.ok(Math.abs(credits.top + credits.height - bio.top - bio.height) <= 1,
+      'Single-page credits end at the biography, without a counter row or trailing gap.');
+  }
+  for (const name of ['quote-author', 'quote-source', 'footer', 'date', 'url', 'seal']) {
     assert.ok(boxes.some(box => box.name === name), `Missing element: ${name}`);
   }
   assert.ok(content.top + content.height <= footer.top - SHARE_SPACE.footerGap + 1);
@@ -216,6 +225,7 @@ test('A and B use Regular IM Fell quote, Jane Austen author, italic source and s
     assert.equal(body.props.style.color, SHARE_PALETTES[theme].ink);
     assert.equal(body.props.style.whiteSpace, 'pre-wrap');
     const credits = QuoteShareCredits(DEV_QUOTE, 912, options, true);
+    assert.equal(findBox(credits, 'quote-page-number'), undefined);
     assert.deepEqual(visibleText(credits).slice(0, 3), [DEV_QUOTE.quoteAuthor, DEV_QUOTE.quoteSource, DEV_QUOTE.shortBio]);
     const author = findBox(credits, 'quote-author')!;
     const source = findBox(credits, 'quote-source')!;
@@ -231,13 +241,15 @@ test('A and B use Regular IM Fell quote, Jane Austen author, italic source and s
     assert.ok(typography.bio[format] < typography.quote[format]);
     assert.equal(bio.style?.width, typography.bioWidth);
     if (composition === 'signature') {
-      for (const name of ['quote-author', 'quote-source', 'quote-bio', 'quote-page-number']) {
+      for (const name of ['quote-author', 'quote-source', 'quote-bio']) {
         assert.equal(findBox(credits, name)?.style?.textAlign, 'left', `${name}: no right-aligned text`);
       }
       assert.equal(bio.style?.width, source.style?.width);
       assert.equal(bio.style?.fontFamily, SHARE_FONTS.editorial);
       assert.equal(bio.style?.fontStyle, 'normal');
       assert.equal(bio.style?.color, SHARE_PALETTES[theme].muted);
+      const multipageCredits = QuoteShareCredits(DEV_QUOTE, 912, options, true, 1, 2);
+      assert.equal(findBox(multipageCredits, 'quote-page-number')?.style?.textAlign, 'left');
     }
   }
   assert.ok(QUOTE_COMPOSITIONS.signature.author.story > QUOTE_COMPOSITIONS.editorial.author.story);
@@ -309,6 +321,24 @@ test('Story capacities subtract the safe area, first-page bio and measured attri
   assert.ok(allMeasuredQuoteHeight > layout.firstPageCapacity);
   assert.ok(allMeasuredQuoteHeight <= layout.firstPageCapacity + (250 - 76) + (250 - 64),
     'These saved words would fit with the physical margins but must paginate inside Story safety.');
+});
+
+test('Single-page Quote pagination refunds the measured counter row and its gap in both compositions and formats', async () => {
+  const assets = await loadShareAssets();
+  for (const composition of compositions) for (const format of formats) {
+    const options = { composition, format, theme: 'light' as const };
+    const layout = await layoutQuoteShare(DEV_QUOTE, options, assets);
+    const withCounter = await measureShareNodes([
+      QuoteShareCredits(DEV_QUOTE, layout.contentWidth, options, true, 1, 2),
+    ], layout.contentWidth, assets);
+    const counterHeight = withCounter.get('quote-credits')!;
+    const returnedSpace = counterHeight - layout.pages[0].creditsHeight;
+    assert.equal(layout.pages.length, 1);
+    assert.ok(Math.abs(returnedSpace - (SHARE_TYPE.metadata * 1.4 + QUOTE_SPACE.creditsInnerGap)) <= 1);
+    assert.equal(layout.firstPageCapacity,
+      layout.bodyCapacity - QUOTE_COMPOSITIONS[composition].creditsGap - layout.pages[0].creditsHeight);
+    assert.ok(layout.firstPageCapacity > layout.bodyCapacity - QUOTE_COMPOSITIONS[composition].creditsGap - counterHeight);
+  }
 });
 
 test('A/B Story reserved bands contain full-bleed paper only, without content or development guides', async () => {

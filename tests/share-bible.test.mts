@@ -41,6 +41,8 @@ function assertIntact(layout: BibleShareLayout, payload: BibleSharePayload) {
 }
 
 function assertBounds(layout: BibleShareLayout, boxes: ShareLayoutBox[]) {
+  assert.equal(boxes.some(box => box.name === 'page-number'), layout.pages.length > 1);
+  if (layout.pages.length === 1) assert.equal(boxes.find(box => box.name === 'eyebrow')?.width, layout.contentWidth);
   for (const box of boxes) {
     assert.ok(box.left >= -1 && box.top >= -1, box.name);
     assert.ok(box.left + box.width <= layout.width + 1, box.name);
@@ -54,7 +56,7 @@ function assertBounds(layout: BibleShareLayout, boxes: ShareLayoutBox[]) {
   const footer = boxes.find(box => box.name === 'footer')!;
   assert.ok(content.top + content.height <= footer.top - SHARE_SPACE.footerGap + 1);
   assert.equal(footer.top + footer.height, layout.height - layout.safeArea.bottom);
-  for (const name of ['eyebrow', 'page-number', 'reference', 'reference-book', 'reference-passage', 'reference-rule', 'source', 'footer', 'date', 'url', 'seal']) {
+  for (const name of ['eyebrow', 'reference', 'reference-book', 'reference-passage', 'reference-rule', 'source', 'footer', 'date', 'url', 'seal']) {
     assert.ok(boxes.some(box => box.name === name), `Missing editorial element: ${name}`);
   }
   assert.ok(boxes.every(box => !box.name.startsWith('note')));
@@ -106,7 +108,7 @@ test('Bible payload preserves the entire stored body and reference, excluding ed
   assert.equal(payload.label, 'Parola di Dio');
   assert.equal(payload.seal, 'editorial');
   assert.equal(payload.date, options.date);
-  assert.equal(payload.url, options.url);
+  assert.equal(payload.url, 'https://dayatlas.vercel.app/4-ottobre-2026/bibbia');
   assert.equal(Object.hasOwn(payload, 'note'), false);
   assert.equal(createBibleSharePayload(day, { ...options, title: 'Titolo realmente disponibile' }).title, 'Titolo realmente disponibile');
 });

@@ -18,19 +18,31 @@ export async function layoutPoemShare(
   if (!payload.body.trim()) throw new ShareLayoutError('Il testo editoriale della poesia è vuoto.');
   const canvas = getShareFrame(options);
   const units = getShareTextUnits(payload.body, 'verse');
-  const { frame, heights } = await measureShareDocument(canvas, assets, [
-    PoemShareHeader(payload, canvas.contentWidth, options.theme, options.format),
-    PoemShareFooter(payload, canvas.contentWidth, options.theme, getShareSeal(assets, options)),
+  const measured = await measureShareDocument(canvas, assets, [
+    PoemShareHeader(payload, canvas.contentWidth, options.theme, options.format, 1, 2),
+    PoemShareFooter(payload, canvas.contentWidth, options.theme, getShareSeal(assets, options), options.format),
     ...units.map(unit => PoemShareLine(unit, canvas.contentWidth, options.theme)),
   ], SHARE_TYPE.body * SHARE_TYPE.bodyLineHeight);
+  const { heights } = measured;
+  let frame = measured.frame;
   const measuredUnits = units.map(unit => {
     const height = heights.get(unit.id);
     if (height === undefined) throw new ShareLayoutError(`Misura mancante: ${unit.id}.`);
     return { ...unit, height };
   });
+  let pages = paginateShareUnits(measuredUnits, frame.bodyCapacity, 0);
+  if (pages.length === 1) {
+    // Preserve the approved multipage split. A single page is remeasured with
+    // the full heading width, so no counter space remains in its final layout.
+    ({ frame } = await measureShareDocument(canvas, assets, [
+      PoemShareHeader(payload, canvas.contentWidth, options.theme, options.format),
+      PoemShareFooter(payload, canvas.contentWidth, options.theme, getShareSeal(assets, options), options.format),
+    ], SHARE_TYPE.body * SHARE_TYPE.bodyLineHeight));
+    pages = paginateShareUnits(measuredUnits, frame.bodyCapacity, 0);
+  }
   return {
     ...frame, noteHeadingHeight: 0,
-    pages: paginateShareUnits(measuredUnits, frame.bodyCapacity, 0),
+    pages,
   };
 }
 
