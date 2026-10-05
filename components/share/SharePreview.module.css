@@ -1,0 +1,110 @@
+.root {
+  background: #ebe5d8;
+  color: #2a2522;
+  min-height: 100vh;
+  padding: 48px clamp(20px, 4vw, 64px) 80px;
+}
+
+.header {
+  margin: 0 auto 40px;
+  max-width: 1320px;
+}
+
+.header h1 {
+  font-size: clamp(34px, 4vw, 56px);
+  font-weight: 400;
+  line-height: 1.25;
+  margin: 12px 0 18px;
+}
+
+.header p {
+  font-size: 18px;
+  line-height: 1.55;
+  margin: 8px 0;
+  max-width: 760px;
+}
+
+.eyebrow {
+  color: #a94735;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.grid {
+  display: grid;
+  gap: 56px 36px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0 auto;
+  max-width: 1320px;
+}
+
+.group h2 {
+  border-bottom: 1px solid #cbbda8;
+  font-size: 24px;
+  font-weight: 400;
+  margin: 0 0 22px;
+  padding-bottom: 14px;
+}
+
+.figure {
+  margin: 0 0 28px;
+}
+
+.safeAreaControl {
+  align-items: center;
+  display: flex;
+  font-size: 12px;
+  gap: 10px;
+  margin: 0 auto 32px;
+  max-width: 1320px;
+}
+
+.safeAreaToggle {
+  accent-color: #a94735;
+  flex-shrink: 0;
+}
+
+.imageFrame {
+  position: relative;
+}
+
+.safeAreaOverlay {
+  border: 1px dashed #ec7b65;
+  display: none;
+  pointer-events: none;
+  position: absolute;
+}
+
+.root:has(.safeAreaToggle:checked) .safeAreaOverlay {
+  display: block;
+}
+
+.figure img {
+  display: block;
+  filter: none;
+  height: auto;
+  mix-blend-mode: normal;
+  opacity: 1;
+  width: 100%;
+}
+
+.caption {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  margin-top: 12px;
+  font-size: 12px;
+}
+
+.caption a {
+  color: #a94735;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}
