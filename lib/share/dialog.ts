@@ -9,18 +9,31 @@ export function isShareBackdropClick(event: Pick<MouseEvent, 'target' | 'clientX
 /** Native showModal provides top-layer isolation and inert Home; explicit handlers cover dynamic focusables too. */
 export function mountShareDialog(dialog: HTMLDialogElement, close: () => void, trigger: HTMLElement | null): () => void {
   const doc = dialog.ownerDocument, win = doc.defaultView!;
+  const root = doc.documentElement;
   const body = doc.body;
-  const properties = ['overflow', 'position', 'top', 'left', 'width', 'padding-right'];
-  const previous = properties.map(name => ({ name, value: body.style.getPropertyValue(name), priority: body.style.getPropertyPriority(name) }));
+  const previous = [
+    { element: root, properties: ['overflow', 'scrollbar-gutter', 'padding-right'] },
+    { element: body, properties: ['overflow'] },
+  ].flatMap(({ element, properties }) => properties.map(name => ({
+    element,
+    name,
+    value: element.style.getPropertyValue(name),
+    priority: element.style.getPropertyPriority(name),
+  })));
   const { scrollX, scrollY } = win;
-  const scrollbar = Math.max(0, win.innerWidth - doc.documentElement.clientWidth);
-  const padding = parseFloat(win.getComputedStyle(body).paddingRight) || 0;
-  body.style.overflow = 'hidden';
-  body.style.position = 'fixed';
-  body.style.top = `${-scrollY}px`;
-  body.style.left = `${-scrollX}px`;
-  body.style.width = '100%';
-  if (scrollbar) body.style.paddingRight = `${padding + scrollbar}px`;
+  // Keep the root scroll offset intact so Home scroll listeners do not reset
+  // parallax or reading progress when the native dialog enters the top layer.
+  const scrollbar = Math.max(0, win.innerWidth - root.clientWidth);
+  if (scrollbar > 0) {
+    if (win.CSS.supports('scrollbar-gutter', 'stable')) {
+      root.style.setProperty('scrollbar-gutter', 'stable');
+    } else {
+      const padding = parseFloat(win.getComputedStyle(root).paddingRight) || 0;
+      root.style.setProperty('padding-right', `${padding + scrollbar}px`);
+    }
+  }
+  root.style.setProperty('overflow', 'hidden');
+  body.style.setProperty('overflow', 'hidden');
   dialog.showModal();
   const focusables = () => Array.from(dialog.querySelectorAll<HTMLElement>(focusSelector))
     .filter(element => !element.hidden && element.getClientRects().length > 0);
@@ -45,10 +58,10 @@ export function mountShareDialog(dialog: HTMLDialogElement, close: () => void, t
     doc.removeEventListener('keydown', handleKey, true);
     doc.removeEventListener('focusin', containFocus);
     if (dialog.open) dialog.close();
-    for (const { name, value, priority } of previous) {
-      if (value) body.style.setProperty(name, value, priority); else body.style.removeProperty(name);
+    for (const { element, name, value, priority } of previous) {
+      if (value) element.style.setProperty(name, value, priority); else element.style.removeProperty(name);
     }
-    win.scrollTo(scrollX, scrollY);
+    if (win.scrollX !== scrollX || win.scrollY !== scrollY) win.scrollTo(scrollX, scrollY);
     if (trigger?.isConnected) trigger.focus({ preventScroll: true });
   };
 }

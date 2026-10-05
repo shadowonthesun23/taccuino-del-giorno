@@ -4,19 +4,36 @@ import test from 'node:test';
 import { isShareBackdropClick, mountShareDialog } from '../lib/share/dialog.ts';
 
 // Small DOM harness exercises the actual event/cleanup code; native browser visuals are left to the user's QA.
-function dialogHarness() {
+function dialogHarness(options: {
+  supportsStableGutter?: boolean;
+  clientWidth?: number;
+  scrollX?: number;
+  scrollY?: number;
+} = {}) {
   const values = new Map<string, string>([['overflow', 'auto'], ['padding-right', '5px'], ['background-color', '#fbf8f1']]);
-  const names: Record<string, string> = { paddingRight: 'padding-right' };
-  const style = new Proxy({
-    getPropertyValue: (name: string) => values.get(name) ?? '', getPropertyPriority: () => '',
-    setProperty: (name: string, value: string) => values.set(name, value), removeProperty: (name: string) => values.delete(name),
-  }, { set: (_, name, value) => { values.set(names[String(name)] ?? String(name), value as string); return true; } });
+  const rootValues = new Map<string, string>([['overflow', 'auto'], ['scrollbar-gutter', 'auto'], ['padding-right', '2px']]);
+  const names: Record<string, string> = { paddingRight: 'padding-right', scrollbarGutter: 'scrollbar-gutter' };
+  const makeStyle = (target: Map<string, string>) => new Proxy({
+    getPropertyValue: (name: string) => target.get(name) ?? '', getPropertyPriority: () => '',
+    setProperty: (name: string, value: string) => target.set(name, value), removeProperty: (name: string) => target.delete(name),
+  }, { set: (_, name, value) => { target.set(names[String(name)] ?? String(name), value as string); return true; } });
+  const style = makeStyle(values);
+  const rootStyle = makeStyle(rootValues);
   const listeners = new Map<string, (event: KeyboardEvent | FocusEvent) => void>();
   let closed = 0, opened = 0, closeRequests = 0;
   let scroll: number[] = [];
-  const view = { scrollX: 0, scrollY: 620, innerWidth: 1000, getComputedStyle: () => ({ paddingRight: '5px' }), scrollTo: (x: number, y: number) => { scroll = [x, y]; } };
+  const scrollY = options.scrollY ?? 620;
+  const root = { clientWidth: options.clientWidth ?? 985, scrollTop: scrollY, style: rootStyle };
+  const view = {
+    scrollX: options.scrollX ?? 0,
+    scrollY,
+    innerWidth: 1000,
+    CSS: { supports: () => options.supportsStableGutter ?? true },
+    getComputedStyle: (element: unknown) => ({ paddingRight: element === root ? rootValues.get('padding-right') : values.get('padding-right') }),
+    scrollTo: (x: number, y: number) => { scroll = [x, y]; },
+  };
   const doc = {
-    body: { style }, defaultView: view, documentElement: { clientWidth: 985 }, activeElement: null as unknown,
+    body: { style }, defaultView: view, documentElement: root, activeElement: null as unknown,
     addEventListener: (type: string, handler: (event: KeyboardEvent | FocusEvent) => void) => listeners.set(type, handler),
     removeEventListener: (type: string) => listeners.delete(type),
   };
@@ -39,20 +56,66 @@ function dialogHarness() {
     listeners.get('keydown')!({ key, shiftKey, preventDefault: () => { prevented = true; }, stopPropagation: () => { stopped = true; } } as KeyboardEvent);
     return { prevented, stopped };
   }
-  return { doc, dialog, trigger, close, firstMode, lastAction, outside, values, listeners, key, cleanup,
+  return { doc, dialog, trigger, close, firstMode, lastAction, outside, values, rootValues, listeners, key, cleanup,
     setItems: (next: typeof items) => { items = next; }, stats: () => ({ opened, closed, closeRequests, scroll }) };
 }
 
-test('Dialog opens modally, focuses its close button and locks the original scrolled Home', () => {
-  const h = dialogHarness(), cleanup = h.cleanup();
-  assert.ok(h.dialog.open);
-  assert.equal(h.stats().opened, 1);
-  assert.equal(h.doc.activeElement, h.close);
-  assert.equal(h.values.get('overflow'), 'hidden');
-  assert.equal(h.values.get('position'), 'fixed');
-  assert.equal(h.values.get('top'), '-620px');
-  assert.equal(h.values.get('padding-right'), '20px');
+for (const scrollY of [0, 100, 2713]) {
+  test(`Desktop lock preserves x/y scroll and Home geometry at scrollY=${scrollY}`, () => {
+    const h = dialogHarness({ scrollX: 18, scrollY }), cleanup = h.cleanup();
+    assert.ok(h.dialog.open);
+    assert.equal(h.stats().opened, 1);
+    assert.equal(h.doc.activeElement, h.close);
+    assert.equal(h.values.get('overflow'), 'hidden');
+    assert.equal(h.values.get('position'), undefined);
+    assert.equal(h.values.get('top'), undefined);
+    assert.equal(h.rootValues.get('overflow'), 'hidden');
+    assert.equal(h.rootValues.get('scrollbar-gutter'), 'stable');
+    assert.equal(h.rootValues.get('padding-right'), '2px');
+    assert.equal(h.doc.defaultView.scrollX, 18);
+    assert.equal(h.doc.defaultView.scrollY, scrollY);
+    assert.equal(h.doc.documentElement.scrollTop, scrollY);
+    assert.deepEqual(h.stats().scroll, [], 'Desktop lock must not reset or restore scroll through window.scrollTo.');
+    cleanup();
+    assert.equal(h.doc.defaultView.scrollX, 18);
+    assert.equal(h.doc.defaultView.scrollY, scrollY);
+    assert.equal(h.doc.documentElement.scrollTop, scrollY);
+  });
+}
+
+test('Desktop keeps scrollbar width with root padding when stable gutter is unavailable', () => {
+  const h = dialogHarness({ supportsStableGutter: false }), cleanup = h.cleanup();
+  assert.equal(h.rootValues.get('padding-right'), '17px');
   cleanup();
+  assert.equal(h.rootValues.get('padding-right'), '2px');
+  assert.equal(h.rootValues.get('overflow'), 'auto');
+});
+
+test('Mobile-compatible overflow lock preserves x/y scroll without fixing the body', () => {
+  const h = dialogHarness({ scrollX: 37, scrollY: 620, clientWidth: 1000 }), cleanup = h.cleanup();
+  assert.equal(h.rootValues.get('overflow'), 'hidden');
+  assert.equal(h.values.get('overflow'), 'hidden');
+  assert.equal(h.values.get('position'), undefined);
+  assert.equal(h.values.get('top'), undefined);
+  assert.equal(h.rootValues.get('scrollbar-gutter'), 'auto');
+  assert.equal(h.doc.defaultView.scrollX, 37);
+  assert.equal(h.doc.defaultView.scrollY, 620);
+  assert.equal(h.doc.documentElement.scrollTop, 620);
+  assert.deepEqual(h.stats().scroll, [], 'The mobile-compatible lock must preserve the live scroll position.');
+  cleanup();
+  assert.equal(h.rootValues.get('overflow'), 'auto');
+  assert.equal(h.values.get('overflow'), 'auto');
+  assert.equal(h.doc.defaultView.scrollX, 37);
+  assert.equal(h.doc.defaultView.scrollY, 620);
+});
+
+test('Cleanup restores scroll only if a browser changed it while the lock was active', () => {
+  const h = dialogHarness({ scrollX: 37, scrollY: 620, clientWidth: 1000 });
+  const cleanup = h.cleanup();
+  h.doc.defaultView.scrollX = 0;
+  h.doc.defaultView.scrollY = 0;
+  cleanup();
+  assert.deepEqual(h.stats().scroll, [37, 620]);
 });
 
 test('Escape requests the controlled close and prevents premature native cancellation', () => {
@@ -91,7 +154,7 @@ test('Programmatic outside focus is contained; an empty focusable set falls back
   cleanup();
 });
 
-test('Close restores trigger focus, scroll position and only the styles it owned, preserving a Home theme update', () => {
+test('Desktop cleanup restores exact root/body inline styles and trigger focus, preserving a Home theme update', () => {
   const h = dialogHarness(), cleanup = h.cleanup();
   h.values.set('background-color', '#171614');
   cleanup();
@@ -100,8 +163,11 @@ test('Close restores trigger focus, scroll position and only the styles it owned
   assert.equal(h.values.get('overflow'), 'auto');
   assert.equal(h.values.get('padding-right'), '5px');
   assert.equal(h.values.get('position'), undefined);
+  assert.equal(h.rootValues.get('overflow'), 'auto');
+  assert.equal(h.rootValues.get('scrollbar-gutter'), 'auto');
+  assert.equal(h.rootValues.get('padding-right'), '2px');
   assert.equal(h.values.get('background-color'), '#171614');
-  assert.deepEqual(h.stats().scroll, [0, 620]);
+  assert.deepEqual(h.stats().scroll, []);
   assert.equal(h.listeners.size, 0);
 });
 
