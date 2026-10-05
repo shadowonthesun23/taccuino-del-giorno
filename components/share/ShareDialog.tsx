@@ -50,7 +50,7 @@ export default function ShareDialog({ id, payload, initialPreferences, homeTheme
     if (closing.current) return;
     closing.current = true;
     if (dialogRef.current) dialogRef.current.dataset.visible = 'false';
-    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160;
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220;
     closeTimer.current = window.setTimeout(onClose, delay);
   }, [onClose]);
 

@@ -137,9 +137,12 @@ test('Modal UI wiring keeps independent export controls, one PNG preview, comple
   const css = readFileSync(new URL('../components/share/ShareDialog.module.css', import.meta.url), 'utf8');
   assert.match(source, /role="dialog" aria-modal="true" aria-labelledby=/u);
   assert.match(source, /data-ui-theme=\{homeTheme\}/u);
+  assert.match(source, /className=\{styles\.iconButton\} onClick=\{requestClose\}/u,
+    'The X button enters the same animated close path.');
   assert.match(source, /onCancel=\{event => \{ event.preventDefault\(\); requestClose\(\); \}\}/u);
   assert.match(source, /onPointerDown=/u);
-  assert.match(source, /pointerStartedOutside.current && isShareBackdropClick/u);
+  assert.match(source, /pointerStartedOutside\.current && isShareBackdropClick\(event, event\.currentTarget\)\) requestClose\(\)/u,
+    'A confirmed backdrop click enters the same animated close path.');
   assert.match(source, /mountShareDialog\(dialog, requestClose, triggerRef.current\)/u);
   assert.match(source, /payload.type === 'quote' &&/u);
   assert.equal([...source.matchAll(/<Image\b/gu)].length, 1);
@@ -156,11 +159,21 @@ test('Modal UI wiring keeps independent export controls, one PNG preview, comple
   assert.doesNotMatch(css, /line-clamp|text-overflow:\s*ellipsis/u);
   assert.match(css, /border-radius: 22px 15px 24px 17px/u);
   assert.match(css, /border-radius: 18px 13px 20px 15px/u);
-  assert.match(css, /backdrop-filter: blur\(9px\)/u);
+  assert.match(css, /\.dialog\[data-visible="true"\]::backdrop\s*\{[^}]*backdrop-filter: blur\(9px\)/u,
+    'The unprefixed blur remains in the visible native-dialog backdrop rule.');
+  assert.match(css, /\.dialog::backdrop\s*\{[^}]*backdrop-filter: blur\(0px\)[^}]*transition: backdrop-filter 200ms ease, background-color 200ms ease/u);
+  assert.doesNotMatch(css, /-webkit-backdrop-filter/u,
+    'Do not duplicate the standard declaration: Lightning CSS reduced the previous pair to a WebKit-only property unsupported by Chrome.');
+  assert.match(css, /transition: opacity 200ms ease, transform 200ms/u);
   assert.match(css, /data-ui-theme="dark"/u);
   assert.match(css, /max-width: calc\(100vw - 32px\)/u);
   assert.match(css, /overscroll-behavior: contain/u);
   assert.match(css, /prefers-reduced-motion: reduce/u);
+  assert.match(css, /\.dialog, \.dialog::backdrop, \.dialog button \{ transition: none; \}/u);
+  assert.match(source, /const delay = window\.matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches \? 0 : 220/u,
+    'Close waits for the coordinated 200ms exit before unmounting, with reduced motion immediate.');
+  assert.match(source, /if \(dialogRef\.current\) dialogRef\.current\.dataset\.visible = 'false';[\s\S]*?setTimeout\(onClose, delay\)/u,
+    'X, Escape and backdrop all reach the shared exit state before final close.');
   assert.match(css, /var\(--font-geist-mono\)/u);
   assert.match(css, /var\(--notebook-button-radius\)/u);
   assert.match(css, /\.imageStage\s*\{[^}]*background: transparent/u, 'The image stage reveals the modal surface in either UI theme.');
