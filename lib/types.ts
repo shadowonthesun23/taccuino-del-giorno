@@ -3,6 +3,7 @@ import type { SaintArtwork } from './saint-artwork';
 import type { AuthorWorksCollection } from './author-works';
 import type { AnnotationMode, DailyAnnotationSets } from './annotations';
 import type { MusicTrack } from './music-tracks';
+import type { AuthorMetadata } from './author-metadata';
 
 export type LanguageCode = 'IT' | 'EN' | 'FR' | 'DE' | 'ES' | 'PT';
 export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -119,6 +120,7 @@ export interface DatiTaccuino {
   foto_autore_url?: string | null;
   autore_data_nascita?: string | null;
   autore_data_decesso?: string | null;
+  autore_genere?: AuthorMetadata['gender'];
   author_works_collection?: AuthorWorksCollection | null;
 }
 

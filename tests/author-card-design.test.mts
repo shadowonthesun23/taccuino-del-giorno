@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getAuthorSocialCardLayout, splitAuthorNameForSocialCard } from '../app/lib/authorCardDesign.ts';
+import { clampText, formatAuthorCardDate, getAuthorInitials, getAuthorSocialCardLayout, splitAuthorNameForSocialCard } from '../app/lib/authorCardDesign.ts';
+import { getAuthorShortPresentation } from '../lib/author-presentation.ts';
+import { diderotAuthor } from './fixtures/diderot-author.ts';
 
 test('keeps short author cards airy and gives short quotes generous type', () => {
   const layout = getAuthorSocialCardLayout(
@@ -66,4 +68,58 @@ test('keeps missing-photo geometry deterministic while switching to initials', (
   assert.equal(withoutPhoto.photoWidth, withPhoto.photoWidth);
   assert.equal(withoutPhoto.photoHeight, withPhoto.photoHeight);
   assert.notEqual(withoutPhoto.photoAngle, withPhoto.photoAngle);
+});
+
+test('a long biography no longer forces compact when its presentation is brief', () => {
+  const { description, name, date, metadata, citation } = diderotAuthor;
+  const presentation = getAuthorShortPresentation(description, { authorName: name, date, metadata });
+  assert.equal(getAuthorSocialCardLayout(citation.testo, description, name).variant, 'compact');
+  const layout = getAuthorSocialCardLayout(citation.testo, presentation, name);
+  assert.equal(layout.variant, 'balanced');
+  assert.equal(layout.quoteTop, 978);
+  assert.equal(layout.quoteFontSize, 64);
+  const shortQuote = getAuthorSocialCardLayout('Una frase breve.', presentation, name);
+  assert.equal(shortQuote.variant, 'airy');
+  assert.equal(shortQuote.quoteFontSize, 78);
+});
+
+test('long quotations remain contained with space for attribution above the footer', () => {
+  const presentation = getAuthorShortPresentation(diderotAuthor.description, { authorName: diderotAuthor.name, date: diderotAuthor.date, metadata: diderotAuthor.metadata });
+  const layout = getAuthorSocialCardLayout('Una citazione lunga e articolata da mantenere leggibile. '.repeat(7), presentation, diderotAuthor.name);
+  assert.equal(layout.variant, 'compact');
+  assert.equal(layout.quoteTop, 948);
+  assert.equal(layout.quoteMaxChars, 420);
+  const quoteBottom = layout.quoteTop + 48 + layout.quoteMaxLines * layout.quoteFontSize * layout.quoteLineHeight
+    + layout.attributionGap + 2 * layout.attributionFontSize * 1.08 + 4;
+  const footerTop = 1920 - layout.footerBottom - layout.footerSignatureFontSize * 0.9 - 80;
+  assert.ok(quoteBottom < footerTop - 40);
+});
+
+test('a long name retains the same calculated lockup with a brief presentation', () => {
+  const author = 'Gabriel García Márquez de la Serna y del mondo contemporaneo';
+  const baseline = getAuthorSocialCardLayout('Una frase breve.', 'Scrittore.', author);
+  const presentation = getAuthorShortPresentation('Scrittore e giornalista colombiano. Altri dettagli.', { date: '2026-10-05', metadata: diderotAuthor.metadata });
+  const layout = getAuthorSocialCardLayout('Una frase breve.', presentation, author);
+  for (const key of ['nameTop', 'nameWidth', 'nameFontSize', 'nameLineHeight', 'nameMaxLines', 'photoWidth', 'photoHeight'] as const) {
+    assert.equal(layout[key], baseline[key]);
+  }
+  assert.ok(layout.nameTop + layout.nameFontSize * layout.nameLineHeight * layout.nameMaxLines < layout.descriptionTop);
+});
+
+test('layout accounts for the whole complete description even when it occupies more than four lines', () => {
+  const description = 'Scrittore e giornalista italiano, autore di un corpus articolato di romanzi, racconti e saggi dedicati alla memoria del Novecento. Nato in questo giorno nel 1900.';
+  const layout = getAuthorSocialCardLayout('Una frase breve.', description, 'Joseph Roth');
+  const charsPerLine = Math.floor(layout.descriptionWidth / (layout.descriptionFontSize * 0.43));
+  const lines = Math.ceil(description.length / charsPerLine);
+  assert.ok(lines > 4);
+  const descriptionBottom = layout.descriptionTop + lines * layout.descriptionFontSize * layout.descriptionLineHeight;
+  assert.ok(layout.quoteTop >= descriptionBottom + 63);
+  assert.equal('descriptionMaxLines' in layout, false);
+});
+
+test('pure export text, date and initials helpers retain their existing behavior', () => {
+  assert.equal(formatAuthorCardDate('2026-10-05'), '5 · X · 2026');
+  assert.equal(formatAuthorCardDate('invalid', 'Data salvata'), 'Data salvata');
+  assert.equal(getAuthorInitials('Denis Diderot (1713–1784)'), 'DD');
+  assert.equal(clampText(diderotAuthor.citation.testo, 320), diderotAuthor.citation.testo);
 });

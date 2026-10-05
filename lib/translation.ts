@@ -12,6 +12,30 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
   almanac: {
     IT: 'Effemeridi', EN: 'Almanac', FR: 'Éphémérides', DE: 'Almanach', ES: 'Efemérides', PT: 'Efemérides'
   },
+  authorBornMale: {
+    IT: 'Nato in questo giorno nel {year}.', EN: 'Born on this day in {year}.', FR: 'Né en ce jour en {year}.',
+    DE: 'An diesem Tag im Jahr {year} geboren.', ES: 'Nacido en este día en {year}.', PT: 'Nascido neste dia em {year}.',
+  },
+  authorBornFemale: {
+    IT: 'Nata in questo giorno nel {year}.', EN: 'Born on this day in {year}.', FR: 'Née en ce jour en {year}.',
+    DE: 'An diesem Tag im Jahr {year} geboren.', ES: 'Nacida en este día en {year}.', PT: 'Nascida neste dia em {year}.',
+  },
+  authorDiedMale: {
+    IT: 'Scomparso in questo giorno nel {year}.', EN: 'Died on this day in {year}.', FR: 'Disparu en ce jour en {year}.',
+    DE: 'An diesem Tag im Jahr {year} gestorben.', ES: 'Fallecido en este día en {year}.', PT: 'Falecido neste dia em {year}.',
+  },
+  authorDiedFemale: {
+    IT: 'Scomparsa in questo giorno nel {year}.', EN: 'Died on this day in {year}.', FR: 'Disparue en ce jour en {year}.',
+    DE: 'An diesem Tag im Jahr {year} gestorben.', ES: 'Fallecida en este día en {year}.', PT: 'Falecida neste dia em {year}.',
+  },
+  authorBirthAnniversary: {
+    IT: 'Nell’anniversario della nascita ({year}).', EN: 'On the anniversary of birth ({year}).', FR: 'En ce jour anniversaire de naissance ({year}).',
+    DE: 'Zum Jahrestag der Geburt ({year}).', ES: 'En el aniversario del nacimiento ({year}).', PT: 'No aniversário do nascimento ({year}).',
+  },
+  authorDeathAnniversary: {
+    IT: 'Nell’anniversario della scomparsa ({year}).', EN: 'On the anniversary of death ({year}).', FR: 'En ce jour anniversaire de disparition ({year}).',
+    DE: 'Zum Jahrestag des Todes ({year}).', ES: 'En el aniversario del fallecimiento ({year}).', PT: 'No aniversário do falecimento ({year}).',
+  },
   moon: {
     IT: 'Luna:', EN: 'Moon:', FR: 'Lune:', DE: 'Mond:', ES: 'Luna:', PT: 'Lua:'
   },

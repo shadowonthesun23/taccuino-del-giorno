@@ -10,6 +10,8 @@ export type AuthorAnniversary = {
   year: string;
 };
 
+export type AuthorBiographicalMetadata = Pick<AuthorMetadata, 'birthDate' | 'deathDate' | 'gender'>;
+
 type WikidataClaim = {
   rank?: string;
   mainsnak?: {
@@ -80,7 +82,7 @@ function getSummaryLifeDates(description: unknown, extract: unknown): Pick<Autho
   };
 }
 
-export function getAuthorAnniversary(dataIso: string, metadata: AuthorMetadata): AuthorAnniversary | null {
+export function getAuthorAnniversary(dataIso: string, metadata: AuthorBiographicalMetadata | AuthorMetadata): AuthorAnniversary | null {
   const [, month, day] = dataIso.split('-');
   if (!month || !day) return null;
 

@@ -104,6 +104,7 @@ export async function GET(request: Request) {
         foto_autore_url: authorMetadata.imageUrl ?? dataWithTrace.foto_autore_url ?? null,
         autore_data_nascita: authorMetadata.birthDate ?? dataWithTrace.autore_data_nascita ?? null,
         autore_data_decesso: authorMetadata.deathDate ?? dataWithTrace.autore_data_decesso ?? null,
+        autore_genere: authorMetadata.gender,
         editorial_media: editorialMedia,
         editorial_media_crops: sanitizeEditorialMediaCrops(editorialMediaRow?.crops),
         editorial_content: isManualDay ? {} : editorialContent,

@@ -2173,6 +2173,11 @@ function NotebookHomeContent({
           <AuthorExportCard
             autoreGiorno={data.autore_giorno}
             breveDescrizione={authorDescription}
+            authorMetadata={{
+              birthDate: data.autore_data_nascita ?? null,
+              deathDate: data.autore_data_decesso ?? null,
+              gender: data.autore_genere ?? 'unknown',
+            }}
             fotoAutoreUrl={data.foto_autore_url}
             fotoAutoreCrop={authorImageCrop}
             citazione={data.citazione}

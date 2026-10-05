@@ -15,11 +15,13 @@ import {
 } from '@/app/lib/authorCardDesign';
 import type { EditorialMediaCrop } from '@/lib/editorial-media';
 import { DEFAULT_EDITORIAL_MEDIA_CROP, getEditorialMediaCropImageStyle } from '@/lib/editorial-media';
-import { sanitizeAuthorDescription } from '@/lib/author-description';
+import type { AuthorBiographicalMetadata } from '@/lib/author-metadata';
+import { getAuthorShortPresentation } from '@/lib/author-presentation';
 
 interface AuthorExportCardProps {
   autoreGiorno: string;
   breveDescrizione: string;
+  authorMetadata?: AuthorBiographicalMetadata;
   fotoAutoreUrl?: string | null;
   fotoAutoreCrop?: EditorialMediaCrop;
   citazione: { testo: string; autore: string; fonte: string };
@@ -302,6 +304,7 @@ function normalizeInlineText(value: string): string {
 export default function AuthorExportCard({
   autoreGiorno,
   breveDescrizione,
+  authorMetadata,
   fotoAutoreUrl,
   fotoAutoreCrop,
   citazione,
@@ -317,17 +320,21 @@ export default function AuthorExportCard({
   const [exporting, setExporting] = useState(false);
 
   const authorName = normalizeInlineText(autoreGiorno) || 'Autore';
-  const authorDescription = sanitizeAuthorDescription(breveDescrizione);
+  const descriptionText = getAuthorShortPresentation(breveDescrizione, {
+    authorName,
+    date: dataIso,
+    metadata: authorMetadata,
+    language: lingua,
+  });
   const dateLabel = normalizeInlineText(dataOdierna) || (dataIso ? formatAuthorCardDate(dataIso) : '');
   const layout = getAuthorSocialCardLayout(
     citazione.testo,
-    authorDescription,
+    descriptionText,
     authorName,
     Boolean(fotoAutoreUrl),
     dateLabel,
   );
   const citationText = clampText(citazione.testo, layout.quoteMaxChars);
-  const descriptionText = authorDescription;
   const authorNameLines = splitAuthorNameForSocialCard(authorName);
   const initials = getAuthorInitials(authorName).slice(0, 3) || 'TDG';
   const firstLetterIndex = citationText.search(/\p{L}/u);

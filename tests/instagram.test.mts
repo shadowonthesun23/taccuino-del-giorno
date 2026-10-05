@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { composeInstagramCaption, instagramAuthorRemembrance, instagramAuthorQualification, instagramHashtags, deduplicateInstagramHashtags, normalizeInstagramHashtag, type InstagramDay } from '../lib/social/instagram.ts';
+import { getAuthorAnniversaryContext } from '../lib/author-presentation.ts';
+import { diderotAuthor } from './fixtures/diderot-author.ts';
 import { INSTAGRAM_MASTER, INSTAGRAM_SLIDE, instagramSlideCrops, instagramImageGeometry, instagramFilenames } from '../lib/social/instagram-carousel.ts';
 import { parseInstagramDraft, instagramDraftKey, updateInstagramDraftThought, type InstagramDraft } from '../lib/social/instagram-draft.ts';
 import { instagramThoughtPrompt, validateInstagramThought } from '../lib/social/instagram-thought.ts';
@@ -82,6 +84,10 @@ for (const [label, name, biography, qualification] of [
   ['multiple commas', 'Thomas Wolfe', wolfeDay.data.breve_descrizione, 'uno dei grandi narratori autobiografici statunitensi del Novecento'],
   ['female copula', 'Nome Cognome', 'Nata a Londra, in Inghilterra, Nome Cognome è stata una scrittrice britannica. Altri dettagli.', 'una scrittrice britannica'],
   ['fu copula', 'Nome Cognome', 'Nato a Roma, nel Lazio, Nome Cognome fu un poeta e narratore italiano. Altri dettagli.', 'un poeta e narratore italiano'],
+  ['Jennifer Egan present copula', 'Jennifer Egan', 'Nata in questo giorno nel 1962, Jennifer Egan è una scrittrice statunitense nota per la sua prosa incisiva e la sperimentazione formale.', 'una scrittrice statunitense nota per la sua prosa incisiva e la sperimentazione formale'],
+  ['present è uno', 'Nome Cognome', 'Nato in questo giorno nel 1900, Nome Cognome è uno scrittore italiano noto per i suoi racconti.', 'uno scrittore italiano noto per i suoi racconti'],
+  ['present è un', 'Nome Cognome', 'Nome Cognome è un poeta francese.', 'un poeta francese'],
+  ['present è una', 'Nome Cognome', 'Nome Cognome è una filosofa francese.', 'una filosofa francese'],
   ['no explicit qualification', 'Nome Cognome', 'Nato a Roma, nel Lazio, Nome Cognome scrisse numerosi romanzi. Fu ricordato dai lettori.', ''],
   ['initials and case-insensitive anchor', 'T. S. Eliot', 'Nato a Saint Louis, nel Missouri, t. s. eliot fu un poeta e critico letterario. Altri dettagli.', 'un poeta e critico letterario'],
   ['partial name is not an anchor', 'Nome Cognome', 'Nato a Roma, nel Lazio, AltroNome Cognome è stato uno scrittore italiano.', ''],
@@ -92,6 +98,17 @@ for (const [label, name, biography, qualification] of [
 test('Thomas Wolfe caption preserves the qualification after the complete preamble', () => {
   assert.equal(composeInstagramCaption(wolfeDay, thought).split('\n\n')[2],
     'Oggi ricordiamo Thomas Wolfe, uno dei grandi narratori autobiografici statunitensi del Novecento, nato il 3 ottobre 1900.');
+});
+
+test('Diderot Social and Home export share the saved qualification and anniversary', () => {
+  const current: InstagramDay = { ...day, date: diderotAuthor.date,
+    data: { ...data, autore_giorno: diderotAuthor.name, breve_descrizione: diderotAuthor.description },
+    authorMetadata: { ...diderotAuthor.metadata, imageUrl: null } };
+  assert.equal(instagramAuthorQualification(current), 'Filosofo, scrittore, enciclopedista e critico d’arte francese');
+  assert.deepEqual(getAuthorAnniversaryContext(current.date, current.authorMetadata, current.data.breve_descrizione),
+    { kind: 'birth', year: '1713', word: 'nato' });
+  assert.equal(instagramAuthorRemembrance(current),
+    'Oggi ricordiamo Denis Diderot, Filosofo, scrittore, enciclopedista e critico d’arte francese, nato il 5 ottobre 1713.');
 });
 
 test('unrecognized, incomplete and long descriptions fall back without using later sentences', () => {
