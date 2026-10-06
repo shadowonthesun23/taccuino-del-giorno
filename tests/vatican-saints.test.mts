@@ -51,7 +51,7 @@ test('empty, malformed, and HTTP-error Vatican pages fail closed', async () => {
   await assert.rejects(() => fetchVaticanSaints(9, 16, async () => { throw new Error('offline'); }), VaticanSaintsError);
 });
 
-test('the editorial saint validator allows empty only when Vatican is unavailable', () => {
+test('the editorial saint validator keeps an empty Vatican payload non-blocking', () => {
   assert.equal(isValidGeneratedSaintPayload([], false), true);
   assert.equal(isValidGeneratedSaintPayload([], true), true);
   assert.equal(isValidGeneratedSaintPayload([{ source_saint_id: 'S01', ruolo: '', anni: '', biografia: '' }], true), true);
@@ -114,9 +114,14 @@ test('S01 alone resolves normally', () => {
   }]);
 });
 
-test('an unknown saint ID remains invalid', () => {
+test('an unknown saint ID is ignored and Vatican S01 remains available', () => {
   const payload = [{ source_saint_id: 'S99', ruolo: '', anni: '', biografia: '' }];
-  assert.throws(() => resolveGeneratedSaints(payload, [{ id: 'S01', title: 'Cornelio', summary: '', url: '' }], true), /Payload santi non valido/u);
+  assert.deepEqual(resolveGeneratedSaints(payload, [{ id: 'S01', title: 'San Cornelio, papa', summary: 'Papa e martire.', url: '' }], true), [{
+    nome: 'San Cornelio',
+    ruolo: 'papa',
+    anni: '',
+    biografia: 'Papa e martire.',
+  }]);
 });
 
 test('unavailable Vatican resolves the only valid payload to an empty list', () => {
