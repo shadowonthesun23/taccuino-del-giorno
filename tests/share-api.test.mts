@@ -394,7 +394,7 @@ test('Request validation whitelists only Poem/Bible/Quote and explicit image opt
     assert.equal('note' in parsed.payload, false);
     assert.equal('injected' in parsed.payload, false);
     assert.notEqual(parsed.payload.type, 'word');
-    if (parsed.payload.type !== 'word') {
+    if (parsed.payload.type !== 'word' && parsed.payload.type !== 'saint') {
       assert.equal(parsed.payload.type === 'quote' ? parsed.payload.quoteText : parsed.payload.body, payload.type === 'quote' ? payload.quoteText : payload.body);
     }
   }

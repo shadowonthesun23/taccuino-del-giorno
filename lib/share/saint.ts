@@ -1,0 +1,39 @@
+import { DEFAULT_EDITORIAL_MEDIA_CROP, sanitizeEditorialMediaCrop, type EditorialMediaCrop, type EditorialMediaOverrides } from '../editorial-media.ts';
+import type { SaintArtwork } from '../saint-artwork.ts';
+import { buildSaintArtworkCredit, formatSaintArtworkCredit } from '../saint-artwork-credit.ts';
+import { getPublicShareUrl } from '../public-urls.ts';
+import type { DatiTaccuino } from '../types.ts';
+import type { SaintSharePayload } from './types.ts';
+
+export const SAINT_TYPE = {
+  name: { post: 74, story: 80 }, role: 32, biography: 36, lineHeight: 1.45,
+  secondaryName: 54, credit: 23,
+} as const;
+export const SAINT_SPACE = { paragraph: 18, section: 30, imageGap: 24, columnGap: 40 } as const;
+
+export interface SaintShareMedia {
+  artwork?: SaintArtwork | null;
+  overrides?: EditorialMediaOverrides;
+  crop?: EditorialMediaCrop;
+}
+
+/** Pass the saved biography intact. No editorial abbreviation or generated prose. */
+export function createSaintSharePayload(
+  day: Pick<DatiTaccuino, 'santi'>,
+  options: { date: string; url?: string; saintMedia?: SaintShareMedia },
+): SaintSharePayload {
+  const media = options.saintMedia;
+  const overrides = media?.overrides ?? {};
+  const artwork = overrides.santi
+    ? { imageUrl: overrides.santi, sourceUrl: '', title: '', author: '', license: '', licenseUrl: '', source: 'manual' as const }
+    : media?.artwork;
+  const credit = formatSaintArtworkCredit(buildSaintArtworkCredit(artwork, overrides));
+  return {
+    type: 'saint', date: options.date, url: getPublicShareUrl('saint', options.date), seal: 'editorial',
+    saints: day.santi.map(saint => ({ name: saint.nome, role: saint.ruolo, years: saint.anni, biography: saint.biografia })),
+    ...(artwork?.imageUrl ? { artwork: {
+      imageUrl: artwork.imageUrl, credit: credit.replace(/^Iconografia:\s*/u, ''),
+      crop: sanitizeEditorialMediaCrop(media?.crop) ?? { ...DEFAULT_EDITORIAL_MEDIA_CROP },
+    } } : {}),
+  };
+}

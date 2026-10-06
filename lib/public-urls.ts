@@ -15,7 +15,7 @@ export type PublicDayAnchor = (typeof PUBLIC_DAY_SECTIONS)[PublicDaySection];
 export interface PublicDayLocation { date: string; section?: PublicDaySection }
 
 export const SHARE_DAY_SECTIONS = {
-  poem: 'poesia', bible: 'bibbia', quote: 'citazione', word: 'parola',
+  poem: 'poesia', bible: 'bibbia', quote: 'citazione', word: 'parola', saint: 'santo',
 } as const satisfies Record<string, PublicDaySection>;
 
 /** Gregorian validation without Date.UTC's special handling of years 00–99. */

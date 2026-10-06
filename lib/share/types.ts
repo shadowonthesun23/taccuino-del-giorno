@@ -46,13 +46,35 @@ export interface WordSharePayload {
   seal: 'day' | 'editorial';
 }
 
+export interface SaintShareEntry {
+  name: string;
+  role: string;
+  years: string;
+  biography: string;
+}
+
+export interface SaintShareArtwork {
+  imageUrl: string;
+  credit: string;
+  crop: { x: number; y: number; zoom: number };
+}
+
+export interface SaintSharePayload {
+  type: 'saint';
+  saints: SaintShareEntry[];
+  artwork?: SaintShareArtwork;
+  date: string;
+  url: string;
+  seal: 'editorial';
+}
+
 export type QuoteShareComposition = 'editorial' | 'signature';
 export interface QuoteShareRenderOptions extends ShareRenderOptions {
   composition: QuoteShareComposition;
 }
 
 // Other content types remain reserved.
-export type SharePayload = PoemSharePayload | BibleSharePayload | QuoteSharePayload | WordSharePayload;
+export type SharePayload = PoemSharePayload | BibleSharePayload | QuoteSharePayload | WordSharePayload | SaintSharePayload;
 
 export interface ShareRenderOptions {
   format: ShareFormat;
@@ -188,6 +210,26 @@ export interface WordSharePage extends SharePageBase {
 }
 
 export type WordShareLayout = ShareDocumentLayout<WordSharePage>;
+
+export interface SaintShareBlock {
+  id: string;
+  saint: number;
+  text: string;
+  raw: string;
+  showHeading: boolean;
+  height: number;
+}
+
+export interface SaintSharePage extends SharePageBase {
+  blocks: SaintShareBlock[];
+  textWidth: number;
+  textCapacity: number;
+  showArtwork: boolean;
+}
+
+export interface SaintShareLayout extends ShareDocumentLayout<SaintSharePage> {
+  artwork?: { dataUrl: string; width: number; height: number; portrait: boolean; creditHeight: number };
+}
 
 export interface ShareLayoutBox {
   name: string;

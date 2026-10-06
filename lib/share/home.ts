@@ -5,6 +5,7 @@ import { formatShareDate } from './metadata.ts';
 import { createPoemSharePayload } from './poem.ts';
 import { createQuoteSharePayload } from './quote.ts';
 import { createWordSharePayload } from './word.ts';
+import { createSaintSharePayload, type SaintShareMedia } from './saint.ts';
 import type { QuoteShareComposition, ShareFormat, SharePayload, ShareRenderOptions, ShareTheme } from './types.ts';
 
 export type HomeShareType = SharePayload['type'];
@@ -48,13 +49,14 @@ export function withCanonicalShareUrl<T extends SharePayload>(payload: T): T {
   return { ...payload, url: getPublicShareUrl(payload.type, payload.date) };
 }
 
-export function createHomeSharePayload(type: HomeShareType, day: DatiTaccuino, options: { date: string; url?: string }): SharePayload {
+export function createHomeSharePayload(type: HomeShareType, day: DatiTaccuino, options: { date: string; url?: string; saintMedia?: SaintShareMedia }): SharePayload {
   if (type === 'poem') {
     // The daily schema has no separate poem title: its saved source is the only authentic heading available.
     return createPoemSharePayload(day, { ...options, title: day.poesia.fonte || undefined, includeNote: false });
   }
   if (type === 'bible') return createBibleSharePayload(day, options);
   if (type === 'word') return createWordSharePayload(day, options);
+  if (type === 'saint') return createSaintSharePayload(day, options);
   const sameAuthor = day.autore_giorno.trim().toLocaleLowerCase('it') === day.citazione.autore.trim().toLocaleLowerCase('it');
   // Never attach the day author's bio to a different quote author. Text/link remain usable;
   // the approved image renderer explicitly reports missing authentic metadata instead of inventing it.
@@ -63,6 +65,7 @@ export function createHomeSharePayload(type: HomeShareType, day: DatiTaccuino, o
 
 export function getShareTitle(payload: SharePayload): string {
   if (payload.type === 'word') return payload.lemma;
+  if (payload.type === 'saint') return payload.saints.map(saint => saint.name).join(' · ');
   return payload.type === 'quote' ? payload.quoteAuthor : payload.title || payload.source || payload.label;
 }
 
@@ -71,6 +74,12 @@ const shareHashtags = '#dayatlas #ilgiornodacustodire';
 /** Preserve the complete saved body, including verses, paragraph breaks and original punctuation. */
 export function getShareText(payload: SharePayload): string {
   payload = withCanonicalShareUrl(payload);
+  if (payload.type === 'saint') {
+    return [
+      ...payload.saints.map(saint => [saint.name, [saint.role, saint.years].filter(Boolean).join(' · '), saint.biography].filter(Boolean).join('\n')),
+      payload.artwork?.credit, `Day Atlas · ${formatShareDate(payload.date)}`, shareHashtags, payload.url,
+    ].filter((part): part is string => typeof part === 'string' && !!part.trim()).join('\n\n');
+  }
   if (payload.type === 'word') {
     return [
       'PAROLA DEL GIORNO', payload.lemma, payload.definition,

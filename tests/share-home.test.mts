@@ -232,9 +232,9 @@ test('Salva uses a single synchronous download gesture and defers URL cleanup', 
   }
 });
 
-test('Home mounts four Share triggers, retains legacy render sources, and uses existing six-language UI keys', () => {
+test('Home mounts five Share triggers, retains other legacy render sources, and uses existing six-language UI keys', () => {
   const source = readFileSync(new URL('../app/components/NotebookHome.tsx', import.meta.url), 'utf8');
-  assert.deepEqual([...source.matchAll(/<ShareButton type="([^"]+)"/gu)].map(match => match[1]).sort(), ['bible', 'poem', 'quote', 'word']);
+  assert.deepEqual([...source.matchAll(/<ShareButton type="([^"]+)"/gu)].map(match => match[1]).sort(), ['bible', 'poem', 'quote', 'saint', 'word']);
   assert.ok(source.includes('ref={poemExportCardRef}'));
   assert.ok(source.includes('ref={bibleExportCardRef}'));
   for (const language of ['IT', 'EN', 'FR', 'DE', 'ES', 'PT'] as LanguageCode[]) {

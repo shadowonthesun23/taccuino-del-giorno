@@ -7,7 +7,6 @@ import { Languages, CalendarDays, BookmarkCheck, Bookmark, Sun, Moon, Monitor, S
 
 // Custom components
 import AuthorExportCard from './AuthorExportCard';
-import SaintExportCard, { type SaintExportCardHandle } from './SaintExportCard';
 import SaintArtworkCreditLine from './SaintArtworkCreditLine';
 import ReadingExportCard, { type ReadingExportCardHandle } from './ReadingExportCard';
 import Card from './Card';
@@ -69,7 +68,6 @@ import {
   getEditorialAuthorImage,
   getEditorialMediaCropImageStyle,
   getEditorialMediaDocument,
-  getRenderableImageUrl,
   sanitizeEditorialMediaCrops,
   sanitizeEditorialMediaOverrides,
 } from '@/lib/editorial-media';
@@ -594,7 +592,6 @@ function NotebookHomeContent({
       container?.removeEventListener('transitionend', handleContainerTransition);
     };
   }, []);
-  const saintExportCardRef = useRef<SaintExportCardHandle>(null);
   const poemExportCardRef = useRef<ReadingExportCardHandle>(null);
   const bibleExportCardRef = useRef<ReadingExportCardHandle>(null);
 
@@ -1321,9 +1318,6 @@ function NotebookHomeContent({
     && (data?.santi.length === 1 || Boolean(editorialMedia.santi))
     && saintArtwork.saintName === dataOriginale?.santi[0]?.nome
   ) ? saintArtwork : null;
-  const saintImageUrl = visibleSaintArtwork
-    ? getRenderableImageUrl(editorialMedia.santi || visibleSaintArtwork.imageUrl)
-    : null;
   const isCardSaved = (section: SavedSectionId) => savedCards.some((item) => item.id === `${dataExLibris}:${section}`);
   const saveCard = (section: SavedSectionId, title: string, excerpt: string, source?: string) => {
     toggleSavedCard({ date: dataExLibris, section, title, excerpt, source });
@@ -2364,9 +2358,9 @@ function NotebookHomeContent({
             </div>
 
             <Card key={`${dataExLibris}:santi`} id="santi" title={<span className={`${janeAust.className} home-section-script-title`}>{t('saintsCard', lingua)}</span>} icon={Church} isDark={isDark} className="scroll-mt-28"
-              onExport={async () => {
-                await saintExportCardRef.current?.exportImage();
-              }}
+              shareAction={<ShareButton type="saint" data={data} date={dataExLibris} isDark={isDark} lingua={lingua}
+                saintMedia={{ artwork: saintArtwork?.saintName === dataOriginale?.santi[0]?.nome ? saintArtwork : null,
+                  overrides: editorialMedia, crop: editorialMediaCrops.tavola_santi }} />}
               isSaved={isCardSaved('santi')}
               onToggleSaved={() => saveCard('santi', data.santi.map((santo) => santo.nome).join(', '), data.santi[0]?.biografia ?? '', data.santi.map((santo) => santo.ruolo).join(' · '))}>
               <div className={`saints-card-layout ${data.santi.length > 1 ? 'has-multiple-saints' : 'has-single-saint'}`}>
@@ -2400,19 +2394,6 @@ function NotebookHomeContent({
                 />
               </div>
             </Card>
-
-            <div className="saint-export-render-source" aria-hidden="true">
-              <SaintExportCard
-                ref={saintExportCardRef}
-                santi={data.santi}
-                fotoSantoUrl={saintImageUrl}
-                dataOdierna={getDisplayDate(data, lingua, dataSelezionata)}
-                dataIso={dataExLibris}
-                isDark={isDark}
-                saveImageLabel={t('save', lingua)}
-                lingua={lingua}
-              />
-            </div>
 
             <Card key={`${dataExLibris}:avvenimenti`} id="avvenimenti" title={<span className={`${janeAust.className} home-section-script-title`}>{t('eventsCard', lingua)}</span>} icon={CalendarDays} isDark={isDark} className="scroll-mt-28 md:col-span-2"
               exportDate={formatExLibrisDate(dataExLibris)}

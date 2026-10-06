@@ -3,6 +3,8 @@ import { BibleShareDocument } from '../../components/share/BibleShareDocument.ts
 import { PoemShareDocument } from '../../components/share/PoemShareDocument.ts';
 import { QuoteShareDocument } from '../../components/share/QuoteShareDocument.ts';
 import { WordShareDocument } from '../../components/share/WordShareDocument.ts';
+import { SaintShareDocument } from '../../components/share/SaintShareDocument.ts';
+import { layoutSaintShare } from './saint-render.server.ts';
 import { loadShareAssets } from './assets.server.ts';
 import { layoutBibleShare } from './bible-render.server.ts';
 import { getShareFilename, getShareText, withCanonicalShareUrl, type ShareImageManifest, type ShareImageRequest } from './home.ts';
@@ -36,6 +38,10 @@ export async function renderShareImageRequest(request: ShareImageRequest) {
   if (payload.type === 'word') {
     const layout = await layoutWordShare(payload, options, assets);
     return render(layout, (page, seal) => WordShareDocument(payload, layout, page, seal));
+  }
+  if (payload.type === 'saint') {
+    const layout = await layoutSaintShare(payload, options, assets);
+    return render(layout, (page, seal) => SaintShareDocument(payload, layout, page, seal));
   }
   if (!options.composition) throw new ShareRequestError('Composizione Citazione richiesta.');
   const layout = await layoutQuoteShare(payload, { ...options, composition: options.composition }, assets);

@@ -3,8 +3,10 @@ import { isSameOriginRequest } from '../editor-origin.ts';
 import type { ShareImageRequest } from './home.ts';
 import type { SharePayload } from './types.ts';
 import { getPublicShareUrl } from '../public-urls.ts';
+import { normalizeEditorialMediaValue, sanitizeEditorialMediaCrop } from '../editorial-media.ts';
 
-export const MAX_SHARE_REQUEST_BYTES = 65_536;
+// Existing manual editorial images may contain up to 700k of encoded raster.
+export const MAX_SHARE_REQUEST_BYTES = 800_000;
 const MAX_TEXT_LENGTH = 16_000;
 
 export class ShareRequestError extends Error {
@@ -27,7 +29,7 @@ function text(value: unknown, name: string, maximum: number, required = false): 
 export function parseShareImageRequest(input: unknown): ShareImageRequest {
   const value = record(input), data = record(value.payload), options = record(value.options);
   const validSeal = data.type === 'word' ? ['day', 'editorial'].includes(String(data.seal)) : data.seal === 'editorial';
-  if (!['poem', 'bible', 'quote', 'word'].includes(String(data.type)) || !validSeal) {
+  if (!['poem', 'bible', 'quote', 'word', 'saint'].includes(String(data.type)) || !validSeal) {
     throw new ShareRequestError('Contenuto Share non supportato.');
   }
   if (!['post', 'story'].includes(String(options.format)) || !['light', 'dark'].includes(String(options.theme))) {
@@ -46,7 +48,24 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
   const url = getPublicShareUrl(data.type as SharePayload['type'], date);
   const common = { date, url, seal: 'editorial' as const };
   let payload: SharePayload;
-  if (data.type === 'word') {
+  if (data.type === 'saint') {
+    if (!Array.isArray(data.saints) || !data.saints.length || data.saints.length > 20) throw new ShareRequestError('Santi Share non validi.');
+    const saints = data.saints.map(item => {
+      const saint = record(item);
+      return { name: text(saint.name, 'name', 1_000, true), role: text(saint.role, 'role', 1_000),
+        years: text(saint.years, 'years', 300), biography: text(saint.biography, 'biography', MAX_TEXT_LENGTH) };
+    });
+    let artwork;
+    if (data.artwork !== undefined) {
+      const image = record(data.artwork);
+      const imageUrl = normalizeEditorialMediaValue(text(image.imageUrl, 'imageUrl', 700_000, true));
+      const crop = sanitizeEditorialMediaCrop(image.crop);
+      if (!imageUrl || !crop) throw new ShareRequestError('Iconografia Share non valida.');
+      const credit = text(image.credit, 'credit', 3_000);
+      artwork = { imageUrl, crop, credit: /inserita manualmente/iu.test(credit) ? '' : credit };
+    }
+    payload = { ...common, type: 'saint', saints, ...(artwork ? { artwork } : {}) };
+  } else if (data.type === 'word') {
     payload = {
       date, url, type: 'word', seal: data.seal as 'day' | 'editorial',
       lemma: text(data.lemma, 'lemma', 1_000, true), definition: text(data.definition, 'definition', MAX_TEXT_LENGTH, true),
