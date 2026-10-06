@@ -1984,10 +1984,15 @@ function NotebookHomeContent({
         >
           <header className="journal-hero text-center relative px-4" data-scene-safe="content">
             <div className="relative z-10" data-reveal-readability>
-              <div className="flex justify-center mb-2">
-                <div className={`masking-tape journal-date-tape ${caveat.className} text-lg font-bold tracking-wider`}>
-                  {getDisplayDate(data, lingua, dataSelezionata)}
-                </div>
+              <div className="journal-brand-lockup">
+                {/* eslint-disable-next-line @next/next/no-img-element -- preserve the original SVG asset and its intrinsic proportions */}
+                <img
+                  src="/brand/day-atlas-lockup-writers-blood.svg"
+                  alt="Day Atlas"
+                  width={1539.942}
+                  height={300.208}
+                  draggable={false}
+                />
               </div>
               <h1
                 className="journal-hero-title text-[36px] sm:text-[44px] md:text-[48px] lg:text-[52px] font-medium tracking-tight mb-2"
