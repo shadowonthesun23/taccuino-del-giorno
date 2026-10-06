@@ -87,10 +87,17 @@ export default function AuthorWorksDialog({
   const [isMounted, setIsMounted] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [hasMoreScroll, setHasMoreScroll] = useState(false);
+  const [worksScrollState, setWorksScrollState] = useState({
+    hasOverflow: false,
+    canScrollLeft: false,
+    canScrollRight: false,
+  });
   const [selectedWorkId, setSelectedWorkId] = useState(initialWorkId);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const worksScrollerRef = useRef<HTMLDivElement>(null);
+  const worksListRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const workTitleRef = useRef<HTMLHeadingElement>(null);
 
@@ -98,7 +105,7 @@ export default function AuthorWorksDialog({
     () => collection.works.find((work) => work.id === selectedWorkId) ?? collection.works[0],
     [collection.works, selectedWorkId],
   );
-  const otherWorks = collection.works.filter((work) => work.id !== selectedWork?.id);
+  const works = collection.works;
   const resources = sanitizeAuthorWorkResources(selectedWork?.resources);
 
   useEffect(() => {
@@ -161,6 +168,49 @@ export default function AuthorWorksDialog({
     };
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen || works.length === 0) return;
+
+    const scroller = worksScrollerRef.current;
+    const list = worksListRef.current;
+    if (!scroller || !list) return;
+
+    const updateWorksScrollState = () => {
+      const maxScrollLeft = Math.max(0, list.scrollWidth - list.clientWidth);
+      const controlPadding = list.classList.contains(styles.worksListWithControls)
+        ? Number.parseFloat(window.getComputedStyle(list).getPropertyValue('--works-control-padding')) || 0
+        : 0;
+      const hasOverflow = maxScrollLeft - controlPadding * 2 > 2;
+      const nextState = {
+        hasOverflow,
+        canScrollLeft: hasOverflow && list.scrollLeft > 2,
+        canScrollRight: hasOverflow && list.scrollLeft < maxScrollLeft - 2,
+      };
+
+      setWorksScrollState((current) => (
+        current.hasOverflow === nextState.hasOverflow
+        && current.canScrollLeft === nextState.canScrollLeft
+        && current.canScrollRight === nextState.canScrollRight
+          ? current
+          : nextState
+      ));
+    };
+
+    updateWorksScrollState();
+    list.addEventListener('scroll', updateWorksScrollState, { passive: true });
+    window.addEventListener('resize', updateWorksScrollState, { passive: true });
+
+    const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updateWorksScrollState);
+    resizeObserver?.observe(scroller);
+    resizeObserver?.observe(list);
+
+    return () => {
+      list.removeEventListener('scroll', updateWorksScrollState);
+      window.removeEventListener('resize', updateWorksScrollState);
+      resizeObserver?.disconnect();
+    };
+  }, [isOpen, works.length, worksScrollState.hasOverflow]);
+
   const closeDialog = () => {
     setIsOpen(false);
     window.requestAnimationFrame(() => triggerRef.current?.focus());
@@ -169,6 +219,12 @@ export default function AuthorWorksDialog({
   const selectWork = (workId: string) => {
     setSelectedWorkId(workId);
     window.requestAnimationFrame(() => workTitleRef.current?.focus());
+  };
+
+  const scrollWorks = (direction: -1 | 1) => {
+    const list = worksListRef.current;
+    if (!list) return;
+    list.scrollBy({ left: direction * Math.max(120, list.clientWidth * 0.72), behavior: 'smooth' });
   };
 
   const dialog = isMounted && selectedWork ? createPortal(
@@ -260,22 +316,48 @@ export default function AuthorWorksDialog({
             </article>
           </div>
 
-          {otherWorks.length > 0 ? (
+          {works.length > 0 ? (
             <nav className={styles.selector} aria-label={`Altre opere di ${collection.authorName}`}>
               <p className={styles.selectorLabel}>Le altre opere</p>
-              <div className={styles.worksList}>
-                {otherWorks.map((work) => (
+              <div ref={worksScrollerRef} className={styles.worksScroller}>
+                {worksScrollState.canScrollLeft ? (
                   <button
-                    key={work.id}
                     type="button"
-                    className={styles.workButton}
-                    onClick={() => selectWork(work.id)}
-                    aria-label={`Mostra ${work.title}`}
+                    className={`${styles.scrollHint} ${styles.scrollHintLeft}`}
+                    onClick={() => scrollWorks(-1)}
+                    aria-label="Scorri le altre opere verso sinistra"
                   >
-                    <WorkCover work={work} authorName={collection.authorName} thumbnail />
-                    <span className={styles.workButtonTitle}>{work.title}</span>
+                    <span aria-hidden="true">‹</span>
                   </button>
-                ))}
+                ) : null}
+                <div
+                  ref={worksListRef}
+                  className={`${styles.worksList} ${worksScrollState.hasOverflow ? styles.worksListWithControls : ''}`}
+                >
+                  {works.map((work) => (
+                    <button
+                      key={work.id}
+                      type="button"
+                      className={styles.workButton}
+                      onClick={() => selectWork(work.id)}
+                      aria-label={`Mostra ${work.title}`}
+                      aria-pressed={work.id === selectedWorkId}
+                    >
+                      <WorkCover work={work} authorName={collection.authorName} thumbnail />
+                      <span className={styles.workButtonTitle}>{work.title}</span>
+                    </button>
+                  ))}
+                </div>
+                {worksScrollState.canScrollRight ? (
+                  <button
+                    type="button"
+                    className={`${styles.scrollHint} ${styles.scrollHintRight}`}
+                    onClick={() => scrollWorks(1)}
+                    aria-label="Scorri le altre opere verso destra"
+                  >
+                    <span aria-hidden="true">›</span>
+                  </button>
+                ) : null}
               </div>
             </nav>
           ) : null}
