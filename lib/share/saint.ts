@@ -3,7 +3,7 @@ import type { SaintArtwork } from '../saint-artwork.ts';
 import { buildSaintArtworkCredit, formatSaintArtworkCredit } from '../saint-artwork-credit.ts';
 import { getPublicShareUrl } from '../public-urls.ts';
 import type { DatiTaccuino } from '../types.ts';
-import type { SaintSharePayload } from './types.ts';
+import type { SaintSharePayload, SaintShareTypography } from './types.ts';
 
 export const SAINT_TYPE = {
   name: { post: 74, story: 80 }, role: 32, biography: 36, lineHeight: 1.45,
@@ -11,6 +11,34 @@ export const SAINT_TYPE = {
   secondaryName: 46, credit: 23,
 } as const;
 export const SAINT_SPACE = { section: 26 } as const;
+export const SAINT_STANDARD_TYPOGRAPHY: SaintShareTypography = {
+  biographySize: SAINT_TYPE.biography, biographyLineHeight: SAINT_TYPE.lineHeight,
+  headerInnerGap: 16, fragmentGap: 12, sectionGap: SAINT_SPACE.section,
+  roleSize: SAINT_TYPE.role, secondaryRoleSize: SAINT_TYPE.multipleRole, creditGap: 16,
+};
+export const SAINT_MIN_BODY_SIZE = 28;
+
+/** Ordered, measured fitting: body first, leading next, secondary spacing next.
+ * The standard card is always the first candidate; no content is abbreviated. */
+export function saintTypographyCandidates(): SaintShareTypography[] {
+  const standard = SAINT_STANDARD_TYPOGRAPHY;
+  const candidates: SaintShareTypography[] = [];
+  for (let biographySize = standard.biographySize; biographySize >= 32; biographySize--)
+    candidates.push({ ...standard, biographySize });
+  for (const biographyLineHeight of [1.4, 1.35, 1.3])
+    candidates.push({ ...standard, biographySize: 32, biographyLineHeight });
+  for (const gap of [14, 12, 10]) candidates.push({ ...standard,
+    biographySize: 32, biographyLineHeight: 1.3, headerInnerGap: gap,
+    fragmentGap: gap - 4, sectionGap: gap + 8, creditGap: gap + 2,
+    roleSize: gap + 18, secondaryRoleSize: gap / 2 + 19,
+  });
+  const compact = candidates.at(-1)!;
+  for (let biographySize = 31; biographySize >= SAINT_MIN_BODY_SIZE; biographySize--) {
+    candidates.push({ ...compact, biographySize });
+    candidates.push({ ...compact, biographySize, biographyLineHeight: 1.25 });
+  }
+  return candidates;
+}
 
 export interface SaintShareMedia {
   artwork?: SaintArtwork | null;

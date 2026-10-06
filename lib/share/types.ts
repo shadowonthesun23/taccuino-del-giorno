@@ -227,8 +227,20 @@ export interface SaintSharePage extends SharePageBase {
   showArtwork: boolean;
 }
 
+export interface SaintShareTypography {
+  biographySize: number;
+  biographyLineHeight: number;
+  headerInnerGap: number;
+  fragmentGap: number;
+  sectionGap: number;
+  roleSize: number;
+  secondaryRoleSize: number;
+  creditGap: number;
+}
+
 export interface SaintShareLayout extends ShareDocumentLayout<SaintSharePage> {
   biographySize: number;
+  typography: SaintShareTypography;
   artwork?: { dataUrl: string; top: number; width: number; height: number };
 }
 

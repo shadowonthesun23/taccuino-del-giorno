@@ -68,10 +68,14 @@ export function saintArtworkCover(sourceWidth: number, sourceHeight: number, wid
 /** Opacity belongs to the paper, never to the image. No edge mask or per-block rectangles.
  * The long horizontal wash opens the right side; a broad vertical wash protects the footer. */
 export function saintPaperOpacity(x: number, y: number, width: number, theme: ShareRenderOptions['theme'], veil: SaintPaperVeil) {
-  const drift = width * 0.012 * Math.sin(y / width * 3.1);
-  const opening = smoothstep((x - veil.readingRight - drift) / (width * 0.24));
+  const drift = width * (0.012 * Math.sin(y / width * 3.1) + 0.008 * Math.sin(y / width * 1.3 + 1));
+  // A faint, deep wash begins well before the principal opening. Superposing
+  // two scales softens the shoulder instead of creating one narrow fade band.
+  const deepWash = smoothstep((x - veil.readingRight + width * 0.2 - drift) / (width * 0.46));
+  const principal = smoothstep((x - veil.readingRight + width * 0.03 - drift) / (width * 0.32));
+  const opening = deepWash * 0.08 + principal * 0.92;
   const side = 1 - opening * (theme === 'light' ? 0.82 : 0.68);
-  const footer = smoothstep((y - veil.footerTop + width * 0.22) / (width * 0.22));
+  const footer = smoothstep((y - veil.footerTop + width * 0.32) / (width * 0.32));
   return side + (1 - side) * footer;
 }
 

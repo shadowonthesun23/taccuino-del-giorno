@@ -7,7 +7,7 @@ import { SaintShareDocument } from '../components/share/SaintShareDocument.ts';
 import type { DatiTaccuino } from '../lib/types.ts';
 import { prepareShareImages, shareImageFiles } from '../lib/share/browser.ts';
 import { getShareText, getShareTitle, createHomeSharePayload, getShareImageOptions } from '../lib/share/home.ts';
-import { createSaintSharePayload } from '../lib/share/saint.ts';
+import { createSaintSharePayload, SAINT_STANDARD_TYPOGRAPHY, SAINT_MIN_BODY_SIZE, saintTypographyCandidates } from '../lib/share/saint.ts';
 import { paintSaintArtwork, prepareSaintArtwork, saintArtworkCover, saintPaperOpacity } from '../lib/share/saint-image.server.ts';
 import { renderSaintShare } from '../lib/share/saint-render.server.ts';
 import { handleShareImageRequest } from '../lib/share/service.server.ts';
@@ -25,6 +25,11 @@ const crop = { x: 50, y: 0, zoom: 1.4 };
 const bruno = { santi: [{ nome: 'San Bruno di Calabria', ruolo: 'sacerdote, fondatore dei Certosini', anni: 'ca. 1030–1101',
   biografia: 'Nato a Colonia intorno al 1030, Bruno fu maestro a Reims prima di lasciare una promettente carriera ecclesiastica per scegliere la vita eremitica. Con alcuni compagni fondò la comunità della Grande Chartreuse, dalla quale ebbe origine l’Ordine certosino. Chiamato a Roma da papa Urbano II, tornò poi alla vita di solitudine in Calabria, dove morì nel 1101.',
 }] };
+// Exact /api/oggi?data=2026-10-05 record and existing automatic artwork credit.
+const faustina = { santi: [{ nome: 'Santa Faustina Kowalska', ruolo: 'Vergine, apostola della Divina Misericordia', anni: '1905–1938',
+  biografia: 'Nata in Polonia con il nome di Elena Kowalska, entrò nella Congregazione delle Suore della Beata Vergine Maria della Misericordia. Fece della fiducia nella misericordia di Cristo il centro della propria vita spirituale e testimoniò una fede chiamata a tradursi concretamente in misericordia verso il prossimo. Morì il 5 ottobre 1938. Canonizzata da san Giovanni Paolo II nel 2000, dal 2020 la sua memoria facoltativa è iscritta nel Calendario Romano Generale il 5 ottobre.',
+}] };
+const faustinaCredit = 'Unknown author Unknown author — Saint Faustyna Kowalska portrait (1931) · Wikimedia Commons · Public domain';
 
 // Generated pixels only exercise alpha, crop and dimensions: no synthetic artwork is published.
 async function raster(width = 240, height = 360) {
@@ -120,11 +125,71 @@ test('Paper opacity opens broadly toward the right, protects the footer and neve
     const image = await paintSaintArtwork(bytes, input, 400, 500, theme, veil);
     const data = await sharp(Buffer.from(image.split(',')[1], 'base64')).ensureAlpha().raw().toBuffer();
     assert.equal(data[3], 255);
-    assert.equal(saintPaperOpacity(180, 230, 400, theme, veil), 1);
+    assert.ok(saintPaperOpacity(180, 230, 400, theme, veil) > 0.98);
     assert.ok(saintPaperOpacity(240, 230, 400, theme, veil) > saintPaperOpacity(280, 230, 400, theme, veil));
     assert.ok(saintPaperOpacity(280, 230, 400, theme, veil) > saintPaperOpacity(320, 230, 400, theme, veil));
     assert.equal(saintPaperOpacity(390, 420, 400, theme, veil), 1);
     assert.ok(saintPaperOpacity(390, 180, 400, theme, veil) < 0.4, 'No top/bottom image-edge feathering.');
+  }
+});
+
+test('Layered paper transition begins gently and has a smaller peak opacity slope than the approved previous wash', () => {
+  const width = 1080, readingRight = 647, y = 400, veil = { readingRight, footerTop: 1100 };
+  const smooth = (v: number) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
+  for (const theme of ['light', 'dark'] as const) {
+    const strength = theme === 'light' ? 0.82 : 0.68;
+    const old = (x: number) => 1 - smooth((x - readingRight - width * 0.012 * Math.sin(y / width * 3.1)) / (width * 0.24)) * strength;
+    const next = (x: number) => saintPaperOpacity(x, y, width, theme, veil);
+    let oldPeak = 0, nextPeak = 0;
+    for (let x = 1; x < width; x++) {
+      oldPeak = Math.max(oldPeak, Math.abs(old(x) - old(x - 1)));
+      nextPeak = Math.max(nextPeak, Math.abs(next(x) - next(x - 1)));
+      assert.ok(next(x) <= next(x - 1), 'The wash is continuous and monotonic across the page.');
+    }
+    assert.ok(nextPeak < oldPeak * 0.8);
+    assert.ok(next(600) > 0.97 && next(600) < old(600), 'Gentle absorption reaches the text-side shoulder without soiling it.');
+    assert.ok(Math.abs(next(1079) - old(1079)) < 0.001, 'The right-hand subject retains the approved visibility.');
+  }
+});
+
+test('Fitting candidates preserve the standard first, then reduce body, leading and secondary gaps in order', () => {
+  const choices = saintTypographyCandidates();
+  assert.deepEqual(choices[0], SAINT_STANDARD_TYPOGRAPHY);
+  assert.deepEqual(choices.slice(0, 5).map(t => [t.biographySize, t.biographyLineHeight, t.headerInnerGap]),
+    [36, 35, 34, 33, 32].map(size => [size, 1.45, 16]));
+  assert.deepEqual(choices.slice(5, 8).map(t => t.biographyLineHeight), [1.4, 1.35, 1.3]);
+  assert.deepEqual(choices.slice(8, 11).map(t => t.headerInnerGap), [14, 12, 10]);
+  for (const t of choices) {
+    assert.ok(t.biographySize >= SAINT_MIN_BODY_SIZE && t.biographySize <= 36);
+    assert.ok(t.biographyLineHeight >= 1.25 && t.biographyLineHeight <= 1.45);
+    assert.ok(t.roleSize >= 28 && t.secondaryRoleSize >= 24);
+  }
+});
+
+test('Yesterday’s complete Faustina biography produces one PNG through the real API in both formats/themes, with or without iconography', async () => {
+  const imageUrl = await raster();
+  const payload = createSaintSharePayload(faustina, { date: '2026-10-05' });
+  for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) for (const artwork of [undefined, { imageUrl, credit: faustinaCredit, crop: { x: 50, y: 0, zoom: 1 } }]) {
+    const input = { payload: { ...payload, artwork }, options: { format, theme } };
+    const response = await handleShareImageRequest(new Request('http://localhost:3000/api/share', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+    }));
+    assert.equal(response.status, 200, `${format}/${theme}/${!!artwork}`);
+    const result = await prepareShareImages(response, input);
+    try {
+      assert.equal(result.files.length, 1);
+      assert.ok(result.manifest.text.includes(faustina.santi[0].biografia));
+      const info = await sharp(Buffer.from(await result.files[0].arrayBuffer())).metadata();
+      assert.equal(info.width, 1080);
+      assert.equal(info.height, format === 'post' ? 1350 : 1920);
+    } finally { result.dispose(); }
+  }
+  for (const format of ['post', 'story'] as const) {
+    const result = await renderSaintShare({ ...payload, artwork: { imageUrl, credit: faustinaCredit, crop: { x: 50, y: 0, zoom: 1 } } }, { format, theme: 'light' });
+    assert.equal(reconstruct(result.layout, 0), faustina.santi[0].biografia);
+    assert.ok(result.layout.typography.biographySize < 36);
+    assert.ok(result.layout.pages[0].contentHeight <= result.layout.bodyCapacity);
+    assert.doesNotMatch(result.layout.pages[0].blocks[0].text, /…|\.\.\./u);
   }
 });
 
@@ -155,6 +220,7 @@ test('San Bruno without an editorial crop retains the upper face and places it o
     for (const theme of ['light', 'dark'] as const) {
       const result = await renderSaintShare(payload, { format, theme });
       assert.equal(result.pages.length, 1);
+      assert.deepEqual(result.layout.typography, SAINT_STANDARD_TYPOGRAPHY, 'Today’s successful typography remains the starting layout.');
       assert.equal(reconstruct(result.layout, 0), bruno.santi[0].biografia);
       assert.equal(result.layout.artwork?.height, height);
     }
@@ -206,10 +272,13 @@ test('Horizontal and vertical sources occupy the same large background without c
   }
 });
 
-test('An exceptionally long name with a complete biography reports the reading-column limit rather than hiding text or the subject', async () => {
+test('A long name with a complete biography fits adaptively on a single Story without widening the reading column', async () => {
   const payload = { ...await illustrated(), saints: [{ ...base.saints[0], name: Array(2).fill(base.saints[0].name).join(' ') }] };
-  await assert.rejects(renderSaintShare(payload, { format: 'story', theme: 'light' }), ShareLayoutError);
-  assert.ok(getShareText(payload).includes(base.saints[0].biography));
+  const result = await renderSaintShare(payload, { format: 'story', theme: 'light' });
+  assert.equal(result.pages.length, 1);
+  assert.equal(reconstruct(result.layout, 0), base.saints[0].biography);
+  assert.ok(result.layout.biographySize >= SAINT_MIN_BODY_SIZE);
+  assert.equal(result.layout.pages[0].textWidth, 547);
 });
 
 test('Multiple saints retain full saved text, roles and identities within one card, with or without background', async () => {
@@ -246,7 +315,7 @@ test('Unsupported/unavailable artwork safely yields the typography layout; trust
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('Exceptional overflowing content reports the single-card limit, never creates a second slide or truncates Text', async () => {
+test('Out-of-scale input cannot silently bypass the readable type floor, clip text or produce partial PNGs', async () => {
   const biography = `  ${Array(10).fill(day.santi[0].biografia).join('\r\n\r\n')}\r\n`;
   const payload = { ...base, saints: [{ ...base.saints[0], biography }] };
   await assert.rejects(renderSaintShare(payload, { format: 'post', theme: 'light' }), ShareLayoutError);
@@ -255,7 +324,7 @@ test('Exceptional overflowing content reports the single-card limit, never creat
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payload, options: { format: 'post', theme: 'light' } }),
   }));
   assert.equal(response.status, 422);
-  assert.match((await response.json()).error, /una sola card/u);
+  assert.match((await response.json()).error, /28 px/u);
 });
 
 test('Saint API prepares one PNG for the existing modal/native share/download, with complete Text/Link', async () => {
