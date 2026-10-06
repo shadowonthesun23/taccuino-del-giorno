@@ -1,7 +1,7 @@
 import { SaintShareDocument, SaintShareFooter, SaintShareFragment, SaintShareHeader } from '../../components/share/SaintShareDocument.ts';
 import { loadShareAssets, type ShareAssets } from './assets.server.ts';
 import { getShareFrame, getShareSeal, measureShareDocument, measureShareNodes, renderSharePages } from './renderer.server.ts';
-import { paintSaintArtwork, prepareSaintArtwork, type SaintInkArea } from './saint-image.server.ts';
+import { paintSaintArtwork, prepareSaintArtwork } from './saint-image.server.ts';
 import { SAINT_SPACE, SAINT_TYPE } from './saint.ts';
 import { ShareLayoutError, type SaintShareBlock, type SaintShareLayout, type SaintSharePayload, type ShareRenderOptions } from './types.ts';
 
@@ -11,22 +11,23 @@ export async function layoutSaintShare(payload: SaintSharePayload, options: Shar
   const assets = providedAssets ?? await loadShareAssets();
   const canvas = getShareFrame(options);
   const prepared = await prepareSaintArtwork(payload.artwork);
+  const illustratedSingle = !!prepared && payload.saints.length === 1;
+  const readingWidth = illustratedSingle ? Math.round(canvas.contentWidth * 0.6) : canvas.contentWidth;
   const { frame: measured } = await measureShareDocument(canvas, assets, [
-    SaintShareHeader(payload, canvas.contentWidth, options),
+    SaintShareHeader(payload, readingWidth, options),
     SaintShareFooter(payload, canvas.contentWidth, options, getShareSeal(assets, options), !!prepared),
   ], 32 * SAINT_TYPE.lineHeight);
   const frame = { ...measured, footerHeight: measured.footerHeight + 1,
     footerTop: measured.footerTop - 1, bodyCapacity: measured.bodyCapacity - 1 };
 
   let biographySize: number = SAINT_TYPE.biography;
-  let textWidth = prepared && payload.saints.length === 1 ? Math.round(canvas.contentWidth * 0.88) : canvas.contentWidth;
+  let textWidth = readingWidth;
   let blocks: SaintShareBlock[] = [], contentHeight = 0;
-  // Recover full reading width before a modest 36→32px adjustment.
+  // Keep the illustrated reading column controlled even when fitting a longer biography.
   const choices = [
     { size: SAINT_TYPE.biography, width: textWidth },
-    { size: SAINT_TYPE.biography, width: canvas.contentWidth },
-    { size: 34, width: canvas.contentWidth },
-    { size: 32, width: canvas.contentWidth },
+    { size: 34, width: textWidth },
+    { size: 32, width: textWidth },
   ];
   for (const choice of choices) {
     biographySize = choice.size; textWidth = choice.width;
@@ -49,20 +50,10 @@ export async function layoutSaintShare(payload: SaintSharePayload, options: Shar
 
   let artwork: SaintShareLayout['artwork'];
   if (prepared) {
-    const top = canvas.safeArea.top + 32;
-    const width = canvas.contentWidth;
-    const height = canvas.height - canvas.safeArea.bottom - top - 1;
-    const inkAreas: SaintInkArea[] = [
-      { left: 0, top: canvas.safeArea.top - top - 10, width, height: frame.headerHeight + 20 },
-      { left: 0, top: frame.footerTop - top - 10, width, height: frame.footerHeight + 20 },
-    ];
-    let blockTop = frame.bodyTop;
-    for (const block of blocks) {
-      inkAreas.push({ left: 0, top: blockTop - top - 8, width: textWidth, height: block.height + 16 });
-      blockTop += block.height + SAINT_SPACE.section;
-    }
-    const dataUrl = await paintSaintArtwork(prepared.bytes, payload.artwork!, width, height, options.theme, inkAreas);
-    artwork = { dataUrl, top, width, height };
+    const { width, height } = canvas;
+    const dataUrl = await paintSaintArtwork(prepared.bytes, payload.artwork!, width, height, options.theme,
+      { readingRight: canvas.inset + textWidth + 16, footerTop: frame.footerTop });
+    artwork = { dataUrl, top: 0, width, height };
   }
   return { ...frame, biographySize, pages: [{ index: 1, total: 1, blocks, contentHeight,
     textWidth, textCapacity: frame.bodyCapacity, showArtwork: !!artwork }], ...(artwork ? { artwork } : {}) };
@@ -71,5 +62,6 @@ export async function layoutSaintShare(payload: SaintSharePayload, options: Shar
 export async function renderSaintShare(payload: SaintSharePayload, options: ShareRenderOptions) {
   const assets = await loadShareAssets();
   const layout = await layoutSaintShare(payload, options, assets);
-  return { layout, ...await renderSharePages(layout, (page, seal) => SaintShareDocument(payload, layout, page, seal), assets) };
+  return { layout, ...await renderSharePages(layout, (page, seal) => SaintShareDocument(payload, layout, page, seal), assets,
+    layout.artwork ? Buffer.from(layout.artwork.dataUrl.split(',')[1], 'base64') : undefined) };
 }

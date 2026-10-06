@@ -1,4 +1,4 @@
-import { Children, cloneElement, createElement as h, type CSSProperties, type ReactNode } from 'react';
+import { cloneElement, createElement as h, type CSSProperties } from 'react';
 import { formatSharePage } from '../../lib/share/metadata.ts';
 import { SAINT_SPACE, SAINT_TYPE } from '../../lib/share/saint.ts';
 import { SHARE_FONTS, SHARE_PALETTES, SHARE_TYPE } from '../../lib/share/tokens.ts';
@@ -61,13 +61,7 @@ export function SaintShareDocument(payload: SaintSharePayload, layout: SaintShar
     key: block.id, style: { ...column, marginTop: index ? SAINT_SPACE.section : 0 },
   }, SaintShareFragment(payload, block, page.textWidth, layout, layout.biographySize))));
   const art = layout.artwork;
-  const painting = page.showArtwork && art ? h('div', { 'data-share-box': 'saint-iconography', style: {
-    ...column, position: 'absolute', left: layout.inset, top: art.top, width: art.width, height: art.height,
-    // The painting is the first layer of the page, independently of the text flow.
-  } }, h('img', { src: art.dataUrl, width: art.width, height: art.height,
-    style: { width: art.width, height: art.height } })) : null;
-  const document = ShareDocumentBase(layout, SaintShareHeader(payload, layout.contentWidth, layout, page.index, page.total),
+  // Full-bleed painting + textured paper are composed by Sharp below this transparent document.
+  return ShareDocumentBase(layout, SaintShareHeader(payload, page.textWidth, layout, page.index, page.total),
     [text], SaintShareFooter(payload, layout.contentWidth, layout, seal, !!art));
-  const { children } = document.props as { children?: ReactNode };
-  return cloneElement(document, {}, painting, ...Children.toArray(children));
 }

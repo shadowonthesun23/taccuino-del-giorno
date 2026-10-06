@@ -1,4 +1,4 @@
-import { DEFAULT_EDITORIAL_MEDIA_CROP, sanitizeEditorialMediaCrop, type EditorialMediaCrop, type EditorialMediaOverrides } from '../editorial-media.ts';
+import { sanitizeEditorialMediaCrop, type EditorialMediaCrop, type EditorialMediaOverrides } from '../editorial-media.ts';
 import type { SaintArtwork } from '../saint-artwork.ts';
 import { buildSaintArtworkCredit, formatSaintArtworkCredit } from '../saint-artwork-credit.ts';
 import { getPublicShareUrl } from '../public-urls.ts';
@@ -34,7 +34,8 @@ export function createSaintSharePayload(
     saints: day.santi.map(saint => ({ name: saint.nome, role: saint.ruolo, years: saint.anni, biography: saint.biografia })),
     ...(artwork?.imageUrl ? { artwork: {
       imageUrl: artwork.imageUrl, credit: credit.replace(/^Iconografia:\s*/u, ''),
-      crop: sanitizeEditorialMediaCrop(media?.crop) ?? { ...DEFAULT_EDITORIAL_MEDIA_CROP },
+      // Without an editorial crop, retain the upper subject rather than centre-cropping a portrait.
+      crop: sanitizeEditorialMediaCrop(media?.crop) ?? { x: 50, y: 0, zoom: 1 },
     } } : {}),
   };
 }

@@ -8,20 +8,23 @@ import type { DatiTaccuino } from '../lib/types.ts';
 import { prepareShareImages, shareImageFiles } from '../lib/share/browser.ts';
 import { getShareText, getShareTitle, createHomeSharePayload, getShareImageOptions } from '../lib/share/home.ts';
 import { createSaintSharePayload } from '../lib/share/saint.ts';
-import { paintSaintArtwork, prepareSaintArtwork, saintPaperAlpha, saintInkProtection } from '../lib/share/saint-image.server.ts';
+import { paintSaintArtwork, prepareSaintArtwork, saintArtworkCover, saintPaperOpacity } from '../lib/share/saint-image.server.ts';
 import { renderSaintShare } from '../lib/share/saint-render.server.ts';
 import { handleShareImageRequest } from '../lib/share/service.server.ts';
 import { parseShareImageRequest, ShareRequestError } from '../lib/share/request.ts';
 import type { SaintShareArtwork, SaintShareLayout, SaintSharePayload } from '../lib/share/types.ts';
 import { ShareLayoutError } from '../lib/share/types.ts';
 
-// Exact saved public record from /api/oggi?data=2026-08-06 (6 October 2026).
+// Exact saved public record from /api/oggi?data=2026-08-06.
 const day = { santi: [{ nome: 'Trasfigurazione del Signore', ruolo: 'Festa del Signore', anni: 'evento evangelico',
   biografia: "Il 6 agosto la Chiesa celebra la Trasfigurazione di Gesù. Sul monte, davanti a Pietro, Giacomo e Giovanni, il volto di Cristo cambia d'aspetto e le sue vesti diventano sfolgoranti; accanto a lui appaiono Mosè ed Elia e dalla nube viene l'invito ad ascoltare il Figlio. La festa contempla una trasformazione che non cancella l'identità, ma ne manifesta in modo nuovo la verità e la gloria.",
 }] };
 const base = createSaintSharePayload(day, { date: '2026-08-06' });
 const credit = 'Raffaello Sanzio — Trasfigurazione · Pinacoteca Vaticana';
 const crop = { x: 50, y: 0, zoom: 1.4 };
+const bruno = { santi: [{ nome: 'San Bruno di Calabria', ruolo: 'sacerdote, fondatore dei Certosini', anni: 'ca. 1030–1101',
+  biografia: 'Nato a Colonia intorno al 1030, Bruno fu maestro a Reims prima di lasciare una promettente carriera ecclesiastica per scegliere la vita eremitica. Con alcuni compagni fondò la comunità della Grande Chartreuse, dalla quale ebbe origine l’Ordine certosino. Chiamato a Roma da papa Urbano II, tornò poi alla vita di solitudine in Calabria, dove morì nel 1101.',
+}] };
 
 // Generated pixels only exercise alpha, crop and dimensions: no synthetic artwork is published.
 async function raster(width = 240, height = 360) {
@@ -94,14 +97,7 @@ test('Saint request accepts existing large manual rasters, whitelists fields, pr
   ]) assert.throws(() => parseShareImageRequest({ payload: invalid, options: { format: 'post', theme: 'light' } }), ShareRequestError);
 });
 
-test('Painted background combines uneven absorption, dry margins and a recognizable center deterministically', async () => {
-  assert.equal(saintPaperAlpha(0, 100, 400, 500), 0);
-  assert.equal(saintPaperAlpha(399, 100, 400, 500), 0);
-  assert.equal(saintPaperAlpha(200, 0, 400, 500), 0);
-  assert.equal(saintPaperAlpha(200, 499, 400, 500), 0);
-  assert.ok(saintPaperAlpha(200, 250, 400, 500) > 150);
-  const band = [50, 80, 120, 200, 270, 320].map(y => saintPaperAlpha(28, y, 400, 500));
-  assert.ok(new Set(band).size > 3, 'Edges are organic rather than a uniform opacity rectangle.');
+test('Full-card background has no transparent image perimeter and reuses deterministic textured paper above the image', async () => {
   const payload = await illustrated();
   const art = payload.artwork!;
   const bytes = Buffer.from(art.imageUrl.split(',')[1], 'base64');
@@ -109,24 +105,26 @@ test('Painted background combines uneven absorption, dry margins and a recogniza
   assert.equal(first, await paintSaintArtwork(bytes, art, 400, 500, 'light'));
   assert.notEqual(first, await paintSaintArtwork(bytes, art, 400, 500, 'dark'));
   const { data } = await sharp(Buffer.from(first.split(',')[1], 'base64')).raw().toBuffer({ resolveWithObject: true });
-  const center = (250 * 400 + 200) * 4;
-  assert.ok(data[center + 3] > 150 && data[center + 3] < 240);
-  assert.equal(data[3], 0);
-  assert.ok(data[center] > 64 && data[center] < 105, 'A restrained paper veil softens dark art without erasing it.');
+  for (let index = 3; index < data.length; index += 4) assert.equal(data[index], 255);
+  assert.ok(data[(250 * 400 + 390) * 4] < 130, 'Right-hand artwork stays recognizable.');
+  assert.ok(data[(250 * 400 + 80) * 4] > 230, 'The reading side is opaque paper.');
+  const texture = new Set(Array.from({ length: 30 }, (_, y) => data[(y * 400 + 80) * 4]));
+  assert.ok(texture.size > 2, 'Existing paper grain sits above the image.');
 });
 
-test('Measured reading regions receive a continuous paper wash, while the surrounding painting retains its mass', async () => {
+test('Paper opacity opens broadly toward the right, protects the footer and never follows rectangular text boxes', async () => {
   const input = (await illustrated()).artwork!;
   const bytes = Buffer.from(input.imageUrl.split(',')[1], 'base64');
-  const areas = [{ left: 0, top: 100, width: 180, height: 200 }];
+  const veil = { readingRight: 220, footerTop: 420 };
   for (const theme of ['light', 'dark'] as const) {
-    const image = await paintSaintArtwork(bytes, input, 400, 500, theme, areas);
+    const image = await paintSaintArtwork(bytes, input, 400, 500, theme, veil);
     const data = await sharp(Buffer.from(image.split(',')[1], 'base64')).ensureAlpha().raw().toBuffer();
-    const alpha = (x: number, y: number) => data[(y * 400 + x) * 4 + 3];
-    assert.ok(alpha(160, 230) <= 23, 'Readable text must never sit on a strong image.');
-    assert.ok(alpha(280, 230) > 140, 'The artwork remains present outside the reading area.');
-    assert.ok(saintInkProtection(215, 200, areas, theme) > saintInkProtection(180, 200, areas, theme));
-    assert.ok(saintInkProtection(215, 200, areas, theme) < saintInkProtection(255, 200, areas, theme));
+    assert.equal(data[3], 255);
+    assert.equal(saintPaperOpacity(180, 230, 400, theme, veil), 1);
+    assert.ok(saintPaperOpacity(240, 230, 400, theme, veil) > saintPaperOpacity(280, 230, 400, theme, veil));
+    assert.ok(saintPaperOpacity(280, 230, 400, theme, veil) > saintPaperOpacity(320, 230, 400, theme, veil));
+    assert.equal(saintPaperOpacity(390, 420, 400, theme, veil), 1);
+    assert.ok(saintPaperOpacity(390, 180, 400, theme, veil) < 0.4, 'No top/bottom image-edge feathering.');
   }
 });
 
@@ -141,6 +139,28 @@ test('Saved focal crop and zoom affect the image, without altering its source or
   assert.equal(artwork.crop.y, 0);
 });
 
+test('San Bruno without an editorial crop retains the upper face and places it on the right in both formats', async () => {
+  const payload = createSaintSharePayload(bruno, { date: '2026-10-06', saintMedia: { overrides: { santi: await raster() } } });
+  assert.deepEqual(payload.artwork?.crop, { x: 50, y: 0, zoom: 1 });
+  for (const format of ['post', 'story'] as const) {
+    const height = format === 'post' ? 1350 : 1920;
+    // Face bounds from the real saved 897×1280 source, not a face-detector claim.
+    const cover = saintArtworkCover(897, 1280, 1080, height, payload.artwork!.crop);
+    const left = 300 * cover.scaledWidth / 897 - cover.left;
+    const right = 565 * cover.scaledWidth / 897 - cover.left;
+    const top = 95 * cover.scaledHeight / 1280 - cover.top;
+    const bottom = 540 * cover.scaledHeight / 1280 - cover.top;
+    assert.ok(left > 500 && right < 1080 && top >= 0 && bottom < height);
+    assert.ok((left + right) / 2 > 1080 * 0.7);
+    for (const theme of ['light', 'dark'] as const) {
+      const result = await renderSaintShare(payload, { format, theme });
+      assert.equal(result.pages.length, 1);
+      assert.equal(reconstruct(result.layout, 0), bruno.santi[0].biografia);
+      assert.equal(result.layout.artwork?.height, height);
+    }
+  }
+});
+
 for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) {
   test(`Saint stays a single complete card with a broad background or typography only (${format} ${theme})`, async () => {
     const payload = await illustrated();
@@ -148,20 +168,20 @@ for (const format of ['post', 'story'] as const) for (const theme of ['light', '
       const result = await renderSaintShare(input, { format, theme });
       assert.equal(reconstruct(result.layout, 0), day.santi[0].biografia);
       assert.equal(result.pages.length, 1);
-      assert.equal(result.layout.biographySize, 36);
+      assert.ok(result.layout.biographySize >= 32 && result.layout.biographySize <= 36);
       assert.ok(result.pages.every(({ page }) => page.contentHeight <= result.layout.bodyCapacity));
       assert.equal(!!result.layout.artwork, !!input.artwork);
       const tree = SaintShareDocument(input, result.layout, result.layout.pages[0], '');
-      assert.equal(box(tree, 'saint-iconography'), !!input.artwork);
+      assert.equal(box(tree, 'saint-iconography'), false, 'Painting is a Sharp background, not a bounded image in the document.');
       assert.equal(box(tree, 'saint-artwork-credit'), !!input.artwork);
       assert.equal(box(tree, 'saint-page-number'), result.pages.length > 1);
       assert.ok(box(tree, 'saint-name') && box(tree, 'footer') && box(tree, 'seal'));
       if (!input.artwork) assert.equal(result.layout.pages[0].textWidth, result.layout.contentWidth);
       if (result.layout.artwork) {
-        assert.equal(result.layout.artwork.width, result.layout.contentWidth);
-        assert.ok(result.layout.artwork.height > 1100);
-        const children = Children.toArray(isValidElement<{ children: ReactNode }>(tree) ? tree.props.children : undefined);
-        assert.ok(box(children[0], 'saint-iconography'), 'Painting is behind the header/body/footer, outside text flow.');
+        assert.equal(result.layout.artwork.width, result.layout.width);
+        assert.equal(result.layout.artwork.height, result.layout.height);
+        assert.equal(result.layout.artwork.top, 0);
+        assert.equal(result.layout.pages[0].textWidth, Math.round(result.layout.contentWidth * 0.6));
       }
       for (const { boxes, png } of result.pages) {
         const info = await sharp(png).metadata();
@@ -180,19 +200,16 @@ test('Horizontal and vertical sources occupy the same large background without c
   for (const format of ['post', 'story'] as const) {
     const result = await renderSaintShare(payload, { format, theme: 'light' });
     assert.equal(result.pages.length, 1);
-    assert.equal(result.layout.artwork?.width, result.layout.contentWidth);
+    assert.equal(result.layout.artwork?.width, result.layout.width);
     assert.equal(result.layout.pages[0].textCapacity, result.layout.bodyCapacity);
     assert.equal(reconstruct(result.layout, 0), day.santi[0].biografia);
   }
 });
 
-test('An unusually long name keeps the background large and uses measured typography on one card', async () => {
+test('An exceptionally long name with a complete biography reports the reading-column limit rather than hiding text or the subject', async () => {
   const payload = { ...await illustrated(), saints: [{ ...base.saints[0], name: Array(2).fill(base.saints[0].name).join(' ') }] };
-  const result = await renderSaintShare(payload, { format: 'story', theme: 'light' });
-  assert.equal(result.pages.length, 1);
-  assert.ok(result.layout.artwork && result.layout.artwork.height > 1100);
-  assert.equal(reconstruct(result.layout, 0), base.saints[0].biography);
-  assert.ok(result.pages.every(({ page }) => page.contentHeight <= result.layout.bodyCapacity));
+  await assert.rejects(renderSaintShare(payload, { format: 'story', theme: 'light' }), ShareLayoutError);
+  assert.ok(getShareText(payload).includes(base.saints[0].biography));
 });
 
 test('Multiple saints retain full saved text, roles and identities within one card, with or without background', async () => {

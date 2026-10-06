@@ -85,9 +85,14 @@ export function assertSharePageBounds(layout: ShareLayoutFrame, boxes: ShareLayo
 
 export async function renderSharePages<Page extends SharePageBase>(
   layout: ShareDocumentLayout<Page>, document: (page: Page, sealDataUrl: string) => ReactNode, assets: ShareAssets,
+  background?: Buffer,
 ) {
   const sealDataUrl = getShareSeal(assets, layout);
-  const paper = createPaperPixels(layout.width, layout.height, layout.theme);
+  const paper = background ? undefined : createPaperPixels(layout.width, layout.height, layout.theme);
+  if (background) {
+    const info = await sharp(background).metadata();
+    if (info.width !== layout.width || info.height !== layout.height) throw new ShareLayoutError('Dimensioni del fondale Share non valide.');
+  }
   const pages = [];
   for (const page of layout.pages) {
     const boxes: ShareLayoutBox[] = [];
@@ -101,7 +106,8 @@ export async function renderSharePages<Page extends SharePageBase>(
       },
     });
     assertSharePageBounds(layout, boxes);
-    const png = await sharp(paper, { raw: { width: layout.width, height: layout.height, channels: 3 } })
+    const canvas = background ? sharp(background) : sharp(paper!, { raw: { width: layout.width, height: layout.height, channels: 3 } });
+    const png = await canvas
       .composite([{ input: Buffer.from(svg) }]).png().toBuffer();
     pages.push({ page, png, boxes });
   }

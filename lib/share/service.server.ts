@@ -21,11 +21,11 @@ const MAX_SHARE_PAGES = 24;
 export async function renderShareImageRequest(request: ShareImageRequest) {
   const payload = withCanonicalShareUrl(request.payload), { options } = request;
   const assets = await loadShareAssets(payload.type === 'word' ? payload.seal : 'editorial');
-  async function render<Page extends SharePageBase>(layout: ShareDocumentLayout<Page>, document: (page: Page, seal: string) => ReactNode) {
+  async function render<Page extends SharePageBase>(layout: ShareDocumentLayout<Page>, document: (page: Page, seal: string) => ReactNode, background?: Buffer) {
     if (layout.pages.length > MAX_SHARE_PAGES) {
       throw new ShareLayoutError('Il contenuto supera il limite di 24 immagini per una condivisione. Il testo integrale resta disponibile.');
     }
-    return { layout, ...await renderSharePages(layout, document, assets) };
+    return { layout, ...await renderSharePages(layout, document, assets, background) };
   }
   if (payload.type === 'poem') {
     const layout = await layoutPoemShare(payload, options, assets);
@@ -41,7 +41,8 @@ export async function renderShareImageRequest(request: ShareImageRequest) {
   }
   if (payload.type === 'saint') {
     const layout = await layoutSaintShare(payload, options, assets);
-    return render(layout, (page, seal) => SaintShareDocument(payload, layout, page, seal));
+    return render(layout, (page, seal) => SaintShareDocument(payload, layout, page, seal),
+      layout.artwork ? Buffer.from(layout.artwork.dataUrl.split(',')[1], 'base64') : undefined);
   }
   if (!options.composition) throw new ShareRequestError('Composizione Citazione richiesta.');
   const layout = await layoutQuoteShare(payload, { ...options, composition: options.composition }, assets);
