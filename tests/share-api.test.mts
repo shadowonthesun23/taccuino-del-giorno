@@ -14,7 +14,7 @@ import { handleShareImageRequest, renderShareImageRequest } from '../lib/share/s
 import { ShareLayoutError, type ShareLayoutBox } from '../lib/share/types.ts';
 
 // Whole-PNG hashes include the canonical public URL, 24/26px date, Geist Mono and omitted single-page counters.
-// Updating URLs was verified to change only URL pixels; all layout boxes and page counts remain identical.
+// Quote fixtures now lock full anniversary bios, centered Firma and single-image fitting.
 // protectedHashes lock pixels outside the current mono metadata boxes.
 const approved = [
   {
@@ -201,10 +201,10 @@ const approved = [
     "theme": "light",
     "pages": 1,
     "hashes": [
-      "7dac8b2b356142fbe8ac571bbe8189043baacec69d33b7d992b9d404fb0d94b0"
+      "65dc38610afdbff176050cc17789f08c7119df39431cb3eb4ec101f27c609da4"
     ],
     "protectedHashes": [
-      "73647cf9a1c76f7c96ec669ca7755fef98d69a74636e9164c939e34d91739769"
+      "f1a26cfef7db6ca09c5bf7ce4ea29d7a18932290172feb04a91a7e7216467bd3"
     ]
   },
   {
@@ -215,10 +215,10 @@ const approved = [
     "theme": "dark",
     "pages": 1,
     "hashes": [
-      "fe97200dd2e005e23c82a88fbaa1759b6ca8c61e8b988c8db21b18030f01922c"
+      "531465f7bc4cebf849b8ea912f46ab282792db55c07dd2ce70d1d4ef2aa1a812"
     ],
     "protectedHashes": [
-      "d9e1359411f0271cae4fe0c78c076aa65e98af4774670c881d0bb6571f994acf"
+      "0e2bd78b2e548793b85288edf1786e04f0d4a8b99268b5a6d1a1bf382a5331df"
     ]
   },
   {
@@ -229,10 +229,10 @@ const approved = [
     "theme": "light",
     "pages": 1,
     "hashes": [
-      "6b8522771860ad51a3ad1bc71477feb3b11cc270847877582f516cc61886bca8"
+      "a4424e6d2d27df37488cb4dfbaa8cae11004186775c683e6b01fb8b750e86f0f"
     ],
     "protectedHashes": [
-      "812048608aa0e4fcde3d2c0d242f2914ba4fc1d56a2e94fbc7cd265116a3cf04"
+      "2ca7cceb6c976ffeb1c29c59c1afe3c45fd385ee0c5197a75f95f4201db4c312"
     ]
   },
   {
@@ -243,10 +243,10 @@ const approved = [
     "theme": "dark",
     "pages": 1,
     "hashes": [
-      "b5d6a87b55198ccdc818cd65f850178befdbce593b141ec381cc8914eea9229d"
+      "c26a2af9338d1302e3ea1f825f6b803c93dfdbde400f5157ffe583a7913d2fc1"
     ],
     "protectedHashes": [
-      "e4f7e16b50ad99f300e8ad48c5bb8fb394572925581c591483dcb354a732ec3b"
+      "7ce27705f3ed4d2b5549445b0b9eab2fdac188d53034a0b85f596a457d6ced4d"
     ]
   },
   {
@@ -257,10 +257,10 @@ const approved = [
     "theme": "light",
     "pages": 1,
     "hashes": [
-      "7e9bc23c73ea6e067828741cf6ec646307532b7cc1e810b5f1067551e6743765"
+      "e41c27614a2399d341c854a470efec0431db402b7309e4111761310ff82643e0"
     ],
     "protectedHashes": [
-      "f462f090e4efa19fdc5a1007909d3c4e7dd9b7b75fd281bba9b27d6eae9ab9d0"
+      "182ffa420901e884344ffdbd1d0a88be2ce0c80a772d428058ab27c086b922cd"
     ]
   },
   {
@@ -271,10 +271,10 @@ const approved = [
     "theme": "dark",
     "pages": 1,
     "hashes": [
-      "f9d9577a6bd1370345001f79c9c57dc6b2df7bba93ddc061ff228750553b0ec7"
+      "00b1f53dad5ced3b0796b8a54ecb692218d44e5b2806dcf7b2b00f18190b2fa6"
     ],
     "protectedHashes": [
-      "69cc772093fa329120d28b853adc5a83eb3fe26e8e4ad26a0fdf5c6475154a24"
+      "45e0e8f7a6ec715f7bf1dc399d50c7cf34122721289e13db8a209a40ed8d1a52"
     ]
   },
   {
@@ -285,10 +285,10 @@ const approved = [
     "theme": "light",
     "pages": 1,
     "hashes": [
-      "fde01676a8d7c4acf95f186ed06405b4fea01d1f257265da0ab2999081ad9286"
+      "4b96495a27e509c0344de87ba457edc533a6aa0ed31ed1dac35876b987e18fcf"
     ],
     "protectedHashes": [
-      "485172ebdb1ad0110fac8d125e181b3d08765d35478bd4d6906584da60f5439b"
+      "52cd767536d7dce9de9ea0db37938dfa1bd796ac93a79d13b742bb752e371436"
     ]
   },
   {
@@ -299,10 +299,10 @@ const approved = [
     "theme": "dark",
     "pages": 1,
     "hashes": [
-      "189508f192f7b4ce5aa509a1e9420ec9c401ee7c8bda38ade24222873a7861da"
+      "6480d5bb3c33d8a1bd82d550526601fe1558c9d654e3f3713d69781651d9a9ac"
     ],
     "protectedHashes": [
-      "13a18507ea1394d1ae2150410fa8d11a97fa343f6957c251e2aab9045b705f4f"
+      "4945bd57c5db1e95e6e3ccd7e2cb14d59f9145ba9b5482c65ac7411750141397"
     ]
   },
   {
@@ -311,14 +311,12 @@ const approved = [
     "composition": "signature",
     "format": "post",
     "theme": "light",
-    "pages": 2,
+    "pages": 1,
     "hashes": [
-      "6c2d26ee0c80f6c6d69fea7e0aef1f2e12b1bf23bab8c49d10e32726fc995b18",
-      "37094b57e88076e2bee01a40eea22d8df13202e3311f9304d26f949a469c95fd"
+      "976cd667f16a94d19cf5b33d9c266dd223035b5bea5282fbf1124795867f5450"
     ],
     "protectedHashes": [
-      "0c564d07cc9001c8c3567f7e13efad71b3a4687978ae147f3d3263fc6a1d68c8",
-      "a364a3f27fd3589efdf6d9577e66ce45693bb35f2ed11d2eeabfe05b296da7d7"
+      "f5101cb4b0caf52ace775bccb14228c945afbcf42e1e560ead96af9a657a406f"
     ]
   },
   {
@@ -327,14 +325,12 @@ const approved = [
     "composition": "signature",
     "format": "post",
     "theme": "dark",
-    "pages": 2,
+    "pages": 1,
     "hashes": [
-      "759a946cf11bd5ce9105cd1418a02d13228a20626a96fd7082053085d708dad7",
-      "4f69636958583cf5335b85f87447de94a8ef1eebc1cbd61b607fb731ac393745"
+      "a6b2e73656129fb3357394a9054cd45e8e31e9c309e7e5fcf10a2f20a5d18bcd"
     ],
     "protectedHashes": [
-      "f7704c90bf738b195e91b74789f8dee6c111e40cd1ef9bff10ee651b068838df",
-      "30e28a656500857a09fc2767d34bb39c082c6fe7e3db29269adf1ea47c272221"
+      "b94d3d6424c79ced3db588bb46b665f25b610a3e75bbd9c4eb6bd73ab1b30e29"
     ]
   },
   {
@@ -345,10 +341,10 @@ const approved = [
     "theme": "light",
     "pages": 1,
     "hashes": [
-      "ada3a9b404b214f2534cfe619de0a9a8b501178f7c7059856e1af1ea72fac2e8"
+      "81493577223d3eb0008e2da4e1730c2b1f8a9d38338362796999375954160115"
     ],
     "protectedHashes": [
-      "fbd8746f2d517392bc473e28a2180aed3de8f3640545c5a7d2281905760ad418"
+      "99d3d920c22f2f7a3442068b71e10659e087a425367d49e91077d128344326c2"
     ]
   },
   {
@@ -359,10 +355,10 @@ const approved = [
     "theme": "dark",
     "pages": 1,
     "hashes": [
-      "86e7214be30da338f7c17cf61fe4998e3955ff15c0daa65b61255bf08d65e6a9"
+      "4dac0e85c46454ca9287faa602d75c59b570d413e74bb5e9faf6b55028307d04"
     ],
     "protectedHashes": [
-      "4745198477ef17fadabc7fe2d0467a59de6192a09ca1501f4047a5f484b4b796"
+      "3bed43bf3b67de61338df235966fd5c686e0eba26888bfc0bfafcbdee043dfee"
     ]
   }
 ] as const;
@@ -458,20 +454,36 @@ for (const snapshot of approved) {
   });
 }
 
-test('Endpoint roundtrip provides the actual multipage PNG files, exact text/URL, composition and all-page client ZIP', async () => {
+test('Quote endpoint roundtrip provides one complete PNG, exact text/URL and composition, without a ZIP', async () => {
   const input: ShareImageRequest = { payload: DEV_LONG_QUOTE, options: { format: 'post', theme: 'dark', composition: 'signature' } };
   const response = await handleShareImageRequest(request(input));
   assert.equal(response.status, 200);
   assert.ok(response.headers.get('Content-Type')?.startsWith('multipart/form-data; boundary='));
   const prepared = await prepareShareImages(response, input);
-  assert.equal(prepared.pages.length, 2);
+  assert.equal(prepared.pages.length, 1);
+  assert.equal(prepared.manifest.pages[0].index, 1);
   assert.equal(prepared.manifest.text, getShareText(DEV_LONG_QUOTE));
   assert.equal(prepared.manifest.url, DEV_LONG_QUOTE.url);
   assert.equal(prepared.manifest.composition, 'signature');
-  assert.equal(prepared.download.type, 'application/zip');
+  assert.equal(prepared.download.type, 'image/png');
   const snapshot = approved.find(value => value.type === 'quote' && value.fixture === 'lem' && value.composition === 'signature' && value.format === 'post' && value.theme === 'dark')!;
   assert.deepEqual(await Promise.all(prepared.files.map(async file => createHash('sha256').update(new Uint8Array(await file.arrayBuffer())).digest('hex'))), snapshot.hashes);
   prepared.dispose();
+});
+
+test('Poem endpoint still provides all multipage PNGs and the client ZIP', async () => {
+  const input: ShareImageRequest = { payload: DEV_POEM, options: { format: 'post', theme: 'light' } };
+  const response = await handleShareImageRequest(request(input));
+  assert.equal(response.status, 200);
+  const prepared = await prepareShareImages(response, input);
+  try {
+    assert.equal(prepared.pages.length, 2);
+    assert.equal(prepared.download.type, 'application/zip');
+    assert.equal(prepared.manifest.text, getShareText(DEV_POEM));
+    const snapshot = approved.find(value => value.type === 'poem' && value.format === 'post' && value.theme === 'light')!;
+    assert.deepEqual(await Promise.all(prepared.files.map(async file =>
+      createHash('sha256').update(new Uint8Array(await file.arrayBuffer())).digest('hex'))), snapshot.hashes);
+  } finally { prepared.dispose(); }
 });
 
 test('All share payloads replace submitted local URLs with canonical dated sections, including PNG and manifest', async () => {
@@ -500,6 +512,17 @@ test('Missing authentic quote biography yields an explicit image error while com
   const response = await handleShareImageRequest(request({ payload, options: { format: 'story', theme: 'light', composition: 'editorial' } }));
   assert.equal(response.status, 422);
   assert.equal((await response.json()).code, 'layout');
+  assert.ok(getShareText(payload).includes(payload.quoteText));
+});
+
+test('An oversized Quote yields a single-image layout error instead of partial PNGs or pagination', async () => {
+  const payload = { ...DEV_LONG_QUOTE, quoteText: Array(3).fill(DEV_LONG_QUOTE.quoteText).join('\n\n') };
+  const response = await handleShareImageRequest(request({ payload, options: { format: 'post', theme: 'light', composition: 'signature' } }));
+  assert.equal(response.status, 422);
+  const result = await response.json();
+  assert.equal(result.code, 'layout');
+  assert.match(result.error, /singola immagine/u);
+  assert.equal(Object.hasOwn(result, 'pages'), false);
   assert.ok(getShareText(payload).includes(payload.quoteText));
 });
 

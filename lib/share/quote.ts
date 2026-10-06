@@ -1,6 +1,6 @@
 import type { DatiTaccuino } from '../types.ts';
 import { getPublicShareUrl } from '../public-urls.ts';
-import { ShareLayoutError, type QuoteParagraph, type QuoteShareBlock, type QuoteShareComposition, type QuoteSharePayload } from './types.ts';
+import { ShareLayoutError, type QuoteParagraph, type QuoteShareBlock, type QuoteShareComposition, type QuoteSharePayload, type QuoteShareRenderOptions, type QuoteShareTypography } from './types.ts';
 
 export const DEFAULT_QUOTE_COMPOSITION: QuoteShareComposition = 'editorial';
 
@@ -11,7 +11,7 @@ export const QUOTE_COMPOSITIONS = {
     quoteInset: 0, bioWidth: 850, alignment: 'left', quoteAlignment: 'left', authorPaddingRight: 0, creditsGap: 36,
   },
   signature: {
-    label: 'Firma', quote: { post: 54, story: 56 }, lineHeight: 1.48,
+    label: 'Firma', quote: { post: 54, story: 56 }, lineHeight: 1.42,
     author: { post: 102, story: 108 }, source: { post: 28, story: 30 }, bio: { post: 30, story: 32 },
     quoteInset: 36, bioWidth: 912, alignment: 'left', quoteAlignment: 'center', authorPaddingRight: 16, creditsGap: 40,
   },
@@ -19,13 +19,15 @@ export const QUOTE_COMPOSITIONS = {
 export const QUOTE_SPACE = { paragraphGap: 26, creditsInnerGap: 16 } as const;
 
 /** Select one complete saved sentence; quote text itself is never shortened. */
-export function getShortQuoteBio(description: string, author?: string): string {
+export function getShortQuoteBio(description: string): string {
   const first = new Intl.Segmenter('it', { granularity: 'sentence' }).segment(description)[Symbol.iterator]().next().value;
   const sentence = first?.segment.trim() ?? '';
-  const nameStart = author ? sentence.indexOf(author) : -1;
-  // Omit a saved day-relative preamble; the remaining author statement is verbatim.
-  return nameStart > 0 && /^(?:Nato|Nata|Scomparso|Scomparsa)\b.*\b(?:questo giorno|questa data)\b/u.test(sentence)
-    ? sentence.slice(nameStart) : sentence;
+  return sentence;
+}
+
+export function getQuoteShareTypography(options: QuoteShareRenderOptions): QuoteShareTypography {
+  const composition = QUOTE_COMPOSITIONS[options.composition];
+  return { quoteFontSize: composition.quote[options.format], quoteLineHeight: composition.lineHeight, quoteLetterSpacing: 0 };
 }
 
 export function createQuoteSharePayload(
@@ -39,7 +41,7 @@ export function createQuoteSharePayload(
   return {
     type: 'quote', dayAuthor: day.autore_giorno, quoteAuthor: day.citazione.autore,
     quoteText: day.citazione.testo, quoteSource: day.citazione.fonte,
-    shortBio: options.shortBio ?? getShortQuoteBio(day.breve_descrizione, day.citazione.autore),
+    shortBio: options.shortBio ?? getShortQuoteBio(day.breve_descrizione),
     date: options.date, url: getPublicShareUrl('quote', options.date), seal: 'editorial',
   };
 }

@@ -12,6 +12,7 @@ import { getLocalizedSeasonalArtwork, getSeasonalArtwork, getSeasonalArtworkPost
 import { getEditorialMediaCropImageStyle, DEFAULT_EDITORIAL_MEDIA_CROP, type EditorialMediaCrop } from '@/lib/editorial-media';
 import { caveat, garamond, janeAust } from '@/lib/fonts';
 import { SITE_WATERMARK } from '@/lib/constants';
+import { fitPostcardQuote } from '@/lib/postcard-quote-fit';
 import { downloadDailyPostcardFace, type DailyPostcardFace } from './dailyPostcardExport';
 import { useAudio } from './AudioProvider';
 
@@ -319,9 +320,6 @@ function PostcardBack({
   const quoteLength = quote.testo.length;
   const quoteDensity = quoteLength > 420 ? 'is-long' : quoteLength > 240 ? 'is-medium' : 'is-short';
   const quoteSectionRef = useRef<HTMLElement>(null);
-  const quoteCopyRef = useRef<HTMLElement>(null);
-  const authorFrameRef = useRef<HTMLDivElement>(null);
-  const quoteBlockRef = useRef<HTMLQuoteElement>(null);
   const [isQuoteWrapped, setIsQuoteWrapped] = useState(false);
 
   useLayoutEffect(() => {
@@ -329,23 +327,12 @@ function PostcardBack({
     let active = true;
     const measure = () => {
       const section = quoteSectionRef.current;
-      const copyElement = quoteCopyRef.current;
-      const authorFrame = authorFrameRef.current;
-      const blockquote = quoteBlockRef.current;
-      if (!section || !copyElement || !authorFrame || !blockquote) return;
-
-      // Always evaluate natural grid flow so the wrap decision cannot oscillate
-      // after the float changes the quote's available width.
-      const wasWrapped = section.classList.contains('is-wrap');
-      if (wasWrapped) section.classList.remove('is-wrap');
-      const copyHeight = copyElement.getBoundingClientRect().height;
-      const photoHeight = authorFrame.getBoundingClientRect().height;
-      const lineHeight = Number.parseFloat(window.getComputedStyle(blockquote).lineHeight);
-      if (wasWrapped) section.classList.add('is-wrap');
-      if (!active || !Number.isFinite(lineHeight)) return;
-      setIsQuoteWrapped(copyHeight - photoHeight > lineHeight * 2);
+      if (!active || !section) return;
+      const result = fitPostcardQuote(section);
+      if (result) setIsQuoteWrapped(result.wrapped);
     };
     const scheduleMeasure = () => {
+      if (!active) return;
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(measure);
     };
@@ -353,12 +340,19 @@ function PostcardBack({
     measure();
     window.addEventListener('resize', scheduleMeasure);
     document.fonts?.ready.then(scheduleMeasure).catch(() => {});
+    const face = quoteSectionRef.current?.closest('.daily-postcard-back');
+    const resizeObserver = new ResizeObserver(scheduleMeasure);
+    if (face) resizeObserver.observe(face);
+    const image = quoteSectionRef.current?.querySelector('img');
+    image?.addEventListener('load', scheduleMeasure);
     return () => {
       active = false;
       window.cancelAnimationFrame(frame);
       window.removeEventListener('resize', scheduleMeasure);
+      resizeObserver.disconnect();
+      image?.removeEventListener('load', scheduleMeasure);
     };
-  }, [quote.testo, quote.fonte, authorDisplayName, authorDates, quoteDensity]);
+  }, [quote.testo, quote.fonte, authorDisplayName, authorDates, quoteDensity, authorImageUrl]);
 
   return (
     <div className="daily-postcard-face daily-postcard-back" aria-hidden={ariaHidden}>
@@ -374,7 +368,7 @@ function PostcardBack({
             <span>{copy.quoteOfDay}</span>
           </div>
           <div className="daily-postcard-quote-body">
-            <div ref={authorFrameRef} className="daily-postcard-quote-author-frame">
+            <div className="daily-postcard-quote-author-frame">
               {authorImageUrl ? (
                 /* eslint-disable-next-line @next/next/no-img-element -- the postcard needs the same editorial author image as the home */
                 <img
@@ -389,8 +383,8 @@ function PostcardBack({
                 />
               ) : <span className="daily-postcard-quote-author-fallback">{authorDisplayName.slice(0, 1)}</span>}
             </div>
-            <figure ref={quoteCopyRef} className="daily-postcard-quote-copy">
-              <blockquote ref={quoteBlockRef}>“{quote.testo}”</blockquote>
+            <figure className="daily-postcard-quote-copy">
+              <blockquote>“{quote.testo}”</blockquote>
               {quote.fonte ? <span className="daily-postcard-quote-source">· {quote.fonte}</span> : null}
               <figcaption>
                 <strong>{authorDisplayName}</strong>

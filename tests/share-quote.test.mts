@@ -6,11 +6,10 @@ import satori from 'satori';
 import { QuoteShareCredits, QuoteShareDocument, QuoteShareParagraph } from '../components/share/QuoteShareDocument.ts';
 import { loadShareAssets } from '../lib/share/assets.server.ts';
 import { DEV_LONG_QUOTE, DEV_QUOTE } from '../lib/share/dev-quote-fixture.ts';
-import { createQuoteSharePayload, getQuoteParagraphs, getShortQuoteBio, QUOTE_COMPOSITIONS, QUOTE_SPACE } from '../lib/share/quote.ts';
-import { paginateQuoteParagraphs } from '../lib/share/quote-pagination.ts';
+import { createQuoteSharePayload, getQuoteParagraphs, getQuoteShareTypography, getShortQuoteBio, QUOTE_COMPOSITIONS } from '../lib/share/quote.ts';
 import { layoutQuoteShare, renderQuoteShare } from '../lib/share/quote-render.server.ts';
 import { measureShareNodes } from '../lib/share/renderer.server.ts';
-import { SHARE_FONTS, SHARE_FORMATS, SHARE_PALETTES, SHARE_SPACE, SHARE_TYPE } from '../lib/share/tokens.ts';
+import { SHARE_FONTS, SHARE_FORMATS, SHARE_PALETTES, SHARE_SPACE } from '../lib/share/tokens.ts';
 import {
   ShareLayoutError, type QuoteShareLayout, type QuoteSharePayload, type QuoteShareComposition,
   type ShareFormat, type ShareLayoutBox, type ShareTheme,
@@ -26,7 +25,8 @@ test('Satori centers actual signature text lines, including short and multi-para
     for (const text of ['Una riga', 'Una riga\nUna seconda riga', 'Una riga\n\nUna seconda riga', 'Una citazione conserva tutte le parole e va a capo naturalmente. '.repeat(3).trimEnd()]) {
       for (const paragraph of [...getQuoteParagraphs(text), { id: 'whole-text', text }]) {
         if (!paragraph.text.trim()) continue;
-        const svg = await satori(QuoteShareParagraph(paragraph, 800, { format, composition, theme: 'light' }),
+        const options = { format, composition, theme: 'light' as const };
+        const svg = await satori(QuoteShareParagraph(paragraph, 800, { ...options, ...getQuoteShareTypography(options) }),
           { width: 800, fonts: assets.fonts, embedFont: false });
         const lines = new Map<string, { left: number; right: number }>();
         for (const match of svg.matchAll(/<text x="([^"]+)" y="([^"]+)" width="([^"]+)"[^>]*>([\s\S]*?)<\/text>/gu)) {
@@ -46,6 +46,28 @@ test('Satori centers actual signature text lines, including short and multi-para
 });
 // Mechanical repetition of a saved quotation tests capacity; this is never a preview fixture or an attributed new quote.
 const stressQuote: QuoteSharePayload = { ...DEV_LONG_QUOTE, quoteText: Array(3).fill(DEV_LONG_QUOTE.quoteText).join('\n\n') };
+
+test('Satori centers actual signature author, source and multiline bio text in both formats', async () => {
+  const assets = await loadShareAssets();
+  for (const format of formats) {
+    const layout = await layoutQuoteShare(DEV_LONG_QUOTE, { composition: 'signature', format, theme: 'light' }, assets);
+    const svg = await satori(QuoteShareCredits(DEV_LONG_QUOTE, layout.contentWidth, layout), {
+      width: layout.contentWidth, fonts: assets.fonts, embedFont: false,
+    });
+    const lines = new Map<string, { left: number; right: number }>();
+    for (const match of svg.matchAll(/<text x="([^"]+)" y="([^"]+)" width="([^"]+)"[^>]*>([\s\S]*?)<\/text>/gu)) {
+      if (!match[4].trim()) continue;
+      const left = Number(match[1]), right = left + Number(match[3]);
+      const previous = lines.get(match[2]);
+      lines.set(match[2], { left: Math.min(previous?.left ?? left, left), right: Math.max(previous?.right ?? right, right) });
+    }
+    assert.ok(lines.size >= 4, 'Author, source and multiple biography lines are measured.');
+    for (const line of lines.values()) {
+      assert.ok(Math.abs((line.left + line.right) / 2 - layout.contentWidth / 2) < 2,
+        JSON.stringify({ format, line }));
+    }
+  }
+});
 
 type NodeProps = { style?: CSSProperties; children?: ReactNode; 'data-share-box'?: string };
 function findBox(node: ReactNode, name: string): NodeProps | undefined {
@@ -69,18 +91,18 @@ function assertIntact(layout: QuoteShareLayout, payload: QuoteSharePayload) {
   }
   assert.equal(new Set(blocks.map(block => block.id)).size, blocks.length);
   assert.doesNotMatch(blocks.map(block => block.text).join(''), /…|\.{3}/u);
-  assert.ok(layout.continuationCapacity > layout.firstPageCapacity);
-  for (const [index, page] of layout.pages.entries()) {
-    assert.equal(page.index, index + 1);
-    assert.equal(page.total, layout.pages.length);
-    assert.equal(page.showBio, index === 0);
-    assert.equal(page.quoteCapacity, index === 0 ? layout.firstPageCapacity : layout.continuationCapacity);
+  assert.equal(layout.pages.length, 1);
+  for (const page of layout.pages) {
+    assert.equal(page.index, 1);
+    assert.equal(page.total, 1);
     assert.ok(page.quoteHeight <= page.quoteCapacity);
     assert.ok(page.contentHeight <= layout.bodyCapacity);
     const document = QuoteShareDocument(payload, layout, page, 'unused-in-structural-check');
     assert.equal(findBox(document, 'quote-author')?.children, payload.quoteAuthor);
     assert.equal(findBox(document, 'quote-source')?.children, payload.quoteSource);
-    assert.equal(findBox(document, 'quote-bio')?.children, index === 0 ? payload.shortBio : undefined);
+    assert.equal(findBox(document, 'quote-bio')?.children, payload.shortBio);
+    assert.equal(findBox(document, 'quote-page-number'), undefined);
+    assert.ok(!visibleText(document).some(text => /^\d{2} \/ \d{2}$/u.test(text)));
     assert.equal(findBox(document, 'eyebrow'), undefined);
     assert.equal(findBox(document, 'note'), undefined);
     assert.equal(visibleText(document)[0], page.blocks[0].text || '\u00A0');
@@ -108,18 +130,13 @@ function assertBounds(layout: QuoteShareLayout, boxes: ShareLayoutBox[], showBio
   if (showBio) assert.ok(boxes.find(box => box.name === 'quote-bio')!.top >= source.top + source.height);
   if (layout.composition === 'signature') {
     const credits = boxes.find(box => box.name === 'quote-credits')!;
-    for (const name of ['quote-author', 'quote-source', 'quote-bio', 'quote-page-number']) {
+    for (const name of ['quote-author', 'quote-source', 'quote-bio']) {
       const element = boxes.find(box => box.name === name);
-      if (element) assert.equal(element.left, credits.left, `${name}: one continuous left attribution axis`);
-    }
-    if (showBio) {
-      const bio = boxes.find(box => box.name === 'quote-bio')!;
-      assert.equal(bio.width, source.width, 'The bio follows the source column, without a floating narrow block.');
-      assert.ok(bio.height <= QUOTE_COMPOSITIONS.signature.bio[layout.format] * 1.45 * 2 + 1,
-        'Both saved fixture bios fit two readable lines without shortening their content.');
+      if (element) assert.ok(Math.abs(element.left + element.width / 2 - credits.left - credits.width / 2) <= 1,
+        `${name}: centered attribution container`);
     }
   }
-  assert.equal(boxes.some(box => box.name === 'quote-page-number'), layout.pages.length > 1);
+  assert.equal(boxes.some(box => box.name === 'quote-page-number'), false);
   if (layout.pages.length === 1) {
     const credits = boxes.find(box => box.name === 'quote-credits')!;
     const bio = boxes.find(box => box.name === 'quote-bio')!;
@@ -183,16 +200,23 @@ test('Quote payload keeps independent author identities, full stored text, sourc
   assert.equal(explicit.shortBio, DEV_QUOTE.shortBio);
 });
 
-test('Short bios select a complete saved sentence and omit a day-relative preamble without inventing words', () => {
-  const description = `Nato in questo giorno nel 1921, ${DEV_LONG_QUOTE.shortBio} ${DEV_QUOTE.shortBio}`;
-  assert.equal(getShortQuoteBio(description, DEV_LONG_QUOTE.quoteAuthor), DEV_LONG_QUOTE.shortBio);
+test('Short bios preserve the first complete saved sentence, including birth and death anniversaries', () => {
+  for (const prefix of ['Nato in questo giorno nel 1809', 'Nata in questo giorno nel 1809', 'Scomparso in questa data nel 1849', 'Scomparsa in questa data nel 1849']) {
+    const first = `${prefix}, Edgar Allan Poe fu poeta, narratore e critico statunitense.`;
+    const description = `${first} Un’altra frase salvata.`;
+    assert.equal(getShortQuoteBio(description), first);
+    const payload = createQuoteSharePayload({ autore_giorno: 'Edgar Allan Poe', breve_descrizione: description,
+      citazione: { autore: 'Edgar Allan Poe', testo: DEV_QUOTE.quoteText, fonte: DEV_QUOTE.quoteSource } }, { date: DEV_QUOTE.date });
+    assert.equal(payload.shortBio, first);
+  }
   assert.equal(getShortQuoteBio(`${DEV_QUOTE.shortBio} ${DEV_LONG_QUOTE.shortBio}`), DEV_QUOTE.shortBio);
   assert.equal(getShortQuoteBio(''), '');
   for (const payload of [DEV_QUOTE, DEV_LONG_QUOTE]) {
     assert.equal(Array.from(new Intl.Segmenter('it', { granularity: 'sentence' }).segment(payload.shortBio)).length, 1);
-    assert.doesNotMatch(payload.shortBio, /questo giorno|…|\.{3}/u);
+    assert.doesNotMatch(payload.shortBio, /…|\.{3}/u);
     assert.match(payload.shortBio, /\.$/u);
   }
+  assert.match(DEV_LONG_QUOTE.shortBio, /^Nato in questo giorno nel 1921,/u);
 });
 
 for (const composition of compositions) for (const format of formats) for (const theme of themes) {
@@ -208,34 +232,17 @@ for (const composition of compositions) for (const format of formats) for (const
     await assertSeal(pages[0].png, pages[0].boxes, theme);
   });
 
-  test(`Quote ${composition} ${format} ${theme}: saved Lem quote splits only between complete sentences when needed`, async () => {
+  test(`Quote ${composition} ${format} ${theme}: complete saved Lem quote fits one image with its anniversary bio`, async () => {
     const { layout, pages } = await renderQuoteShare(DEV_LONG_QUOTE, { composition, format, theme });
-    assert.equal(pages.length, composition === 'signature' && format === 'post' ? 2 : 1);
+    assert.equal(pages.length, 1);
     assertIntact(layout, DEV_LONG_QUOTE);
-    const ends = new Set<number>();
-    let end = 0;
-    for (const { segment } of new Intl.Segmenter('it', { granularity: 'sentence' }).segment(DEV_LONG_QUOTE.quoteText)) {
-      end += segment.length; ends.add(end);
-    }
-    let blockEnd = 0;
-    for (const block of layout.pages.flatMap(page => page.blocks)) {
-      blockEnd += block.text.length;
-      assert.ok(ends.has(blockEnd), 'Only complete-sentence divisions.');
-      assert.notEqual(block.breakAfter, 'word');
-    }
-    for (const page of pages) assertBounds(layout, page.boxes, page.page.showBio);
+    assert.equal(layout.pages[0].blocks.length, 1);
+    for (const page of pages) assertBounds(layout, page.boxes, true);
   });
 
-  test(`Quote ${composition} ${format} ${theme}: multipage stress preserves all paragraphs, attribution and first-page-only bio`, async () => {
-    const { layout, pages } = await renderQuoteShare(stressQuote, { composition, format, theme });
-    assert.ok(pages.length > 1);
-    assertIntact(layout, stressQuote);
-    const paragraphs = getQuoteParagraphs(stressQuote.quoteText).filter(paragraph => paragraph.text.trim());
-    const blocks = layout.pages.flatMap(page => page.blocks);
-    for (const paragraph of paragraphs.slice(1)) {
-      assert.equal(blocks.filter(block => block.paragraph === paragraph.paragraph).length, 1, 'A paragraph fitting a continuation page stays intact.');
-    }
-    for (const page of pages) assertBounds(layout, page.boxes, page.page.showBio);
+  test(`Quote ${composition} ${format} ${theme}: exceptional length raises an explicit error instead of paginating`, async () => {
+    await assert.rejects(renderQuoteShare(stressQuote, { composition, format, theme }),
+      (error: unknown) => error instanceof ShareLayoutError && /singola immagine.*limiti tipografici leggibili/u.test(error.message));
   });
 }
 
@@ -243,14 +250,14 @@ test('A and B use Regular IM Fell quote, Jane Austen author, italic source and s
   for (const composition of compositions) for (const format of formats) for (const theme of themes) {
     const options = { composition, format, theme };
     const typography = QUOTE_COMPOSITIONS[composition];
-    const body = QuoteShareParagraph({ id: 'quote-0', text: DEV_QUOTE.quoteText }, 912, options);
+    const body = QuoteShareParagraph({ id: 'quote-0', text: DEV_QUOTE.quoteText }, 912, { ...options, ...getQuoteShareTypography(options) });
     assert.equal(body.props.style.fontFamily, SHARE_FONTS.editorial);
     assert.equal(body.props.style.fontWeight, 400);
     assert.equal(body.props.style.fontStyle, 'normal');
     assert.equal(body.props.style.fontSize, typography.quote[format]);
     assert.equal(body.props.style.color, SHARE_PALETTES[theme].ink);
     assert.equal(body.props.style.whiteSpace, 'pre-wrap');
-    const credits = QuoteShareCredits(DEV_QUOTE, 912, options, true);
+    const credits = QuoteShareCredits(DEV_QUOTE, 912, options);
     assert.equal(findBox(credits, 'quote-page-number'), undefined);
     assert.deepEqual(visibleText(credits).slice(0, 3), [DEV_QUOTE.quoteAuthor, DEV_QUOTE.quoteSource, DEV_QUOTE.shortBio]);
     const author = findBox(credits, 'quote-author')!;
@@ -262,54 +269,94 @@ test('A and B use Regular IM Fell quote, Jane Austen author, italic source and s
     assert.equal(author.style?.color, SHARE_PALETTES[theme].ink);
     assert.equal(source.style?.fontFamily, SHARE_FONTS.editorial);
     assert.equal(source.style?.fontStyle, 'italic');
-    assert.equal(source.style?.fontSize, typography.source[format]);
+    assert.equal(source.style?.fontSize, typography.source[format] + (composition === 'signature' ? 3 : 0));
     assert.equal(bio.style?.fontSize, typography.bio[format]);
     assert.ok(typography.bio[format] < typography.quote[format]);
     assert.equal(bio.style?.width, typography.bioWidth);
     if (composition === 'signature') {
       for (const name of ['quote-author', 'quote-source', 'quote-bio']) {
-        assert.equal(findBox(credits, name)?.style?.textAlign, 'left', `${name}: no right-aligned text`);
+        assert.equal(findBox(credits, name)?.style?.textAlign, 'center', `${name}: centered text`);
+        assert.equal(findBox(credits, name)?.style?.alignItems, 'center', `${name}: centered intrinsic text leaf`);
       }
       assert.equal(bio.style?.width, source.style?.width);
       assert.equal(bio.style?.fontFamily, SHARE_FONTS.editorial);
       assert.equal(bio.style?.fontStyle, 'normal');
       assert.equal(bio.style?.color, SHARE_PALETTES[theme].muted);
-      const multipageCredits = QuoteShareCredits(DEV_QUOTE, 912, options, true, 1, 2);
-      assert.equal(findBox(multipageCredits, 'quote-page-number')?.style?.textAlign, 'left');
     }
   }
   assert.ok(QUOTE_COMPOSITIONS.signature.author.story > QUOTE_COMPOSITIONS.editorial.author.story);
 });
 
-test('Quote pagination prefers complete paragraphs before sentence cuts', async () => {
-  const text = `${DEV_QUOTE.quoteText}\n${DEV_LONG_QUOTE.quoteText}\n${DEV_QUOTE.quoteText}`;
-  const pages = await paginateQuoteParagraphs(getQuoteParagraphs(text), () => 320, async value => value.length);
-  assert.equal(pages.length, 3);
-  assert.equal(pages.flatMap(page => page.blocks).map(block => block.raw).join(''), text);
-  assert.ok(pages.every(page => page.blocks.length === 1 && page.blocks[0].breakAfter === 'paragraph'));
-});
-
-test('Quote preserves accents, apostrophes, indentation, blank lines and mixed original line endings', async () => {
-  const payload = { ...DEV_QUOTE, quoteText: `\r\n  ${DEV_QUOTE.quoteText}\r\n\r\n\r\n${DEV_LONG_QUOTE.quoteText}\r${DEV_QUOTE.quoteText}\n\n` };
-  for (const composition of compositions) {
-    const { layout, pages } = await renderQuoteShare(payload, { composition, format: 'story', theme: 'light' });
+test('Longer quotations trigger measured fitting, with identical typography in measurement and final rendering', async () => {
+  const assets = await loadShareAssets();
+  for (const composition of compositions) for (const format of formats) {
+    const options = { composition, format, theme: 'light' as const };
+    // Mechanical repetition stresses fitting without adding attributed prose.
+    const payload = { ...DEV_QUOTE, quoteText: Array(3).fill(DEV_QUOTE.quoteText).join(' ') };
+    const layout = await layoutQuoteShare(payload, options, assets);
     assertIntact(layout, payload);
-    for (const page of pages) assertBounds(layout, page.boxes, page.page.showBio);
+    const ideal = getQuoteShareTypography(options);
+    const idealHeights = await measureShareNodes(getQuoteParagraphs(payload.quoteText).map(paragraph =>
+      QuoteShareParagraph(paragraph, layout.quoteWidth, { ...options, ...ideal })), layout.contentWidth, assets);
+    assert.ok(idealHeights.get('quote-0')! > layout.pages[0].quoteCapacity, `${composition} ${format}: ideal text needs fitting`);
+    assert.ok(layout.quoteFontSize < ideal.quoteFontSize);
+    assert.ok(layout.quoteFontSize >= ideal.quoteFontSize - 10);
+    assert.ok(layout.quoteLineHeight >= 1.34);
+    assert.ok(layout.quoteLetterSpacing >= -0.015);
+    const resolvedHeights = await measureShareNodes(layout.pages[0].blocks.map(block =>
+      QuoteShareParagraph(block, layout.quoteWidth, layout)), layout.contentWidth, assets);
+    for (const block of layout.pages[0].blocks) {
+      assert.equal(block.height, resolvedHeights.get(block.id));
+      const paragraph = QuoteShareParagraph(block, layout.quoteWidth, layout);
+      assert.equal(paragraph.props.style.fontSize, layout.quoteFontSize);
+      assert.equal(paragraph.props.style.lineHeight, layout.quoteLineHeight);
+      assert.equal(paragraph.props.style.letterSpacing, layout.quoteFontSize * layout.quoteLetterSpacing);
+    }
+    const boxes: ShareLayoutBox[] = [];
+    await satori(QuoteShareDocument(payload, layout, layout.pages[0], assets.sealDataUrl), {
+      width: layout.width, height: layout.height, fonts: assets.fonts,
+      onNodeDetected: node => boxes.push({ name: String(node.props['data-share-box'] ?? node.type),
+        left: node.left, top: node.top, width: node.width, height: node.height }),
+    });
+    assertBounds(layout, boxes, true);
+    for (const block of layout.pages[0].blocks) {
+      assert.ok(Math.abs(boxes.find(box => box.name === block.id)!.height - block.height) <= 1,
+        'Resolved measurements match the final Satori document within pixel rounding.');
+    }
   }
 });
 
-test('Only an oversized sentence permits whole-word page cuts, retaining all text and font size', async () => {
+test('Measured fitting tightens leading before using only slight negative tracking', async () => {
+  const payload = { ...DEV_QUOTE, quoteText: Array(4).fill(DEV_QUOTE.quoteText).join(' ') };
+  const leading = await layoutQuoteShare(payload, { composition: 'editorial', format: 'post', theme: 'light' });
+  assertIntact(leading, payload);
+  assert.equal(leading.quoteFontSize, QUOTE_COMPOSITIONS.editorial.quote.post - 10);
+  assert.ok(leading.quoteLineHeight < QUOTE_COMPOSITIONS.editorial.lineHeight && leading.quoteLineHeight >= 1.34);
+  assert.equal(leading.quoteLetterSpacing, 0);
+
+  const signaturePayload = { ...DEV_QUOTE, quoteText: Array(3).fill(DEV_QUOTE.quoteText).join(' ') };
+  const tracking = await layoutQuoteShare(signaturePayload, { composition: 'signature', format: 'post', theme: 'light' });
+  assertIntact(tracking, signaturePayload);
+  assert.equal(tracking.quoteFontSize, QUOTE_COMPOSITIONS.signature.quote.post - 10);
+  assert.equal(tracking.quoteLineHeight, 1.34);
+  assert.ok(tracking.quoteLetterSpacing < 0 && tracking.quoteLetterSpacing >= -0.015);
+});
+
+test('Quote preserves accents, apostrophes, indentation, blank lines and mixed original line endings', async () => {
+  const payload = { ...DEV_QUOTE, quoteText: `\r\n  ${DEV_QUOTE.quoteText}\r\n\r${DEV_QUOTE.quoteText}\n` };
+  for (const composition of compositions) {
+    const { layout, pages } = await renderQuoteShare(payload, { composition, format: 'story', theme: 'light' });
+    assertIntact(layout, payload);
+    for (const page of pages) assertBounds(layout, page.boxes, true);
+  }
+});
+
+test('Oversized sentences are rejected explicitly without whole-word cuts or a second image', async () => {
   // Mechanical repetition without interior punctuation creates one oversized sentence for this test alone.
   const payload = { ...DEV_QUOTE, quoteText: Array(9).fill(DEV_QUOTE.quoteText.replace(/\.$/u, '')).join(' ') + '.' };
   for (const composition of compositions) {
-    const { layout, pages } = await renderQuoteShare(payload, { composition, format: 'post', theme: 'dark' });
-    assert.ok(pages.length > 1);
-    assertIntact(layout, payload);
-    const blocks = layout.pages.flatMap(page => page.blocks);
-    assert.ok(blocks.some(block => block.breakAfter === 'word'));
-    for (const block of blocks.filter(block => block.breakAfter === 'word')) assert.match(block.text, /\s$/u);
-    for (const page of pages) assertBounds(layout, page.boxes, page.page.showBio);
-    assert.equal(QuoteShareParagraph(blocks[0], layout.quoteWidth, layout).props.style.fontSize, QUOTE_COMPOSITIONS[composition].quote.post);
+    await assert.rejects(renderQuoteShare(payload, { composition, format: 'post', theme: 'dark' }),
+      (error: unknown) => error instanceof ShareLayoutError && error.message.includes('singola immagine'));
   }
 });
 
@@ -320,7 +367,7 @@ test('Quote rejects missing real metadata, an empty quote and an impossible sing
   }
   await assert.rejects(layoutQuoteShare({ ...DEV_QUOTE, quoteText: '\n \n' }, options), ShareLayoutError);
   await assert.rejects(layoutQuoteShare({ ...DEV_QUOTE, quoteText: 'x'.repeat(1200) }, options),
-    (error: unknown) => error instanceof ShareLayoutError && error.message.includes('parola'));
+    (error: unknown) => error instanceof ShareLayoutError && error.message.includes('singola immagine'));
 });
 
 test('Quote renderer accepts only the explicit editorial/signature composition API', async () => {
@@ -329,41 +376,31 @@ test('Quote renderer accepts only the explicit editorial/signature composition A
     (error: unknown) => error instanceof ShareLayoutError && error.message.includes('Composizione'));
 });
 
-test('Story capacities subtract the safe area, first-page bio and measured attribution before pagination', async () => {
+test('Story single-image capacity reserves the complete bio, credits and footer inside its safe area', async () => {
   for (const composition of compositions) {
-    const layout = await layoutQuoteShare(stressQuote, { composition, format: 'story', theme: 'light' });
-    assertIntact(layout, stressQuote);
+    const layout = await layoutQuoteShare(DEV_LONG_QUOTE, { composition, format: 'story', theme: 'light' });
+    assertIntact(layout, DEV_LONG_QUOTE);
     assert.equal(layout.bodyCapacity, 1420 - layout.footerHeight - SHARE_SPACE.headerGap - SHARE_SPACE.footerGap);
-    assert.equal(layout.firstPageCapacity, layout.bodyCapacity - QUOTE_COMPOSITIONS[composition].creditsGap - layout.pages[0].creditsHeight);
-    assert.equal(layout.continuationCapacity, layout.bodyCapacity - QUOTE_COMPOSITIONS[composition].creditsGap - layout.pages[1].creditsHeight);
-    assert.ok(layout.pages.length > 1);
-    assert.ok(layout.continuationCapacity > layout.firstPageCapacity);
+    assert.equal(layout.pages[0].quoteCapacity, layout.bodyCapacity - QUOTE_COMPOSITIONS[composition].creditsGap - layout.pages[0].creditsHeight);
   }
-  const boundary = { ...DEV_LONG_QUOTE, quoteText: `${DEV_LONG_QUOTE.quoteText} ${DEV_QUOTE.quoteText}` };
-  const layout = await layoutQuoteShare(boundary, { composition: 'editorial', format: 'story', theme: 'light' });
-  assertIntact(layout, boundary);
-  assert.ok(layout.pages.length > 1);
-  const allMeasuredQuoteHeight = layout.pages.reduce((sum, page) => sum + page.quoteHeight, 0);
-  assert.ok(allMeasuredQuoteHeight > layout.firstPageCapacity);
-  assert.ok(allMeasuredQuoteHeight <= layout.firstPageCapacity + (250 - 76) + (250 - 64),
-    'These saved words would fit with the physical margins but must paginate inside Story safety.');
 });
 
-test('Single-page Quote pagination refunds the measured counter row and its gap in both compositions and formats', async () => {
+test('Short quotations keep ideal typography and credits never contain a page-counter row', async () => {
   const assets = await loadShareAssets();
   for (const composition of compositions) for (const format of formats) {
     const options = { composition, format, theme: 'light' as const };
     const layout = await layoutQuoteShare(DEV_QUOTE, options, assets);
-    const withCounter = await measureShareNodes([
-      QuoteShareCredits(DEV_QUOTE, layout.contentWidth, options, true, 1, 2),
+    const measured = await measureShareNodes([
+      QuoteShareCredits(DEV_QUOTE, layout.contentWidth, options),
     ], layout.contentWidth, assets);
-    const counterHeight = withCounter.get('quote-credits')!;
-    const returnedSpace = counterHeight - layout.pages[0].creditsHeight;
     assert.equal(layout.pages.length, 1);
-    assert.ok(Math.abs(returnedSpace - (SHARE_TYPE.metadata * 1.4 + QUOTE_SPACE.creditsInnerGap)) <= 1);
-    assert.equal(layout.firstPageCapacity,
+    assert.equal(measured.get('quote-credits'), layout.pages[0].creditsHeight);
+    const ideal = getQuoteShareTypography(options);
+    assert.equal(layout.quoteFontSize, ideal.quoteFontSize);
+    assert.equal(layout.quoteLineHeight, ideal.quoteLineHeight);
+    assert.equal(layout.quoteLetterSpacing, 0);
+    assert.equal(layout.pages[0].quoteCapacity,
       layout.bodyCapacity - QUOTE_COMPOSITIONS[composition].creditsGap - layout.pages[0].creditsHeight);
-    assert.ok(layout.firstPageCapacity > layout.bodyCapacity - QUOTE_COMPOSITIONS[composition].creditsGap - counterHeight);
   }
 });
 

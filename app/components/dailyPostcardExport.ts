@@ -1,5 +1,6 @@
 import { blobToDataUrl } from '@/lib/browser-utils';
 import { garamond } from '@/lib/fonts';
+import { fitPostcardQuote } from '@/lib/postcard-quote-fit';
 
 export const DAILY_POSTCARD_EXPORT_WIDTH = 720;
 export const DAILY_POSTCARD_EXPORT_HEIGHT = 480;
@@ -390,6 +391,12 @@ export async function downloadDailyPostcardFace(
   try {
     await replaceCloneRasterImages(clone, sourceFace);
     await waitForNextPaint();
+    if (face === 'back') {
+      const section = clone.querySelector<HTMLElement>('.daily-postcard-quote');
+      if (!section || !fitPostcardQuote(section)?.fits) {
+        throw new Error('La citazione completa non entra nella cartolina con un margine leggibile. Nessun testo è stato tagliato.');
+      }
+    }
 
     const renderedBlob = await toBlob(exportFrame, {
       backgroundColor: face === 'back' ? '#f2eadb' : '#e6d8c0',

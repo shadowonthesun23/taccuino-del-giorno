@@ -171,23 +171,27 @@ export interface QuoteShareBlock {
   text: string;
   raw: string;
   height: number;
-  continued: boolean;
-  breakAfter: 'paragraph' | 'sentence' | 'word';
 }
 
 export interface QuoteSharePage extends SharePageBase {
+  index: 1;
+  total: 1;
   blocks: QuoteShareBlock[];
   quoteHeight: number;
   quoteCapacity: number;
   creditsHeight: number;
-  showBio: boolean;
 }
 
-export interface QuoteShareLayout extends ShareDocumentLayout<QuoteSharePage> {
+export interface QuoteShareTypography {
+  quoteFontSize: number;
+  quoteLineHeight: number;
+  /** Tracking in em, converted to pixels at the resolved font size for Satori. */
+  quoteLetterSpacing: number;
+}
+
+export interface QuoteShareLayout extends ShareDocumentLayout<QuoteSharePage>, QuoteShareTypography {
   composition: QuoteShareComposition;
   quoteWidth: number;
-  firstPageCapacity: number;
-  continuationCapacity: number;
 }
 
 export type WordShareSection = 'definition' | 'etymology' | 'example';
