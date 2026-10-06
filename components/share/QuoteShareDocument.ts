@@ -42,7 +42,7 @@ export function QuoteShareCredits(
     textAlign: signatureComposition ? 'center' : typography.alignment,
   };
   return h('div', { 'data-share-box': 'quote-credits', style: {
-    ...column, width, gap: QUOTE_SPACE.creditsInnerGap,
+    ...column, width, gap: signatureComposition ? 10 : QUOTE_SPACE.creditsInnerGap,
     alignItems: signatureComposition ? 'center' : 'flex-start',
   } },
   h('div', { 'data-share-box': 'quote-author', style: {
@@ -51,11 +51,13 @@ export function QuoteShareCredits(
     paddingRight: signatureComposition ? 0 : typography.authorPaddingRight,
   } }, payload.quoteAuthor),
   h('div', { 'data-share-box': 'quote-source', style: {
-    ...text, fontFamily: SHARE_FONTS.editorial, fontSize: typography.source[options.format],
+    ...text, fontFamily: SHARE_FONTS.editorial,
+    fontSize: typography.source[options.format] + (signatureComposition ? 3 : 0),
     fontWeight: 400, fontStyle: 'italic', lineHeight: 1.35, color: palette.muted,
   } }, payload.quoteSource),
   showBio ? h('div', { 'data-share-box': 'quote-bio', style: {
     ...text, width: Math.min(width, typography.bioWidth), fontFamily: SHARE_FONTS.editorial,
+    marginTop: signatureComposition ? typography.source[options.format] * 1.35 : 0,
     fontSize: typography.bio[options.format], fontWeight: 400, fontStyle: 'normal', lineHeight: 1.45, color: palette.muted,
   } }, payload.shortBio) : null,
   pageNumber ? h('div', { 'data-share-box': 'quote-page-number', style: {
