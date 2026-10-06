@@ -401,7 +401,7 @@ function parseGeneratedEditorialContent(
     throw new InvalidGeneratedJsonError('La risposta editoriale non contiene esattamente lo schema richiesto.');
   }
 
-  return normalizedParsed as GeneratedDailyData & { selected_quote_id: string };
+  return normalizedParsed as unknown as GeneratedDailyData & { selected_quote_id: string };
 }
 
 function getGeneratedResponseText(result: GenerateContentResult): string {
