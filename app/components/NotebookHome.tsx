@@ -2391,7 +2391,7 @@ function NotebookHomeContent({
                 {data.santi.map((santo, idx) => (
                   <li key={idx} className={`border-b ${themeClasses.border} last:border-0 pb-4 last:pb-0`}>
                     <h4 className="card-primary-title text-2xl font-bold mb-1">{santo.nome}</h4>
-                    <p className="card-secondary-meta text-[#DE6B58] font-medium italic mb-2">{santo.ruolo} ({santo.anni})</p>
+                    <p className="card-secondary-meta text-[#DE6B58] font-medium italic mb-2">{[santo.ruolo, santo.anni ? `(${santo.anni})` : ''].filter(Boolean).join(' ')}</p>
                     <p className="card-body-copy text-lg font-medium leading-relaxed">{annotated(`santi.${idx}.biografia`, santo.biografia)}</p>
                   </li>
                 ))}

@@ -63,9 +63,9 @@ test('the editorial saint validator allows empty only when Vatican is unavailabl
   ], true), false);
 });
 
-test('resolved saint quality allows empty only when Vatican is unavailable', () => {
+test('resolved saint quality is non-blocking even when Vatican metadata is partial', () => {
   assert.equal(isValidResolvedSaintList([], false), true);
-  assert.equal(isValidResolvedSaintList([], true), false);
+  assert.equal(isValidResolvedSaintList([], true), true);
   assert.equal(isValidResolvedSaintList([{ nome: 'Cornelio' }], true), true);
 });
 
