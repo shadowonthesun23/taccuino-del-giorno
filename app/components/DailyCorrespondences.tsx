@@ -14,7 +14,7 @@ import { getAuthorTeaser, sanitizeAuthorDescription } from '@/lib/author-descrip
 import { getWordTitleMetrics, getWordTitleStyle } from '@/lib/word-title';
 import { hasDailyTrace } from '@/lib/manual-day';
 import { t } from '@/lib/translation';
-import { ebGaramond, garamond, janeAust } from '@/lib/fonts';
+import { garamond, janeAust } from '@/lib/fonts';
 import { MoonPhaseGlyph } from '@/components/ui/Doodles';
 import { TypewriterText } from '@/components/ui/Typography';
 import type { EditorialMediaCrops, EditorialMediaOverrides } from '@/lib/editorial-media';
@@ -22,7 +22,6 @@ import { DEFAULT_EDITORIAL_MEDIA_CROP, getEditorialAuthorImage, getEditorialMedi
 import PlanetIcon from './PlanetIcon';
 
 const eagerImageProps = getImageLoadingProps(true);
-type HomeDateStyle = 'imfell' | 'eb-garamond' | 'mono';
 
 function getFirstSentence(text: string) {
   return text.match(/^[\s\S]*?[.!?](?=\s|$)/u)?.[0]?.trim() || text.trim();
@@ -151,9 +150,7 @@ export default function DailyCorrespondences({
   const [failedMedia, setFailedMedia] = useState<Set<string>>(() => new Set());
   const [visiblePlanets, setVisiblePlanets] = useState<VisiblePlanet[] | null>(null);
   const [completedAuthorIntro, setCompletedAuthorIntro] = useState<string | null>(null);
-  const [homeDateStyle, setHomeDateStyle] = useState<HomeDateStyle>('imfell');
   const isSocialPresentation = presentation === 'social';
-  const homeDateFont = homeDateStyle === 'eb-garamond' ? ebGaramond.className : homeDateStyle === 'imfell' ? garamond.className : '';
   const markAuthorIntroComplete = useCallback(() => setCompletedAuthorIntro(data.autore_giorno), [data.autore_giorno]);
   const authorIntroHighlighted = completedAuthorIntro === data.autore_giorno;
   const moon = getMoonPhase(dataIso);
@@ -258,15 +255,6 @@ export default function DailyCorrespondences({
       data-social-story-root={isSocialPresentation ? 'true' : undefined}
       aria-labelledby={isSocialPresentation ? 'social-correspondences-title' : 'correspondences-title'}
     >
-      {process.env.NODE_ENV === 'development' && presentation === 'home' ? (
-        <div className="daily-correspondences-date-preview" role="group" aria-label="Font data · Date font" data-export-ignore>
-          {(['imfell', 'eb-garamond', 'mono'] as const).map((style) => (
-            <button key={style} type="button" aria-pressed={homeDateStyle === style} onClick={() => setHomeDateStyle(style)}>
-              {style === 'imfell' ? 'IM Fell' : style === 'eb-garamond' ? 'Garamond' : 'Mono'}
-            </button>
-          ))}
-        </div>
-      ) : null}
       <article
         className={`daily-correspondences-sheet ${isDark ? 'is-dark' : ''}${isSocialPresentation ? ' daily-correspondences-export correspondence-complete-folio' : ''}`}
         data-seal-color={sealColor}
@@ -274,7 +262,7 @@ export default function DailyCorrespondences({
         <header className="daily-correspondences-header">
           <span id={isSocialPresentation ? undefined : 'correspondences-title'} className="daily-correspondences-kicker">{t('correspondencesTitle', lingua)}</span>
           {presentation === 'home' ? (
-            <time dateTime={dataIso} className={`daily-correspondences-home-date ${homeDateFont}`} data-date-style={homeDateStyle}>
+            <time dateTime={dataIso} className={`daily-correspondences-home-date ${garamond.className}`}>
               {formatBookmarkDate(dataIso, lingua)}
             </time>
           ) : null}
