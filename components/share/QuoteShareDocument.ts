@@ -35,6 +35,7 @@ export function QuoteShareCredits(
   const pageNumber = formatSharePage(index, total);
   const text: CSSProperties = {
     ...column,
+    alignItems: signatureComposition ? 'center' : 'stretch',
     width,
     whiteSpace: 'pre-wrap',
     wordBreak: 'break-word',
@@ -47,7 +48,7 @@ export function QuoteShareCredits(
   h('div', { 'data-share-box': 'quote-author', style: {
     ...text, fontFamily: SHARE_FONTS.display, fontSize: typography.author[options.format],
     fontWeight: 400, fontStyle: 'normal', lineHeight: 1.3, paddingTop: 8, paddingBottom: 4, color: palette.ink,
-    paddingRight: typography.authorPaddingRight,
+    paddingRight: signatureComposition ? 0 : typography.authorPaddingRight,
   } }, payload.quoteAuthor),
   h('div', { 'data-share-box': 'quote-source', style: {
     ...text, fontFamily: SHARE_FONTS.editorial, fontSize: typography.source[options.format],
@@ -58,7 +59,7 @@ export function QuoteShareCredits(
     fontSize: typography.bio[options.format], fontWeight: 400, fontStyle: 'normal', lineHeight: 1.45, color: palette.muted,
   } }, payload.shortBio) : null,
   pageNumber ? h('div', { 'data-share-box': 'quote-page-number', style: {
-    ...text, alignSelf: 'stretch', textAlign: 'left', fontFamily: SHARE_FONTS.mono, fontSize: SHARE_TYPE.metadata,
+    ...text, alignItems: 'flex-start', alignSelf: 'stretch', textAlign: 'left', fontFamily: SHARE_FONTS.mono, fontSize: SHARE_TYPE.metadata,
     lineHeight: 1.4, color: palette.muted,
   } }, pageNumber) : null,
   );
