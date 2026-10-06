@@ -64,9 +64,6 @@ export const metadata: Metadata = {
     title: "Il giorno da custodire",
     description: "Una frase, una poesia, un’immagine, una parola, una memoria, un passaggio di fede. Un luogo quotidiano in cui raccoglierli e custodirli.",
   },
-  icons: {
-    icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">✒️</text></svg>',
-  },
 };
 
 export const viewport: Viewport = {
