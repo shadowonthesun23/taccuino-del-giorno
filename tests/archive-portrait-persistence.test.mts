@@ -129,7 +129,17 @@ test('concurrent editorial update and changed day author prevent overwriting', a
 
 test('other media and crop-only saves preserve the internal automatic portrait', async () => {
   const db = database();
-  for (const publicOverrides of [{ opera: 'https://example.com/art', musica: 'https://example.com/music', apod: 'https://example.com/space' }, {}]) {
+  for (const publicOverrides of [
+    {
+      opera: 'https://example.com/art',
+      musica: 'https://example.com/music',
+      apod: 'https://example.com/space',
+      santi_artwork_author: 'Raffaello Sanzio',
+      santi_artwork_title: 'Trasfigurazione',
+      santi_artwork_source: 'Pinacoteca Vaticana',
+    },
+    {},
+  ]) {
     const pending = await prepareEditorialArchivePortrait(date, author, db.client, publicOverrides, { [ARCHIVE_PORTRAIT_KEY]: saved });
     assert.deepEqual(pending, { ...publicOverrides, [ARCHIVE_PORTRAIT_KEY]: saved });
     assert.deepEqual(sanitizeEditorialMediaOverrides(pending), publicOverrides);

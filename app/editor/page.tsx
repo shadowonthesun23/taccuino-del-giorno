@@ -33,6 +33,7 @@ import {
   getEditorialAuthorSource,
   getEditorialMediaDocument,
   hasEditorialAuthorArtwork,
+  normalizeEditorialMediaAttribution,
   normalizeEditorialMediaValue,
   replaceEditorialAuthorSource,
   sanitizeEditorialMediaCrops,
@@ -41,6 +42,7 @@ import {
   type EditorialMediaCrop,
   type EditorialMediaCropId,
   type EditorialMediaCrops,
+  type EditorialMediaAttributionId,
   type EditorialMediaOverrides,
   type EditorialMediaFieldId,
 } from '@/lib/editorial-media';
@@ -70,6 +72,11 @@ type EditorPreviewData = DatiTaccuino & {
 };
 
 const MEDIA_FIELDS = EDITORIAL_MEDIA_FIELDS;
+const SAINT_ARTWORK_ATTRIBUTION_FIELDS = [
+  { key: 'santi_artwork_author', label: 'Autore / attribuzione' },
+  { key: 'santi_artwork_title', label: 'Titolo dell’opera' },
+  { key: 'santi_artwork_source', label: 'Collocazione / fonte' },
+] as const;
 
 function mediaSearchQuery(id: EditorialMediaFieldId, preview: EditorPreviewData | null, author: string, date: string) {
   const currentAuthor = preview?.autore_giorno?.trim() || author.trim() || 'figura del giorno';
@@ -640,6 +647,12 @@ export default function EditorPage() {
         return next;
       });
     }
+    setMediaStatus('idle');
+    setMediaMessage('');
+  }
+
+  function updateSaintArtworkAttribution(field: EditorialMediaAttributionId, value: string) {
+    setMediaOverrides((current) => ({ ...current, [field]: value }));
     setMediaStatus('idle');
     setMediaMessage('');
   }
@@ -1302,6 +1315,9 @@ export default function EditorPage() {
               const value = field.id === 'autore'
                 ? mediaOverrides.autore_source ?? getEditorialAuthorManualSource(mediaOverrides)
                 : mediaOverrides[field.id] ?? '';
+              const hasManualSaintArtwork = Boolean(normalizeEditorialMediaValue(mediaOverrides.santi));
+              const hasSaintArtworkAttribution = SAINT_ARTWORK_ATTRIBUTION_FIELDS.some(({ key }) =>
+                Boolean(normalizeEditorialMediaAttribution(mediaOverrides[key])));
               const query = mediaSearchQuery(field.id, previewData, author, date);
               const cropSource = field.id === 'autore'
                 ? getEditorialAuthorImage(mediaOverrides, previewData?.foto_autore_url)
@@ -1389,6 +1405,38 @@ export default function EditorPage() {
                       <img src={value} alt={`Anteprima: ${field.label}`} />
                       <button type="button" onClick={() => updateMediaOverride(field.id, '')}>Rimuovi</button>
                     </div>
+                  ) : null}
+                  {field.id === 'santi' ? (
+                    <section className="editor-saint-attribution" aria-labelledby="editor-saint-attribution-title">
+                      <h3 id="editor-saint-attribution-title">Attribuzione artistica</h3>
+                      <div className="editor-saint-attribution-fields">
+                        {SAINT_ARTWORK_ATTRIBUTION_FIELDS.map(({ key, label }) => {
+                          const id = 'editor-saint-artwork-' + key;
+                          return (
+                            <label key={key} htmlFor={id}>
+                              <span>{label}</span>
+                              <input
+                                id={id}
+                                className="editor-media-input"
+                                type="text"
+                                value={mediaOverrides[key] ?? ''}
+                                onChange={(event) => updateSaintArtworkAttribution(key, event.target.value)}
+                                autoComplete="off"
+                                maxLength={500}
+                              />
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <p className="editor-saint-attribution-note">
+                        Questi dati vengono mostrati come credito iconografico nella pagina pubblica.
+                      </p>
+                      {hasManualSaintArtwork && !hasSaintArtworkAttribution ? (
+                        <p className="editor-saint-attribution-warning" role="status">
+                          Attribuzione iconografica non compilata
+                        </p>
+                      ) : null}
+                    </section>
                   ) : null}
                   {field.id === 'autore' && cropSource ? (
                     <MediaCropEditor

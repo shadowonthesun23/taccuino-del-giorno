@@ -13,7 +13,15 @@ export const EDITORIAL_MEDIA_SECTION_IDS = [
 ] as const;
 
 export type EditorialMediaSectionId = typeof EDITORIAL_MEDIA_SECTION_IDS[number];
-export type EditorialMediaOverrides = Partial<Record<EditorialMediaSectionId, string>>;
+export const EDITORIAL_MEDIA_ATTRIBUTION_IDS = [
+  'santi_artwork_author',
+  'santi_artwork_title',
+  'santi_artwork_source',
+] as const;
+
+export type EditorialMediaAttributionId = typeof EDITORIAL_MEDIA_ATTRIBUTION_IDS[number];
+export type EditorialMediaOverrides = Partial<Record<EditorialMediaSectionId, string>>
+  & Partial<Record<EditorialMediaAttributionId, string>>;
 export type EditorialMediaFieldId = Exclude<EditorialMediaSectionId, 'autore_source'>;
 export interface EditorialMediaCrop {
   x: number;
@@ -40,6 +48,7 @@ export interface EditorialMediaDocument {
 type EditorialMediaStore = Record<string, EditorialMediaDocument>;
 
 const MAX_EDITORIAL_DATA_URL_LENGTH = 700_000;
+const MAX_EDITORIAL_ATTRIBUTION_LENGTH = 500;
 export const DEFAULT_EDITORIAL_MEDIA_CROP: EditorialMediaCrop = { x: 50, y: 50, zoom: 1 };
 
 export function getRenderableImageUrl(value: string | null | undefined): string {
@@ -109,6 +118,19 @@ export function normalizeEditorialMediaValue(value: unknown): string {
   }
 }
 
+export function normalizeEditorialMediaAttribution(value: unknown): string {
+  if (typeof value !== 'string') return '';
+
+  const normalized = value
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_EDITORIAL_ATTRIBUTION_LENGTH)
+    .trim();
+
+  return normalized.toLowerCase() === 'inserita manualmente' ? '' : normalized;
+}
+
 export function getEditorialAuthorSource(
   overrides: EditorialMediaOverrides,
   automaticSource: unknown,
@@ -158,8 +180,12 @@ export function sanitizeEditorialMediaOverrides(value: unknown): EditorialMediaO
     const normalized = normalizeEditorialMediaValue(value[section]);
     return normalized ? [[section, normalized] as const] : [];
   });
+  const attributionEntries = EDITORIAL_MEDIA_ATTRIBUTION_IDS.flatMap((field) => {
+    const normalized = normalizeEditorialMediaAttribution(value[field]);
+    return normalized ? [[field, normalized] as const] : [];
+  });
 
-  return Object.fromEntries(entries) as EditorialMediaOverrides;
+  return Object.fromEntries([...entries, ...attributionEntries]) as EditorialMediaOverrides;
 }
 
 function clamp(value: number, min: number, max: number) {

@@ -8,6 +8,7 @@ import { Languages, CalendarDays, BookmarkCheck, Bookmark, Sun, Moon, Monitor, S
 // Custom components
 import AuthorExportCard from './AuthorExportCard';
 import SaintExportCard, { type SaintExportCardHandle } from './SaintExportCard';
+import SaintArtworkCreditLine from './SaintArtworkCreditLine';
 import ReadingExportCard, { type ReadingExportCardHandle } from './ReadingExportCard';
 import Card from './Card';
 import { ShareButton } from '@/components/share/ShareButton';
@@ -994,11 +995,11 @@ function NotebookHomeContent({
           if (editorialMediaForDay.santi) {
             setSaintArtwork({
               imageUrl: editorialMediaForDay.santi,
-              sourceUrl: editorialMediaForDay.santi,
-              title: `Immagine di ${leadSaintName}`,
+              sourceUrl: '',
+              title: '',
               author: '',
-              license: 'Inserita manualmente',
-              licenseUrl: editorialMediaForDay.santi,
+              license: '',
+              licenseUrl: '',
               source: 'manual',
               saintName: leadSaintName,
             });
@@ -2392,22 +2393,11 @@ function NotebookHomeContent({
                   </li>
                 ))}
                 </ul>
-                {visibleSaintArtwork ? (
-                  <a
-                    href={visibleSaintArtwork.sourceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="saint-card-credit"
-                    aria-label={[
-                      { IT: 'Fonte iconografica', EN: 'Artwork source', FR: 'Source de l’œuvre', DE: 'Quelle des Kunstwerks', ES: 'Fuente de la obra', PT: 'Fonte da obra' }[lingua] || 'Artwork source',
-                      visibleSaintArtwork.title,
-                      visibleSaintArtwork.author,
-                      visibleSaintArtwork.license,
-                    ].filter(Boolean).join(': ')}
-                  >
-                    {{ IT: 'Iconografia', EN: 'Artwork', FR: 'Iconographie', DE: 'Kunstwerk', ES: 'Iconografía', PT: 'Obra de arte' }[lingua] || 'Artwork'}: {visibleSaintArtwork.source === 'manual' ? 'Inserita manualmente' : visibleSaintArtwork.source === 'met' ? 'The Met' : 'Wikimedia Commons'} · {visibleSaintArtwork.license}
-                  </a>
-                ) : null}
+                <SaintArtworkCreditLine
+                  artwork={visibleSaintArtwork}
+                  overrides={editorialMedia}
+                  lingua={lingua}
+                />
               </div>
             </Card>
 
