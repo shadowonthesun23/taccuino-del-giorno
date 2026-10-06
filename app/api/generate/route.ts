@@ -374,7 +374,7 @@ function parseGeneratedEditorialContent(
   const themeWordCount = typeof parsed.tema_guida === 'string'
     ? parsed.tema_guida.trim().split(/\s+/u).filter(Boolean).length
     : 0;
-  const valid = hasExactlyKeys({ ...normalizedParsed, annotations: normalizedParsed.annotations }, [
+  const valid = hasExactlyKeys(normalizedParsed, [
     'selected_quote_id', 'tema_guida', 'avvenimenti', 'parola_giorno', 'santi',
     'bibbia', 'poesia', 'musica', 'keyword_arte_en', 'annotations',
   ])
