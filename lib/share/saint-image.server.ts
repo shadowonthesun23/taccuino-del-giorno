@@ -51,7 +51,12 @@ function smoothstep(value: number) {
   return t * t * (3 - 2 * t);
 }
 
-export interface SaintPaperVeil { readingRight: number; footerTop: number }
+export interface SaintPaperVeil {
+  readingRight: number;
+  footerTop: number;
+  top?: number;
+  title?: { left: number; top: number; width: number; height: number };
+}
 
 /** A wider cover canvas puts the saved subject on the right, without moving it into a bottom strip.
  * Editorial pan/zoom still applies to the cover window; only its composition changes. */
@@ -65,18 +70,33 @@ export function saintArtworkCover(sourceWidth: number, sourceHeight: number, wid
     top: Math.round((scaledHeight - height) * crop.y / 100), width, height };
 }
 
-/** Opacity belongs to the paper, never to the image. No edge mask or per-block rectangles.
- * The long horizontal wash opens the right side; a broad vertical wash protects the footer. */
+/** Slow S-shaped displacement, with an airier opening above and a return below. */
+export function saintPaperCurve(y: number, width: number, veil: SaintPaperVeil) {
+  const top = veil.top ?? 0;
+  const phase = Math.max(0, Math.min(1, (y - top) / Math.max(1, veil.footerTop - top)));
+  return width * 0.07 * Math.sin((phase - 0.25) * Math.PI * 2);
+}
+
+/** Opacity belongs to the paper, never to the image. The continuous left wash
+ * protects biography/metadata; only the measured name can cross into the painting. */
 export function saintPaperOpacity(x: number, y: number, width: number, theme: ShareRenderOptions['theme'], veil: SaintPaperVeil) {
-  const drift = width * (0.012 * Math.sin(y / width * 3.1) + 0.008 * Math.sin(y / width * 1.3 + 1));
-  // A faint, deep wash begins well before the principal opening. Superposing
-  // two scales softens the shoulder instead of creating one narrow fade band.
-  const deepWash = smoothstep((x - veil.readingRight + width * 0.2 - drift) / (width * 0.46));
-  const principal = smoothstep((x - veil.readingRight + width * 0.03 - drift) / (width * 0.32));
+  const curve = saintPaperCurve(y, width, veil);
+  // Bend the broad opening, while keeping its nearly opaque shoulder outside
+  // the reading column. No extra narrow strip is used to rescue body contrast.
+  const deepWash = smoothstep((x - veil.readingRight + width * 0.18) / (width * 0.62 + curve * 0.9));
+  const principal = smoothstep((x - veil.readingRight + width * 0.025) / (width * 0.43 + curve * 0.9));
   const opening = deepWash * 0.08 + principal * 0.92;
-  const side = 1 - opening * (theme === 'light' ? 0.82 : 0.68);
-  const footer = smoothstep((y - veil.footerTop + width * 0.32) / (width * 0.32));
-  return side + (1 - side) * footer;
+  let opacity = 1 - opening * (theme === 'light' ? 0.82 : 0.68);
+  if (veil.title && veil.title.width > 0) {
+    const title = veil.title;
+    const dx = (x - title.left - title.width / 2) / Math.max(1, title.width * 0.75);
+    const dy = (y - title.top - title.height / 2) / Math.max(1, title.height * 0.8);
+    // A diffuse paper cloud, without a box or a silhouette around the letters.
+    const halo = 0.28 * Math.exp(-0.5 * (dx * dx + dy * dy));
+    opacity += (1 - opacity) * halo;
+  }
+  const footer = smoothstep((y - veil.footerTop + width * 0.38) / (width * 0.38));
+  return opacity + (1 - opacity) * footer;
 }
 
 /** Opaque, full-card cover image, then the existing textured paper as a separate RGBA veil. */

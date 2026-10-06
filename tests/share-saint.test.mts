@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { Children, isValidElement, type ReactNode } from 'react';
+import { Children, isValidElement, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import sharp from 'sharp';
 import { SaintShareDocument } from '../components/share/SaintShareDocument.ts';
 import type { DatiTaccuino } from '../lib/types.ts';
 import { prepareShareImages, shareImageFiles } from '../lib/share/browser.ts';
 import { getShareText, getShareTitle, createHomeSharePayload, getShareImageOptions } from '../lib/share/home.ts';
 import { createSaintSharePayload, SAINT_STANDARD_TYPOGRAPHY, SAINT_MIN_BODY_SIZE, saintTypographyCandidates } from '../lib/share/saint.ts';
-import { paintSaintArtwork, prepareSaintArtwork, saintArtworkCover, saintPaperOpacity } from '../lib/share/saint-image.server.ts';
+import { paintSaintArtwork, prepareSaintArtwork, saintArtworkCover, saintPaperCurve, saintPaperOpacity } from '../lib/share/saint-image.server.ts';
 import { renderSaintShare } from '../lib/share/saint-render.server.ts';
 import { handleShareImageRequest } from '../lib/share/service.server.ts';
 import { parseShareImageRequest, ShareRequestError } from '../lib/share/request.ts';
@@ -45,6 +45,14 @@ function reconstruct(layout: SaintShareLayout, saint: number) {
 function box(node: ReactNode, name: string): boolean {
   if (!isValidElement<{ children?: ReactNode; 'data-share-box'?: string }>(node)) return false;
   return node.props['data-share-box'] === name || Children.toArray(node.props.children).some(child => box(child, name));
+}
+function findBox(node: ReactNode, name: string): ReactElement<{ children?: ReactNode; style?: CSSProperties; 'data-share-box'?: string }> | undefined {
+  if (!isValidElement<{ children?: ReactNode; style?: CSSProperties; 'data-share-box'?: string }>(node)) return undefined;
+  if (node.props['data-share-box'] === name) return node;
+  for (const child of Children.toArray(node.props.children)) {
+    const found = findBox(child, name);
+    if (found) return found;
+  }
 }
 
 test('Saint Home uses the shared trigger/modal and removes only the old saint export entry point', () => {
@@ -133,12 +141,18 @@ test('Paper opacity opens broadly toward the right, protects the footer and neve
   }
 });
 
-test('Layered paper transition begins gently and has a smaller peak opacity slope than the approved previous wash', () => {
-  const width = 1080, readingRight = 647, y = 400, veil = { readingRight, footerTop: 1100 };
+test('Curved paper opening is airier above, returns below and fades more slowly than the previous approved wash', () => {
+  const width = 1080, readingRight = 647, veil = { readingRight, top: 76, footerTop: 1100 };
   const smooth = (v: number) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
-  for (const theme of ['light', 'dark'] as const) {
+  assert.ok(saintPaperCurve(76, width, veil) < -70);
+  assert.ok(saintPaperCurve(588, width, veil) > 70);
+  assert.ok(Math.abs(saintPaperCurve(844, width, veil)) < 0.001);
+  assert.ok(saintPaperCurve(1100, width, veil) < -70);
+  for (const theme of ['light', 'dark'] as const) for (const y of [76, 332, 588]) {
     const strength = theme === 'light' ? 0.82 : 0.68;
-    const old = (x: number) => 1 - smooth((x - readingRight - width * 0.012 * Math.sin(y / width * 3.1)) / (width * 0.24)) * strength;
+    const drift = width * (0.012 * Math.sin(y / width * 3.1) + 0.008 * Math.sin(y / width * 1.3 + 1));
+    const old = (x: number) => 1 - (0.08 * smooth((x - readingRight + width * 0.2 - drift) / (width * 0.46))
+      + 0.92 * smooth((x - readingRight + width * 0.03 - drift) / (width * 0.32))) * strength;
     const next = (x: number) => saintPaperOpacity(x, y, width, theme, veil);
     let oldPeak = 0, nextPeak = 0;
     for (let x = 1; x < width; x++) {
@@ -146,9 +160,22 @@ test('Layered paper transition begins gently and has a smaller peak opacity slop
       nextPeak = Math.max(nextPeak, Math.abs(next(x) - next(x - 1)));
       assert.ok(next(x) <= next(x - 1), 'The wash is continuous and monotonic across the page.');
     }
-    assert.ok(nextPeak < oldPeak * 0.8);
-    assert.ok(next(600) > 0.97 && next(600) < old(600), 'Gentle absorption reaches the text-side shoulder without soiling it.');
-    assert.ok(Math.abs(next(1079) - old(1079)) < 0.001, 'The right-hand subject retains the approved visibility.');
+    assert.ok(nextPeak < oldPeak * 0.9);
+    assert.ok(next(631) > 0.98, 'The entire biography column remains protected.');
+    assert.ok(next(1079) < 0.4, 'The right-hand subject stays visible.');
+  }
+  assert.ok(saintPaperOpacity(850, 76, width, 'light', veil) < saintPaperOpacity(850, 588, width, 'light', veil), 'The upper opening is more generous.');
+});
+
+test('Name contrast aid is a diffuse paper cloud confined around the measured name, with no hard edges', () => {
+  const base = { readingRight: 647, top: 76, footerTop: 1100 };
+  const title = { left: 647, top: 123, width: 349, height: 116 };
+  for (const theme of ['light', 'dark'] as const) {
+    const plain = saintPaperOpacity(830, 181, 1080, theme, base);
+    const aided = saintPaperOpacity(830, 181, 1080, theme, { ...base, title });
+    assert.ok(aided > plain + 0.04);
+    assert.ok(Math.abs(saintPaperOpacity(830, 900, 1080, theme, base)
+      - saintPaperOpacity(830, 900, 1080, theme, { ...base, title })) < 0.001);
   }
 });
 
@@ -187,9 +214,47 @@ test('Yesterday’s complete Faustina biography produces one PNG through the rea
   for (const format of ['post', 'story'] as const) {
     const result = await renderSaintShare({ ...payload, artwork: { imageUrl, credit: faustinaCredit, crop: { x: 50, y: 0, zoom: 1 } } }, { format, theme: 'light' });
     assert.equal(reconstruct(result.layout, 0), faustina.santi[0].biografia);
-    assert.ok(result.layout.typography.biographySize < 36);
+    assert.ok(result.layout.typography.biographySize >= 32, 'Title fitting recovers room before shrinking the biography.');
+    assert.ok(result.layout.title.lines <= 2);
     assert.ok(result.layout.pages[0].contentHeight <= result.layout.bodyCapacity);
     assert.doesNotMatch(result.layout.pages[0].blocks[0].text, /…|\.\.\./u);
+  }
+});
+
+test('Guide names stay on one or two measured lines, with only the name allowed over the painting', async () => {
+  const imageUrl = await raster();
+  for (const [record, date] of [[bruno, '2026-10-06'], [faustina, '2026-10-05'], [day, '2026-08-06']] as const) {
+    const payload = createSaintSharePayload(record, { date });
+    payload.artwork = { imageUrl, crop, credit: record === faustina ? faustinaCredit : credit };
+    for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) {
+      const result = await renderSaintShare(payload, { format, theme });
+      const { layout } = result, page = layout.pages[0];
+      assert.equal(result.pages.length, 1);
+      assert.ok(layout.title.lines === 1 || layout.title.lines === 2);
+      const boxes = result.pages[0].boxes;
+      const name = boxes.find(b => b.name === 'saint-name')!;
+      assert.equal(Math.max(1, Math.ceil((name.height - 13) / (layout.title.size * 1.4))), layout.title.lines);
+      assert.ok(Math.abs(name.top - layout.title.top) < 1);
+      assert.equal(name.width, layout.title.width);
+      assert.equal(reconstruct(layout, 0), record.santi[0].biografia);
+      assert.equal(page.textWidth, 547);
+      const biography = boxes.find(b => b.name === 'saint-0-biography')!;
+      const role = boxes.find(b => b.name === 'saint-role')!;
+      for (const b of [role, biography]) {
+        assert.equal(b.left, layout.inset);
+        assert.equal(b.width, page.textWidth);
+        for (let y = b.top; y < b.top + b.height; y += 24) {
+          assert.ok(saintPaperOpacity(b.left + b.width, y, layout.width, theme,
+            { readingRight: layout.inset + page.textWidth + 16, top: layout.safeArea.top, footerTop: layout.footerTop }) > 0.98);
+        }
+      }
+      const tree = SaintShareDocument(payload, layout, page, '');
+      const titleNode = findBox(tree, 'saint-name')!;
+      assert.equal(titleNode.props.children, record.santi[0].nome);
+      assert.equal(!!titleNode.props.style?.textShadow, layout.title.overArtwork);
+      assert.equal(findBox(tree, 'saint-0-biography')?.props.style?.textShadow, undefined);
+      if (record === faustina) assert.equal(layout.title.lines, format === 'post' ? 1 : 2);
+    }
   }
 });
 

@@ -2,24 +2,32 @@ import { cloneElement, createElement as h, type CSSProperties } from 'react';
 import { formatSharePage } from '../../lib/share/metadata.ts';
 import { SAINT_STANDARD_TYPOGRAPHY, SAINT_TYPE } from '../../lib/share/saint.ts';
 import { SHARE_FONTS, SHARE_PALETTES, SHARE_TYPE } from '../../lib/share/tokens.ts';
-import type { SaintShareBlock, SaintShareLayout, SaintSharePage, SaintSharePayload, SaintShareTypography, ShareRenderOptions } from '../../lib/share/types.ts';
+import type { SaintShareBlock, SaintShareLayout, SaintSharePage, SaintSharePayload, SaintShareTitle, SaintShareTypography, ShareRenderOptions } from '../../lib/share/types.ts';
 import { ShareDocumentBase } from './ShareDocumentBase.ts';
 import { ShareDocumentFooter } from './SharePrimitives.ts';
 
 const column: CSSProperties = { display: 'flex', flexDirection: 'column', flexShrink: 0 };
 
-export function SaintShareHeader(payload: SaintSharePayload, width: number, options: ShareRenderOptions, index = 1, total = 1, typography: SaintShareTypography = SAINT_STANDARD_TYPOGRAPHY) {
+export function SaintShareName(payload: SaintSharePayload, width: number, options: ShareRenderOptions, title?: Pick<SaintShareTitle, 'width' | 'size' | 'letterSpacing' | 'overArtwork'>) {
+  const palette = SHARE_PALETTES[options.theme];
+  return h('div', { 'data-share-box': 'saint-name', style: { ...column, width: title?.width ?? width,
+    fontFamily: SHARE_FONTS.display,
+    fontSize: title?.size ?? (payload.saints.length > 1 ? SAINT_TYPE.multipleName : SAINT_TYPE.name)[options.format],
+    lineHeight: 1.4, letterSpacing: title?.letterSpacing ?? 0, color: palette.ink,
+    ...(title?.overArtwork ? { textShadow: `0 0 6px ${palette.paper}` } : {}),
+    whiteSpace: 'pre-wrap', wordBreak: 'break-word', paddingTop: 8, paddingBottom: 4 } }, payload.saints[0].name);
+}
+
+export function SaintShareHeader(payload: SaintSharePayload, width: number, options: ShareRenderOptions, index = 1, total = 1, typography: SaintShareTypography = SAINT_STANDARD_TYPOGRAPHY, title?: SaintShareTitle) {
   const palette = SHARE_PALETTES[options.theme], saint = payload.saints[0];
   const counter = formatSharePage(index, total);
   return h('div', { 'data-share-box': 'header', style: { ...column, width, gap: typography.headerInnerGap } },
     h('div', { style: { display: 'flex', width, justifyContent: 'space-between', gap: 24 } },
-      h('div', { style: { display: 'flex', flex: 1, fontFamily: SHARE_FONTS.mono, fontSize: SHARE_TYPE.eyebrow,
+      h('div', { 'data-share-box': 'saint-eyebrow', style: { display: 'flex', flex: 1, fontFamily: SHARE_FONTS.mono, fontSize: SHARE_TYPE.eyebrow,
         lineHeight: 1.4, letterSpacing: 1.4, color: palette.accent } }, payload.saints.length > 1 ? 'SANTI DEL GIORNO' : 'SANTO DEL GIORNO'),
       counter ? h('div', { 'data-share-box': 'saint-page-number', style: { display: 'flex', flexShrink: 0,
         fontFamily: SHARE_FONTS.mono, fontSize: SHARE_TYPE.metadata, lineHeight: 1.4, color: palette.muted } }, counter) : null),
-    h('div', { 'data-share-box': 'saint-name', style: { ...column, width, fontFamily: SHARE_FONTS.display,
-      fontSize: (payload.saints.length > 1 ? SAINT_TYPE.multipleName : SAINT_TYPE.name)[options.format], lineHeight: 1.4, color: palette.ink,
-      whiteSpace: 'pre-wrap', wordBreak: 'break-word', paddingTop: 8, paddingBottom: 4 } }, saint.name),
+    SaintShareName(payload, width, options, title),
     [saint.role, saint.years].some(Boolean) ? h('div', { 'data-share-box': 'saint-role', style: { ...column, width,
       fontFamily: SHARE_FONTS.editorial, fontSize: payload.saints.length > 1 ? typography.secondaryRoleSize : typography.roleSize, fontStyle: 'italic', lineHeight: 1.4,
       whiteSpace: 'pre-wrap', wordBreak: 'break-word', color: palette.muted } }, [saint.role, saint.years].filter(Boolean).join(' · ')) : null,
@@ -37,7 +45,7 @@ export function SaintShareFragment(payload: SaintSharePayload, block: Pick<Saint
         fontSize: typography.secondaryRoleSize, fontStyle: 'italic', lineHeight: 1.4, color: palette.muted,
         whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, [saint.role, saint.years].filter(Boolean).join(' · ')) : null,
     ) : null,
-    block.text ? h('div', { style: { ...column, width, fontFamily: SHARE_FONTS.editorial, fontSize: biographySize,
+    block.text ? h('div', { 'data-share-box': `${block.id}-biography`, style: { ...column, width, fontFamily: SHARE_FONTS.editorial, fontSize: biographySize,
       lineHeight: typography.biographyLineHeight, color: palette.ink, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
       ...(!block.text.trim() ? { height: biographySize * typography.biographyLineHeight } : {}) } }, block.text) : null,
   );
@@ -62,6 +70,6 @@ export function SaintShareDocument(payload: SaintSharePayload, layout: SaintShar
   }, SaintShareFragment(payload, block, page.textWidth, layout, layout.biographySize, layout.typography))));
   const art = layout.artwork;
   // Full-bleed painting + textured paper are composed by Sharp below this transparent document.
-  return ShareDocumentBase(layout, SaintShareHeader(payload, page.textWidth, layout, page.index, page.total, layout.typography),
+  return ShareDocumentBase(layout, SaintShareHeader(payload, page.textWidth, layout, page.index, page.total, layout.typography, layout.title),
     [text], SaintShareFooter(payload, layout.contentWidth, layout, seal, !!art, layout.typography));
 }

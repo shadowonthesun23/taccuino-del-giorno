@@ -241,7 +241,18 @@ export interface SaintShareTypography {
 export interface SaintShareLayout extends ShareDocumentLayout<SaintSharePage> {
   biographySize: number;
   typography: SaintShareTypography;
+  title: SaintShareTitle;
   artwork?: { dataUrl: string; top: number; width: number; height: number };
+}
+
+export interface SaintShareTitle {
+  width: number;
+  size: number;
+  letterSpacing: number;
+  lines: 1 | 2;
+  height: number;
+  top: number;
+  overArtwork: boolean;
 }
 
 export interface ShareLayoutBox {
