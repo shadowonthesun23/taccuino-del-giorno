@@ -48,7 +48,7 @@ export function EditorialDossierPanel({ date, content, theme, context, busy, act
       <p className={styles.dossierActive} role="status">Dossier attivo{unsaved ? ' · modifiche non salvate' : ''}</p>
       <div className={styles.dossierCompactMetadata}>
         <span>{dossierDate}</span>
-        <strong>{content.autore_giorno || 'Autore mancante'}</strong>
+        <strong>{content.autore_giorno || 'Figura mancante'}</strong>
         {theme ? <span>{theme}</span> : null}
       </div>
     </> : null}
@@ -75,7 +75,7 @@ export function EditorialDossierPanel({ date, content, theme, context, busy, act
     {pending && quality ? <div className={styles.dossierPreview}>
       <div className={styles.dossierMetadata} role="status">
         <p className={styles.dossierDate}>{dossierDate}</p>
-        <p className={styles.dossierAuthor}>{pending.content.autore_giorno || 'Autore mancante'}</p>
+        <p className={styles.dossierAuthor}>{pending.content.autore_giorno || 'Figura mancante'}</p>
         <p className={styles.dossierTheme}>{pending.theme || 'Tema non indicato'}</p>
         <div className={styles.dossierBadges}>
           <span>✓ {quality.sections.length} sezioni</span>

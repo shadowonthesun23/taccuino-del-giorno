@@ -98,11 +98,11 @@ export function evaluateDailyEditorialQuality(content: ManualDayContent, context
     if (isGenericEditorialProse(text(value))) add(section, code, 'warning', 'La nota usa formule molto generiche: verifica che aggiunga un’immagine, un dettaglio o un collegamento concreto.', field, 'editorial');
   };
 
-  required('author', 'author_missing_name', content.autore_giorno, 'Manca il nome dell’autore.', 'autore_giorno');
+  required('author', 'author_missing_name', content.autore_giorno, 'Manca il nome della figura.', 'autore_giorno');
   required('author', 'author_missing_description', content.breve_descrizione, 'Manca la breve descrizione.', 'breve_descrizione');
   const description = text(content.breve_descrizione);
-  if (description && words(description) < 15) add('author', 'author_description_too_short', 'warning', 'La descrizione è molto breve: verifica che presenti adeguatamente l’autore.', 'breve_descrizione', 'editorial');
-  else if (isGenericEditorialProse(description)) add('author', 'author_description_generic', 'warning', 'La descrizione presenta l’autore con formule generiche: verifica che contenga opere, luoghi o tratti riconoscibili.', 'breve_descrizione', 'editorial');
+  if (description && words(description) < 15) add('author', 'author_description_too_short', 'warning', 'La descrizione è molto breve: verifica che presenti adeguatamente la figura.', 'breve_descrizione', 'editorial');
+  else if (isGenericEditorialProse(description)) add('author', 'author_description_generic', 'warning', 'La descrizione presenta la figura con formule generiche: verifica che contenga opere, luoghi o tratti riconoscibili.', 'breve_descrizione', 'editorial');
   if (words(description) > 120 || description.length > 900) add('author', 'author_description_too_long', 'suggestion', 'La descrizione è molto lunga per il formato della card.', 'breve_descrizione', 'editorial');
   const authorKey = normalizeEditorialIdentity(text(content.autore_giorno));
   const previousAuthor = authorKey ? recent(context.recentAuthors, 14).find((entry) => normalizeEditorialIdentity(entry.author) === authorKey) : undefined;
@@ -110,7 +110,7 @@ export function evaluateDailyEditorialQuality(content: ManualDayContent, context
   if (context.mode === 'automatic' && context.authorMetadata && /^(?:Nato|Nata|Scomparso|Scomparsa)\b/iu.test(description)) {
     const anniversary = getAuthorAnniversary(context.date, context.authorMetadata);
     if (anniversary && validateAuthorAnniversaryDescription(description, anniversary, context.authorMetadata.gender).length) {
-      add('author', 'author_anniversary_mismatch', 'warning', 'La formula dell’anniversario non coincide con i metadati dell’autore già disponibili.', 'breve_descrizione');
+      add('author', 'author_anniversary_mismatch', 'warning', 'La formula dell’anniversario non coincide con i metadati della figura già disponibili.', 'breve_descrizione');
     }
   }
 
@@ -127,7 +127,7 @@ export function evaluateDailyEditorialQuality(content: ManualDayContent, context
   const sourceKey = normalizeEditorialIdentity(source);
   if (/^(?:opera|scritti|aforismi|internet|web|citazione|raccolta)$/u.test(sourceKey)) add('quote', 'quote_vague_source', 'warning', 'La fonte è troppo vaga: indica un titolo o un riferimento bibliografico più preciso.', 'citazione.fonte', 'editorial');
   const quoteAuthorKey = normalizeEditorialIdentity(text(content.citazione?.autore));
-  if (authorKey && quoteAuthorKey && authorKey !== quoteAuthorKey) add('quote', 'quote_author_mismatch', 'warning', 'L’autore della citazione è diverso dall’autore del giorno: verifica che la scelta sia intenzionale.', 'citazione.autore', 'coherence');
+  if (authorKey && quoteAuthorKey && authorKey !== quoteAuthorKey) add('quote', 'quote_author_mismatch', 'warning', 'L’autore della citazione è diverso dalla figura del giorno: verifica che la scelta sia intenzionale.', 'citazione.autore', 'coherence');
   const quoteKey = normalizeEditorialIdentity(text(content.citazione?.testo));
   const previousQuote = quoteKey ? recent(context.recentQuotes).find((entry) => entry.textKey === quoteKey) : undefined;
   if (previousQuote) add('quote', 'quote_recent_repeat', 'warning', `La citazione è già comparsa il ${formatEditorialHistoryDate(previousQuote.date)} (confronto dopo normalizzazione tipografica).`, 'citazione.testo', 'history');
@@ -243,8 +243,8 @@ export function evaluateDailyEditorialQuality(content: ManualDayContent, context
     if (/\b(?:gallica|europeana|commons|wikimedia)\b/iu.test(text(trace.source)) && !sanitizeDailyTrace(trace).linkUrl) add('trace', 'trace_missing_source_link', 'warning', 'Manca un link valido alla scheda del provider esterno.', 'traccia_giorno.linkUrl');
     const traceDates = parseEditorialTraceDates(text(trace.dateLabel));
     dateLinked = traceDates.some(({ day, month }) => day === Number(context.date.slice(8, 10)) && month === Number(context.date.slice(5, 7)));
-    if (traceDates.length && !dateLinked) add('trace', 'trace_date_mismatch', 'warning', 'La data indicata nella Traccia non coincide con il giorno/mese della giornata: verifica il legame con un evento o con l’autore.', 'traccia_giorno.dateLabel', 'coherence');
-    else if (text(trace.dateLabel) && !dateLinked) add('trace', 'trace_date_link_unclear', 'suggestion', 'Il collegamento diretto alla data non emerge dalla dateLabel; verifica che la Traccia sia legata a un evento o all’autore.', 'traccia_giorno.dateLabel', 'coherence');
+    if (traceDates.length && !dateLinked) add('trace', 'trace_date_mismatch', 'warning', 'La data indicata nella Traccia non coincide con il giorno/mese della giornata: verifica il legame con un evento o con la figura.', 'traccia_giorno.dateLabel', 'coherence');
+    else if (text(trace.dateLabel) && !dateLinked) add('trace', 'trace_date_link_unclear', 'suggestion', 'Il collegamento diretto alla data non emerge dalla dateLabel; verifica che la Traccia sia legata a un evento o alla figura.', 'traccia_giorno.dateLabel', 'coherence');
     const providerFromSource = /\bgallica\b/iu.test(text(trace.source)) ? 'gallica'
       : /\beuropeana\b/iu.test(text(trace.source)) ? 'europeana'
         : /\b(?:wikimedia|commons)\b/iu.test(text(trace.source)) ? 'commons' : '';

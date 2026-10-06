@@ -52,7 +52,7 @@ export default function ArchivePortraitPositionEditor({ src, position, onChange 
         onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
         onLostPointerCapture={() => { drag.current = null; }}
         onDragStart={(event) => event.preventDefault()}
-        role="group" aria-label="Anteprima della miniatura autore nell’Archivio" aria-describedby={hintId}>
+        role="group" aria-label="Anteprima della miniatura della figura nell’Archivio" aria-describedby={hintId}>
         <ArchivePortrait key={src} source={src} initials="—" eager position={value} />
       </div>
       <div className={`editor-author-crop-controls ${styles.axes}`}>

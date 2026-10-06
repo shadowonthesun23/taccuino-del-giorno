@@ -4,7 +4,7 @@ export type WordSocialWordTier = 'short' | 'medium' | 'long';
 export interface WordSocialCardLayout {
   variant: WordSocialCardVariant;
   wordTier: WordSocialWordTier;
-  wordMaxLines: 2 | 3;
+  wordMaxLines: 2;
   definitionMaxLines: 6 | 7 | 8;
   exampleMaxLines: 3 | 4;
 }
@@ -50,7 +50,7 @@ export function getWordSocialCardLayout(
   return {
     variant,
     wordTier,
-    wordMaxLines: wordLength > 34 ? 3 : 2,
+    wordMaxLines: 2,
     definitionMaxLines: variant === 'compact' ? 8 : variant === 'balanced' ? 7 : 6,
     exampleMaxLines: variant === 'airy' ? 4 : 3,
   };

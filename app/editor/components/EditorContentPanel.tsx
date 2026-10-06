@@ -243,13 +243,13 @@ export function EditorContentPanel({
       case 'author':
         return (
           <div className={styles.grid}>
-            <Field label="Autore del giorno">
+            <Field label="Figura del giorno">
               <input value={value.autore_giorno} disabled={!manual} onChange={(event) => emitRoot('autore_giorno', event.target.value)} />
             </Field>
             <Field label="Breve descrizione" {...annotationProps('breve_descrizione')}>
               <textarea rows={5} value={value.breve_descrizione} onChange={(event) => emitRoot('breve_descrizione', event.target.value)} />
             </Field>
-            {!manual ? <p className={styles.hint}>Il nome dell’autore resta legato alla generazione; la descrizione continua a usare l’override editoriale esistente.</p> : null}
+            {!manual ? <p className={styles.hint}>Il nome della figura resta legato alla generazione; la descrizione continua a usare l’override editoriale esistente.</p> : null}
             <AuthorWorksEditor
               key={value.autore_giorno}
               authorName={value.autore_giorno}

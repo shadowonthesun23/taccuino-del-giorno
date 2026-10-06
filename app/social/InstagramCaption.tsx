@@ -82,7 +82,7 @@ export default function InstagramCaption({ day }: { day: InstagramDay }) {
         {style[0].toUpperCase() + style.slice(1)}
       </button>)}
     </div>
-    <p className={styles.hint}>I fatti vengono dalla giornata salvata. Il modello scrive soltanto il breve pensiero: generarlo non cambia citazione, autore, opera o hashtag.</p>
+    <p className={styles.hint}>I fatti vengono dalla giornata salvata. Il modello scrive soltanto il breve pensiero: generarlo non cambia citazione, figura, opera o hashtag.</p>
     <label className={styles.captionLabel} htmlFor="instagram-caption">Caption Instagram{draft.manual ? ' · bozza modificata' : ' · automatica'}</label>
     <textarea ref={textRef} id="instagram-caption" className={styles.caption} value={draft.text} spellCheck rows={15}
       onChange={(event) => setDraft((current) => ({ ...current, text: event.target.value, manual: true }))} />

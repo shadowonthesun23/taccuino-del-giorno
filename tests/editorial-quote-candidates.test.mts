@@ -46,6 +46,24 @@ function result(author: string, candidates: WikiquoteCandidate[], pageFound = tr
   };
 }
 
+test('foreign originals require Italian translation and preserve original attribution and source', () => {
+  const seed = { autore_giorno: 'Andy Warhol', breve_descrizione: 'Artista statunitense.' };
+  const quotes = [{ id: 'Q01', author: 'Andy Warhol', text: 'The idea is not to live forever, it is to create something that will.',
+    source: 'Intervista originale', sourceUrl: 'https://it.wikiquote.org/wiki/Andy_Warhol', provider: 'wikiquote' as const }];
+  assert.throws(() => injectSelectedEditorialQuote({ selected_quote_id: 'Q01' }, seed, quotes, '6 agosto'), /italiano/u);
+  assert.throws(() => injectSelectedEditorialQuote({ selected_quote_id: 'Q01', quote_original_language: 'en', quote_translation_it: quotes[0].text }, seed, quotes, '6 agosto'), /traduzione/u);
+  const assembled = injectSelectedEditorialQuote({ selected_quote_id: 'Q01', quote_original_language: 'en',
+    quote_translation_it: 'L’idea non è vivere per sempre, ma creare qualcosa che lo farà.' }, seed, quotes, '6 agosto');
+  assert.deepEqual(assembled.citazione, { testo: 'L’idea non è vivere per sempre, ma creare qualcosa che lo farà.',
+    autore: 'Andy Warhol', fonte: 'Intervista originale — traduzione editoriale Day Atlas' });
+  assert.equal('quote_translation_it' in assembled || 'quote_original_language' in assembled, false);
+  assert.equal(quotes[0].text.startsWith('The idea'), true);
+  for (const text of ['La vérité est toujours une lumière dans la nuit.', 'Die Kunst ist eine Sprache, die wir immer verstehen.']) {
+    assert.throws(() => injectSelectedEditorialQuote({ selected_quote_id: 'Q01', quote_original_language: 'it', quote_translation_it: '' },
+      seed, [{ ...quotes[0], text }], '6 agosto'), /italiano/u);
+  }
+});
+
 test('quote length thresholds include 20 and 40 words, exclude over 45 words and over 360 characters', () => {
   const tooLongByCharacters = ['Lunghissima', 'citazione', 'con', 'testo', 'x'.repeat(340)].join(' ');
   const prepared = prepareEditorialQuoteCandidates([
@@ -160,6 +178,25 @@ test('early retrieval fails closed after at most one recovery when both authors 
     },
   ), (error: unknown) => error instanceof EarlyWikiquoteError && error.code === 'no_candidates');
   assert.equal(retrievals, 2);
+  assert.equal(recoveries, 1);
+});
+
+test('a failed secondary provider permits recovery and a valid quote from the other provider', async () => {
+  let recoveries = 0;
+  const output = await retrieveEarlyEditorialQuotes(
+    { autore_giorno: 'Primo', breve_descrizione: 'Descrizione' },
+    {
+      fetchCandidates: async author => [
+        { ok: false, requestedAuthor: author, resolvedAuthor: null, pageFound: false,
+          sourceUrl: null, sourceName: 'Wikiquote in italiano', candidates: [],
+          error: { code: 'http_error', message: 'offline' } },
+        result(author, author === 'Primo' ? [] : [candidate('Una citazione autentica completa e valida', 'Opera', author)]),
+      ],
+      recoverAuthor: async () => { recoveries += 1; return { autore_giorno: 'Secondo', breve_descrizione: 'Descrizione due' }; },
+    },
+  );
+  assert.equal(output.authorSeed.autore_giorno, 'Secondo');
+  assert.equal(output.quotes.length, 1);
   assert.equal(recoveries, 1);
 });
 

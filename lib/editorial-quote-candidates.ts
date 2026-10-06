@@ -2,6 +2,7 @@ import type { QuoteCandidate, QuoteProvider } from './content-verifier/types.ts'
 import type { WikiquoteCandidate, WikiquoteRetrievalResult } from './content-verifier/wikiquote.ts';
 import { sanitizeQuoteSource } from './content-verifier/quote-source.ts';
 import { normalizeEditorialQuoteText } from './editorial-quote-text.ts';
+import { resolveItalianEditorialQuote } from './editorial-quote-language.ts';
 
 export const MIN_QUOTE_WORDS = 4;
 export const MIN_QUOTE_CHARACTERS = 18;
@@ -139,7 +140,7 @@ export async function retrieveEarlyEditorialQuotes(
     const quotes = prepareEditorialQuoteCandidates(candidates);
     if (quotes.length > 0) return { authorSeed, quotes };
     const failed = results.find((result) => !result.ok);
-    if (failed && !forcedAuthor.trim()) {
+    if (failed && results.every(result => !result.ok) && !forcedAuthor.trim()) {
       throw new EarlyWikiquoteError(failed.error.code, failed.error.message);
     }
 
@@ -153,7 +154,7 @@ export async function retrieveEarlyEditorialQuotes(
     const rejectedAuthor = authorSeed.autore_giorno;
     authorSeed = await recoverAuthor(rejectedAuthor);
     if (normalizeForDeduplication(authorSeed.autore_giorno) === normalizeForDeduplication(rejectedAuthor)) {
-      throw new EarlyWikiquoteError('no_candidates', 'Il recovery autore ha riproposto l’autore senza citazioni utilizzabili.');
+      throw new EarlyWikiquoteError('no_candidates', 'Il recovery ha riproposto la figura senza citazioni utilizzabili.');
     }
   }
 
@@ -165,27 +166,30 @@ export function formatEditorialQuoteCandidates(quotes: readonly EditorialQuoteCa
 }
 
 export function injectSelectedEditorialQuote<T extends Record<string, unknown>>(
-  generated: T & { selected_quote_id?: unknown },
+  generated: T & { selected_quote_id?: unknown; quote_original_language?: unknown; quote_translation_it?: unknown },
   authorSeed: AuthorSeed,
   quotes: readonly EditorialQuoteCandidate[],
   dataOdierna: string,
-): Omit<T, 'selected_quote_id'> & Record<string, unknown> {
+): Omit<T, 'selected_quote_id' | 'quote_original_language' | 'quote_translation_it'> & Record<string, unknown> {
   const selectedQuoteId = typeof generated.selected_quote_id === 'string'
     ? generated.selected_quote_id.trim()
     : '';
   const selected = quotes.find((quote) => quote.id === selectedQuoteId);
   if (!selected) throw new Error(`selected_quote_id sconosciuto: ${selectedQuoteId || '(assente)'}`);
 
-  const { selected_quote_id: _selectedQuoteId, ...editorialFields } = generated;
+  const { selected_quote_id: _selectedQuoteId, quote_original_language: language, quote_translation_it: translation, ...editorialFields } = generated;
+  const italianQuote = resolveItalianEditorialQuote(selected.text,
+    typeof language === 'string' ? language : 'it', typeof translation === 'string' ? translation : '');
+  const source = sanitizeQuoteSource(selected.source) ?? `${selected.provider === 'wikiquote' ? 'Wikiquote' : 'le-citazioni.it'} — ${selected.author}`;
   return {
     ...editorialFields,
     data_odierna: dataOdierna,
     autore_giorno: authorSeed.autore_giorno,
     breve_descrizione: authorSeed.breve_descrizione,
     citazione: {
-      testo: normalizeEditorialQuoteText(selected.text),
+      testo: normalizeEditorialQuoteText(italianQuote.text),
       autore: selected.author,
-      fonte: sanitizeQuoteSource(selected.source) ?? `${selected.provider === 'wikiquote' ? 'Wikiquote' : 'le-citazioni.it'} — ${selected.author}`,
+      fonte: italianQuote.translated ? `${source} — traduzione editoriale Day Atlas` : source,
     },
   };
 }

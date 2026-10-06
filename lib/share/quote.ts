@@ -34,7 +34,7 @@ export function createQuoteSharePayload(
 ): QuoteSharePayload {
   const sameAuthor = day.autore_giorno.trim().toLocaleLowerCase('it') === day.citazione.autore.trim().toLocaleLowerCase('it');
   if (!sameAuthor && options.shortBio === undefined) {
-    throw new ShareLayoutError('Autore del giorno e autore della citazione sono diversi: serve una biografia reale dell’autore della citazione.');
+    throw new ShareLayoutError('Figura del giorno e autore della citazione sono diversi: serve una biografia reale dell’autore della citazione.');
   }
   return {
     type: 'quote', dayAuthor: day.autore_giorno, quoteAuthor: day.citazione.autore,

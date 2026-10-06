@@ -95,10 +95,10 @@ function validateLocalArtworkPayload(payload: LocalArtworkBridgePayload, expecte
   }
 
   if (!normalizeAuthorName(payload.authorName) || !normalizeEditorialMediaValue(payload.sourceUrl)) {
-    throw new Error('Il ponte locale ha restituito un payload senza autore o foto sorgente validi.');
+    throw new Error('Il ponte locale ha restituito un payload senza figura o foto sorgente validi.');
   }
   if (normalizeAuthorName(payload.data) !== expected.dataIso) {
-    throw new Error('Il disegno ricevuto non corrisponde alla data, all’autore o alla foto visualizzati.');
+    throw new Error('Il disegno ricevuto non corrisponde alla data, alla figura o alla foto visualizzati.');
   }
   return artworkDataUrl;
 }
@@ -111,7 +111,7 @@ function matchesLocalArtworkIdentity(payload: LocalArtworkBridgePayload, expecte
 export function validateLocalArtworkResult(payload: LocalArtworkBridgePayload, expected: LocalArtworkExpectation) {
   const artworkDataUrl = validateLocalArtworkPayload(payload, expected);
   if (!matchesLocalArtworkIdentity(payload, expected)) {
-    throw new Error('Il disegno ricevuto non corrisponde alla data, all’autore o alla foto visualizzati.');
+    throw new Error('Il disegno ricevuto non corrisponde alla data, alla figura o alla foto visualizzati.');
   }
   return artworkDataUrl;
 }

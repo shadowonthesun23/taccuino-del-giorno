@@ -11,6 +11,7 @@ import { formatExLibrisDate, getDayOfYearInfo, getInitials } from '@/lib/date-ut
 import { getImageLoadingProps } from '@/lib/browser-utils';
 import { OPEN_EPHEMERIS_EVENT, SITE_WATERMARK, SKY_REGION_STORAGE_KEY } from '@/lib/constants';
 import { getAuthorTeaser, sanitizeAuthorDescription } from '@/lib/author-description';
+import { getWordTitleMetrics, getWordTitleStyle } from '@/lib/word-title';
 import { hasDailyTrace } from '@/lib/manual-day';
 import { t } from '@/lib/translation';
 import { janeAust } from '@/lib/fonts';
@@ -187,14 +188,7 @@ export default function DailyCorrespondences({
   const exportWordEtymology = getExportWordEtymology(data.parola_giorno.etimologia, lingua);
   const exportSaintRole = saintOfTheDay ? getExportSaintRole(saintOfTheDay.ruolo, lingua) : '';
   const exportPoemSource = getExportPoemSource(data.poesia.fonte || getFirstSentence(data.poesia.testo), data.poesia.autore, lingua);
-  const wordLength = data.parola_giorno.parola.trim().length;
-  const wordTypographyClass = wordLength > 24
-    ? 'is-extra-long-word'
-    : wordLength > 16
-      ? 'is-long-word'
-      : wordLength > 11
-        ? 'is-wide-word'
-        : '';
+  const wordTypographyClass = getWordTitleMetrics(data.parola_giorno.parola).className;
 
   useEffect(() => {
     let cancelled = false;
@@ -321,8 +315,8 @@ export default function DailyCorrespondences({
             <span className="correspondence-entry-label correspondence-word-label-full"><Pilcrow aria-hidden="true" />{t('correspondenceWord', lingua)}</span>
             <span className="correspondence-entry-label correspondence-word-label-export"><Feather aria-hidden="true" />{lingua === 'IT' ? 'Parola del giorno' : t('correspondenceWord', lingua)}</span>
             <span className="correspondence-word-content">
-              <span>
-                <strong className={wordTypographyClass}>{data.parola_giorno.parola}</strong>
+              <span className={wordTypographyClass ? 'correspondence-word-fit-container' : undefined}>
+                <strong className={wordTypographyClass} style={getWordTitleStyle(data.parola_giorno.parola)}>{data.parola_giorno.parola}</strong>
                 <em className="correspondence-word-full-etymology">{getCorrespondenceExcerpt(data.parola_giorno.etimologia, 96)}</em>
                 <em className="correspondence-word-export-etymology">{exportWordEtymology}</em>
               </span>

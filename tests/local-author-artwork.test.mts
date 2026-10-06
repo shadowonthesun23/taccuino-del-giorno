@@ -165,7 +165,7 @@ test('rifiuta preview corrotti o con data errata senza chiamare generate', async
     const { fetchImpl, requests } = queuedFetch([jsonResponse(200, validPayload(mismatch))]);
     await assert.rejects(
       resolveLocalAuthorArtwork(expected, { fetchImpl }),
-      /non corrisponde|WebP valido|payload senza autore/,
+      /non corrisponde|WebP valido|payload senza figura/,
     );
     assert.equal(requests.length, 1);
   }

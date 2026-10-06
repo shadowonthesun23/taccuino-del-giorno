@@ -3,6 +3,8 @@ export type AuthorMetadata = {
   birthDate: string | null;
   deathDate: string | null;
   gender: 'male' | 'female' | 'unknown';
+  wikidataId?: string | null;
+  aliases?: string[];
 };
 
 export type AuthorAnniversary = {
@@ -67,7 +69,7 @@ export function validateAuthorAnniversaryDescription(
     : [expected.toLocaleLowerCase('it-IT')];
   return actual && actual[2] === anniversary.year && allowed.includes(actual[1].toLocaleLowerCase('it-IT'))
     ? []
-    : [`la descrizione deve indicare "${expected} ${anniversary.kind === 'birth' ? 'in questo giorno' : 'in questa data'} nel ${anniversary.year}" per l'autore verificato`];
+    : [`la descrizione deve indicare "${expected} ${anniversary.kind === 'birth' ? 'in questo giorno' : 'in questa data'} nel ${anniversary.year}" per la figura verificata`];
 }
 
 function getSummaryLifeDates(description: unknown, extract: unknown): Pick<AuthorMetadata, 'birthDate' | 'deathDate'> {
@@ -123,16 +125,20 @@ export async function getAuthorMetadata(nomeAutore: string): Promise<AuthorMetad
       wikibase_item?: unknown;
       description?: unknown;
       extract?: unknown;
+      title?: unknown;
     };
     const summaryDates = getSummaryLifeDates(json.description, json.extract);
     let birthDate = summaryDates.birthDate;
     let deathDate = summaryDates.deathDate;
     let gender: AuthorMetadata['gender'] = 'unknown';
+    const wikidataId = typeof json.wikibase_item === 'string' && /^Q\d+$/u.test(json.wikibase_item) ? json.wikibase_item : null;
+    const aliases = new Set<string>([nomeAutore.trim()]);
+    if (typeof json.title === 'string') aliases.add(json.title.replace(/_/gu, ' '));
 
-    if (typeof json.wikibase_item === 'string' && json.wikibase_item) {
+    if (wikidataId) {
       try {
         const wikidataRes = await fetch(
-          `https://www.wikidata.org/wiki/Special:EntityData/${encodeURIComponent(json.wikibase_item)}.json`,
+          `https://www.wikidata.org/wiki/Special:EntityData/${wikidataId}.json`,
           {
             headers: { 'User-Agent': 'TaccuinoDelGiorno/1.0' },
             next: { revalidate: 86400 },
@@ -141,9 +147,17 @@ export async function getAuthorMetadata(nomeAutore: string): Promise<AuthorMetad
         );
         if (wikidataRes.ok) {
           const wikidataJson = await wikidataRes.json() as {
-            entities?: Record<string, { claims?: Record<string, unknown> }>;
+            entities?: Record<string, {
+              claims?: Record<string, unknown>;
+              labels?: Record<string, { value?: unknown }>;
+              aliases?: Record<string, { value?: unknown }[]>;
+            }>;
           };
-          const claims = wikidataJson.entities?.[json.wikibase_item]?.claims;
+          const entity = wikidataJson.entities?.[wikidataId];
+          const claims = entity?.claims;
+          for (const value of [...Object.values(entity?.labels ?? {}), ...Object.values(entity?.aliases ?? {}).flat()]) {
+            if (typeof value.value === 'string' && value.value.trim()) aliases.add(value.value.trim());
+          }
           birthDate = getWikidataClaimDate(claims?.P569) ?? birthDate;
           deathDate = getWikidataClaimDate(claims?.P570) ?? deathDate;
           gender = getWikidataGender(claims?.P21);
@@ -162,6 +176,8 @@ export async function getAuthorMetadata(nomeAutore: string): Promise<AuthorMetad
       birthDate,
       deathDate,
       gender,
+      wikidataId,
+      aliases: [...aliases],
     };
   } catch {
     return emptyMetadata;

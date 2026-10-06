@@ -127,6 +127,23 @@ for (const [key, etymology, example] of [
   });
 }
 
+test('five requested long-word terms render complete in Post and Story without clipping', async () => {
+  for (const lemma of ['Sodalità', 'Discernimento', 'Trasfigurazione', 'Incommensurabile', 'Immarcescibile']) {
+    for (const format of ['post', 'story'] as const) {
+      const payload = { ...DEV_WORD, lemma };
+      const { layout, pages } = await render(payload, format, 'light');
+      assert.equal(pages.length, 1, lemma);
+      const box = pages[0].boxes.find(box => box.name === 'word-lemma')!;
+      assert.ok(box.left >= layout.inset && box.left + box.width <= layout.width - layout.inset + 1, lemma);
+      const tree = WordShareDocument(payload, layout, layout.pages[0], (await loadShareAssets('day')).sealDataUrl);
+      const title = findBox(tree, 'word-lemma')!;
+      assert.equal(title.children, lemma);
+      assert.ok(box.height <= Number(title.style?.fontSize) * 3 + 13, `${lemma} uses at most two title lines`);
+      assert.equal(reconstruct(layout, 'definition'), payload.definition);
+    }
+  }
+});
+
 test('Pagination moves an entire semantic section to the next page when it fits there, before splitting paragraphs', async () => {
   const sections = [
     { section: 'definition' as const, text: 'La definizione completa ha un suo spazio.' },

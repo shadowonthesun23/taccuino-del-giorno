@@ -14,7 +14,8 @@ import {
 import { getEditorAuthorization } from '@/lib/editor-auth';
 import { annotationMode, replaceAnnotationSet, validateAutomaticProposals } from '@/lib/annotations';
 import type { DatiTaccuino } from '@/lib/types';
-import { getAuthorAnniversary, getAuthorMetadata, validateAuthorAnniversaryDescription } from '@/lib/author-metadata';
+import { getAuthorAnniversary, getAuthorMetadata, validateAuthorAnniversaryDescription, type AuthorMetadata } from '@/lib/author-metadata';
+import { buildDailyFigureSeedPrompt, findUsedDailyFigure, isSameDailyFigure, loadDailyFigureHistory, type DailyFigureHistoryEntry, type DailyFigureIdentity } from '@/lib/daily-figure';
 import { generateAuthorSeedWithTechnicalFallback as runAuthorSeedWithTechnicalFallback, generateInitialAuthorSeedWithRecovery, type AuthorSeedAttemptBudget } from '@/lib/author-seed-recovery';
 import { fetchWikiquoteCandidates } from '@/lib/content-verifier/wikiquote';
 import { fetchLeCitazioniCandidates } from '@/lib/content-verifier/le-citazioni';
@@ -360,7 +361,7 @@ function parseGeneratedAuthorSeed(responseText: string): AuthorSeed {
 function parseGeneratedEditorialContent(
   responseText: string,
   vaticanSourceAvailable: boolean,
-): GeneratedDailyData & { selected_quote_id: string } {
+): GeneratedDailyData & { selected_quote_id: string; quote_original_language: string; quote_translation_it: string } {
   const parsed = parseGeneratedJson(responseText);
   const word = isRecord(parsed.parola_giorno) ? parsed.parola_giorno : null;
   const bible = isRecord(parsed.bibbia) ? parsed.bibbia : null;
@@ -375,11 +376,13 @@ function parseGeneratedEditorialContent(
     ? parsed.tema_guida.trim().split(/\s+/u).filter(Boolean).length
     : 0;
   const valid = hasExactlyKeys(normalizedParsed, [
-    'selected_quote_id', 'tema_guida', 'avvenimenti', 'parola_giorno', 'santi',
+    'selected_quote_id', 'quote_original_language', 'quote_translation_it', 'tema_guida', 'avvenimenti', 'parola_giorno', 'santi',
     'bibbia', 'poesia', 'musica', 'keyword_arte_en', 'annotations',
   ])
     && typeof parsed.selected_quote_id === 'string'
     && /^Q\d{2,}$/u.test(parsed.selected_quote_id.trim())
+    && typeof parsed.quote_original_language === 'string' && /^[a-z]{2,3}$/u.test(parsed.quote_original_language)
+    && typeof parsed.quote_translation_it === 'string'
     && typeof parsed.tema_guida === 'string'
     && themeWordCount >= 1 && themeWordCount <= 4
     && typeof parsed.keyword_arte_en === 'string'
@@ -401,7 +404,7 @@ function parseGeneratedEditorialContent(
     throw new InvalidGeneratedJsonError('La risposta editoriale non contiene esattamente lo schema richiesto.');
   }
 
-  return normalizedParsed as unknown as GeneratedDailyData & { selected_quote_id: string };
+  return normalizedParsed as unknown as GeneratedDailyData & { selected_quote_id: string; quote_original_language: string; quote_translation_it: string };
 }
 
 function getGeneratedResponseText(result: GenerateContentResult): string {
@@ -448,7 +451,7 @@ type RecentContentRecord = {
   } | null;
 };
 
-const DAILY_WORD_EDITORIAL_RULES = `PAROLA DEL GIORNO: scegli un lemma italiano preciso, colto ma realmente attestato, capace di aprire una sfumatura inattesa del tema. NON usare il semplice nome astratto del tema e non proporre parole generiche come libertà, responsabilità, amore, speranza, fede, verità, vita, memoria, anima, coscienza, scelta, identità, tempo o solitudine. Privilegia termini lessicalmente interessanti, con un'etimologia verificabile e una definizione comprensibile. Non ripetere parole recenti.`;
+const DAILY_WORD_EDITORIAL_RULES = `PAROLA DEL GIORNO: scegli un lemma italiano preciso, colto ma realmente attestato, capace di aprire una sfumatura inattesa del tema. NON usare il semplice nome astratto del tema e non proporre parole generiche come libertà, responsabilità, amore, speranza, fede, verità, vita, memoria, anima, coscienza, scelta, identità, tempo o solitudine. Privilegia termini lessicalmente interessanti, con un'etimologia verificabile e una definizione comprensibile. Non ripetere parole recenti. Non penalizzare mai un lemma perché è lungo: il fitting tipografico è responsabilità della UI, non della selezione editoriale.`;
 const DAILY_MUSIC_EDITORIAL_RULES = `Scegli un consiglio musicale coerente con il tema, non commerciale e non trap. Non rifugiarti automaticamente nella classica; usala solo quando è davvero la scelta più forte. Cerca varietà fra jazz, folk, cantautorato non mainstream, ambient/minimal, elettronica, post-rock, soul, blues, world music, colonne sonore d'autore, sperimentale accessibile, musica sacra non ovvia e indie. Evita brani e artisti troppo ovvi, radiofonici o da classifica. Rispetta integralmente la blacklist recente. In "chiave_ricerca" inserisci soltanto artista e titolo esatti, senza genere o commenti.`;
 
 type GeneratedDailyWord = {
@@ -516,7 +519,7 @@ function validateEditorialQuality(
     const generatedAuthor = typeof data.autore_giorno === 'string' ? data.autore_giorno.trim() : '';
     const citationAuthor = typeof data.citazione?.autore === 'string' ? data.citazione.autore.trim() : '';
     if (normalizeEditorialValue(generatedAuthor) !== normalizeEditorialValue(forcedAuthor)) {
-      issues.push(`l'autore obbligatorio deve essere "${forcedAuthor}"`);
+      issues.push(`la figura obbligatoria deve essere "${forcedAuthor}"`);
     }
     if (normalizeEditorialValue(citationAuthor) !== normalizeEditorialValue(forcedAuthor)) {
       issues.push(`la citazione deve appartenere a "${forcedAuthor}"`);
@@ -555,18 +558,26 @@ async function validateAutomaticAuthor(
   data: AuthorSeed,
   dataIso: string,
   dataDiOggiStr: string,
+  selection: FigureSelectionContext,
 ): Promise<string[]> {
   const author = getGeneratedAuthor(data);
-  if (!author) return ["l'autore del giorno è assente"];
+  if (!author) return ['la figura del giorno è assente'];
 
-  const metadata = await getAuthorMetadata(author);
+  const metadata = selection.metadata.get(author) ?? await getAuthorMetadata(author);
+  selection.metadata.set(author, metadata);
+  const identity = { name: author, wikidataId: metadata.wikidataId, aliases: metadata.aliases };
+  const previous = findUsedDailyFigure(identity, selection.history);
+  if (previous) return [`la figura "${author}" è già stata utilizzata il ${previous.date} come "${previous.name}"`];
+  if (selection.rejected.some(entry => isSameDailyFigure(identity, entry))) {
+    return ['il recovery ha riproposto una figura esclusa, anche considerando QID e alias'];
+  }
   const anniversary = getAuthorAnniversary(dataIso, metadata);
   if (!anniversary) {
     const availableDates = [metadata.birthDate, metadata.deathDate].filter(Boolean).join(' / ');
     return [
       availableDates
-        ? `l'autore del giorno "${author}" non ha una nascita o una morte il ${dataDiOggiStr} (date verificate: ${availableDates})`
-        : `la data biografica dell'autore del giorno "${author}" non è verificabile`,
+        ? `la figura del giorno "${author}" non ha una nascita o una morte il ${dataDiOggiStr} (date verificate: ${availableDates})`
+        : `la data biografica della figura del giorno "${author}" non è verificabile`,
     ];
   }
 
@@ -583,30 +594,11 @@ function isWordOnlyQualityIssue(issues: string[]): boolean {
   return issues.length > 0 && issues.every(isDailyWordIssue);
 }
 
-function buildAuthorSeedPrompt(
-  dataIso: string,
-  dataDiOggiStr: string,
-  forcedAuthor = '',
-  rejectedAuthor = '',
-): string {
-  const authorRule = forcedAuthor
-    ? `Usa ESATTAMENTE l'autore imposto: ${forcedAuthor}. Non sostituirlo. È consentita l'eccezione editoriale manuale alla coincidenza con la data. Se nascita o morte coincidono, usa il relativo prefisso biografico; altrimenti scrivi una normale breve descrizione senza inventare ricorrenze.`
-    : `Scegli esclusivamente uno scrittore, poeta, filosofo o figura culturale legata alla parola scritta la cui nascita o morte cada esattamente il ${dataDiOggiStr}. Preferisci la nascita; usa la morte solo per una figura significativamente più importante. Evita musicisti e compositori quando esiste una figura letteraria valida. Non scegliere in base a un tema: il tema non esiste ancora.
-
-Non fermarti alla prima figura valida che ricordi. Prima di scegliere, considera mentalmente le principali figure letterarie legate alla stessa data e confrontale. Quando esistono più candidati validi, privilegia in genere quella con maggiore rilevanza letteraria e culturale complessiva, considerando: (1) importanza storica dell'opera; (2) influenza sulla letteratura e sulla cultura; (3) notorietà e riconoscibilità internazionale; (4) peso nel canone o nella cultura popolare; (5) ricchezza documentaria disponibile. Non trascurare un autore canonico o di enorme rilevanza internazionale a favore di una figura significativamente meno rilevante solo perché quest'ultima è stata ricordata per prima. Una figura meno nota può essere preferita soltanto quando presenta un interesse editoriale eccezionale e chiaramente superiore. A parità sostanziale, preferisci il candidato per cui è ragionevolmente più probabile trovare un buon numero di citazioni autentiche e documentate, così da ridurre il rischio di fallimento nella successiva fase Wikiquote. Questa è una preferenza editoriale, non una condizione di validazione rigida.${rejectedAuthor ? ` Escludi esplicitamente ${rejectedAuthor}.` : ''}`;
-
-  return `Scegli soltanto l'autore del giorno per il ${dataDiOggiStr} (${dataIso}).
-
-${authorRule}
-Per la generazione automatica, breve_descrizione deve iniziare con il prefisso della ricorrenza verificata: nascita "Nato in questo giorno nel [anno]," o "Nata in questo giorno nel [anno],"; morte "Scomparso in questa data nel [anno]," o "Scomparsa in questa data nel [anno],". Rispetta il genere grammaticale quando è noto; non dedurlo dal nome. Il resto della descrizione è libero.
-Non generare tema, citazione, parola, poesia, Bibbia, musica, arte, santi o avvenimenti.
-
-Restituisci esclusivamente un unico oggetto JSON valido con questa forma:
-{
-  "autore_giorno": "...",
-  "breve_descrizione": "..."
-}`;
-}
+type FigureSelectionContext = {
+  history: DailyFigureHistoryEntry[];
+  rejected: DailyFigureIdentity[];
+  metadata: Map<string, AuthorMetadata>;
+};
 
 async function generateAuthorSeed(
   genAI: GoogleGenerativeAI,
@@ -614,6 +606,7 @@ async function generateAuthorSeed(
   dataIso: string,
   dataDiOggiStr: string,
   startedAt: number,
+  selection: FigureSelectionContext,
   forcedAuthor = '',
   rejectedAuthor = '',
   modelNameOverride?: string,
@@ -631,21 +624,22 @@ async function generateAuthorSeed(
   const result = await generateWithBudget(
     model,
     modelName,
-    buildAuthorSeedPrompt(dataIso, dataDiOggiStr, forcedAuthor, rejectedAuthor),
+    buildDailyFigureSeedPrompt(dataIso, dataDiOggiStr, forcedAuthor, selection.history, selection.rejected),
     startedAt,
     operation,
     { maxTimeoutMs: GEMINI_AUTHOR_SEED_MAX_TIMEOUT_MS, reserveMs: GEMINI_FINALIZATION_RESERVE_MS },
   );
   const authorSeed = parseGeneratedAuthorSeed(getGeneratedResponseText(result));
   if (forcedAuthor && authorSeed.autore_giorno !== forcedAuthor) {
-    throw new EditorialQualityError([`l'autore obbligatorio deve essere "${forcedAuthor}"`]);
-  }
-  if (rejectedAuthor && normalizeEditorialValue(authorSeed.autore_giorno) === normalizeEditorialValue(rejectedAuthor)) {
-    throw new EditorialQualityError(['il recovery autore ha riproposto l’autore escluso']);
+    throw new EditorialQualityError([`la figura obbligatoria deve essere "${forcedAuthor}"`]);
   }
   if (!forcedAuthor) {
-    const issues = await validateAutomaticAuthor(authorSeed, dataIso, dataDiOggiStr);
-    if (issues.length > 0) throw new InvalidAutomaticAuthorSeedError(issues, authorSeed.autore_giorno);
+    const issues = await validateAutomaticAuthor(authorSeed, dataIso, dataDiOggiStr, selection);
+    if (issues.length > 0) {
+      const metadata = selection.metadata.get(authorSeed.autore_giorno);
+      selection.rejected.push({ name: authorSeed.autore_giorno, wikidataId: metadata?.wikidataId, aliases: metadata?.aliases });
+      throw new InvalidAutomaticAuthorSeedError(issues, authorSeed.autore_giorno);
+    }
   }
   return authorSeed;
 }
@@ -680,9 +674,14 @@ async function generateAuthorSeedWithTechnicalFallback(
   forcedAuthor: string,
   rejectedAuthor: string,
   attemptBudget: AuthorSeedAttemptBudget,
+  selection: FigureSelectionContext,
 ): Promise<AuthorSeed> {
   const [primaryModel, alternateModel] = getAuthorSeedModelOrder(modelCandidates);
   if (!primaryModel) throw new GenerationBudgetError('Author seed impossibile: nessun modello disponibile.');
+  if (rejectedAuthor && !selection.rejected.some(entry => entry.name === rejectedAuthor)) {
+    const metadata = selection.metadata.get(rejectedAuthor);
+    selection.rejected.push({ name: rejectedAuthor, wikidataId: metadata?.wikidataId, aliases: metadata?.aliases });
+  }
 
   return runAuthorSeedWithTechnicalFallback(
     () => generateAuthorSeed(
@@ -691,6 +690,7 @@ async function generateAuthorSeedWithTechnicalFallback(
       dataIso,
       dataDiOggiStr,
       startedAt,
+      selection,
       forcedAuthor,
       rejectedAuthor,
       primaryModel,
@@ -703,6 +703,7 @@ async function generateAuthorSeedWithTechnicalFallback(
         dataIso,
         dataDiOggiStr,
         startedAt,
+        selection,
         forcedAuthor,
         rejectedAuthor,
         alternateModel,
@@ -1001,6 +1002,20 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
     );
     const recentWordExclusions = formatRecentWordExclusions(recentRows);
     const recentPoemExclusions = formatRecentPoemExclusions(recentRows);
+    const figureSelection: FigureSelectionContext = { history: [], rejected: [], metadata: new Map() };
+    if (!forcedAuthor) {
+      try {
+        figureSelection.history = await loadDailyFigureHistory(dataIso, async (from, to) => {
+          const { data, error } = await supabase.from('contenuti_giornalieri')
+            .select('data, autore_giorno').lt('data', dataIso)
+            .order('data', { ascending: false }).range(from, to);
+          if (error || !Array.isArray(data)) throw error ?? new Error('Storico figure non disponibile.');
+          return data;
+        });
+      } catch {
+        throw new EditorialQualityError(['lo storico completo delle figure non è disponibile: impossibile escludere i duplicati']);
+      }
+    }
     let vaticanSaints: VaticanSaintCandidate[] = [];
     let vaticanSourceAvailable = false;
     try {
@@ -1027,6 +1042,7 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
         forcedAuthor,
         '',
         authorSeedAttemptBudget,
+        figureSelection,
       ),
       (rejectedAuthor) => generateAuthorSeedWithTechnicalFallback(
         genAI,
@@ -1037,15 +1053,17 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
         '',
         rejectedAuthor,
         authorSeedAttemptBudget,
+        figureSelection,
       ),
       {
         forcedAuthor,
+        maxRecoveries: 2,
         getRecoveryInfo: (error) => error instanceof InvalidAutomaticAuthorSeedError
           ? { rejectedAuthor: error.rejectedAuthor }
           : null,
         onRecoveryStarted: (rejectedAuthor) => {
           console.warn(
-            `Author seed rifiutato: "${rejectedAuthor}" non coincide con la data; avvio recovery unico escludendo l'autore.`,
+            `Figura rifiutata: "${rejectedAuthor}"; scelgo la successiva escludendo identità e alias.`,
           );
         },
         onRecoverySucceeded: (author) => {
@@ -1067,15 +1085,20 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
           );
           return [wikiquote, leCitazioni];
         },
-        recoverAuthor: (rejectedAuthor) => generateAuthorSeedWithTechnicalFallback(
-          genAI,
-          modelCandidates,
-          dataIso,
-          dataDiOggiStr,
-          generationStartedAt,
-          '',
-          rejectedAuthor,
-          authorSeedAttemptBudget,
+        recoverAuthor: (rejectedAuthor) => generateInitialAuthorSeedWithRecovery(
+          () => generateAuthorSeedWithTechnicalFallback(
+            genAI, modelCandidates, dataIso, dataDiOggiStr, generationStartedAt,
+            '', rejectedAuthor, authorSeedAttemptBudget, figureSelection,
+          ),
+          (nextRejectedAuthor) => generateAuthorSeedWithTechnicalFallback(
+            genAI, modelCandidates, dataIso, dataDiOggiStr, generationStartedAt,
+            '', nextRejectedAuthor, authorSeedAttemptBudget, figureSelection,
+          ),
+          {
+            forcedAuthor: '', maxRecoveries: 2,
+            getRecoveryInfo: (error) => error instanceof InvalidAutomaticAuthorSeedError
+              ? { rejectedAuthor: error.rejectedAuthor } : null,
+          },
         ),
       },
     );
@@ -1083,7 +1106,7 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
     const manualDirection = forcedAuthor || editorialNotes
       ? `
 DIREZIONE EDITORIALE MANUALE — PRIORITÀ MASSIMA:
-${forcedAuthor ? `- L'autore imposto e già validato è: ${forcedAuthor}. Non proporre né restituire un autore diverso.` : ''}
+${forcedAuthor ? `- La figura imposta e già validata è: ${forcedAuthor}. Non proporre né restituire una figura diversa.` : ''}
 ${editorialNotes ? `- Note curatoriale da rispettare: ${editorialNotes}` : ''}
 `
       : '';
@@ -1100,11 +1123,11 @@ Non inventare nomi, festività o biografie.`;
     const saintsJsonSchema = vaticanSourceAvailable
       ? '"santi": [ { "source_saint_id": "S01", "ruolo": "...", "anni": "...", "biografia": "..." } ]'
       : '"santi": []';
-    const prompt = `Sei un erudito critico letterario e teologo. Cura "Il giorno da custodire" per il ${dataDiOggiStr} (${dataIso}).
+    const prompt = `Sei un curatore di cultura, arti e pensiero, con competenza letteraria e teologica. Cura "Il giorno da custodire" per il ${dataDiOggiStr} (${dataIso}).
 
 ${manualDirection}
 
-AUTORE:
+FIGURA DEL GIORNO (chiave tecnica autore_giorno invariata):
 ${authorSeed.autore_giorno}
 
 DESCRIZIONE:
@@ -1116,14 +1139,14 @@ ${formatEditorialQuoteCandidates(editorialQuotes)}
 ${saintsPrompt}
 
 REGOLE DI CURATELA:
-0. CITAZIONE PRIMA DEL TEMA: non esiste ancora un tema del giorno. Scegli prima la citazione più fertile, significativa e autosufficiente tra quelle autentiche disponibili. DOPO aver scelto la citazione, deduci tema_guida esclusivamente dal suo nucleo concettuale e dall'opera dell'autore. Non scegliere una citazione per adattarla a un tema preconcetto.
-1. CITAZIONE IMMUTABILE: restituisci soltanto selected_quote_id. Non riscrivere, tradurre, accorciare, completare o inventare il testo, l'autore o la fonte della citazione. Questi campi appartengono al server.
+0. CITAZIONE PRIMA DEL TEMA: non esiste ancora un tema del giorno. La figura principale e il suo lascito determinano il nucleo della giornata. Scegli prima la citazione più fertile, significativa e autosufficiente tra quelle autentiche disponibili. DOPO aver scelto la citazione, deduci tema_guida dal suo nucleo concettuale e dal lascito della figura, anche artistico o musicale. Non scegliere una citazione per adattarla a un tema preconcetto e non chiamare scrittore chi non lo è.
+1. CITAZIONE AUTENTICA SEMPRE IN ITALIANO: restituisci selected_quote_id e quote_original_language (codice lingua ISO dell'esatto testo disponibile). Se il testo è già in italiano, quote_original_language deve essere "it" e quote_translation_it deve essere "": non riscrivere, accorciare, completare o inventare nulla. Se l'originale è in un'altra lingua, quote_translation_it deve contenere la traduzione integrale in italiano, fedele e naturale, senza aggiunte, parafrasi libere o tagli. Mai lasciare citazione.testo in inglese, francese, tedesco o altre lingue. Autore, fonte originale e attribuzione restano immutabili e appartengono al server, che aggiunge "traduzione editoriale Day Atlas" alla fonte quando necessario. Nessuna citazione nuova oltre a quella identificata da selected_quote_id.
 2. TEMA GUIDA: definisci tema_guida in 1-4 parole dopo la scelta della citazione. Tutti gli altri contenuti devono discendere da questo asse.
 3. GERARCHIA: CITAZIONE AUTENTICA → TEMA_GUIDA → PAROLA_GIORNO → POESIA / BIBBIA / MUSICA / ARTE.
 4. AVVENIMENTI: Max 5. Fatti storici, scoperte scientifiche, INVENZIONI e BREVETTI registrati oggi.
 5. BIBBIA: scegli soltanto fonte/riferimento e nota; "testo" deve essere "" perché il server recupererà la CEI 2008. Scegli un passaggio collegato al tema derivato dalla citazione, non per sola somiglianza lessicale con la parola. Privilegia una piccola unità compiuta di 6-12 versetti consecutivi; evita riferimenti di soli 1-2 versetti salvo che costituiscano davvero un'unità completa e insostituibile. Attingi all'intero arco dei libri sapienziali e profetici, non soltanto ai Salmi: Giobbe, Proverbi, Qoelet, Cantico dei Cantici, Sapienza, Siracide, Isaia, Geremia, Baruc, Ezechiele, Daniele e i Dodici Profeti. Varia le fonti nel tempo. La nota deve essere impersonale o in terza persona.
 6. ${DAILY_WORD_EDITORIAL_RULES}
-7. POESIA: scegli una poesia reale di un poeta reale, coerente con il tema. In "fonte" inserisci il titolo preciso della poesia effettivamente attribuita al poeta indicato in "autore": NON il titolo di un romanzo, un'opera in prosa, una traduzione, un volume generico o un libro che contenga incidentalmente versi. NON proporre motti, epigrafi, citazioni poetiche o frammenti nel frontespizio di un'altra opera. NON generare, citare o ricordare versi: il campo "testo" deve essere SEMPRE "". In "nota" spiega il collegamento editoriale al tema. Non privilegiare poeti italiani o stranieri: esplora liberamente epoche, lingue, correnti e tradizioni diverse e scegli in base a qualità, pertinenza e verificabilità. Evita un poeta già usato negli ultimi 14 giorni finché esistono alternative valide; non ripetere la stessa opera negli ultimi 45 giorni. Dopo 14 giorni un poeta può tornare con un'opera diversa. Per un autore straniero privilegia una traduzione italiana pubblicata e identificabile quando disponibile; non inventare traduzioni. Scrivi la nota in forma impersonale o terza persona, senza mai usare la prima persona ("ho scelto", "mi sembra", ecc.). Il server tenterà di recuperare 5-10 versi consecutivi autentici da Wikisource, Wikiquote e fonti librarie machine-readable, con fallback finale allo storico già verificato per non lasciare la sezione vuota.
+7. POESIA: scegli una poesia autentica di un poeta reale, con autore e fonte obbligatori, coerente con il tema. Niente "Anonimo" come scorciatoia e niente testi liturgici spacciati per poesia; preferisci 5-10 versi consecutivi e naturali. In "fonte" inserisci il titolo preciso della poesia effettivamente attribuita al poeta indicato in "autore": NON il titolo di un romanzo, un'opera in prosa, una traduzione, un volume generico o un libro che contenga incidentalmente versi. NON proporre motti, epigrafi, citazioni poetiche o frammenti nel frontespizio di un'altra opera. NON generare, citare o ricordare versi: il campo "testo" deve essere SEMPRE "". In "nota" spiega il collegamento editoriale al tema. Non privilegiare poeti italiani o stranieri: esplora liberamente epoche, lingue, correnti e tradizioni diverse e scegli in base a qualità, pertinenza e verificabilità. Evita un poeta già usato negli ultimi 14 giorni finché esistono alternative valide; non ripetere la stessa opera negli ultimi 45 giorni. Dopo 14 giorni un poeta può tornare con un'opera diversa. Per un autore straniero privilegia una traduzione italiana pubblicata e identificabile quando disponibile; non inventare traduzioni. Scrivi la nota in forma impersonale o terza persona, senza mai usare la prima persona ("ho scelto", "mi sembra", ecc.). Il server tenterà di recuperare 5-10 versi consecutivi autentici da Wikisource, Wikiquote e fonti librarie machine-readable, con fallback finale allo storico già verificato per non lasciare la sezione vuota.
 8. MUSICA: ${DAILY_MUSIC_EDITORIAL_RULES}
 9. KEYWORD_ARTE_EN: Una singola parola o breve frase in INGLESE (max 2 parole) che rappresenti il tema concettuale del giorno per una ricerca nel Metropolitan Museum of Art. Deve essere un concetto visivo evocativo (es. "solitude", "divine light", "triumph", "contemplation", "vanity"). NON usare nomi propri di persone.
 10. ANNOTAZIONI: scegli 4-6 passaggi significativi lungo la home, o meno se il materiale non lo consente. Massimo una annotazione per sezione, evita sezioni consecutive se possibile, massimo 2 highlight; le altre underline. Scegli parole o espressioni di 2-4 parole che seguano il tema guida, non nomi, date o parole generiche. Copia letteralmente il testo esistente; target può essere breve_descrizione, citazione.testo, avvenimenti.0 (o altro indice), parola_giorno.definizione/etimologia/esempio/nota, santi.0.biografia (o altro indice), poesia.nota, bibbia.nota, musica.motivo. Non proporre poesia.testo o bibbia.testo: saranno recuperati dopo. Restituisci occurrence zero-based se il passaggio ricorre più volte. Una proposta non valida sarà semplicemente scartata dal server.
@@ -1137,13 +1160,15 @@ ${recentPoemExclusions || '- Nessuno storico disponibile: scegli comunque un aut
 CONSIGLI MUSICALI RECENTI DA NON RIPETERE:
 ${recentMusicExclusions || '- Nessuno storico disponibile: varia comunque genere, epoca e area geografica.'}
 
-COERENZA EDITORIALE: parola_giorno deve illuminare una sfumatura concreta della citazione e del tema_guida; la poesia deve dialogare con il loro nucleo concettuale e la nota deve spiegare il collegamento; Bibbia, musica e keyword_arte_en devono seguire lo stesso asse citazione → tema. La scelta avviene prima per selected_quote_id, poi per tema, poi per parola/poesia/Bibbia/musica/arte.
+COERENZA EDITORIALE: parola_giorno deve illuminare una sfumatura concreta della citazione e del tema_guida; la poesia deve dialogare con il loro nucleo concettuale e la nota deve spiegare il collegamento; Bibbia, musica e keyword_arte_en devono seguire lo stesso asse citazione → tema. La scelta avviene prima per selected_quote_id, poi per tema, poi per parola/poesia/Bibbia/musica/arte. Non forzare riferimenti artificiali o didascalici alla figura in ogni sezione. Qualità e coerenza prevalgono sulla rigidità meccanica: conserva contenuti autentici meno ricchi quando una fonte secondaria fallisce, senza inventare né lasciare sezioni principali vuote; il santo indisponibile resta facoltativo.
 
 Restituisci esclusivamente un unico oggetto JSON valido. Non aggiungere testo prima o dopo il JSON.
 
 Restituisci questo JSON:
 {
   "selected_quote_id": "Qxx",
+  "quote_original_language": "it",
+  "quote_translation_it": "",
   "tema_guida": "1-4 parole",
   "avvenimenti": [ "ANNO: Descrizione evento o brevetto..." ],
   "parola_giorno": { "parola": "...", "definizione": "...", "etimologia": "...", "esempio": "...", "nota": "..." },

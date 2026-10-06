@@ -319,7 +319,7 @@ export default function AuthorExportCard({
   const exportRef = useRef<HTMLDivElement>(null);
   const [exporting, setExporting] = useState(false);
 
-  const authorName = normalizeInlineText(autoreGiorno) || 'Autore';
+  const authorName = normalizeInlineText(autoreGiorno) || t('author', lingua);
   const descriptionText = getAuthorShortPresentation(breveDescrizione, {
     authorName,
     date: dataIso,
@@ -421,7 +421,7 @@ export default function AuthorExportCard({
         const blob = await fetch(url).then((response) => response.blob());
         await deliverAuthorFile(
           new File([blob], downloadName, { type: blob.type || 'image/png' }),
-          `Autore del giorno · ${authorName}`,
+          `${t('authorOfTheDay', lingua)} · ${authorName}`,
         );
       } else {
         const link = document.createElement('a');

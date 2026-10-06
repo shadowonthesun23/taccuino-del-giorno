@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { createElement as h } from 'react';
+import satori from 'satori';
 import { getWordSocialCardLayout } from '../app/lib/wordCardDesign.ts';
+import { getFittedWordTitleSize, getWordTitleMetrics } from '../lib/word-title.ts';
 
 test('keeps a short word and light copy in the airy social composition', () => {
   const layout = getWordSocialCardLayout(
@@ -32,7 +36,7 @@ test('moves dense copy to a compact, still-readable layout', () => {
   assert.equal(layout.exampleMaxLines, 3);
 });
 
-test('allows an exceptional word to use the third fallback line', () => {
+test('exceptional words retain a two-line fallback without a clipping budget', () => {
   const layout = getWordSocialCardLayout(
     'Pneumonoultramicroscopicsilicovolcanoconiosis',
     '',
@@ -40,5 +44,25 @@ test('allows an exceptional word to use the third fallback line', () => {
   );
 
   assert.equal(layout.wordTier, 'long');
-  assert.equal(layout.wordMaxLines, 3);
+  assert.equal(layout.wordMaxLines, 2);
+});
+
+test('five requested terms and an exceptional word fit mobile and desktop with the real card font', async () => {
+  const font = await readFile(new URL('../public/fonts/IMFellDoublePica-Regular.ttf', import.meta.url));
+  for (const width of [240, 480]) for (const word of ['Sodalità', 'Discernimento', 'Trasfigurazione', 'Incommensurabile', 'Immarcescibile', 'Pneumonoultramicroscopicsilicovolcanoconiosis']) {
+    const preferred = width === 240 ? 57.6 : 74.88;
+    const metrics = getWordTitleMetrics(word);
+    const fontSize = getFittedWordTitleSize(word, width, preferred, metrics.minimumSizeRem * 16);
+    const tracking = metrics.trackingEm * fontSize;
+    let height = 0;
+    const svg = await satori(h('div', { style: { display: 'flex', width, fontFamily: 'Card', fontSize,
+      letterSpacing: tracking, lineHeight: 1.08, wordBreak: 'break-word', whiteSpace: 'pre-wrap' } }, word), {
+      width, fonts: [{ name: 'Card', data: font, weight: 400, style: 'normal' }], embedFont: false,
+      onNodeDetected: node => { height = Math.max(height, node.height); },
+    });
+    assert.ok(height <= Math.ceil(fontSize * 1.08 * 2) + 1, `${word} at ${width}px uses more than two lines`);
+    const renderedText = [...svg.matchAll(/<text\b[^>]*>(.*?)<\/text>/gu)].map(match => match[1]).join('');
+    assert.equal(renderedText, word, `${word} remains complete across the rendered lines`);
+    if (word === 'Sodalità') assert.equal(fontSize, preferred);
+  }
 });

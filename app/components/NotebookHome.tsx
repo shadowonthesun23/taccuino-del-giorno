@@ -32,7 +32,7 @@ import { AudioProvider, HomeMusicSync } from './AudioProvider';
 // Library utilities & types
 import type { SaintArtwork } from '@/lib/saint-artwork';
 import type { LanguageCode, SaintArtworkResult, ApodData, DatiTaccuino, DailyTrace, ArchivioItem, SavedSectionId, SavedCardItem, ReadingMedia, ReadingMediaResult } from '@/lib/types';
-import { DAILY_SEAL_COLORS, TICKET_DOWNLOAD_EVENT, VISITED_ARCHIVE_STORAGE_KEY, DEFAULT_DAILY_ACCENT, SEAL_COLOR_MAP, notebookNavItems } from '@/lib/constants';
+import { DAILY_SEAL_COLORS, TICKET_DOWNLOAD_EVENT, VISITED_ARCHIVE_STORAGE_KEY, DEFAULT_DAILY_ACCENT, SEAL_COLOR_MAP, notebookNavItems, SHOW_LEGACY_QUOTE_IMAGE_EXPORT } from '@/lib/constants';
 import { t } from '@/lib/translation';
 import { formatDataItaliana, formatDataMultilingua, formatUtcDate, getRomeDateIso, getSavedVisitedDates, getMonthNumber, getDisplayDate, getDayOfYearInfo, getInitials, getSeason, formatExLibrisDate, isSeasonId, getMarginalia, normalizeArchiveText, parseIsoUtc } from '@/lib/date-utils';
 import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, proxiedImageUrl, type ThemeMode } from '@/lib/browser-utils';
@@ -57,6 +57,7 @@ import {
   type SeasonalArtworkConfig,
 } from '@/lib/seasonal-artwork';
 import { getWordSocialCardLayout } from '@/app/lib/wordCardDesign';
+import { getWordTitleMetrics, getWordTitleStyle } from '@/lib/word-title';
 import { normalizeBibleReference } from '@/app/lib/readingCardDesign';
 import { getApodOriginalResolutionUrl } from '@/lib/apod';
 import { useTheme } from './ThemeProvider';
@@ -1379,7 +1380,7 @@ function NotebookHomeContent({
               setArchiveVisibleCount(ARCHIVE_BATCH_SIZE);
               if (archivioScrollRef.current) archivioScrollRef.current.scrollTop = 0;
             }}
-            placeholder={{ IT: 'Cerca autore o data', EN: 'Search author or date', FR: 'Rechercher un auteur ou une date', DE: 'Suche nach Autor oder Datum', ES: 'Buscar autor o fecha', PT: 'Buscar autor ou data' }[lingua] || 'Search author or date'}
+            placeholder={{ IT: 'Cerca figura o data', EN: 'Search figure or date', FR: 'Rechercher une figure ou une date', DE: 'Suche nach Persönlichkeit oder Datum', ES: 'Buscar figura o fecha', PT: 'Buscar figura ou data' }[lingua] || 'Search figure or date'}
             aria-label={{ IT: 'Cerca nell’archivio', EN: 'Search archive', FR: 'Rechercher dans les archives', DE: 'Im Archiv suchen', ES: 'Buscar en el archivo', PT: 'Pesquisar no arquivo' }[lingua] || 'Search archive'}
           />
         </label>
@@ -2147,6 +2148,7 @@ function NotebookHomeContent({
       </Card>
     </div>
 
+    {SHOW_LEGACY_QUOTE_IMAGE_EXPORT && <>
     <div className="flex justify-center mt-6">
       {!showExportCard && (
         <button
@@ -2201,6 +2203,7 @@ function NotebookHomeContent({
         </div>
       </div>
     </div>
+    </>}
   </div> {/* chiude relative z-10 */}
 </section>
 
@@ -2222,15 +2225,8 @@ function NotebookHomeContent({
                 </aside>
               ) : null}>
               <div className="word-card-intro text-center mb-6">
-                <h4 className={`word-card-word card-primary-title text-4xl font-bold text-[#DE6B58] mb-2 ${
-                  data.parola_giorno.parola.trim().length > 24
-                    ? 'is-extra-long-word'
-                    : data.parola_giorno.parola.trim().length > 16
-                      ? 'is-long-word'
-                      : data.parola_giorno.parola.trim().length > 11
-                        ? 'is-wide-word'
-                        : ''
-                }`}>{data.parola_giorno.parola}</h4>
+                <h4 className={`word-card-word card-primary-title text-4xl font-bold text-[#DE6B58] mb-2 ${getWordTitleMetrics(data.parola_giorno.parola).className}`}
+                  style={getWordTitleStyle(data.parola_giorno.parola)}>{data.parola_giorno.parola}</h4>
                 <p className={`word-card-etymology card-secondary-meta ${themeClasses.textMuted} italic font-medium text-lg`}>{annotated('parola_giorno.etimologia', data.parola_giorno.etimologia)}</p>
               </div>
               <p className="word-card-definition card-body-copy text-xl font-medium mb-4"><strong className="font-bold">{{ IT: 'Definizione', EN: 'Definition', FR: 'Définition', DE: 'Definition', ES: 'Definición', PT: 'Definição' }[lingua] || 'Definition'}:</strong> {annotated('parola_giorno.definizione', data.parola_giorno.definizione)}</p>

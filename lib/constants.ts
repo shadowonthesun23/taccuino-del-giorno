@@ -14,6 +14,8 @@ export const SITE_WATERMARK = 'dayatlas.vercel.app';
 export const VISITED_ARCHIVE_STORAGE_KEY = 'taccuino-visited-days-v1';
 export const SAVED_CARDS_STORAGE_KEY = 'taccuino-saved-cards-v1';
 export const DEFAULT_DAILY_ACCENT = '#b5956a';
+// Intentionally disabled; retain the complete legacy quote image flow for a future revision.
+export const SHOW_LEGACY_QUOTE_IMAGE_EXPORT = false;
 export const DAILY_SEAL_COLORS = [
   'blu', 'rosso', 'oro', 'verde-scuro', 'salvia', 'verde-chiaro', 'borgogna',
   'rame', 'terracotta', 'argento', 'ocra', 'antracite', 'ottanio',
@@ -41,7 +43,7 @@ export const SEAL_COLOR_MAP: Record<string, { color: string; rgb: string }> = {
 };
 
 export const notebookNavItems = [
-  { id: 'autore', icon: Feather, labelIT: 'Autore', labelEN: 'Author' },
+  { id: 'autore', icon: Feather, labelIT: 'Figura', labelEN: 'Figure' },
   { id: 'citazione', icon: Quote, labelIT: 'Citazione', labelEN: 'Quote' },
   { id: 'parola', icon: Type, labelIT: 'Parola del giorno', labelEN: 'Word of the day' },
   { id: 'poesia', icon: Feather, labelIT: 'Poesia', labelEN: 'Poem' },

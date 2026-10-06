@@ -50,6 +50,20 @@ test('Wikidata P21 is normalized without guessing from the author name', async (
   }
 });
 
+test('metadata reuses the resolved QID, Wikipedia title and multilingual Wikidata aliases', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async input => Response.json(String(input).includes('wikidata.org') ? {
+      entities: { Q1: { labels: { en: { value: 'Alfred Tennyson' } }, aliases: {
+        it: [{ value: 'Alfred, Lord Tennyson' }], en: [{ value: 'A. Tennyson' }],
+      } } },
+    } : { wikibase_item: 'Q1', title: 'Alfred_Tennyson' });
+    const metadata = await getAuthorMetadata('Alfred Tennyson');
+    assert.equal(metadata.wikidataId, 'Q1');
+    assert.deepEqual(metadata.aliases, ['Alfred Tennyson', 'Alfred, Lord Tennyson', 'A. Tennyson']);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test('anniversary description validates event, year and known grammatical gender', () => {
   const birth = { kind: 'birth' as const, year: '1871' };
   const death = { kind: 'death' as const, year: '1936' };

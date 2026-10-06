@@ -39,7 +39,7 @@ export function buildEditorialReviewText(content: ManualDayContent, context: Edi
   const field = (label: string, value: unknown) => `${label}: ${readable(value)}`;
   const blocks = [
     `DAY ATLAS — REVISIONE EDITORIALE\nData: ${readable(context.date)}${context.theme ? `\nTema: ${readable(context.theme)}` : ''}`,
-    `AUTORE\n${readable(content.autore_giorno)}\n${readable(content.breve_descrizione)}`,
+    `FIGURA DEL GIORNO\n${readable(content.autore_giorno)}\n${readable(content.breve_descrizione)}`,
     `CITAZIONE\n${readable(content.citazione?.testo)}\n${field('Autore', content.citazione?.autore)}\n${field('Fonte', content.citazione?.fonte)}`,
     `PAROLA\n${readable(content.parola_giorno?.parola)}\n${field('Definizione', content.parola_giorno?.definizione)}\n${field('Etimologia', content.parola_giorno?.etimologia)}\n${field('Esempio', content.parola_giorno?.esempio)}\n${field('Nota', content.parola_giorno?.nota)}`,
     `POESIA\n${field('Titolo/fonte', content.poesia?.fonte)}\n${field('Autore', content.poesia?.autore)}\nTesto:\n${readable(content.poesia?.testo)}\n${field('Nota', content.poesia?.nota)}`,

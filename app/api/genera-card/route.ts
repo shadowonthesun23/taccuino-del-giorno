@@ -284,7 +284,7 @@ export async function POST(req: NextRequest) {
                 whiteSpace: 'nowrap',
               },
             },
-            'Autore del giorno'
+            'Figura del giorno'
           )
         ),
         // Watermark verticale — figlio diretto del root (position:relative),

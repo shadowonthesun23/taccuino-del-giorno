@@ -27,7 +27,7 @@ const section = (content: ReturnType<typeof clean>, id: EditorialSectionId, ctx 
 const has = (content: ReturnType<typeof clean>, id: EditorialSectionId, code: string, ctx = context) => section(content, id, ctx).issues.some((issue) => issue.code === code);
 
 test('the canonical content and media order has one shared definition', () => {
-  assert.deepEqual(EDITORIAL_SECTIONS.map(({ label }) => label), ['Autore', 'Citazione', 'Parola', 'Poesia', 'Bibbia', 'Santo', 'Accadde oggi', 'Traccia del giorno', 'Musica', 'Arte']);
+  assert.deepEqual(EDITORIAL_SECTIONS.map(({ label }) => label), ['Figura', 'Citazione', 'Parola', 'Poesia', 'Bibbia', 'Santo', 'Accadde oggi', 'Traccia del giorno', 'Musica', 'Arte']);
   assert.deepEqual(EDITORIAL_MEDIA_FIELDS.map(({ id }) => id), ['autore', 'santi', 'musica', 'apod', 'opera']);
   assert.deepEqual(evaluateDailyEditorialQuality(clean(), context).sections.map(({ section }) => section), EDITORIAL_SECTIONS.map(({ id }) => id));
 });
@@ -99,14 +99,14 @@ test('a partial final CEI verse with its edition suffix does not trigger a refer
   assert.equal(has(draft, 'bible', 'bible_invalid_reference'), false);
 });
 
-test('saint biography is essential and missing role is a warning', () => {
+test('saint biography is essential when present; absent saints remain optional', () => {
   const draft = clean(); draft.santi[0].biografia = '';
   assert.ok(has(draft, 'saints', 'saint_missing_biography'));
   draft.santi[0].biografia = 'Biografia'; draft.santi[0].ruolo = '';
   assert.equal(section(draft, 'saints').status, 'warning');
   assert.ok(has(draft, 'saints', 'saint_missing_role'));
   draft.santi = [];
-  assert.equal(section(draft, 'saints').status, 'incomplete');
+  assert.equal(section(draft, 'saints').status, 'ok');
   draft.santi = [{ nome: 'Santi Michele, Gabriele e Raffaele', ruolo: 'Arcangeli', anni: '', biografia: 'Michele, Gabriele e Raffaele sono messaggeri e protettori nella tradizione biblica.' }];
   assert.equal(section(draft, 'saints').status, 'ok');
 });
@@ -543,7 +543,7 @@ test('review copy uses all current editorial fields, preserves reading text and 
   draft.traccia_giorno!.credit = 'Bibliothèque nationale de France';
   const withInternal = Object.assign(draft, { apiKey: 'SECRET_KEY', editorial_media: { imageUrl: 'data:image/png;base64,SECRET_IMAGE' }, annotations: ['INTERNAL_ANNOTATION'] });
   const review = buildEditorialReviewText(withInternal, { ...context, theme: 'Memoria nel presente', historyStatus: 'unavailable' });
-  for (const label of ['DAY ATLAS — REVISIONE EDITORIALE', 'AUTORE', 'CITAZIONE', 'PAROLA', 'POESIA', 'BIBBIA', 'SANTO', 'ACCADDE OGGI', 'TRACCIA DEL GIORNO', 'MUSICA', 'ARTE', 'CONTROLLI AUTOMATICI']) assert.ok(review.includes(label));
+  for (const label of ['DAY ATLAS — REVISIONE EDITORIALE', 'FIGURA DEL GIORNO', 'CITAZIONE', 'PAROLA', 'POESIA', 'BIBBIA', 'SANTO', 'ACCADDE OGGI', 'TRACCIA DEL GIORNO', 'MUSICA', 'ARTE', 'CONTROLLI AUTOMATICI']) assert.ok(review.includes(label));
   for (const value of [draft.autore_giorno, draft.parola_giorno.parola, draft.poesia.testo, draft.bibbia.testo, 'Memoria nel presente', 'Bibliothèque nationale de France', 'Storico non disponibile']) assert.ok(review.includes(value));
   assert.doesNotMatch(review, /https?:|base64|SECRET_|INTERNAL_ANNOTATION|apiKey|chiave_ricerca/u);
 });

@@ -197,15 +197,15 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
     IT: 'La parola di oggi è', EN: 'Today’s word is', FR: 'Le mot du jour est', DE: 'Das Wort des Tages ist', ES: 'La palabra de hoy es', PT: 'A palavra de hoje é'
   },
   authorIntro: {
-    IT: 'L’autore di oggi è',
-    EN: 'The author of the day is',
-    FR: 'L’auteur du jour est',
-    DE: 'Der Autor des Tages ist',
-    ES: 'El autor del día es',
-    PT: 'O autor do dia é'
+    IT: 'La figura di oggi è',
+    EN: 'Today’s figure is',
+    FR: 'La figure du jour est',
+    DE: 'Die Persönlichkeit des Tages ist',
+    ES: 'La figura de hoy es',
+    PT: 'A figura de hoje é'
   },
   correspondencesCopy: {
-    IT: 'Parole, immagini e storie si raccolgono intorno all’autore del giorno.', EN: 'Words, images, and stories gather around the author of the day.', FR: 'Mots, images et histoires se rassemblent autour de l’auteur du jour.', DE: 'Worte, Bilder und Geschichten versammeln sich um den Autor des Tages.', ES: 'Palabras, imágenes e historias se reúnen en torno al autor del día.', PT: 'Palavras, imagens e histórias reúnem-se em torno do autor do dia.'
+    IT: 'Parole, immagini e storie si raccolgono intorno alla figura del giorno.', EN: 'Words, images, and stories gather around the figure of the day.', FR: 'Mots, images et histoires se rassemblent autour de la figure du jour.', DE: 'Worte, Bilder und Geschichten versammeln sich um die Persönlichkeit des Tages.', ES: 'Palabras, imágenes e historias se reúnen en torno a la figura del día.', PT: 'Palavras, imagens e histórias reúnem-se em torno da figura do dia.'
   },
   correspondencesFollow: {
     IT: 'Inizia a leggere', EN: 'Start reading', FR: 'Commencer la lecture', DE: 'Jetzt lesen', ES: 'Empieza a leer', PT: 'Começar a ler'
@@ -262,13 +262,13 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
     IT: 'Pianeti visibili', EN: 'Visible planets', FR: 'Planètes visibles', DE: 'Sichtbare Planeten', ES: 'Planetas visibles', PT: 'Planetas visíveis'
   },
   correspondenceAuthor: {
-    IT: 'Autore del giorno', EN: 'Author of the day', FR: 'Auteur du jour', DE: 'Autor des Tages', ES: 'Autor del día', PT: 'Autor do dia'
+    IT: 'Figura del giorno', EN: 'Figure of the day', FR: 'Figure du jour', DE: 'Persönlichkeit des Tages', ES: 'Figura del día', PT: 'Figura do dia'
   },
   correspondenceReadMore: {
     IT: 'Leggi →', EN: 'Read →', FR: 'Lire →', DE: 'Lesen →', ES: 'Leer →', PT: 'Ler →'
   },
   correspondenceReadAuthor: {
-    IT: 'Leggi l’autore →', EN: 'Read the author →', FR: 'Lire l’auteur →', DE: 'Autor lesen →', ES: 'Leer al autor →', PT: 'Ler o autor →'
+    IT: 'Scopri la figura →', EN: 'Discover the figure →', FR: 'Découvrir la figure →', DE: 'Persönlichkeit entdecken →', ES: 'Descubre la figura →', PT: 'Descobre a figura →'
   },
   correspondenceWord: {
     IT: 'Parola di oggi', EN: 'Today’s word', FR: 'Mot du jour', DE: 'Wort des Tages', ES: 'Palabra de hoy', PT: 'Palavra do dia'
@@ -360,7 +360,7 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
     IT: 'Chiudi anteprima', EN: 'Close preview', FR: 'Fermer l\'aperçu', DE: 'Vorschau schließen', ES: 'Cerrar vista previa', PT: 'Fechar visualização'
   },
   author: {
-    IT: 'Autore', EN: 'Author', FR: 'Auteur', DE: 'Autor', ES: 'Autor', PT: 'Autor'
+    IT: 'Figura', EN: 'Figure', FR: 'Figure', DE: 'Persönlichkeit', ES: 'Figura', PT: 'Figura'
   },
   visitedStamp: {
     IT: 'Visitato', EN: 'Visited', FR: 'Visité', DE: 'Besucht', ES: 'Visitado', PT: 'Visitado'
@@ -369,13 +369,13 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
     IT: 'Piega lungo i tratteggi', EN: 'Fold on dashed lines', FR: 'Plier le long des pointillés', DE: 'An den gestrichelten Linien falten', ES: 'Doblar por las líneas discontinuas', PT: 'Dobrar ao longo das linhas tracejadas'
   },
   authorPhoto: {
-    IT: 'Ritratto dell’autore', EN: 'Author portrait', FR: 'Portrait de l\'auteur', DE: 'Porträt des Autors', ES: 'Retrato del autor', PT: 'Retrato do autor'
+    IT: 'Ritratto della figura', EN: 'Figure portrait', FR: 'Portrait de la figure', DE: 'Porträt der Persönlichkeit', ES: 'Retrato de la figura', PT: 'Retrato da figura'
   },
   artworkImage: {
     IT: 'Immagine dell’opera', EN: 'Artwork image', FR: 'Image de l\'œuvre', DE: 'Bild des Kunstwerks', ES: 'Imagen de la obra', PT: 'Imagem da obra'
   },
   authorOfTheDay: {
-    IT: 'Autore del giorno', EN: 'Author of the day', FR: 'Auteur du jour', DE: 'Autor des Tages', ES: 'Autor del día', PT: 'Autor do dia'
+    IT: 'Figura del giorno', EN: 'Figure of the day', FR: 'Figure du jour', DE: 'Persönlichkeit des Tages', ES: 'Figura del día', PT: 'Figura do dia'
   },
   shareCardPreview: {
     IT: 'Anteprima della card da condividere (formato 9:16)', EN: 'Preview of the shareable card (9:16 format)', FR: 'Aperçu de la carte à partager (format 9:16)', DE: 'Vorschau der teilbaren Karte (9:16 Format)', ES: 'Vista previa de la tarjeta para compartir (formato 9:16)', PT: 'Visualização do cartão de partilha (formato 9:16)'

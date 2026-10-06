@@ -72,7 +72,7 @@ type EditorPreviewData = DatiTaccuino & {
 const MEDIA_FIELDS = EDITORIAL_MEDIA_FIELDS;
 
 function mediaSearchQuery(id: EditorialMediaFieldId, preview: EditorPreviewData | null, author: string, date: string) {
-  const currentAuthor = preview?.autore_giorno?.trim() || author.trim() || 'autore del giorno';
+  const currentAuthor = preview?.autore_giorno?.trim() || author.trim() || 'figura del giorno';
 
   switch (id) {
     case 'autore':
@@ -763,7 +763,7 @@ export default function EditorPage() {
 
     if (!currentAuthor || !sourcePhoto) {
       setMediaStatus('error');
-      setMediaMessage('Per questa data non è ancora disponibile una foto verificata dell’autore.');
+      setMediaMessage('Per questa data non è ancora disponibile una foto verificata della figura.');
       return;
     }
 
@@ -819,10 +819,10 @@ export default function EditorPage() {
       return;
     }
 
-    if (!window.confirm(`Ripristinare la foto originale dell’autore per il ${date}?`)) return;
+    if (!window.confirm(`Ripristinare la foto originale della figura per il ${date}?`)) return;
 
     setMediaStatus('loading');
-    setMediaMessage('Ripristino la foto originale dell’autore…');
+    setMediaMessage('Ripristino la foto originale della figura…');
     const nextOverrides = { ...mediaOverrides };
     delete nextOverrides.autore;
     const nextCrops = { ...mediaCrops };
@@ -1228,7 +1228,7 @@ export default function EditorPage() {
                 <strong>{generationControlStatus === 'loading' ? 'Verifica…' : !dayExists ? 'Non creata' : generationMode === 'manual' ? 'Manuale' : 'Automatica'}</strong>
               </div>
               <div>
-                <span className={workspaceStyles.summaryLabel}>Autore corrente</span>
+                <span className={workspaceStyles.summaryLabel}>Figura corrente</span>
                 <strong>{previewData?.autore_giorno?.trim() || '—'}</strong>
               </div>
             </div>
@@ -1238,7 +1238,7 @@ export default function EditorPage() {
                 <summary>Direzione per la generazione automatica</summary>
                 <div className={workspaceStyles.generationFields}>
                   <label className={workspaceStyles.field}>
-                    <span>Autore da forzare</span>
+                    <span>Figura da forzare</span>
                     <input value={author} onChange={(event) => setAuthor(event.target.value)} placeholder="Facoltativo" />
                   </label>
                   <label className={workspaceStyles.field}>
@@ -1287,11 +1287,11 @@ export default function EditorPage() {
         <section id="editor-section-media" className="editor-media-panel editor-section" aria-labelledby="editor-media-title">
           <EditorPanelHeader
             title="Media"
-            description="Foto autore, disegno, santo, opera, musica, APOD, upload, override e crop della data selezionata."
+            description="Foto figura, disegno, santo, opera, musica, APOD, upload, override e crop della data selezionata."
             aside={<span className="editor-media-date-note">{previewLoading ? 'Lettura…' : previewData ? date : 'Nessun contenuto'}</span>}
           />
           <p className="editor-media-intro">
-            Le immagini pubblicate qui valgono per la data scelta e per tutti i visitatori. Il disegno dell’autore viene preparato automaticamente sul Mac e resta parcheggiato finché non scegli di attivarlo.
+            Le immagini pubblicate qui valgono per la data scelta e per tutti i visitatori. Il disegno della figura viene preparato automaticamente sul Mac e resta parcheggiato finché non scegli di attivarlo.
           </p>
           <div className="editor-media-note">
             <strong>Nota pratica.</strong> Dal pulsante “Cerca immagini” apri una ricerca, poi copia l’URL del file immagine; se il sito non offre un URL diretto, scarica l’immagine e usa “Carica file”.
@@ -1312,7 +1312,7 @@ export default function EditorPage() {
                   {field.id === 'autore' ? (
                     <div className="editor-grid-section-heading">
                       <p className="editor-grid-section-kicker">Immagine principale</p>
-                      <h3>Ritratto dell’autore</h3>
+                      <h3>Ritratto della figura</h3>
                       <p>URL, upload, disegno preparato sul Mac e inquadratura della card principale.</p>
                     </div>
                   ) : field.id === 'santi' ? (
@@ -1397,9 +1397,9 @@ export default function EditorPage() {
                       onChange={updateAuthorCrop}
                       onReset={() => resetMediaCrop('autore')}
                       title="Inquadratura card/home"
-                      ariaLabel="Ritaglia il ritratto dell’autore per la card della home"
-                      imageAlt="Anteprima del ritaglio dell’autore per la card della home"
-                      zoomLabel="Zoom del ritratto dell’autore per la card"
+                      ariaLabel="Ritaglia il ritratto della figura per la card della home"
+                      imageAlt="Anteprima del ritaglio della figura per la card della home"
+                      zoomLabel="Zoom del ritratto della figura per la card"
                     />
                   ) : null}
                   {field.id === 'autore' && cropSource ? (
@@ -1434,20 +1434,20 @@ export default function EditorPage() {
                 </div>
               </div>
               <p className="editor-media-intro editor-table-crop-intro">
-                Questi controlli modificano solo il modo in cui il volto viene mostrato nella tavola. Le card della home, la foto dell’autore e le immagini originali restano invariate.
+                Questi controlli modificano solo il modo in cui il volto viene mostrato nella tavola. Le card della home, la foto della figura e le immagini originali restano invariate.
               </p>
               <div className="editor-table-crop-grid">
                 {getEditorialAuthorImage(mediaOverrides, previewData?.foto_autore_url) ? (
                   <TableCropField
-                    label="Autore nella tavola"
-                    hint="Sposta il punto focale senza cambiare l’inquadratura della card autore nella home."
+                    label="Figura nella tavola"
+                    hint="Sposta il punto focale senza cambiare l’inquadratura della card della figura nella home."
                     src={getEditorialAuthorImage(mediaOverrides, previewData?.foto_autore_url)}
                     crop={mediaCrops.tavola_autore ?? mediaCrops.autore ?? DEFAULT_EDITORIAL_MEDIA_CROP}
                     onChange={(crop) => updateMediaCrop('tavola_autore', crop)}
                     onReset={() => resetMediaCrop('tavola_autore')}
-                    ariaLabel="Ritaglia il ritratto dell’autore nella tavola trascinando la foto"
-                    imageAlt="Anteprima del ritaglio dell’autore nella tavola"
-                    zoomLabel="Zoom del ritratto dell’autore nella tavola"
+                    ariaLabel="Ritaglia il ritratto della figura nella tavola trascinando la foto"
+                    imageAlt="Anteprima del ritaglio della figura nella tavola"
+                    zoomLabel="Zoom del ritratto della figura nella tavola"
                   />
                 ) : null}
                 {(normalizeEditorialMediaValue(mediaOverrides.santi) || saintImageSource) ? (

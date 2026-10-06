@@ -268,19 +268,19 @@ export function EditorDayNavigation({ date, onDateChange, index }: {
         </div>
       </div>
       <div className={styles.field}>
-        <label htmlFor={`${id}-search`}>Cerca autore</label>
+        <label htmlFor={`${id}-search`}>Cerca figura</label>
         <div className={styles.searchControl}>
           <Search size={16} aria-hidden="true" />
           <input ref={searchInput} id={`${id}-search`} type="text" role="combobox" aria-autocomplete="list"
             aria-expanded={showResults} aria-controls={showResults ? `${id}-results` : undefined}
             aria-activedescendant={showResults && activeResult >= 0 && results[activeResult] ? `${id}-result-${activeResult}` : undefined}
-            autoComplete="off" placeholder="Cerca una giornata per autore…" value={query}
+            autoComplete="off" placeholder="Cerca una giornata per figura…" value={query}
             onFocus={() => { setSearchOpen(true); closeCalendar(); }}
             onBlur={(event) => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget as Node)) setSearchOpen(false); }}
             onChange={(event) => { setQuery(event.target.value); setSearchOpen(true); setActiveResult(-1); }} onKeyDown={handleSearchKey} />
           {showResults ? (
             <div className={styles.results}>
-              <ul id={`${id}-results`} ref={resultsList} role="listbox" aria-label="Giornate per autore">
+              <ul id={`${id}-results`} ref={resultsList} role="listbox" aria-label="Giornate per figura">
                 {results.map((result, i) => <li role="presentation" key={result.data}>
                   <button id={`${id}-result-${i}`} type="button" role="option" tabIndex={-1} aria-selected={i === activeResult}
                     onPointerDown={(event) => event.preventDefault()}

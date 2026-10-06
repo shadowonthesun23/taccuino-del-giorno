@@ -2,6 +2,7 @@ import { createElement as h, type CSSProperties } from 'react';
 import { formatSharePage } from '../../lib/share/metadata.ts';
 import { SHARE_FONTS, SHARE_PALETTES, SHARE_TYPE } from '../../lib/share/tokens.ts';
 import { wordBlockGap, WORD_LABELS, WORD_SPACE, WORD_TYPE } from '../../lib/share/word.ts';
+import { getShareWordTitleStyle } from '../../lib/word-title.ts';
 import type { ShareRenderOptions, WordShareBlock, WordShareLayout, WordSharePage, WordSharePayload } from '../../lib/share/types.ts';
 import { ShareDocumentBase } from './ShareDocumentBase.ts';
 import { ShareDocumentFooter } from './SharePrimitives.ts';
@@ -23,7 +24,7 @@ export function WordShareHeader(payload: WordSharePayload, width: number, option
       } }, pageNumber) : null,
     ),
     h('div', { 'data-share-box': 'word-lemma', style: {
-      ...column, width, fontFamily: SHARE_FONTS.display, fontSize: WORD_TYPE.lemma[options.format],
+      ...column, width, fontFamily: SHARE_FONTS.display, ...getShareWordTitleStyle(payload.lemma, width, WORD_TYPE.lemma[options.format]),
       fontWeight: 400, lineHeight: 1.5, color: palette.ink, paddingTop: 8, paddingBottom: 4,
       whiteSpace: 'pre-wrap', wordBreak: 'break-word',
     } }, payload.lemma),

@@ -13,6 +13,7 @@ type AuthorSeedRecoveryOptions = {
   getRecoveryInfo: (error: unknown) => AuthorSeedRecoveryInfo | null;
   onRecoveryStarted?: (rejectedAuthor: string) => void;
   onRecoverySucceeded?: (author: string) => void;
+  maxRecoveries?: number;
 };
 
 export async function generateInitialAuthorSeedWithRecovery<T extends AuthorSeedLike>(
@@ -20,16 +21,18 @@ export async function generateInitialAuthorSeedWithRecovery<T extends AuthorSeed
   recoverySeed: (rejectedAuthor: string) => Promise<T>,
   options: AuthorSeedRecoveryOptions,
 ): Promise<T> {
-  try {
-    return await initialSeed();
-  } catch (error) {
-    const recoveryInfo = options.forcedAuthor ? null : options.getRecoveryInfo(error);
-    if (!recoveryInfo?.rejectedAuthor.trim()) throw error;
-
-    options.onRecoveryStarted?.(recoveryInfo.rejectedAuthor);
-    const recoveredSeed = await recoverySeed(recoveryInfo.rejectedAuthor);
-    options.onRecoverySucceeded?.(recoveredSeed.autore_giorno);
-    return recoveredSeed;
+  let rejectedAuthor = '';
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const seed = await (attempt === 0 ? initialSeed() : recoverySeed(rejectedAuthor));
+      if (attempt > 0) options.onRecoverySucceeded?.(seed.autore_giorno);
+      return seed;
+    } catch (error) {
+      const recoveryInfo = options.forcedAuthor ? null : options.getRecoveryInfo(error);
+      if (attempt >= (options.maxRecoveries ?? 1) || !recoveryInfo?.rejectedAuthor.trim()) throw error;
+      rejectedAuthor = recoveryInfo.rejectedAuthor;
+      options.onRecoveryStarted?.(rejectedAuthor);
+    }
   }
 }
 

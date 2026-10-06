@@ -22,7 +22,7 @@ export function annotationMode(value: unknown): AnnotationMode {
 
 export function annotationTargets(day: Content): TargetEntry[] {
   const entries: TargetEntry[] = [
-    { target: 'breve_descrizione', section: 'autore', label: 'Autore · biografia', text: sanitizeAuthorDescription(day.breve_descrizione ?? '') },
+    { target: 'breve_descrizione', section: 'autore', label: 'Figura · biografia', text: sanitizeAuthorDescription(day.breve_descrizione ?? '') },
     { target: 'citazione.testo', section: 'citazione', label: 'Citazione', text: day.citazione?.testo ?? '' },
     { target: 'parola_giorno.definizione', section: 'parola', label: 'Parola · definizione', text: day.parola_giorno?.definizione ?? '' },
     { target: 'parola_giorno.etimologia', section: 'parola', label: 'Parola · etimologia', text: day.parola_giorno?.etimologia ?? '' },

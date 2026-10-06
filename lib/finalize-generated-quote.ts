@@ -55,7 +55,7 @@ export async function finalizeGeneratedQuote<T extends Record<string, unknown>>(
   options: FinalizeGeneratedQuoteOptions = {},
 ): Promise<T> {
   const author = typeof generatedData.autore_giorno === 'string' ? generatedData.autore_giorno.trim() : '';
-  if (!author) throw new WikiquoteFinalizationError('invalid_author', 'Autore del giorno mancante.');
+  if (!author) throw new WikiquoteFinalizationError('invalid_author', 'Figura del giorno mancante.');
   const citation = generatedData.citazione && typeof generatedData.citazione === 'object' ? generatedData.citazione as Record<string, unknown> : {};
   const result = await (options.fetchCandidates ?? fetchWikiquoteCandidates)(author, { fetch: options.fetch ?? wikiquoteFetch, timeoutMs: options.timeoutMs ?? 8_000 });
   if (!result.ok) throw new WikiquoteFinalizationError(result.error.code, result.error.message);

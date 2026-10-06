@@ -343,11 +343,11 @@ function authorSearchIntents(authorInput: string): SearchIntent[] {
   const surname = words.at(-1) ?? '';
   if (!fullName) return [];
   return [
-    { phrase: fullName, reason: 'Collegato all’autore del giorno', weight: 82, kind: 'author', field: 'dc.creator', operator: 'all', scope: 'precise' },
-    { phrase: fullName, reason: 'Collegato all’autore del giorno', weight: 78, kind: 'author', operator: 'all', scope: 'broad' },
+    { phrase: fullName, reason: 'Collegato alla figura del giorno', weight: 82, kind: 'author', field: 'dc.creator', operator: 'all', scope: 'precise' },
+    { phrase: fullName, reason: 'Collegato alla figura del giorno', weight: 78, kind: 'author', operator: 'all', scope: 'broad' },
     ...(surname && surname !== fullName ? [
-      { phrase: surname, reason: 'Collegato all’autore del giorno', weight: 72, kind: 'author' as const, field: 'dc.creator' as const, operator: 'all' as const, scope: 'precise' as const },
-      { phrase: surname, reason: 'Collegato all’autore del giorno', weight: 68, kind: 'author' as const, operator: 'all' as const, scope: 'broad' as const },
+      { phrase: surname, reason: 'Collegato alla figura del giorno', weight: 72, kind: 'author' as const, field: 'dc.creator' as const, operator: 'all' as const, scope: 'precise' as const },
+      { phrase: surname, reason: 'Collegato alla figura del giorno', weight: 68, kind: 'author' as const, operator: 'all' as const, scope: 'broad' as const },
     ] : []),
   ];
 }

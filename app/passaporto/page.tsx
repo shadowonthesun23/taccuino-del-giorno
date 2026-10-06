@@ -320,7 +320,7 @@ export default async function PassportPage({
               <img
                 draggable={false}
                 src={authorImageUrl}
-                alt={`Ritratto dell'autore: ${data.autore_giorno}`}
+                alt={`Ritratto della figura: ${data.autore_giorno}`}
                 style={authorCrop ? getEditorialMediaCropImageStyle(authorCrop) : undefined}
               />
             </div>
@@ -460,7 +460,7 @@ export default async function PassportPage({
       <div className={styles.sheetWrap}>
         <article id={digitalZineId} className={`${styles.zineSheet} ${styles.digitalSheet}`} aria-label={`Passaporto del Giorno in versione digitale: ${data.data_odierna}`}>
           {digitalPage(1, '', coverContent)}
-          {digitalPage(2, 'Autore del giorno', authorContent, styles.authorPage)}
+          {digitalPage(2, 'Figura del giorno', authorContent, styles.authorPage)}
           {digitalPage(3, '', wordSaintsContent, `${styles.wordSaintsPage} ${wordSaintsNeedsCondensing ? styles.wordSaintsDense : ''}`)}
           {digitalPage(4, 'Accadde Oggi', eventsContent)}
           {digitalPage(5, 'Poesia del Giorno', poetryContent)}
@@ -480,7 +480,7 @@ export default async function PassportPage({
           {printablePage(5, 'Poesia del Giorno', poetryContent, styles.isInverted)}
           {printablePage(4, 'Accadde Oggi', eventsContent, styles.isInverted)}
           {printablePage(3, '', wordSaintsContent, `${styles.isInverted} ${styles.wordSaintsPage} ${wordSaintsNeedsCondensing ? styles.wordSaintsDense : ''}`)}
-          {printablePage(2, 'Autore del giorno', authorContent, `${styles.isInverted} ${styles.authorPage}`)}
+          {printablePage(2, 'Figura del giorno', authorContent, `${styles.isInverted} ${styles.authorPage}`)}
           {printablePage(6, 'Passaggio biblico del giorno', bibleContent, styles.biblePage)}
           {printablePage(7, 'Opera del giorno', artworkContent, styles.artworkPage)}
           {printablePage(8, 'Consiglio Musicale', musicContent, styles.musicPage)}
