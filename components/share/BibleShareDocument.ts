@@ -50,7 +50,7 @@ export function BibleShareParagraph(block: Pick<BibleShareBlock, 'id' | 'text'>,
     fontStyle: 'normal', fontSize: BIBLE_TYPE.body, lineHeight: BIBLE_TYPE.bodyLineHeight,
     color: SHARE_PALETTES[theme].ink, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
     ...(!block.text.trim() ? { height: BIBLE_TYPE.body * BIBLE_TYPE.bodyLineHeight } : {}),
-  } }, block.text || '\u00A0');
+  } }, block.text.replace(/\r\n|\r/gu, '\n') || '\u00A0');
 }
 
 export function BibleShareDocument(payload: BibleSharePayload, layout: BibleShareLayout, page: BibleSharePage, sealDataUrl: string) {

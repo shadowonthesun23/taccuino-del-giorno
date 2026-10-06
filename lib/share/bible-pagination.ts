@@ -57,7 +57,7 @@ export async function paginateBibleParagraphs(paragraphs: BibleParagraph[], capa
     let start = 0;
     let part = 0;
     while (start < atoms.length) {
-      const available = capacity - height - bibleBlockGap(current.at(-1), { text: atoms[start].text });
+      const available = capacity - height - bibleBlockGap(current.at(-1), { text: atoms[start].text, paragraph: paragraph.paragraph });
       const end = await fittingPrefix(atoms, start, available, measure);
       if (end === start) {
         if (current.length) { finish(); continue; }

@@ -32,14 +32,24 @@ export function createBibleSharePayload(
 /** Every original paragraph separator, including blank lines and CRLF, is retained. */
 export function getBibleParagraphs(body: string): BibleParagraph[] {
   const paragraphs: BibleParagraph[] = [];
-  for (const match of body.matchAll(/([^\r\n]*)(\r\n|\n|\r|$)/gu)) {
-    if (!match[0]) continue;
+  let cursor = 0;
+  const append = (text: string, ending: string) => {
     const paragraph = paragraphs.length;
-    paragraphs.push({ id: `paragraph-${paragraph}`, paragraph, text: match[1], ending: match[2], raw: match[0] });
+    paragraphs.push({ id: `paragraph-${paragraph}`, paragraph, text, ending, raw: text + ending });
+  };
+  // A CRLF is one break, never two. Only blank lines separate paragraphs.
+  for (const match of body.matchAll(/(?:\r\n|\r(?!\n)|\n)[^\S\r\n]*(?:\r\n|\r(?!\n)|\n)(?:[^\S\r\n]*(?:\r\n|\r(?!\n)|\n))*/gu)) {
+    append(body.slice(cursor, match.index), match[0]);
+    cursor = match.index + match[0].length;
+  }
+  const remaining = body.slice(cursor);
+  if (remaining) {
+    const ending = /(?:\r\n|\r|\n)$/u.exec(remaining)?.[0] ?? '';
+    append(ending ? remaining.slice(0, -ending.length) : remaining, ending);
   }
   return paragraphs;
 }
 
-export function bibleBlockGap(previous: Pick<BibleShareBlock, 'text'> | undefined, next: Pick<BibleShareBlock, 'text'>): number {
-  return previous?.text.trim() && next.text.trim() ? BIBLE_SPACE.paragraphGap : 0;
+export function bibleBlockGap(previous: Pick<BibleShareBlock, 'text' | 'paragraph'> | undefined, next: Pick<BibleShareBlock, 'text' | 'paragraph'>): number {
+  return previous?.text.trim() && next.text.trim() && previous.paragraph !== next.paragraph ? BIBLE_SPACE.paragraphGap : 0;
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Children, isValidElement, type CSSProperties, type ReactNode } from 'react';
 import sharp from 'sharp';
+import satori from 'satori';
 import { QuoteShareCredits, QuoteShareDocument, QuoteShareParagraph } from '../components/share/QuoteShareDocument.ts';
 import { loadShareAssets } from '../lib/share/assets.server.ts';
 import { DEV_LONG_QUOTE, DEV_QUOTE } from '../lib/share/dev-quote-fixture.ts';
@@ -18,6 +19,31 @@ import {
 const compositions: QuoteShareComposition[] = ['editorial', 'signature'];
 const formats: ShareFormat[] = ['post', 'story'];
 const themes: ShareTheme[] = ['light', 'dark'];
+
+test('Satori centers actual signature text lines, including short and multi-paragraph quotes, in Post and Story', async () => {
+  const assets = await loadShareAssets();
+  for (const format of formats) for (const composition of compositions) {
+    for (const text of ['Una riga', 'Una riga\nUna seconda riga', 'Una riga\n\nUna seconda riga', 'Una citazione conserva tutte le parole e va a capo naturalmente. '.repeat(3).trimEnd()]) {
+      for (const paragraph of [...getQuoteParagraphs(text), { id: 'whole-text', text }]) {
+        if (!paragraph.text.trim()) continue;
+        const svg = await satori(QuoteShareParagraph(paragraph, 800, { format, composition, theme: 'light' }),
+          { width: 800, fonts: assets.fonts, embedFont: false });
+        const lines = new Map<string, { left: number; right: number }>();
+        for (const match of svg.matchAll(/<text x="([^"]+)" y="([^"]+)" width="([^"]+)"[^>]*>([\s\S]*?)<\/text>/gu)) {
+          if (!match[4].trim()) continue;
+          const left = Number(match[1]), right = left + Number(match[3]);
+          const line = lines.get(match[2]);
+          lines.set(match[2], { left: Math.min(line?.left ?? left, left), right: Math.max(line?.right ?? right, right) });
+        }
+        assert.ok(lines.size > 0);
+        for (const line of lines.values()) {
+          if (composition === 'signature') assert.ok(Math.abs((line.left + line.right) / 2 - 400) < 2, JSON.stringify({ format, text: paragraph.text, line }));
+          else assert.ok(Math.abs(line.left) < 2);
+        }
+      }
+    }
+  }
+});
 // Mechanical repetition of a saved quotation tests capacity; this is never a preview fixture or an attributed new quote.
 const stressQuote: QuoteSharePayload = { ...DEV_LONG_QUOTE, quoteText: Array(3).fill(DEV_LONG_QUOTE.quoteText).join('\n\n') };
 

@@ -17,7 +17,9 @@ export function QuoteShareParagraph(block: Pick<QuoteShareBlock, 'id' | 'text'>,
   const typography = QUOTE_COMPOSITIONS[options.composition];
   const fontSize = typography.quote[options.format];
   return h('div', { key: block.id, 'data-share-box': block.id, style: {
-    ...column, width, fontFamily: SHARE_FONTS.editorial, fontSize, fontWeight: 400, fontStyle: 'normal',
+    // Satori's text leaf has intrinsic width: center it as well as its individual lines.
+    ...column, alignItems: typography.quoteAlignment === 'center' ? 'center' : 'stretch',
+    width, fontFamily: SHARE_FONTS.editorial, fontSize, fontWeight: 400, fontStyle: 'normal',
     lineHeight: typography.lineHeight, color: SHARE_PALETTES[options.theme].ink,
     textAlign: typography.quoteAlignment, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
     ...(!block.text.trim() ? { height: fontSize * typography.lineHeight } : {}),

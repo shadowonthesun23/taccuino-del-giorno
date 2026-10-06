@@ -3,7 +3,9 @@ import test from 'node:test';
 import { Children, isValidElement, type CSSProperties, type ReactNode } from 'react';
 import sharp from 'sharp';
 import { BibleShareDocument, BibleShareHeader, BibleShareParagraph } from '../components/share/BibleShareDocument.ts';
-import { BIBLE_TYPE, createBibleSharePayload, getBibleParagraphs, getBibleShareReference } from '../lib/share/bible.ts';
+import { BIBLE_TYPE, BIBLE_SPACE, bibleBlockGap, createBibleSharePayload, getBibleParagraphs, getBibleShareReference } from '../lib/share/bible.ts';
+import { loadShareAssets } from '../lib/share/assets.server.ts';
+import { measureShareNodes } from '../lib/share/renderer.server.ts';
 import { layoutBibleShare, renderBibleShare } from '../lib/share/bible-render.server.ts';
 import { DEV_BIBLE } from '../lib/share/dev-bible-fixture.ts';
 import { SHARE_FONTS, SHARE_FORMATS, SHARE_PALETTES, SHARE_SPACE } from '../lib/share/tokens.ts';
@@ -11,6 +13,34 @@ import { ShareLayoutError, type BibleShareLayout, type BibleSharePayload, type S
 
 const formats: ShareFormat[] = ['post', 'story'];
 const themes: ShareTheme[] = ['light', 'dark'];
+
+test('Bible soft breaks share normal line-height; only blank lines add paragraph gap, with original CRLF intact', async () => {
+  const assets = await loadShareAssets();
+  for (const body of ['Riga uno\nRiga due', 'Riga uno\r\nRiga due']) {
+    const paragraphs = getBibleParagraphs(body);
+    assert.equal(paragraphs.length, 1);
+    assert.equal(paragraphs.map(p => p.raw).join(''), body);
+    const node = BibleShareParagraph(paragraphs[0], 800, 'light');
+    assert.equal((node.props as { children?: ReactNode }).children, 'Riga uno\nRiga due');
+    const heights = await measureShareNodes([node], 800, assets);
+    assert.equal(heights.get(paragraphs[0].id), BIBLE_TYPE.body * BIBLE_TYPE.bodyLineHeight * 2);
+    assert.equal(bibleBlockGap(paragraphs[0], paragraphs[0]), 0);
+    for (const format of formats) for (const theme of themes) {
+      const payload = { ...DEV_BIBLE, body };
+      const layout = await layoutBibleShare(payload, { format, theme });
+      assert.equal(layout.pages[0].contentHeight, 138);
+      assertIntact(layout, payload);
+    }
+  }
+  for (const body of ['Riga uno\n\nRiga due', 'Riga uno\r\n\r\nRiga due', 'Riga uno\n \nRiga due']) {
+    const paragraphs = getBibleParagraphs(body);
+    assert.equal(paragraphs.length, 2);
+    assert.equal(paragraphs.map(p => p.raw).join(''), body);
+    assert.equal(bibleBlockGap(paragraphs[0], paragraphs[1]), BIBLE_SPACE.paragraphGap);
+    const layout = await layoutBibleShare({ ...DEV_BIBLE, body }, { format: 'story', theme: 'light' });
+    assert.equal(layout.pages[0].contentHeight, 138 + BIBLE_SPACE.paragraphGap);
+  }
+});
 const shortPassage: BibleSharePayload = {
   ...DEV_BIBLE, body: 'La parola è custodita per intero. Ogni frase mantiene il suo respiro.',
 };
@@ -153,8 +183,8 @@ for (const format of formats) for (const theme of themes) {
     assertIntact(layout, DEV_BIBLE);
     const paragraphs = getBibleParagraphs(DEV_BIBLE.body);
     const blocks = layout.pages.flatMap(page => page.blocks);
-    assert.equal(blocks.filter(block => block.paragraph === 0).length, 1);
-    assert.ok(blocks.filter(block => block.paragraph === 1).length > 1);
+    assert.equal(paragraphs.length, 1, 'The saved single newline is a soft break within one paragraph.');
+    assert.ok(blocks.filter(block => block.paragraph === 0).length > 1);
     for (const paragraph of paragraphs) {
       const ends = new Set<number>();
       let sentenceEnd = 0;
@@ -246,13 +276,13 @@ test('Bible reports an impossible single word and an empty body instead of silen
 });
 
 test('Bible Story pagination uses the safe editorial height rather than the physical image height', async () => {
-  const payload = { ...shortPassage, body: 'Un paragrafo conserva la propria forma.\n'.repeat(12) };
+  const payload = { ...shortPassage, body: 'Un paragrafo conserva la propria forma.\n'.repeat(16) };
   const layout = await layoutBibleShare(payload, { format: 'story', theme: 'light' });
   assertIntact(layout, payload);
   assert.ok(layout.pages.length > 1);
   const firstPage = layout.pages[0];
   const previousPhysicalCapacity = layout.bodyCapacity + (250 - 76) + (250 - 64);
-  const allMeasuredHeight = layout.pages.reduce((sum, page) => sum + page.contentHeight, 0) + 28 * (layout.pages.length - 1);
+  const allMeasuredHeight = layout.pages.reduce((sum, page) => sum + page.contentHeight, 0);
   assert.ok(allMeasuredHeight > layout.bodyCapacity);
   assert.ok(allMeasuredHeight <= previousPhysicalCapacity, 'This fixture would fit with the old physical margins.');
   assert.ok(firstPage.contentHeight <= layout.bodyCapacity);
