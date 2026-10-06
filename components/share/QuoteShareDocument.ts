@@ -31,11 +31,18 @@ export function QuoteShareCredits(
 ) {
   const typography = QUOTE_COMPOSITIONS[options.composition];
   const palette = SHARE_PALETTES[options.theme];
+  const signatureComposition = options.composition === 'signature';
   const pageNumber = formatSharePage(index, total);
-  const text: CSSProperties = { ...column, width, whiteSpace: 'pre-wrap', wordBreak: 'break-word', textAlign: typography.alignment };
+  const text: CSSProperties = {
+    ...column,
+    width,
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-word',
+    textAlign: signatureComposition ? 'center' : typography.alignment,
+  };
   return h('div', { 'data-share-box': 'quote-credits', style: {
     ...column, width, gap: QUOTE_SPACE.creditsInnerGap,
-    alignItems: 'flex-start',
+    alignItems: signatureComposition ? 'center' : 'flex-start',
   } },
   h('div', { 'data-share-box': 'quote-author', style: {
     ...text, fontFamily: SHARE_FONTS.display, fontSize: typography.author[options.format],
@@ -51,7 +58,7 @@ export function QuoteShareCredits(
     fontSize: typography.bio[options.format], fontWeight: 400, fontStyle: 'normal', lineHeight: 1.45, color: palette.muted,
   } }, payload.shortBio) : null,
   pageNumber ? h('div', { 'data-share-box': 'quote-page-number', style: {
-    ...text, fontFamily: SHARE_FONTS.mono, fontSize: SHARE_TYPE.metadata,
+    ...text, alignSelf: 'stretch', textAlign: 'left', fontFamily: SHARE_FONTS.mono, fontSize: SHARE_TYPE.metadata,
     lineHeight: 1.4, color: palette.muted,
   } }, pageNumber) : null,
   );
