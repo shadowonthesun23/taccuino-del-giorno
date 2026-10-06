@@ -7,9 +7,10 @@ import type { SaintSharePayload } from './types.ts';
 
 export const SAINT_TYPE = {
   name: { post: 74, story: 80 }, role: 32, biography: 36, lineHeight: 1.45,
-  secondaryName: 54, credit: 23,
+  multipleName: { post: 64, story: 70 }, multipleRole: 26,
+  secondaryName: 46, credit: 23,
 } as const;
-export const SAINT_SPACE = { paragraph: 18, section: 30, imageGap: 24, columnGap: 40 } as const;
+export const SAINT_SPACE = { section: 26 } as const;
 
 export interface SaintShareMedia {
   artwork?: SaintArtwork | null;

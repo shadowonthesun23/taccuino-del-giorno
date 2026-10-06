@@ -8,11 +8,12 @@ import type { DatiTaccuino } from '../lib/types.ts';
 import { prepareShareImages, shareImageFiles } from '../lib/share/browser.ts';
 import { getShareText, getShareTitle, createHomeSharePayload, getShareImageOptions } from '../lib/share/home.ts';
 import { createSaintSharePayload } from '../lib/share/saint.ts';
-import { paintSaintArtwork, prepareSaintArtwork, saintPaperAlpha } from '../lib/share/saint-image.server.ts';
+import { paintSaintArtwork, prepareSaintArtwork, saintPaperAlpha, saintInkProtection } from '../lib/share/saint-image.server.ts';
 import { renderSaintShare } from '../lib/share/saint-render.server.ts';
 import { handleShareImageRequest } from '../lib/share/service.server.ts';
 import { parseShareImageRequest, ShareRequestError } from '../lib/share/request.ts';
 import type { SaintShareArtwork, SaintShareLayout, SaintSharePayload } from '../lib/share/types.ts';
+import { ShareLayoutError } from '../lib/share/types.ts';
 
 // Exact saved public record from /api/oggi?data=2026-08-06 (6 October 2026).
 const day = { santi: [{ nome: 'Trasfigurazione del Signore', ruolo: 'Festa del Signore', anni: 'evento evangelico',
@@ -93,12 +94,12 @@ test('Saint request accepts existing large manual rasters, whitelists fields, pr
   ]) assert.throws(() => parseShareImageRequest({ payload: invalid, options: { format: 'post', theme: 'light' } }), ShareRequestError);
 });
 
-test('Painted alpha is deterministic, transparent at all edges, irregular through the fade and intact at its center', async () => {
+test('Painted background combines uneven absorption, dry margins and a recognizable center deterministically', async () => {
   assert.equal(saintPaperAlpha(0, 100, 400, 500), 0);
   assert.equal(saintPaperAlpha(399, 100, 400, 500), 0);
   assert.equal(saintPaperAlpha(200, 0, 400, 500), 0);
   assert.equal(saintPaperAlpha(200, 499, 400, 500), 0);
-  assert.equal(saintPaperAlpha(200, 250, 400, 500), 255);
+  assert.ok(saintPaperAlpha(200, 250, 400, 500) > 150);
   const band = [50, 80, 120, 200, 270, 320].map(y => saintPaperAlpha(28, y, 400, 500));
   assert.ok(new Set(band).size > 3, 'Edges are organic rather than a uniform opacity rectangle.');
   const payload = await illustrated();
@@ -109,9 +110,24 @@ test('Painted alpha is deterministic, transparent at all edges, irregular throug
   assert.notEqual(first, await paintSaintArtwork(bytes, art, 400, 500, 'dark'));
   const { data } = await sharp(Buffer.from(first.split(',')[1], 'base64')).raw().toBuffer({ resolveWithObject: true });
   const center = (250 * 400 + 200) * 4;
-  assert.equal(data[center + 3], 255);
+  assert.ok(data[center + 3] > 150 && data[center + 3] < 240);
   assert.equal(data[3], 0);
-  assert.ok(data[center] > 64 && data[center] < 100, 'A restrained paper veil softens dark art without erasing it.');
+  assert.ok(data[center] > 64 && data[center] < 105, 'A restrained paper veil softens dark art without erasing it.');
+});
+
+test('Measured reading regions receive a continuous paper wash, while the surrounding painting retains its mass', async () => {
+  const input = (await illustrated()).artwork!;
+  const bytes = Buffer.from(input.imageUrl.split(',')[1], 'base64');
+  const areas = [{ left: 0, top: 100, width: 180, height: 200 }];
+  for (const theme of ['light', 'dark'] as const) {
+    const image = await paintSaintArtwork(bytes, input, 400, 500, theme, areas);
+    const data = await sharp(Buffer.from(image.split(',')[1], 'base64')).ensureAlpha().raw().toBuffer();
+    const alpha = (x: number, y: number) => data[(y * 400 + x) * 4 + 3];
+    assert.ok(alpha(160, 230) <= 23, 'Readable text must never sit on a strong image.');
+    assert.ok(alpha(280, 230) > 140, 'The artwork remains present outside the reading area.');
+    assert.ok(saintInkProtection(215, 200, areas, theme) > saintInkProtection(180, 200, areas, theme));
+    assert.ok(saintInkProtection(215, 200, areas, theme) < saintInkProtection(255, 200, areas, theme));
+  }
 });
 
 test('Saved focal crop and zoom affect the image, without altering its source or producing a rigid frame', async () => {
@@ -126,11 +142,13 @@ test('Saved focal crop and zoom affect the image, without altering its source or
 });
 
 for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) {
-  test(`Saint portrait / typography: complete, safe and independently themed (${format} ${theme})`, async () => {
+  test(`Saint stays a single complete card with a broad background or typography only (${format} ${theme})`, async () => {
     const payload = await illustrated();
     for (const input of [payload, base]) {
       const result = await renderSaintShare(input, { format, theme });
       assert.equal(reconstruct(result.layout, 0), day.santi[0].biografia);
+      assert.equal(result.pages.length, 1);
+      assert.equal(result.layout.biographySize, 36);
       assert.ok(result.pages.every(({ page }) => page.contentHeight <= result.layout.bodyCapacity));
       assert.equal(!!result.layout.artwork, !!input.artwork);
       const tree = SaintShareDocument(input, result.layout, result.layout.pages[0], '');
@@ -139,6 +157,12 @@ for (const format of ['post', 'story'] as const) for (const theme of ['light', '
       assert.equal(box(tree, 'saint-page-number'), result.pages.length > 1);
       assert.ok(box(tree, 'saint-name') && box(tree, 'footer') && box(tree, 'seal'));
       if (!input.artwork) assert.equal(result.layout.pages[0].textWidth, result.layout.contentWidth);
+      if (result.layout.artwork) {
+        assert.equal(result.layout.artwork.width, result.layout.contentWidth);
+        assert.ok(result.layout.artwork.height > 1100);
+        const children = Children.toArray(isValidElement<{ children: ReactNode }>(tree) ? tree.props.children : undefined);
+        assert.ok(box(children[0], 'saint-iconography'), 'Painting is behind the header/body/footer, outside text flow.');
+      }
       for (const { boxes, png } of result.pages) {
         const info = await sharp(png).metadata();
         assert.equal(info.width, 1080); assert.equal(info.height, format === 'post' ? 1350 : 1920);
@@ -151,44 +175,48 @@ for (const format of ['post', 'story'] as const) for (const theme of ['light', '
   });
 }
 
-test('Horizontal iconography uses a lower painted field and measures its caption before pagination', async () => {
+test('Horizontal and vertical sources occupy the same large background without consuming a separate layout slot', async () => {
   const payload = await illustrated(480, 240);
   for (const format of ['post', 'story'] as const) {
     const result = await renderSaintShare(payload, { format, theme: 'light' });
-    assert.equal(result.layout.artwork?.portrait, false);
-    assert.equal(result.layout.pages[0].textWidth, result.layout.contentWidth);
-    assert.ok(result.layout.pages[0].textCapacity < result.layout.bodyCapacity);
+    assert.equal(result.pages.length, 1);
+    assert.equal(result.layout.artwork?.width, result.layout.contentWidth);
+    assert.equal(result.layout.pages[0].textCapacity, result.layout.bodyCapacity);
     assert.equal(reconstruct(result.layout, 0), day.santi[0].biografia);
   }
 });
 
-test('An unusually long name adapts the painting field, without shrinking or dropping the biography', async () => {
+test('An unusually long name keeps the background large and uses measured typography on one card', async () => {
   const payload = { ...await illustrated(), saints: [{ ...base.saints[0], name: Array(2).fill(base.saints[0].name).join(' ') }] };
-  const result = await renderSaintShare(payload, { format: 'post', theme: 'light' });
-  assert.ok(result.layout.artwork && result.layout.artwork.height < 520);
+  const result = await renderSaintShare(payload, { format: 'story', theme: 'light' });
+  assert.equal(result.pages.length, 1);
+  assert.ok(result.layout.artwork && result.layout.artwork.height > 1100);
   assert.equal(reconstruct(result.layout, 0), base.saints[0].biography);
   assert.ok(result.pages.every(({ page }) => page.contentHeight <= result.layout.bodyCapacity));
 });
 
-test('Multiple saints and long CRLF biographies remain complete across pages; secondary identities are never dropped', async () => {
-  const biography = `  ${Array(5).fill(day.santi[0].biografia).join('\r\n\r\n')}\n`;
+test('Multiple saints retain full saved text, roles and identities within one card, with or without background', async () => {
+  const biography = `  ${day.santi[0].biografia.split('. ')[0]}.\r\n`;
   const payload: SaintSharePayload = { ...await illustrated(), saints: [
     { ...base.saints[0], biography },
     { name: 'San Francesco d’Assisi', role: 'Religioso', years: '1182–1226', biography: '  Testo tecnico di controllo.\r\n\r\nSecondo paragrafo.\n' },
     { name: 'Santa Chiara', role: '', years: '', biography: '' },
   ] };
-  const { layout, pages } = await renderSaintShare(payload, { format: 'story', theme: 'dark' });
-  assert.ok(pages.length > 1);
-  for (const [index, saint] of payload.saints.entries()) assert.equal(reconstruct(layout, index), saint.biography);
-  assert.ok(layout.pages.flatMap(page => page.blocks).some(block => block.saint === 1 && block.showHeading));
-  assert.ok(layout.pages.flatMap(page => page.blocks).some(block => block.saint === 2 && block.showHeading));
-  assert.equal(layout.pages.filter(page => page.showArtwork).length, 1);
-  for (const { page } of pages) assert.ok(box(SaintShareDocument(payload, layout, page, ''), 'saint-page-number'));
-  assert.doesNotMatch(layout.pages.flatMap(page => page.blocks.map(block => block.text)).join(''), /…|\.\.\./u);
+  for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) for (const artwork of [payload.artwork, undefined]) {
+    const input = { ...payload, artwork };
+    const { layout, pages } = await renderSaintShare(input, { format, theme });
+    assert.equal(pages.length, 1);
+    for (const [index, saint] of payload.saints.entries()) assert.equal(reconstruct(layout, index), saint.biography);
+    assert.ok(layout.pages[0].blocks.some(block => block.saint === 1 && block.showHeading));
+    assert.ok(layout.pages[0].blocks.some(block => block.saint === 2 && block.showHeading));
+    assert.equal(layout.pages[0].showArtwork, !!artwork);
+    assert.equal(box(SaintShareDocument(input, layout, layout.pages[0], ''), 'saint-page-number'), false);
+    assert.doesNotMatch(layout.pages[0].blocks.map(block => block.text).join(''), /…|\.\.\./u);
+  }
 });
 
 test('Unsupported/unavailable artwork safely yields the typography layout; trusted sources and redirects stay bounded', async () => {
-  assert.equal(await prepareSaintArtwork({ imageUrl: 'https://127.0.0.1/private', credit, crop }, { format: 'post', theme: 'light' }, 912), undefined);
+  assert.equal(await prepareSaintArtwork({ imageUrl: 'https://127.0.0.1/private', credit, crop }), undefined);
   const originalFetch = globalThis.fetch;
   const calls: string[] = [];
   try {
@@ -201,16 +229,19 @@ test('Unsupported/unavailable artwork safely yields the typography layout; trust
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('An oversized single sentence splits only between whole words, retaining leading/trailing whitespace and its final punctuation', async () => {
-  const biography = `  ${Array(150).fill('parola').join(' ')}.\r\n`;
+test('Exceptional overflowing content reports the single-card limit, never creates a second slide or truncates Text', async () => {
+  const biography = `  ${Array(10).fill(day.santi[0].biografia).join('\r\n\r\n')}\r\n`;
   const payload = { ...base, saints: [{ ...base.saints[0], biography }] };
-  const result = await renderSaintShare(payload, { format: 'post', theme: 'light' });
-  assert.ok(result.pages.length > 1);
-  assert.equal(reconstruct(result.layout, 0), biography);
-  assert.ok(result.layout.pages.flatMap(page => page.blocks).every(block => !/[a-z]$/iu.test(block.raw.trimEnd()) || block.raw.endsWith(' ')));
+  await assert.rejects(renderSaintShare(payload, { format: 'post', theme: 'light' }), ShareLayoutError);
+  assert.ok(getShareText(payload).includes(biography));
+  const response = await handleShareImageRequest(new Request('http://localhost:3000/api/share', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payload, options: { format: 'post', theme: 'light' } }),
+  }));
+  assert.equal(response.status, 422);
+  assert.match((await response.json()).error, /una sola card/u);
 });
 
-test('Saint API prepares the shared modal preview/files/ZIP, with complete Text/Link and native all-file sharing', async () => {
+test('Saint API prepares one PNG for the existing modal/native share/download, with complete Text/Link', async () => {
   const input = { payload: await illustrated(), options: { format: 'post', theme: 'dark' } } as const;
   const response = await handleShareImageRequest(new Request('http://localhost:3000/api/share', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
@@ -222,7 +253,8 @@ test('Saint API prepares the shared modal preview/files/ZIP, with complete Text/
     assert.equal(result.manifest.text, getShareText(input.payload));
     assert.equal(result.manifest.url, base.url);
     assert.ok(result.files.every(file => file.type === 'image/png'));
-    assert.equal(result.download.type, result.files.length > 1 ? 'application/zip' : 'image/png');
+    assert.equal(result.files.length, 1);
+    assert.equal(result.download.type, 'image/png');
     assert.equal(await shareImageFiles({ canShare: data => data?.files === result.files,
       share: async data => assert.deepEqual(data, { files: result.files }) }, result.files, () => assert.fail()), 'shared');
     let saved = false;

@@ -228,7 +228,8 @@ export interface SaintSharePage extends SharePageBase {
 }
 
 export interface SaintShareLayout extends ShareDocumentLayout<SaintSharePage> {
-  artwork?: { dataUrl: string; width: number; height: number; portrait: boolean; creditHeight: number };
+  biographySize: number;
+  artwork?: { dataUrl: string; top: number; width: number; height: number };
 }
 
 export interface ShareLayoutBox {
