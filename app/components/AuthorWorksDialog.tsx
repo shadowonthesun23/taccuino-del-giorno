@@ -177,10 +177,7 @@ export default function AuthorWorksDialog({
 
     const updateWorksScrollState = () => {
       const maxScrollLeft = Math.max(0, list.scrollWidth - list.clientWidth);
-      const controlPadding = list.classList.contains(styles.worksListWithControls)
-        ? Number.parseFloat(window.getComputedStyle(list).getPropertyValue('--works-control-padding')) || 0
-        : 0;
-      const hasOverflow = maxScrollLeft - controlPadding * 2 > 2;
+      const hasOverflow = maxScrollLeft > 2;
       const nextState = {
         hasOverflow,
         canScrollLeft: hasOverflow && list.scrollLeft > 2,
@@ -209,7 +206,7 @@ export default function AuthorWorksDialog({
       window.removeEventListener('resize', updateWorksScrollState);
       resizeObserver?.disconnect();
     };
-  }, [isOpen, works.length, worksScrollState.hasOverflow]);
+  }, [isOpen, works.length]);
 
   const closeDialog = () => {
     setIsOpen(false);
@@ -332,7 +329,7 @@ export default function AuthorWorksDialog({
                 ) : null}
                 <div
                   ref={worksListRef}
-                  className={`${styles.worksList} ${worksScrollState.hasOverflow ? styles.worksListWithControls : ''}`}
+                  className={`${styles.worksList} ${worksScrollState.canScrollLeft ? styles.worksListFadeLeft : ''} ${worksScrollState.canScrollRight ? styles.worksListFadeRight : ''}`}
                 >
                   {works.map((work) => (
                     <button
