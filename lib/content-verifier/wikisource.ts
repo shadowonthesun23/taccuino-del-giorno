@@ -10,7 +10,7 @@ import {
   type MediaWikiQueryResponse,
 } from './mediawiki.ts';
 import type { PoemVerificationInput, VerificationResult, VerifierOptions } from './types.ts';
-import { isRecentPoemWorkRepeat, type PoemHistoryRecord } from '../poem-history.ts';
+import { isRecentPoemAuthorRepeat, isRecentPoemWorkRepeat, type PoemHistoryRecord } from '../poem-history.ts';
 import { isEligiblePoemIdentity } from '../poem-eligibility.ts';
 
 const SOURCE_NAME = 'Wikisource in italiano';
@@ -226,6 +226,7 @@ async function searchPoemPages(
     if (strictSource && !matchesWorkTitle(title, strictSource)) continue;
     candidates.push(...parseStructuredPoemPage(parsed.parse?.text ?? '', title, pageUrl, requestedAuthor)
       .filter((candidate) => isEligiblePoemIdentity(candidate.author, candidate.source))
+      .filter((candidate) => !isRecentPoemAuthorRepeat(candidate.author, recentRecords))
       .filter((candidate) => !isRecentPoemWorkRepeat(candidate.author, candidate.source, recentRecords)));
   }
   const best = candidates.sort((left, right) => right.score - left.score)[0];

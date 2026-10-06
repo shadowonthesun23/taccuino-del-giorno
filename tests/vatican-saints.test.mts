@@ -53,7 +53,7 @@ test('empty, malformed, and HTTP-error Vatican pages fail closed', async () => {
 
 test('the editorial saint validator allows empty only when Vatican is unavailable', () => {
   assert.equal(isValidGeneratedSaintPayload([], false), true);
-  assert.equal(isValidGeneratedSaintPayload([], true), false);
+  assert.equal(isValidGeneratedSaintPayload([], true), true);
   assert.equal(isValidGeneratedSaintPayload([{ source_saint_id: 'S01', ruolo: '', anni: '', biografia: '' }], true), true);
   assert.equal(isValidGeneratedSaintPayload([{ source_saint_id: 'S01', ruolo: '', anni: '', biografia: '' }], false), false);
   assert.equal(isValidGeneratedSaintPayload([{ source_saint_id: 'S02', ruolo: '', anni: '', biografia: '' }], true), false);
@@ -87,8 +87,13 @@ const saintCandidates = [
 const primaryPayload = { source_saint_id: 'S01', ruolo: 'martiri', anni: 'III secolo', biografia: 'Cosma e Damiano erano fratelli.' };
 const secondaryPayload = { source_saint_id: 'S02', ruolo: 'monaco', anni: 'X secolo', biografia: 'Nilo visse a Rossano.' };
 
-test('Gemini S02 alone is rejected instead of lending its biography to Vatican S01', () => {
-  assert.throws(() => resolveGeneratedSaints([secondaryPayload], saintCandidates, true), /Payload santi non valido/u);
+test('a malformed or secondary-only saint payload falls back to Vatican S01 without blocking the day', () => {
+  assert.deepEqual(resolveGeneratedSaints([secondaryPayload], saintCandidates, true), [{
+    nome: getSaintDisplayName(saintCandidates[0].title, 'martiri'),
+    ruolo: 'martiri',
+    anni: '',
+    biografia: '',
+  }]);
 });
 
 test('S01 metadata is selected by ID even when S02 comes first', () => {

@@ -367,10 +367,14 @@ function parseGeneratedEditorialContent(
   const poem = isRecord(parsed.poesia) ? parsed.poesia : null;
   const music = isRecord(parsed.musica) ? parsed.musica : null;
   const events = Array.isArray(parsed.avvenimenti) ? parsed.avvenimenti : null;
+  const normalizedParsed = {
+    ...parsed,
+    santi: Array.isArray(parsed.santi) ? parsed.santi : [],
+  };
   const themeWordCount = typeof parsed.tema_guida === 'string'
     ? parsed.tema_guida.trim().split(/\s+/u).filter(Boolean).length
     : 0;
-  const valid = hasExactlyKeys({ ...parsed, annotations: parsed.annotations }, [
+  const valid = hasExactlyKeys({ ...normalizedParsed, annotations: normalizedParsed.annotations }, [
     'selected_quote_id', 'tema_guida', 'avvenimenti', 'parola_giorno', 'santi',
     'bibbia', 'poesia', 'musica', 'keyword_arte_en', 'annotations',
   ])
@@ -380,7 +384,7 @@ function parseGeneratedEditorialContent(
     && themeWordCount >= 1 && themeWordCount <= 4
     && typeof parsed.keyword_arte_en === 'string'
     && events !== null && events.every((event) => typeof event === 'string')
-    && isValidGeneratedSaintPayload(parsed.santi, vaticanSourceAvailable)
+    && isValidGeneratedSaintPayload(normalizedParsed.santi, vaticanSourceAvailable)
     && word !== null && hasExactlyKeys(word, ['parola', 'definizione', 'etimologia', 'esempio', 'nota'])
     && typeof word.parola === 'string' && typeof word.definizione === 'string'
     && typeof word.etimologia === 'string' && typeof word.esempio === 'string' && typeof word.nota === 'string'
@@ -397,7 +401,7 @@ function parseGeneratedEditorialContent(
     throw new InvalidGeneratedJsonError('La risposta editoriale non contiene esattamente lo schema richiesto.');
   }
 
-  return parsed as GeneratedDailyData & { selected_quote_id: string };
+  return normalizedParsed as GeneratedDailyData & { selected_quote_id: string };
 }
 
 function getGeneratedResponseText(result: GenerateContentResult): string {
@@ -440,6 +444,7 @@ type RecentContentRecord = {
     autore?: unknown;
     fonte?: unknown;
     testo?: unknown;
+    nota?: unknown;
   } | null;
 };
 
@@ -1116,9 +1121,9 @@ REGOLE DI CURATELA:
 2. TEMA GUIDA: definisci tema_guida in 1-4 parole dopo la scelta della citazione. Tutti gli altri contenuti devono discendere da questo asse.
 3. GERARCHIA: CITAZIONE AUTENTICA → TEMA_GUIDA → PAROLA_GIORNO → POESIA / BIBBIA / MUSICA / ARTE.
 4. AVVENIMENTI: Max 5. Fatti storici, scoperte scientifiche, INVENZIONI e BREVETTI registrati oggi.
-5. BIBBIA: scegli soltanto fonte/riferimento e nota; "testo" deve essere "" perché il server recupererà la CEI 2008. Scegli un passaggio collegato al tema derivato dalla citazione, non per sola somiglianza lessicale con la parola, attingendo all'intero arco dei libri sapienziali e profetici, non soltanto ai Salmi: Giobbe, Proverbi, Qoelet, Cantico dei Cantici, Sapienza, Siracide, Isaia, Geremia, Baruc, Ezechiele, Daniele e i Dodici Profeti. Varia le fonti nel tempo. La nota deve essere impersonale o in terza persona.
+5. BIBBIA: scegli soltanto fonte/riferimento e nota; "testo" deve essere "" perché il server recupererà la CEI 2008. Scegli un passaggio collegato al tema derivato dalla citazione, non per sola somiglianza lessicale con la parola. Privilegia una piccola unità compiuta di 6-12 versetti consecutivi; evita riferimenti di soli 1-2 versetti salvo che costituiscano davvero un'unità completa e insostituibile. Attingi all'intero arco dei libri sapienziali e profetici, non soltanto ai Salmi: Giobbe, Proverbi, Qoelet, Cantico dei Cantici, Sapienza, Siracide, Isaia, Geremia, Baruc, Ezechiele, Daniele e i Dodici Profeti. Varia le fonti nel tempo. La nota deve essere impersonale o in terza persona.
 6. ${DAILY_WORD_EDITORIAL_RULES}
-7. POESIA: scegli una poesia reale di un poeta reale, coerente con il tema. In "fonte" inserisci il titolo preciso della poesia effettivamente attribuita al poeta indicato in "autore": NON il titolo di un romanzo, un'opera in prosa, una traduzione, un volume generico o un libro che contenga incidentalmente versi. NON proporre motti, epigrafi, citazioni poetiche o frammenti nel frontespizio di un'altra opera. NON generare, citare o ricordare versi: il campo "testo" deve essere SEMPRE "". In "nota" spiega il collegamento editoriale al tema. Varia radicalmente il repertorio e non ripetere la stessa coppia autore + fonte comparsa negli ultimi 45 giorni. Lo stesso poeta può tornare con un'opera diversa. Esplora autori italiani meno prevedibili e diverse epoche, correnti e forme; Montale, Leopardi, Ungaretti e Pascoli non sono scelte predefinite. Se l'autore è straniero, indica una traduzione d'autore ufficiale se pertinente. Scrivi la nota in forma impersonale o terza persona, senza mai usare la prima persona ("ho scelto", "mi sembra", ecc.). Il server recupererà da Wikisource un estratto autentico di 5-10 versi consecutivi.
+7. POESIA: scegli una poesia reale di un poeta reale, coerente con il tema. In "fonte" inserisci il titolo preciso della poesia effettivamente attribuita al poeta indicato in "autore": NON il titolo di un romanzo, un'opera in prosa, una traduzione, un volume generico o un libro che contenga incidentalmente versi. NON proporre motti, epigrafi, citazioni poetiche o frammenti nel frontespizio di un'altra opera. NON generare, citare o ricordare versi: il campo "testo" deve essere SEMPRE "". In "nota" spiega il collegamento editoriale al tema. Non privilegiare poeti italiani o stranieri: esplora liberamente epoche, lingue, correnti e tradizioni diverse e scegli in base a qualità, pertinenza e verificabilità. Evita un poeta già usato negli ultimi 14 giorni finché esistono alternative valide; non ripetere la stessa opera negli ultimi 45 giorni. Dopo 14 giorni un poeta può tornare con un'opera diversa. Per un autore straniero privilegia una traduzione italiana pubblicata e identificabile quando disponibile; non inventare traduzioni. Scrivi la nota in forma impersonale o terza persona, senza mai usare la prima persona ("ho scelto", "mi sembra", ecc.). Il server tenterà di recuperare 5-10 versi consecutivi autentici da Wikisource, Wikiquote e fonti librarie machine-readable, con fallback finale allo storico già verificato per non lasciare la sezione vuota.
 8. MUSICA: ${DAILY_MUSIC_EDITORIAL_RULES}
 9. KEYWORD_ARTE_EN: Una singola parola o breve frase in INGLESE (max 2 parole) che rappresenti il tema concettuale del giorno per una ricerca nel Metropolitan Museum of Art. Deve essere un concetto visivo evocativo (es. "solitude", "divine light", "triumph", "contemplation", "vanity"). NON usare nomi propri di persone.
 10. ANNOTAZIONI: scegli 4-6 passaggi significativi lungo la home, o meno se il materiale non lo consente. Massimo una annotazione per sezione, evita sezioni consecutive se possibile, massimo 2 highlight; le altre underline. Scegli parole o espressioni di 2-4 parole che seguano il tema guida, non nomi, date o parole generiche. Copia letteralmente il testo esistente; target può essere breve_descrizione, citazione.testo, avvenimenti.0 (o altro indice), parola_giorno.definizione/etimologia/esempio/nota, santi.0.biografia (o altro indice), poesia.nota, bibbia.nota, musica.motivo. Non proporre poesia.testo o bibbia.testo: saranno recuperati dopo. Restituisci occurrence zero-based se il passaggio ricorre più volte. Una proposta non valida sarà semplicemente scartata dal server.
@@ -1303,16 +1308,19 @@ Restituisci questo JSON:
         timeoutMs: 10_000,
         recentRecords: recentRows,
         discoverWorks: async (author) => {
-          const result = await fetchLeCitazioniCandidates(author, { fetch: leCitazioniFetch, timeoutMs: 8_000 });
-          if (!result.ok) return [];
-          return [...new Set(result.candidates
-            .map((candidate) => candidate.source?.trim() ?? '')
-            .filter(Boolean))].slice(0, 3);
+          const [leCitazioni, wikiquote] = await Promise.all([
+            fetchLeCitazioniCandidates(author, { fetch: leCitazioniFetch, timeoutMs: 8_000 }),
+            fetchWikiquoteCandidates(author, { fetch: wikiquoteFetch, timeoutMs: 8_000 }),
+          ]);
+          return [...new Set([
+            ...(leCitazioni.ok ? leCitazioni.candidates : []),
+            ...(wikiquote.ok ? wikiquote.candidates : []),
+          ].map((candidate) => candidate.source?.trim() ?? '').filter(Boolean))].slice(0, 6);
         },
       });
       finalizedData = await finalizeGeneratedBible(generatedData, { timeoutMs: 8_000 });
       const finalizedPoemText = typeof finalizedData.poesia?.testo === 'string' ? finalizedData.poesia.testo : '';
-      console.info(`${finalizedPoemText.trim() ? 'Poesia verificata su Wikisource' : 'Poesia lasciata vuota perché non verificabile su Wikisource'} e passaggio BibbiaEdu CEI 2008 finalizzati prima dell'upsert; ${getGenerationTiming(generationStartedAt)}.`);
+      console.info(`${finalizedPoemText.trim() ? 'Poesia autenticata da fonti server' : 'Poesia non reperita nemmeno nei fallback verificati'} e passaggio BibbiaEdu CEI 2008 finalizzati prima dell'upsert; ${getGenerationTiming(generationStartedAt)}.`);
     } catch (error) {
       console.error(
         `Finalizzazione contenuti autenticati interrotta prima dell'upsert: ${getSafeErrorMessage(error)}`,

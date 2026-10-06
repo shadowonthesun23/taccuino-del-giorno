@@ -190,12 +190,16 @@ export function parseWikiquoteCandidates(
       continue;
     }
     const inline = splitWikiquoteInlineSource(line);
-    const text = inline.text.replace(/\s+\|\s+/gu, '\n').trim();
+    const locator = splitWikiquoteTrailingLocator(inline.text);
+    const text = locator.text.replace(/\s+\|\s+/gu, '\n').trim();
     if (!text) continue;
+    const sectionWithLocator = locator.locator && sectionSource
+      ? `${sectionSource.title}, ${locator.locator}`
+      : sectionSource?.title ?? null;
     candidates.push({
       author,
       text,
-      source: inline.source ?? sectionSource?.title ?? null,
+      source: inline.source ?? sectionWithLocator,
       sourceDetail: inline.source ? 'inline' : sectionSource ? 'section' : null,
       sourceUrl,
       provider: 'wikiquote',
@@ -245,6 +249,12 @@ function splitWikiquoteInlineSource(line: string): { text: string; source: strin
   const match = line.match(/^(.*?)\s+\((?:da|in|tratto da|citato in)\s+(.{3,})\)\s*$/iu);
   if (!match) return { text: line, source: null };
   return { text: match[1].trim(), source: match[2].trim() };
+}
+
+function splitWikiquoteTrailingLocator(line: string): { text: string; locator: string | null } {
+  const match = line.match(/^(.*?)\s+\(((?:[IVXLCDM]{1,12})|(?:vv?\.\s*\d+(?:[-–]\d+)?)|(?:pp?\.\s*\d+(?:[-–]\d+)?)|(?:canto\s+[IVXLCDM\d]+)|(?:cap(?:itolo)?\.?\s+[IVXLCDM\d]+))\)\s*$/iu);
+  if (!match) return { text: line, locator: null };
+  return { text: match[1].trim(), locator: match[2].trim() };
 }
 
 function isExcludedWikiquoteSection(normalizedHeading: string): boolean {

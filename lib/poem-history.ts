@@ -1,10 +1,15 @@
 export type PoemHistoryRecord = {
+  data?: unknown;
   poesia?: {
     autore?: unknown;
     fonte?: unknown;
     testo?: unknown;
+    nota?: unknown;
   } | null;
 };
+
+export const POEM_AUTHOR_COOLDOWN_DAYS = 14;
+export const POEM_WORK_COOLDOWN_DAYS = 45;
 
 function getText(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
@@ -26,8 +31,21 @@ export function isRecentPoemRepeat(
   const poemKey = normalizePoemText(poemText);
   if (!poemKey) return false;
 
-  return (records ?? []).slice(0, 45).some((record) => (
+  return (records ?? []).slice(0, POEM_WORK_COOLDOWN_DAYS).some((record) => (
     normalizePoemText(record.poesia?.testo) === poemKey
+  ));
+}
+
+export function isRecentPoemAuthorRepeat(
+  author: unknown,
+  records: PoemHistoryRecord[] | null,
+  window = POEM_AUTHOR_COOLDOWN_DAYS,
+): boolean {
+  const authorKey = normalizePoemText(author);
+  if (!authorKey) return false;
+
+  return (records ?? []).slice(0, window).some((record) => (
+    normalizePoemText(record.poesia?.autore) === authorKey
   ));
 }
 
@@ -35,33 +53,48 @@ export function isRecentPoemWorkRepeat(
   author: unknown,
   source: unknown,
   records: PoemHistoryRecord[] | null,
+  window = POEM_WORK_COOLDOWN_DAYS,
 ): boolean {
   const authorKey = normalizePoemText(author);
   const sourceKey = normalizePoemText(source);
   if (!authorKey || !sourceKey) return false;
 
-  return (records ?? []).slice(0, 45).some((record) => (
+  return (records ?? []).slice(0, window).some((record) => (
     normalizePoemText(record.poesia?.autore) === authorKey
     && normalizePoemText(record.poesia?.fonte) === sourceKey
   ));
 }
 
 export function formatRecentPoemExclusions(records: PoemHistoryRecord[] | null): string {
-  const unique = new Map<string, string>();
+  const recentAuthors = new Map<string, string>();
+  for (const record of (records ?? []).slice(0, POEM_AUTHOR_COOLDOWN_DAYS)) {
+    const author = getText(record.poesia?.autore);
+    const key = normalizePoemText(author);
+    if (key && author) recentAuthors.set(key, author);
+  }
 
-  for (const record of (records ?? []).slice(0, 45)) {
+  const recentWorks = new Map<string, string>();
+  for (const record of (records ?? []).slice(0, POEM_WORK_COOLDOWN_DAYS)) {
     const author = getText(record.poesia?.autore);
     const source = getText(record.poesia?.fonte);
     const text = getText(record.poesia?.testo);
-    const poemKey = normalizePoemText(text) || normalizePoemText(`${author} ${source}`);
-    if (!poemKey) continue;
-
-    const excerpt = text.replace(/\s+/gu, ' ').slice(0, 140);
+    const workKey = normalizePoemText(`${author} ${source}`) || normalizePoemText(text);
+    if (!workKey) continue;
+    const excerpt = text.replace(/\s+/gu, ' ').slice(0, 100);
     const label = [author, source, excerpt ? `incipit: ${excerpt}` : '']
       .filter(Boolean)
       .join(' — ');
-    unique.set(poemKey, label);
+    recentWorks.set(workKey, label);
   }
 
-  return [...unique.values()].map((poem) => `- ${poem}`).join('\n');
+  const lines: string[] = [];
+  if (recentAuthors.size) {
+    lines.push(`AUTORI USATI NEGLI ULTIMI ${POEM_AUTHOR_COOLDOWN_DAYS} GIORNI — evita di riproporli finché esistono alternative valide:`);
+    lines.push(...[...recentAuthors.values()].map((author) => `- ${author}`));
+  }
+  if (recentWorks.size) {
+    lines.push(`OPERE USATE NEGLI ULTIMI ${POEM_WORK_COOLDOWN_DAYS} GIORNI — non ripetere la stessa opera:`);
+    lines.push(...[...recentWorks.values()].map((work) => `- ${work}`));
+  }
+  return lines.join('\n');
 }
