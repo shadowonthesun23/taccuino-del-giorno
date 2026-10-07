@@ -8,13 +8,15 @@ import { t } from '@/lib/translation';
 import { createHomeSharePayload, getHomeShareUrl, getSharePreferences, rememberSharePreferences, type HomeShareType, type SharePreferences } from '@/lib/share/home';
 import type { SharePayload } from '@/lib/share/types';
 import type { SaintShareMedia } from '@/lib/share/saint';
+import type { PoemShareMedia } from '@/lib/share/poem';
 import styles from './ShareDialog.module.css';
 
 const ShareDialog = dynamic(() => import('./ShareDialog'), { ssr: false });
 
-export function ShareButton({ type, data, date, isDark, lingua, saintMedia }: {
+export function ShareButton({ type, data, date, isDark, lingua, saintMedia, poemMedia }: {
   type: HomeShareType; data: DatiTaccuino; date: string; isDark: boolean; lingua: LanguageCode;
   saintMedia?: SaintShareMedia;
+  poemMedia?: PoemShareMedia;
 }) {
   const [session, setSession] = useState<{ payload: SharePayload; preferences: SharePreferences } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -25,7 +27,7 @@ export function ShareButton({ type, data, date, isDark, lingua, saintMedia }: {
     const url = getHomeShareUrl(date, type);
     const preferences = getSharePreferences(theme);
     rememberSharePreferences(preferences);
-    setSession({ payload: createHomeSharePayload(type, data, { date, url, saintMedia }), preferences });
+    setSession({ payload: createHomeSharePayload(type, data, { date, url, saintMedia, poemMedia }), preferences });
   }
   return <>
     <button ref={triggerRef} type="button" data-export-ignore data-share-trigger={type}

@@ -2,7 +2,7 @@
 
 import { Fragment, type ChangeEvent, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent, useEffect, useRef, useState } from 'react';
 import { ExternalLink, ImagePlus, RotateCcw, Save, Sparkles, Upload } from 'lucide-react';
-import type { DailyTraceCandidate, DatiTaccuino } from '@/lib/types';
+import type { DailyTraceCandidate, DatiTaccuino, ReadingMedia } from '@/lib/types';
 import type { EditorialContentOverrides } from '@/lib/editorial-content';
 import { applyEditorialContentOverrides, sanitizeEditorialContentOverrides } from '@/lib/editorial-content';
 import { createClient as createSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -21,6 +21,7 @@ import MusicMomentsEditor from './components/MusicMomentsEditor';
 import ArchivePortraitPositionEditor from './components/ArchivePortraitPositionEditor';
 import { ShareRevealEditor } from './components/ShareRevealEditor';
 import { createSaintSharePayload } from '@/lib/share/saint';
+import { createPoemSharePayload } from '@/lib/share/poem';
 import type { SaintArtwork } from '@/lib/saint-artwork';
 import { sanitizeEditorialShareReveals, type EditorialShareReveals, type ShareRevealConfig } from '@/lib/share/reveal';
 import type { ArchivePortraitPosition } from '@/lib/archive-portrait-position';
@@ -296,7 +297,7 @@ export default function EditorPage() {
   const [shareReveals, setShareReveals] = useState<EditorialShareReveals>({});
   const [saintImageSource, setSaintImageSource] = useState('');
   const [saintPreviewArtwork, setSaintPreviewArtwork] = useState<(SaintArtwork & { saintName: string }) | null>(null);
-  const [poetImageSource, setPoetImageSource] = useState('');
+  const [poetPreviewMedia, setPoetPreviewMedia] = useState<{ media: ReadingMedia; poetName: string } | null>(null);
   const [mediaStatus, setMediaStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [mediaMessage, setMediaMessage] = useState('');
   const [artworkLoading, setArtworkLoading] = useState(false);
@@ -322,7 +323,9 @@ export default function EditorPage() {
   const [manualSaveMessage, setManualSaveMessage] = useState('');
   const [automaticContentDirty, setAutomaticContentDirty] = useState(false);
   const previewSaintName = previewData?.santi?.[0]?.nome?.trim() ?? '';
-  const previewPoetName = previewData?.poesia?.autore?.trim() ?? '';
+  const previewPoetName = (generationMode === 'manual' ? manualDraft.poesia.autore
+    : contentOverrides.poesia?.autore ?? previewData?.poesia?.autore)?.trim() ?? '';
+  const poetImageSource = poetPreviewMedia?.poetName === previewPoetName ? normalizeEditorialMediaValue(poetPreviewMedia.media.imageUrl) : '';
 
   useEffect(() => {
     if (!/^\d{4}-\d{2}-\d{2}$/u.test(date)) return;
@@ -481,23 +484,23 @@ export default function EditorPage() {
 
     if (!previewPoetName) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setPoetImageSource('');
+      setPoetPreviewMedia(null);
       return () => {
         cancelled = true;
       };
     }
 
-    setPoetImageSource('');
+    setPoetPreviewMedia(null);
     fetch(`/api/reading-media?autore=${encodeURIComponent(previewPoetName)}`, { cache: 'no-store' })
       .then(async (response) => {
         if (!response.ok) return null;
-        return response.json() as Promise<{ poesia?: { imageUrl?: unknown } | null }>;
+        return response.json() as Promise<{ poesia?: ReadingMedia | null }>;
       })
       .then((result) => {
-        if (!cancelled) setPoetImageSource(normalizeEditorialMediaValue(result?.poesia?.imageUrl));
+        if (!cancelled) setPoetPreviewMedia(result?.poesia?.imageUrl ? { media: result.poesia, poetName: previewPoetName } : null);
       })
       .catch(() => {
-        if (!cancelled) setPoetImageSource('');
+        if (!cancelled) setPoetPreviewMedia(null);
       });
 
     return () => {
@@ -1240,6 +1243,10 @@ export default function EditorPage() {
       overrides: mediaOverrides, crop: mediaCrops.tavola_santi,
       artwork: saintPreviewArtwork?.saintName === editorContentValue.santi[0]?.nome.trim() ? saintPreviewArtwork : null,
     } }) : undefined;
+  const poemPreviewPayload = !previewLoading && previewData?.data === date.trim() && editorContentValue.poesia.testo.trim()
+    ? createPoemSharePayload(editorContentValue, { date: date.trim(), title: editorContentValue.poesia.fonte || undefined, includeNote: false,
+      poemMedia: { artwork: poetPreviewMedia?.poetName === editorContentValue.poesia.autore.trim() ? poetPreviewMedia.media : null,
+        crop: mediaCrops.tavola_poesia } }) : undefined;
 
   return (
     <EditorShell
@@ -1562,6 +1569,18 @@ export default function EditorPage() {
             }}
             onReset={() => {
               setShareReveals(current => { const next = { ...current }; delete next.saint; return next; });
+              setMediaStatus('idle'); setMediaMessage('');
+            }} />
+
+          <ShareRevealEditor title="Condividi · Poesia" contentType="poem" date={date} value={shareReveals.poem}
+            previewPayload={poemPreviewPayload} hasImage={!!poemPreviewPayload?.artwork}
+            disabled={mediaStatus === 'loading' || artworkLoading || previewLoading}
+            onChange={(shareReveal: ShareRevealConfig) => {
+              setShareReveals(current => ({ ...current, poem: shareReveal }));
+              setMediaStatus('idle'); setMediaMessage('');
+            }}
+            onReset={() => {
+              setShareReveals(current => { const next = { ...current }; delete next.poem; return next; });
               setMediaStatus('idle'); setMediaMessage('');
             }} />
 

@@ -20,6 +20,8 @@ export interface PoemSharePayload extends ShareEditorialPayload {
   type: 'poem';
   author: string;
   note?: string;
+  artwork?: ShareArtwork;
+  shareReveal?: ShareRevealConfig;
 }
 
 export interface BibleSharePayload extends ShareEditorialPayload {
@@ -56,11 +58,12 @@ export interface SaintShareEntry {
   biography: string;
 }
 
-export interface SaintShareArtwork {
+export interface ShareArtwork {
   imageUrl: string;
   credit: string;
   crop: { x: number; y: number; zoom: number };
 }
+export type SaintShareArtwork = ShareArtwork;
 
 export interface SaintSharePayload {
   type: 'saint';
@@ -85,10 +88,12 @@ export interface ShareRenderOptions {
   theme: ShareTheme;
 }
 
-export interface SaintShareRenderOptions extends ShareRenderOptions {
+export interface ShareCardRenderOptions extends ShareRenderOptions {
   /** Absent for the existing Editor preview, which retains the approved reveal. */
   cardStyle?: ShareCardStyle;
 }
+export type SaintShareRenderOptions = ShareCardRenderOptions;
+export type PoemShareRenderOptions = ShareCardRenderOptions;
 
 /** Insets for important editorial content; the paper still fills the whole image. */
 export interface ShareSafeArea {
@@ -140,6 +145,15 @@ export interface ShareDocumentLayout<Page extends SharePageBase> extends ShareLa
 
 export interface PoemShareLayout extends ShareDocumentLayout<PoemSharePage> {
   noteHeadingHeight: number;
+  /** Compact continuation header, with the same reading column and template footer. */
+  continuationFrame?: ShareLayoutFrame;
+  /** First-page typography and the illustrated background shared by all pages. */
+  firstPage?: {
+    frame: ShareLayoutFrame;
+    textWidth: number;
+    artwork: { dataUrl: string; width: number; height: number };
+    verticalFull: boolean;
+  };
 }
 
 export interface BibleParagraph {

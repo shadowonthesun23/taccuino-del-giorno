@@ -3,7 +3,7 @@
 import { useId } from 'react';
 import { normalizeShareReveal, resolveShareReveal, SHARE_REVEAL_IMAGE_LIMITS,
   SHARE_TEAR_VARIANTS, type ShareRevealConfig, type ShareTearVariant } from '@/lib/share/reveal';
-import type { SaintSharePayload } from '@/lib/share/types';
+import type { PoemSharePayload, SaintSharePayload } from '@/lib/share/types';
 import { ShareRevealPreview } from './ShareRevealPreview';
 import styles from './shareRevealEditor.module.css';
 
@@ -12,10 +12,11 @@ const labels: Record<ShareTearVariant, string> = {
   'wide-reveal': 'Apertura ampia', 'vertical-full': 'Verticale completo',
 };
 
-export function ShareRevealEditor({ date, value, onChange, onReset, hasImage, disabled = false, title, previewPayload }: {
+export function ShareRevealEditor({ date, value, onChange, onReset, hasImage, disabled = false, title, previewPayload, contentType = 'saint' }: {
   date: string; value?: ShareRevealConfig; onChange: (value: ShareRevealConfig) => void;
   onReset: () => void; hasImage: boolean; disabled?: boolean; title: string;
-  previewPayload?: SaintSharePayload;
+  previewPayload?: SaintSharePayload | PoemSharePayload;
+  contentType?: 'saint' | 'poem';
 }) {
   const id = useId(), config = normalizeShareReveal(value), selected = resolveShareReveal(date, config).variant;
   const update = (patch: Partial<ShareRevealConfig>) => onChange(normalizeShareReveal({ ...config, ...patch }));
@@ -57,7 +58,7 @@ export function ShareRevealEditor({ date, value, onChange, onReset, hasImage, di
         <button type="button" className={styles.reset} disabled={disabled || !value}
           onClick={onReset}>Ripristina strappo e posizione automatici</button>
       </div>
-      <ShareRevealPreview payload={previewPayload ? { ...previewPayload, shareReveal: config } : undefined} />
+      <ShareRevealPreview payload={previewPayload ? { ...previewPayload, shareReveal: config } : undefined} contentType={contentType} />
     </div>
   </section>;
 }

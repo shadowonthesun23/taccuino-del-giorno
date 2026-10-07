@@ -10,6 +10,8 @@ function smoothstep(value: number) {
 
 export interface PaperRevealVeil {
   readingRight: number;
+  /** Optional horizontal scale for a different reading geometry; fibres keep export-pixel thickness. */
+  profileWidth?: number;
   footerTop: number;
   top?: number;
   date?: string;
@@ -79,7 +81,7 @@ function paperTearReturn(edge: number, y: number, width: number, height: number,
 /** The base silhouette, without teeth, pulp or shadow, for geometry diagnostics. */
 export function paperTearMacroBoundary(y: number, width: number, height: number, veil: PaperRevealVeil) {
   const { variant } = resolveShareReveal(veil.date, veil.reveal);
-  const macro = width * paperProfile(paperTearPhase(y, width, height, veil, variant), TORN_PAPER_PROFILES[variant]);
+  const macro = (veil.profileWidth ?? width) * paperProfile(paperTearPhase(y, width, height, veil, variant), TORN_PAPER_PROFILES[variant]);
   const edge = veil.readingRight + Math.max(2 + 14 * width / 1080, macro);
   return paperTearReturn(edge, y, width, height, veil, variant);
 }
@@ -93,7 +95,7 @@ export function paperTearBoundary(y: number, width: number, height: number, veil
   const scale = width / 1080, paperY = y / scale;
   // Damage varies slowly; some stretches are almost smooth, others more frayed.
   const damage = 0.35 + 0.65 * (tornPaperNoise(paperY, 143, 0x59a17 ^ seed) + 1) / 2;
-  const macro = width * paperProfile(phase, TORN_PAPER_PROFILES[variant]);
+  const macro = (veil.profileWidth ?? width) * paperProfile(phase, TORN_PAPER_PROFILES[variant]);
   const medium = damage * (7 * tornPaperNoise(paperY, 37, 0x13e47 ^ seed) + 4 * tornPaperNoise(paperY, 83, 0x7b251 ^ seed));
   const microActivity = 0.2 + 0.8 * smoothstep((tornPaperNoise(paperY, 67, 0x31d89 ^ seed) + 0.25) / 1.25);
   const micro = damage * microActivity * (3.3 * tornPaperNoise(paperY, 2.6, 0x6a913 ^ seed) + 1.7 * tornPaperNoise(paperY, 6.7, 0x942f1 ^ seed));

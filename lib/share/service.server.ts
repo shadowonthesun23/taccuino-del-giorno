@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { BibleShareDocument } from '../../components/share/BibleShareDocument.ts';
-import { PoemShareDocument } from '../../components/share/PoemShareDocument.ts';
 import { QuoteShareDocument } from '../../components/share/QuoteShareDocument.ts';
 import { WordShareDocument } from '../../components/share/WordShareDocument.ts';
 import { SaintShareDocument } from '../../components/share/SaintShareDocument.ts';
@@ -9,7 +8,7 @@ import { loadShareAssets } from './assets.server.ts';
 import { layoutBibleShare } from './bible-render.server.ts';
 import { getShareFilename, getShareText, withCanonicalShareUrl, type ShareImageManifest, type ShareImageRequest } from './home.ts';
 import { layoutQuoteShare } from './quote-render.server.ts';
-import { layoutPoemShare } from './render.server.ts';
+import { layoutPoemShare, renderPoemPages } from './render.server.ts';
 import { renderSharePages } from './renderer.server.ts';
 import { layoutWordShare } from './word-render.server.ts';
 import { readShareImageRequest, ShareRequestError } from './request.ts';
@@ -29,7 +28,8 @@ export async function renderShareImageRequest(request: ShareImageRequest) {
   }
   if (payload.type === 'poem') {
     const layout = await layoutPoemShare(payload, options, assets);
-    return render(layout, (page, seal) => PoemShareDocument(payload, layout, page, seal));
+    if (layout.pages.length > MAX_SHARE_PAGES) throw new ShareLayoutError('Il contenuto supera il limite di 24 immagini per una condivisione. Il testo integrale resta disponibile.');
+    return { layout, ...await renderPoemPages(payload, layout, assets) };
   }
   if (payload.type === 'bible') {
     const layout = await layoutBibleShare(payload, options, assets);

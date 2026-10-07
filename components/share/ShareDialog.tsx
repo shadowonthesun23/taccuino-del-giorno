@@ -30,8 +30,9 @@ interface ShareDialogProps {
 export default function ShareDialog({ id, payload, initialPreferences, homeTheme, lingua, triggerRef, onClose }: ShareDialogProps) {
   const [mode, setMode] = useState<ShareMode>('image');
   const [preferences, setPreferences] = useState(initialPreferences);
-  const [cardStyle, setCardStyle] = useState<ShareCardStyle>(() => payload.type === 'saint' ? getDefaultShareCardStyle(payload) : 'base');
-  const selectedStyle = payload.type === 'saint' ? resolveShareCardStyle(payload, cardStyle) : undefined;
+  const supportsCardStyle = payload.type === 'saint' || payload.type === 'poem';
+  const [cardStyle, setCardStyle] = useState<ShareCardStyle>(() => supportsCardStyle ? getDefaultShareCardStyle(payload) : 'base');
+  const selectedStyle = supportsCardStyle ? resolveShareCardStyle(payload, cardStyle) : undefined;
   const [pageIndex, setPageIndex] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [render, setRender] = useState<{ key: string; document?: PreparedShareImages; error?: string }>();
@@ -132,7 +133,7 @@ export default function ShareDialog({ id, payload, initialPreferences, homeTheme
       {mode === 'image' ? (
         <div className={styles.imagePanel}>
           <div className={styles.options}>
-            {payload.type === 'saint' && <ShareCardStyleControl availableStyles={getAvailableShareCardStyles(payload)}
+            {supportsCardStyle && <ShareCardStyleControl availableStyles={getAvailableShareCardStyles(payload)}
               selected={selectedStyle!} lingua={lingua} className={styles.segment}
               onChange={style => { setCardStyle(style); setPageIndex(0); setStatus(''); }} />}
             <div className={styles.segment} role="group" aria-label={t('shareFormat', lingua)}>

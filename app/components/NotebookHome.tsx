@@ -2245,7 +2245,8 @@ function NotebookHomeContent({
 
 
             {data.poesia.testo.trim() ? <Card key={`${dataExLibris}:poesia`} id="poesia" title={<span className={`${janeAust.className} home-section-script-title`}>{t('poemCard', lingua)}</span>} icon={Feather} isDark={isDark} className="scroll-mt-28"
-              shareAction={<ShareButton type="poem" data={data} date={dataExLibris} isDark={isDark} lingua={lingua} />}
+              shareAction={<ShareButton type="poem" data={data} date={dataExLibris} isDark={isDark} lingua={lingua}
+                poemMedia={{ artwork: readingMedia.poesia, crop: editorialMediaCrops.tavola_poesia }} />}
               isSaved={isCardSaved('poesia')}
               onToggleSaved={() => saveCard('poesia', data.poesia.fonte || t('poemCard', lingua), data.poesia.testo.slice(0, 180), data.poesia.autore)}>
               <div className={`reading-card-layout ${poemImageUrl ? 'has-image' : ''}`}>

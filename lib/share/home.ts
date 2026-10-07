@@ -2,7 +2,7 @@ import type { DatiTaccuino } from '../types.ts';
 import { getPublicShareUrl } from '../public-urls.ts';
 import { createBibleSharePayload } from './bible.ts';
 import { formatShareDate } from './metadata.ts';
-import { createPoemSharePayload } from './poem.ts';
+import { createPoemSharePayload, type PoemShareMedia } from './poem.ts';
 import { createQuoteSharePayload } from './quote.ts';
 import { createWordSharePayload } from './word.ts';
 import { createSaintSharePayload, type SaintShareMedia } from './saint.ts';
@@ -38,7 +38,7 @@ export function getShareImageOptions(type: HomeShareType, preferences: SharePref
   return {
     format: preferences.format, theme: preferences.theme,
     ...(type === 'quote' ? { composition: preferences.composition } : {}),
-    ...(type === 'saint' && cardStyle ? { cardStyle } : {}),
+    ...((type === 'saint' || type === 'poem') && cardStyle ? { cardStyle } : {}),
   };
 }
 
@@ -51,10 +51,11 @@ export function withCanonicalShareUrl<T extends SharePayload>(payload: T): T {
   return { ...payload, url: getPublicShareUrl(payload.type, payload.date) };
 }
 
-export function createHomeSharePayload(type: HomeShareType, day: DatiTaccuino, options: { date: string; url?: string; saintMedia?: SaintShareMedia }): SharePayload {
+export function createHomeSharePayload(type: HomeShareType, day: DatiTaccuino, options: { date: string; url?: string; saintMedia?: SaintShareMedia; poemMedia?: PoemShareMedia }): SharePayload {
   if (type === 'poem') {
     // The daily schema has no separate poem title: its saved source is the only authentic heading available.
-    return createPoemSharePayload(day, { ...options, title: day.poesia.fonte || undefined, includeNote: false });
+    return createPoemSharePayload(day, { ...options, title: day.poesia.fonte || undefined, includeNote: false,
+      shareReveal: sanitizeEditorialShareReveals(day.editorial_share_reveals).poem });
   }
   if (type === 'bible') return createBibleSharePayload(day, options);
   if (type === 'word') return createWordSharePayload(day, options);

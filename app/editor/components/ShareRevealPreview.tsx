@@ -7,7 +7,7 @@ import { SHARE_FORMATS } from '@/lib/share/tokens';
 import type { ShareFormat, SharePayload, ShareTheme } from '@/lib/share/types';
 import styles from './shareRevealEditor.module.css';
 
-export function ShareRevealPreview({ payload }: { payload?: SharePayload }) {
+export function ShareRevealPreview({ payload, contentType = 'saint' }: { payload?: SharePayload; contentType?: 'saint' | 'poem' }) {
   const [format, setFormat] = useState<ShareFormat>('post');
   const [theme, setTheme] = useState<ShareTheme>('light');
   const [attempt, setAttempt] = useState(0);
@@ -60,10 +60,11 @@ export function ShareRevealPreview({ payload }: { payload?: SharePayload }) {
       {document ? <>
         {/* eslint-disable-next-line @next/next/no-img-element -- exact server-rendered PNG blob, no image optimization */}
         <img className={styles.previewImage} src={document.pages[0].src} width={dimensions.width} height={dimensions.height}
-          alt="Anteprima della share card del santo" />
+          alt={contentType === 'poem' ? 'Anteprima della share card della poesia' : 'Anteprima della share card del santo'} />
       </> : <p className={styles.previewPlaceholder}>{payload
         ? error ? 'Anteprima non disponibile.' : 'Preparo l’anteprima…'
-        : 'Carica una giornata con i contenuti del santo per vedere l’anteprima.'}</p>}
+        : contentType === 'poem' ? 'Carica una giornata con una poesia per vedere l’anteprima.'
+          : 'Carica una giornata con i contenuti del santo per vedere l’anteprima.'}</p>}
       {loading ? <span className={styles.previewLoading} role="status">Aggiorno l’anteprima…</span> : null}
     </div>
     {error ? <div className={styles.previewError} role="alert">

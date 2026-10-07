@@ -63,7 +63,7 @@ test('The selector exposes only styles, hides for Base alone and sends the selec
     assert.equal(styleButtons(render(material)).find(button => button.key === style)!.props['aria-pressed'], true);
   }
   assert.equal(JSON.stringify(material), original);
-  assert.equal(getShareImageOptions('poem', { ...options, composition: 'editorial' }, 'material').cardStyle, undefined);
+  assert.equal(getShareImageOptions('bible', { ...options, composition: 'editorial' }, 'material').cardStyle, undefined);
 });
 
 test('Base uses the full typographic width and exactly the no-photo composition, without requesting artwork', async () => {

@@ -1,7 +1,7 @@
 import { formatShareDate } from './metadata.ts';
 import { isSameOriginRequest } from '../editor-origin.ts';
 import type { ShareImageRequest } from './home.ts';
-import type { ShareCardStyle, SharePayload } from './types.ts';
+import type { ShareArtwork, ShareCardStyle, SharePayload } from './types.ts';
 import { getAvailableShareCardStyles } from './card-style.ts';
 import { getPublicShareUrl } from '../public-urls.ts';
 import { normalizeEditorialMediaValue, sanitizeEditorialMediaCrop } from '../editorial-media.ts';
@@ -27,6 +27,16 @@ function text(value: unknown, name: string, maximum: number, required = false): 
   return value;
 }
 
+function parseShareArtwork(value: unknown): ShareArtwork | undefined {
+  if (value === undefined) return undefined;
+  const image = record(value);
+  const imageUrl = normalizeEditorialMediaValue(text(image.imageUrl, 'imageUrl', 700_000, true));
+  const crop = sanitizeEditorialMediaCrop(image.crop);
+  if (!imageUrl || !crop) throw new ShareRequestError('Iconografia Share non valida.');
+  const credit = text(image.credit, 'credit', 3_000);
+  return { imageUrl, crop, credit: /inserita manualmente/iu.test(credit) ? '' : credit };
+}
+
 /** Whitelist fields without changing any editorial text; optional notes never reach an export. */
 export function parseShareImageRequest(input: unknown): ShareImageRequest {
   const value = record(input), data = record(value.payload), options = record(value.options);
@@ -40,7 +50,7 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
   if (data.type === 'quote' ? !['editorial', 'signature'].includes(String(options.composition)) : options.composition !== undefined) {
     throw new ShareRequestError('Composizione Share non valida.');
   }
-  if (options.cardStyle !== undefined && (data.type !== 'saint' || !['base', 'classic', 'material'].includes(String(options.cardStyle)))) {
+  if (options.cardStyle !== undefined && (!['saint', 'poem'].includes(String(data.type)) || !['base', 'classic', 'material'].includes(String(options.cardStyle)))) {
     throw new ShareRequestError('Stile Share non valido.');
   }
   const date = text(data.date, 'date', 10, true);
@@ -60,15 +70,7 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
       return { name: text(saint.name, 'name', 1_000, true), role: text(saint.role, 'role', 1_000),
         years: text(saint.years, 'years', 300), biography: text(saint.biography, 'biography', MAX_TEXT_LENGTH) };
     });
-    let artwork;
-    if (data.artwork !== undefined) {
-      const image = record(data.artwork);
-      const imageUrl = normalizeEditorialMediaValue(text(image.imageUrl, 'imageUrl', 700_000, true));
-      const crop = sanitizeEditorialMediaCrop(image.crop);
-      if (!imageUrl || !crop) throw new ShareRequestError('Iconografia Share non valida.');
-      const credit = text(image.credit, 'credit', 3_000);
-      artwork = { imageUrl, crop, credit: /inserita manualmente/iu.test(credit) ? '' : credit };
-    }
+    const artwork = parseShareArtwork(data.artwork);
     payload = { ...common, type: 'saint', saints, ...(artwork ? { artwork } : {}),
       ...(data.shareReveal !== undefined ? { shareReveal: normalizeShareReveal(data.shareReveal) } : {}) };
   } else if (data.type === 'word') {
@@ -90,11 +92,14 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
       source: text(data.source, 'source', 1_000),
       ...(data.title !== undefined ? { title: text(data.title, 'title', 1_000) } : {}),
     };
-    payload = data.type === 'poem'
-      ? { ...editorial, type: 'poem', author: text(data.author, 'author', 300, true) }
-      : { ...editorial, type: 'bible' };
+    if (data.type === 'poem') {
+      const artwork = parseShareArtwork(data.artwork);
+      payload = { ...editorial, type: 'poem', author: text(data.author, 'author', 300, true),
+        ...(artwork ? { artwork } : {}),
+        ...(data.shareReveal !== undefined ? { shareReveal: normalizeShareReveal(data.shareReveal) } : {}) };
+    } else payload = { ...editorial, type: 'bible' };
   }
-  if (payload.type === 'saint' && options.cardStyle !== undefined
+  if ((payload.type === 'saint' || payload.type === 'poem') && options.cardStyle !== undefined
     && !getAvailableShareCardStyles(payload).includes(options.cardStyle as ShareCardStyle)) {
     throw new ShareRequestError('Stile Share non disponibile per questa giornata.');
   }
@@ -102,7 +107,7 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
     payload,
     options: { format: options.format as 'post' | 'story', theme: options.theme as 'light' | 'dark',
       ...(data.type === 'quote' ? { composition: options.composition as 'editorial' | 'signature' } : {}),
-      ...(data.type === 'saint' && options.cardStyle !== undefined ? { cardStyle: options.cardStyle as ShareCardStyle } : {}) },
+      ...((data.type === 'saint' || data.type === 'poem') && options.cardStyle !== undefined ? { cardStyle: options.cardStyle as ShareCardStyle } : {}) },
   };
 }
 
