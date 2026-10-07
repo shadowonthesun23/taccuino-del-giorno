@@ -93,7 +93,7 @@ for (const [key, etymology, example] of [
     const payload = createWordSharePayload({ parola_giorno: { ...realDay.parola_giorno, etimologia: etymology, esempio: example } }, options);
     const { layout, pages } = await render(payload, format, theme);
     assert.equal(pages.length, 1);
-    const metadata = await sharp(pages[0].png).metadata();
+    const metadata = await sharp(pages[0].image).metadata();
     assert.equal(metadata.width, 1080);
     assert.equal(metadata.height, format === 'post' ? 1350 : 1920);
     const assets = await loadShareAssets('day');
@@ -213,7 +213,7 @@ test('Story capacity actually uses 1420px, and the excluded UI bands contain ful
   for (const theme of ['light', 'dark'] as const) {
     const result = await render(DEV_WORD, 'story', theme);
     const paper = createPaperPixels(1080, 1920, theme);
-    const pixels = await sharp(result.pages[0].png).removeAlpha().raw().toBuffer();
+    const pixels = await sharp(result.pages[0].image).removeAlpha().raw().toBuffer();
     assert.deepEqual(pixels.subarray(0, 1080 * 250 * 3), paper.subarray(0, 1080 * 250 * 3));
     assert.deepEqual(pixels.subarray(1080 * 1670 * 3), paper.subarray(1080 * 1670 * 3));
   }
@@ -245,10 +245,10 @@ test('Seal-day Light embeds the exact master; Dark preserves every alpha value a
 test('Word renders deterministically with explicit theme and never reads the Home theme or an operating-system font', async () => {
   const first = await render(DEV_WORD, 'story', 'dark');
   const second = await renderWordShare(DEV_WORD, { format: 'story', theme: 'dark' });
-  assert.equal(createHash('sha256').update(first.pages[0].png).digest('hex'), createHash('sha256').update(second.pages[0].png).digest('hex'));
+  assert.equal(createHash('sha256').update(first.pages[0].image).digest('hex'), createHash('sha256').update(second.pages[0].image).digest('hex'));
   assert.equal(first.monoDescription, 'Geist Mono Regular 400 (TTF locale)');
   const light = await render(DEV_WORD, 'story', 'light');
-  assert.notDeepEqual(light.pages[0].png, first.pages[0].png);
+  assert.notDeepEqual(light.pages[0].image, first.pages[0].image);
   assert.deepEqual(light.layout, { ...first.layout, theme: 'light' });
   await assert.rejects(layoutWordShare({ ...DEV_WORD, definition: '' }, { format: 'post', theme: 'light' }), ShareLayoutError);
   await assert.rejects(layoutWordShare({ ...DEV_WORD, lemma: 'x'.repeat(500) }, { format: 'story', theme: 'light' }), ShareLayoutError);
@@ -260,7 +260,7 @@ test('Home Word uses its real record, canonical public URL and common modal opti
   assert.equal(getShareTitle(DEV_WORD), 'Sodalità');
   assert.equal(getHomeShareUrl('2026-10-05', 'word'), 'https://dayatlas.vercel.app/5-ottobre-2026/parola');
   assert.deepEqual(getShareImageOptions('word', { format: 'story', theme: 'light', composition: 'signature' }), { format: 'story', theme: 'light' });
-  assert.equal(getShareFilename(DEV_WORD, { format: 'post', theme: 'dark' }, 1), 'day-atlas-word-2026-10-05-post-dark-01.png');
+  assert.equal(getShareFilename(DEV_WORD, { format: 'post', theme: 'dark' }, 1), 'day-atlas-word-2026-10-05-post-dark-01.jpg');
   const home = readFileSync(new URL('../app/components/NotebookHome.tsx', import.meta.url), 'utf8');
   assert.match(home, /id="parola"[\s\S]*?shareAction=\{<ShareButton type="word" data=\{data\} date=\{dataExLibris\} isDark=\{isDark\} lingua=\{lingua\} \/>\}/u);
   const card = readFileSync(new URL('../app/components/Card.tsx', import.meta.url), 'utf8');
@@ -302,7 +302,7 @@ test('Word endpoint roundtrip provides all native-share PNG files or one all-pag
     assert.equal(prepared.download.type, 'application/zip');
     assert.ok(prepared.files.every(file => file.type === 'image/png'));
     const expected = await render(DEV_LONG_WORD, 'post', 'dark');
-    assert.deepEqual(await Promise.all(prepared.files.map(async file => createHash('sha256').update(new Uint8Array(await file.arrayBuffer())).digest('hex'))), expected.pages.map(page => createHash('sha256').update(page.png).digest('hex')));
+    assert.deepEqual(await Promise.all(prepared.files.map(async file => createHash('sha256').update(new Uint8Array(await file.arrayBuffer())).digest('hex'))), expected.pages.map(page => createHash('sha256').update(page.image).digest('hex')));
     let offered: ShareData | undefined;
     assert.equal(await shareImageFiles({ canShare: data => data?.files === prepared.files, share: async data => { offered = data; } }, prepared.files, () => assert.fail('No fallback when native sharing is supported.')), 'shared');
     assert.deepEqual(offered, { files: prepared.files });

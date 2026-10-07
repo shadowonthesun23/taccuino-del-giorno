@@ -149,11 +149,11 @@ for (const format of formats) for (const theme of themes) {
     assert.equal(pages.length, 1);
     assertIntact(layout, shortPassage);
     assertBounds(layout, pages[0].boxes);
-    const metadata = await sharp(pages[0].png).metadata();
+      const metadata = await sharp(pages[0].image).metadata();
     assert.equal(metadata.format, 'png');
     assert.equal(metadata.width, SHARE_FORMATS[format].width);
     assert.equal(metadata.height, SHARE_FORMATS[format].height);
-    await assertSeal(pages[0].png, pages[0].boxes, theme);
+      await assertSeal(pages[0].image, pages[0].boxes, theme);
   });
 
   test(`Bible ${format} ${theme}: long synthetic passage preserves paragraphs and every original character`, async () => {
@@ -298,7 +298,7 @@ test('Bible Story reserved bands contain full-bleed paper alone, without develop
       { left: 0, top: 250, width: 72, height: 1420 },
       { left: 1008, top: 250, width: 72, height: 1420 },
     ]) {
-      const pixels = await sharp(pages[0].png).extract(band).removeAlpha().raw().toBuffer();
+      const pixels = await sharp(pages[0].image).extract(band).removeAlpha().raw().toBuffer();
       for (let offset = 0; offset < pixels.length; offset += 3) for (let channel = 0; channel < 3; channel += 1) {
         assert.ok(Math.abs(pixels[offset + channel] - paper[channel]) <= 5);
       }
@@ -313,8 +313,8 @@ test('Bible themes are explicit, independent of the browser DOM, and rendering i
     for (const theme of themes) {
       const first = await renderBibleShare(shortPassage, { format: 'post', theme });
       const second = await renderBibleShare(shortPassage, { format: 'post', theme });
-      assert.deepEqual(first.pages[0].png, second.pages[0].png);
-      const pixel = await sharp(first.pages[0].png).extract({ left: 0, top: 0, width: 1, height: 1 }).removeAlpha().raw().toBuffer();
+      assert.deepEqual(first.pages[0].image, second.pages[0].image);
+      const pixel = await sharp(first.pages[0].image).extract({ left: 0, top: 0, width: 1, height: 1 }).removeAlpha().raw().toBuffer();
       const paper = Buffer.from(SHARE_PALETTES[theme].paper.replace('#', ''), 'hex');
       for (let channel = 0; channel < 3; channel += 1) assert.ok(Math.abs(pixel[channel] - paper[channel]) <= 5);
     }

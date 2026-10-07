@@ -6,12 +6,12 @@ import { createPoemSharePayload, type PoemShareMedia } from './poem.ts';
 import { createQuoteSharePayload } from './quote.ts';
 import { createWordSharePayload } from './word.ts';
 import { createSaintSharePayload, type SaintShareMedia } from './saint.ts';
-import type { QuoteShareComposition, ShareCardStyle, ShareFormat, SharePayload, ShareRenderOptions, ShareTheme } from './types.ts';
+import type { QuoteShareComposition, ShareCardStyle, ShareFormat, ShareImageFormat, SharePayload, ShareRenderOptions, ShareTheme } from './types.ts';
 import { sanitizeEditorialShareReveals } from './reveal.ts';
 
 export type HomeShareType = SharePayload['type'];
 export type ShareMode = 'image' | 'text' | 'link';
-export interface SharePreferences extends ShareRenderOptions { composition: QuoteShareComposition }
+export interface SharePreferences extends ShareRenderOptions { imageFormat?: ShareImageFormat; composition: QuoteShareComposition }
 export interface ShareImageOptions extends ShareRenderOptions { composition?: QuoteShareComposition; cardStyle?: ShareCardStyle }
 export interface ShareImageRequest { payload: SharePayload; options: ShareImageOptions }
 export interface ShareImageManifest {
@@ -19,6 +19,7 @@ export interface ShareImageManifest {
   format: ShareFormat;
   theme: ShareTheme;
   composition?: QuoteShareComposition;
+  imageFormat: ShareImageFormat;
   width: number;
   height: number;
   text: string;
@@ -29,14 +30,14 @@ export interface ShareImageManifest {
 // Browser-session memory only. First opening inherits Home; subsequent openings retain the export choice.
 let sessionPreferences: SharePreferences | undefined;
 export function getSharePreferences(homeTheme: ShareTheme): SharePreferences {
-  return { ...(sessionPreferences ?? { format: 'post', theme: homeTheme, composition: 'editorial' }) };
+  return { ...(sessionPreferences ?? { format: 'post', theme: homeTheme, composition: 'editorial', imageFormat: 'jpeg' }) };
 }
 export function rememberSharePreferences(preferences: SharePreferences): void {
-  sessionPreferences = { ...preferences };
+  sessionPreferences = { ...preferences, imageFormat: preferences.imageFormat ?? 'jpeg' };
 }
 export function getShareImageOptions(type: HomeShareType, preferences: SharePreferences, cardStyle?: ShareCardStyle): ShareImageOptions {
   return {
-    format: preferences.format, theme: preferences.theme,
+    format: preferences.format, theme: preferences.theme, imageFormat: preferences.imageFormat ?? 'jpeg',
     ...(type === 'quote' ? { composition: preferences.composition } : {}),
     ...((type === 'saint' || type === 'poem') && cardStyle ? { cardStyle } : {}),
   };
@@ -106,5 +107,6 @@ export function getShareText(payload: SharePayload): string {
 
 export function getShareFilename(payload: SharePayload, options: ShareImageOptions, page?: number): string {
   const composition = payload.type === 'quote' ? `-${options.composition}` : '';
-  return `day-atlas-${payload.type}-${payload.date}-${options.format}-${options.theme}${composition}${page ? `-${String(page).padStart(2, '0')}.png` : '.zip'}`;
+  const extension = (options.imageFormat ?? 'jpeg') === 'jpeg' ? 'jpg' : 'png';
+  return `day-atlas-${payload.type}-${payload.date}-${options.format}-${options.theme}${composition}${page ? `-${String(page).padStart(2, '0')}.${extension}` : '.zip'}`;
 }

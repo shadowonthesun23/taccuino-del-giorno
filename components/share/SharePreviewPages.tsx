@@ -1,19 +1,22 @@
 import Image from 'next/image';
 import { formatSharePage } from '@/lib/share/metadata';
-import type { ShareLayoutFrame, SharePageBase } from '@/lib/share/types';
+import type { ShareImageFormat, ShareLayoutFrame, SharePageBase } from '@/lib/share/types';
 import styles from './SharePreview.module.css';
 
 /** One selected renderer result; every generated page remains visible and downloadable. */
-export function SharePreviewPages({ layout, pages, title, filename }: {
+export function SharePreviewPages({ layout, pages, title, filename, imageFormat = 'jpeg' }: {
   layout: ShareLayoutFrame;
-  pages: { page: SharePageBase; png: Buffer }[];
+  pages: { page: SharePageBase; image: Buffer }[];
   title: string;
   filename: string;
+  imageFormat?: ShareImageFormat;
 }) {
+  const mimeType = imageFormat === 'png' ? 'image/png' : 'image/jpeg';
+  const extension = imageFormat === 'png' ? 'png' : 'jpg';
   return (
     <div className={styles.pages}>
-      {pages.map(({ page, png }) => {
-        const src = `data:image/png;base64,${png.toString('base64')}`;
+      {pages.map(({ page, image }) => {
+        const src = `data:${mimeType};base64,${image.toString('base64')}`;
         const pageNumber = formatSharePage(page.index, page.total);
         return (
           <figure key={page.index} className={styles.figure} data-preview-page={page.index}>
@@ -32,7 +35,7 @@ export function SharePreviewPages({ layout, pages, title, filename }: {
             </div>
             <figcaption className={`${styles.caption} font-mono`}>
               <span>{pageNumber && `${pageNumber} · `}{layout.width}×{layout.height}</span>
-              <a href={src} download={`${filename}-${layout.format}-${layout.theme}-${String(page.index).padStart(2, '0')}.png`}>Scarica PNG di prova</a>
+              <a href={src} download={`${filename}-${layout.format}-${layout.theme}-${String(page.index).padStart(2, '0')}.${extension}`}>Scarica {imageFormat.toUpperCase()}</a>
             </figcaption>
           </figure>
         );

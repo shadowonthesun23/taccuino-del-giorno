@@ -363,9 +363,9 @@ const approved = [
   }
 ] as const;
 
-async function hashOutsideMonoMetadata(png: Buffer, boxes: ShareLayoutBox[], width: number, height: number) {
+async function hashOutsideMonoMetadata(image: Buffer, boxes: ShareLayoutBox[], width: number, height: number) {
   const names = new Set(['eyebrow', 'page-number', 'quote-page-number', 'source', 'date', 'url']);
-  const pixels = await sharp(png).removeAlpha().raw().toBuffer();
+  const pixels = await sharp(image).removeAlpha().raw().toBuffer();
   for (const box of boxes.filter(box => names.has(box.name))) {
     // Snap the small ink allowance to a common grid; subpixel font advances must
     // not change which paper pixels are masked. All other image pixels stay locked.
@@ -431,13 +431,13 @@ test('Public endpoint bounds input size and origin, rejecting unsupported reques
 for (const snapshot of approved) {
   test(`Home adapter preserves approved composition outside requested metadata: ${snapshot.type} ${'fixture' in snapshot ? snapshot.fixture : ''} ${'composition' in snapshot ? snapshot.composition : ''} ${snapshot.format} ${snapshot.theme}`, async () => {
     const payload = snapshot.type === 'poem' ? DEV_POEM : snapshot.type === 'bible' ? DEV_BIBLE : snapshot.fixture === 'lem' ? DEV_LONG_QUOTE : DEV_QUOTE;
-    const options = { format: snapshot.format, theme: snapshot.theme, ...('composition' in snapshot ? { composition: snapshot.composition } : {}) };
+    const options = { format: snapshot.format, theme: snapshot.theme, imageFormat: 'png' as const, ...('composition' in snapshot ? { composition: snapshot.composition } : {}) };
     const result = await renderShareImageRequest({ payload, options });
     assert.equal(result.pages.length, snapshot.pages);
-    assert.deepEqual(result.pages.map(page => createHash('sha256').update(page.png).digest('hex')), snapshot.hashes);
-    assert.deepEqual(await Promise.all(result.pages.map(page => hashOutsideMonoMetadata(page.png, page.boxes, result.layout.width, result.layout.height))), snapshot.protectedHashes);
+    assert.deepEqual(result.pages.map(page => createHash('sha256').update(page.image).digest('hex')), snapshot.hashes);
+    assert.deepEqual(await Promise.all(result.pages.map(page => hashOutsideMonoMetadata(page.image, page.boxes, result.layout.width, result.layout.height))), snapshot.protectedHashes);
     for (const rendered of result.pages) {
-      const metadata = await sharp(rendered.png).metadata();
+      const metadata = await sharp(rendered.image).metadata();
       assert.equal(metadata.width, 1080);
       assert.equal(metadata.height, options.format === 'post' ? 1350 : 1920);
       if (options.format === 'story') {
@@ -455,7 +455,7 @@ for (const snapshot of approved) {
 }
 
 test('Quote endpoint roundtrip provides one complete PNG, exact text/URL and composition, without a ZIP', async () => {
-  const input: ShareImageRequest = { payload: DEV_LONG_QUOTE, options: { format: 'post', theme: 'dark', composition: 'signature' } };
+  const input: ShareImageRequest = { payload: DEV_LONG_QUOTE, options: { format: 'post', theme: 'dark', imageFormat: 'png', composition: 'signature' } };
   const response = await handleShareImageRequest(request(input));
   assert.equal(response.status, 200);
   assert.ok(response.headers.get('Content-Type')?.startsWith('multipart/form-data; boundary='));
@@ -472,7 +472,7 @@ test('Quote endpoint roundtrip provides one complete PNG, exact text/URL and com
 });
 
 test('Poem endpoint still provides all multipage PNGs and the client ZIP', async () => {
-  const input: ShareImageRequest = { payload: DEV_POEM, options: { format: 'post', theme: 'light' } };
+  const input: ShareImageRequest = { payload: DEV_POEM, options: { format: 'post', theme: 'light', imageFormat: 'png' } };
   const response = await handleShareImageRequest(request(input));
   assert.equal(response.status, 200);
   const prepared = await prepareShareImages(response, input);

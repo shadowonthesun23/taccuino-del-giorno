@@ -64,7 +64,7 @@ export default async function ShareDevelopmentPreview({ searchParams }: {
       <header className={styles.header}>
         <span className={`${styles.eyebrow} font-mono`}>Day Atlas · Laboratorio locale</span>
         <h1 className={janeAust.className}>Parole da custodire</h1>
-        <p>Scegli contenuto, formato e tema dell’immagine. Ogni anteprima è il PNG finale con il testo completo.</p>
+        <p>Scegli contenuto, formato e tema dell’immagine. Ogni anteprima mostra l’immagine finale con il testo completo.</p>
       </header>
       <SharePreviewControls selection={selection} />
       {layout.format === 'story' && (

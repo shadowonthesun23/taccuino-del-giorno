@@ -70,7 +70,7 @@ test('Poem Base preserves the approved typography/layout/PNG and ignores an unav
   const result = await renderPoemShare({ ...material, artwork: { ...material.artwork!, imageUrl: 'https://invalid.example/never-fetch' } },
     { ...options, cardStyle: 'base' });
   assert.deepEqual(result.layout, expected.layout);
-  assert.deepEqual(result.pages.map(page => page.png), expected.pages.map(page => page.png));
+  assert.deepEqual(result.pages.map(page => page.image), expected.pages.map(page => page.image));
 });
 
 for (const cardStyle of ['classic', 'material'] as const) test(`Multipage ${cardStyle}${cardStyle === 'material' ? ' vertical-full' : ''}: coherent continuation header, column and footer`, async () => {
@@ -105,10 +105,10 @@ for (const cardStyle of ['classic', 'material'] as const) test(`Multipage ${card
     for (const [index, page] of result.pages.entries()) {
       assert.equal(page.page.index, index + 1);
       assert.equal(page.page.total, layout.pages.length);
-      const info = await sharp(page.png).metadata();
+      const info = await sharp(page.image).metadata();
       assert.equal(info.width, 1080);
       assert.equal(info.height, format === 'post' ? 1350 : 1920);
-      assert.deepEqual(await sharp(page.png).extract(region).raw().toBuffer(), expectedPhoto);
+      assert.deepEqual(await sharp(page.image).extract(region).raw().toBuffer(), expectedPhoto);
       assert.deepEqual(page.boxes.filter(box => footerNames.includes(box.name)), firstFooter);
       assert.equal(page.boxes.some(box => box.name === 'reveal-footer-lockup'), cardStyle === 'material');
       for (const box of page.boxes.filter(box => ['header', 'title', 'author', 'content'].includes(box.name)

@@ -87,16 +87,16 @@ test('Home Share always uses a public dated section on the canonical origin', ()
 });
 
 test('First session opens as Post/Home theme/Editoriale; later cards retain explicit export preferences', () => {
-  assert.deepEqual(getSharePreferences('dark'), { format: 'post', theme: 'dark', composition: 'editorial' });
-  const next = { format: 'story', theme: 'light', composition: 'signature' } as const;
+  assert.deepEqual(getSharePreferences('dark'), { format: 'post', theme: 'dark', composition: 'editorial', imageFormat: 'jpeg' });
+  const next = { format: 'story', theme: 'light', composition: 'signature', imageFormat: 'png' } as const;
   rememberSharePreferences(next);
   assert.deepEqual(getSharePreferences('dark'), next, 'Home Dark does not override the chosen Light image.');
   const copy = getSharePreferences('dark');
   copy.theme = 'dark';
   assert.equal(getSharePreferences('dark').theme, 'light');
   assert.deepEqual(getShareImageOptions('quote', next), next);
-  assert.deepEqual(getShareImageOptions('poem', next), { format: 'story', theme: 'light' });
-  assert.deepEqual(getShareImageOptions('bible', next), { format: 'story', theme: 'light' });
+  assert.deepEqual(getShareImageOptions('poem', next), { format: 'story', theme: 'light', imageFormat: 'png' });
+  assert.deepEqual(getShareImageOptions('bible', next), { format: 'story', theme: 'light', imageFormat: 'png' });
 });
 
 test('File feature detection requires canShare for the entire set, and handles missing APIs or throwing implementations', () => {
@@ -195,9 +195,9 @@ test('Multipage Salva contains all exact PNG bytes and coherent names in one sta
 });
 
 test('Multipart preparation supplies ordered preview pages, ready files and an all-page download; object URLs are disposable', async () => {
-  const request = { payload: DEV_POEM, options: { format: 'post', theme: 'light' } } as const;
+  const request = { payload: DEV_POEM, options: { format: 'post', theme: 'light', imageFormat: 'png' } } as const;
   const manifest: ShareImageManifest = {
-    type: 'poem', format: 'post', theme: 'light', width: 1080, height: 1350, text: getShareText(DEV_POEM), url: DEV_POEM.url,
+    type: 'poem', format: 'post', theme: 'light', imageFormat: 'png', width: 1080, height: 1350, text: getShareText(DEV_POEM), url: DEV_POEM.url,
     pages: [1, 2].map(index => ({ index, field: `page-${index}`, filename: getShareFilename(DEV_POEM, request.options, index) })),
   };
   const form = new FormData();

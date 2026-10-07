@@ -44,7 +44,9 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
   if (!['poem', 'bible', 'quote', 'word', 'saint'].includes(String(data.type)) || !validSeal) {
     throw new ShareRequestError('Contenuto Share non supportato.');
   }
-  if (!['post', 'story'].includes(String(options.format)) || !['light', 'dark'].includes(String(options.theme))) {
+  const imageFormat = options.imageFormat ?? 'jpeg';
+  if (!['post', 'story'].includes(String(options.format)) || !['light', 'dark'].includes(String(options.theme))
+    || !['jpeg', 'png'].includes(String(imageFormat))) {
     throw new ShareRequestError('Formato o tema Share non supportato.');
   }
   if (data.type === 'quote' ? !['editorial', 'signature'].includes(String(options.composition)) : options.composition !== undefined) {
@@ -106,6 +108,7 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
   return {
     payload,
     options: { format: options.format as 'post' | 'story', theme: options.theme as 'light' | 'dark',
+      imageFormat: imageFormat as 'jpeg' | 'png',
       ...(data.type === 'quote' ? { composition: options.composition as 'editorial' | 'signature' } : {}),
       ...((data.type === 'saint' || data.type === 'poem') && options.cardStyle !== undefined ? { cardStyle: options.cardStyle as ShareCardStyle } : {}) },
   };

@@ -288,7 +288,7 @@ test('Vertical-full renders through the bottom with its logo first on the paper 
     assert.ok(artworkCredit.left + artworkCredit.width < layout.inset + layout.pages[0].textWidth + 16);
     const photo = await sharp(Buffer.from(layout.artwork!.dataUrl.split(',')[1], 'base64')).ensureAlpha().raw().toBuffer();
     assert.deepEqual([...photo.subarray(((layout.height - 1) * layout.width + layout.width - 1) * 4)], [64, 53, 45, 255]);
-    const foreground = await sharp(result.pages[0].png).ensureAlpha().raw().toBuffer();
+    const foreground = await sharp(result.pages[0].image).ensureAlpha().raw().toBuffer();
     let firstInk = layout.width;
     for (let y = Math.ceil(seal.top); y < Math.floor(seal.top + seal.height); y++) {
       for (let x = 80; x < Math.floor(seal.left + seal.width); x++) {
@@ -644,8 +644,8 @@ for (const format of ['post', 'story'] as const) for (const theme of ['light', '
         assert.equal(result.layout.artwork.top, 0);
         assert.equal(result.layout.pages[0].textWidth, Math.round(result.layout.contentWidth * 0.6));
       }
-      for (const { boxes, png } of result.pages) {
-        const info = await sharp(png).metadata();
+      for (const { boxes, image } of result.pages) {
+        const info = await sharp(image).metadata();
         assert.equal(info.width, 1080); assert.equal(info.height, format === 'post' ? 1350 : 1920);
         if (format === 'story') for (const node of boxes.filter(node => node.name !== 'page')) {
           assert.ok(node.top >= 250 && node.top + node.height <= 1670, node.name);
@@ -721,10 +721,10 @@ test('Missing or undecodable artwork produces the exact same typography-only PNG
     const plain = await renderSaintShare(base, { format, theme });
     const shareReveal = normalizeShareReveal({ mode: 'manual', variant: 'vertical-full', imageOffsetX: 20, imageOffsetY: 30, imageScale: 1.3 });
     const absent = await renderSaintShare({ ...base, shareReveal }, { format, theme });
-    assert.deepEqual(absent.layout, plain.layout); assert.deepEqual(absent.pages[0].png, plain.pages[0].png);
+    assert.deepEqual(absent.layout, plain.layout); assert.deepEqual(absent.pages[0].image, plain.pages[0].image);
     const fallback = await renderSaintShare({ ...base, artwork: unavailable, shareReveal }, { format, theme });
     assert.deepEqual(fallback.layout, plain.layout);
-    assert.deepEqual(fallback.pages[0].png, plain.pages[0].png, 'No tear, shadow, fibre or layout changes without a decoded artwork.');
+    assert.deepEqual(fallback.pages[0].image, plain.pages[0].image, 'No tear, shadow, fibre or layout changes without a decoded artwork.');
   }
 });
 
@@ -741,7 +741,7 @@ test('Out-of-scale input cannot silently bypass the readable type floor, clip te
 });
 
 test('Saint API prepares one PNG for the existing modal/native share/download, with complete Text/Link', async () => {
-  const input = { payload: await illustrated(), options: { format: 'post', theme: 'dark' } } as const;
+  const input = { payload: await illustrated(), options: { format: 'post', theme: 'dark', imageFormat: 'png' } } as const;
   const response = await handleShareImageRequest(new Request('http://localhost:3000/api/share', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
   }));

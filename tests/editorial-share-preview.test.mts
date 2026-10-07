@@ -70,16 +70,21 @@ const image = (tree: unknown) => nodes(tree).find(node => node.type === 'img');
 const stage = (tree: unknown) => nodes(tree).find(node => node.props.className === 'previewStage')!;
 const flush = async () => { for (let i = 0; i < 3; i++) await new Promise<void>(resolve => setImmediate(resolve)); };
 const png = await sharp({ create: { width: 24, height: 36, channels: 3, background: '#40352d' } }).png().toBuffer();
+const jpeg = await sharp(png).jpeg({ quality: 95, chromaSubsampling: '4:4:4', progressive: true }).toBuffer();
 const payload = createSaintSharePayload({ santi: [{ nome: 'San Bruno', ruolo: 'Sacerdote', anni: '1030–1101', biografia: 'Biografia completa del santo.' }] }, {
   date: '2026-10-07', shareReveal: normalizeShareReveal({ mode: 'manual', variant: 'vertical-full', imageOffsetX: 16, imageOffsetY: -8, imageScale: 1.4 }),
   saintMedia: { overrides: { santi: `data:image/png;base64,${png.toString('base64')}` }, crop: { x: 44, y: 21, zoom: 1.2 } },
 });
 type Pending = { url: string; body: ShareImageRequest; signal: AbortSignal; resolve: (response: Response) => void; reject: (error: Error) => void };
 function response(request: ShareImageRequest) {
+  const imageFormat = request.options.imageFormat ?? 'jpeg';
+  const mimeType = imageFormat === 'png' ? 'image/png' : 'image/jpeg';
+  const extension = imageFormat === 'png' ? 'png' : 'jpg';
+  const image = imageFormat === 'png' ? png : jpeg;
   const form = new FormData();
   form.set('manifest', JSON.stringify({ type: 'saint', ...request.options, ...SHARE_FORMATS[request.options.format],
-    text: '', url: request.payload.url, pages: [{ index: 1, field: 'page-1', filename: 'preview.png' }] }));
-  form.set('page-1', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'preview.png');
+    imageFormat, text: '', url: request.payload.url, pages: [{ index: 1, field: 'page-1', filename: `preview.${extension}` }] }));
+  form.set('page-1', new Blob([new Uint8Array(image)], { type: mimeType }), `preview.${extension}`);
   return new Response(form);
 }
 

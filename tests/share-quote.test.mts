@@ -225,11 +225,11 @@ for (const composition of compositions) for (const format of formats) for (const
     assert.equal(pages.length, 1);
     assertIntact(layout, DEV_QUOTE);
     assertBounds(layout, pages[0].boxes, true);
-    const metadata = await sharp(pages[0].png).metadata();
+      const metadata = await sharp(pages[0].image).metadata();
     assert.equal(metadata.format, 'png');
     assert.equal(metadata.width, SHARE_FORMATS[format].width);
     assert.equal(metadata.height, SHARE_FORMATS[format].height);
-    await assertSeal(pages[0].png, pages[0].boxes, theme);
+      await assertSeal(pages[0].image, pages[0].boxes, theme);
   });
 
   test(`Quote ${composition} ${format} ${theme}: complete saved Lem quote fits one image with its anniversary bio`, async () => {
@@ -414,7 +414,7 @@ test('A/B Story reserved bands contain full-bleed paper only, without content or
       { left: 0, top: 250, width: 72, height: 1420 },
       { left: 1008, top: 250, width: 72, height: 1420 },
     ]) {
-      const pixels = await sharp(page.png).extract(band).removeAlpha().raw().toBuffer();
+      const pixels = await sharp(page.image).extract(band).removeAlpha().raw().toBuffer();
       for (let offset = 0; offset < pixels.length; offset += 3) for (let channel = 0; channel < 3; channel += 1) {
         assert.ok(Math.abs(pixels[offset + channel] - paper[channel]) <= 5, `${composition} ${theme}: safe band must contain paper alone`);
       }
@@ -430,8 +430,8 @@ test('Both Quote compositions render deterministically with explicit Light/Dark,
       const options = { composition, format: 'post' as const, theme };
       const first = await renderQuoteShare(DEV_QUOTE, options);
       const second = await renderQuoteShare(DEV_QUOTE, options);
-      assert.deepEqual(first.pages[0].png, second.pages[0].png);
-      const pixel = await sharp(first.pages[0].png).extract({ left: 0, top: 0, width: 1, height: 1 }).removeAlpha().raw().toBuffer();
+      assert.deepEqual(first.pages[0].image, second.pages[0].image);
+      const pixel = await sharp(first.pages[0].image).extract({ left: 0, top: 0, width: 1, height: 1 }).removeAlpha().raw().toBuffer();
       const paper = Buffer.from(SHARE_PALETTES[theme].paper.replace('#', ''), 'hex');
       for (let channel = 0; channel < 3; channel += 1) assert.ok(Math.abs(pixel[channel] - paper[channel]) <= 5);
     }

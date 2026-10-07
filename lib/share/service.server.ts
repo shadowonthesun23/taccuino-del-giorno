@@ -18,7 +18,7 @@ const MAX_SHARE_PAGES = 24;
 
 /** One public adapter over the approved layouts/documents; neither browser DOM nor Home theme is consulted. */
 export async function renderShareImageRequest(request: ShareImageRequest) {
-  const payload = withCanonicalShareUrl(request.payload), { options } = request;
+  const payload = withCanonicalShareUrl(request.payload), options = { ...request.options, imageFormat: request.options.imageFormat ?? 'jpeg' };
   const assets = await loadShareAssets(payload.type === 'word' ? payload.seal : 'editorial');
   async function render<Page extends SharePageBase>(layout: ShareDocumentLayout<Page>, document: (page: Page, seal: string) => ReactNode, background?: Buffer) {
     if (layout.pages.length > MAX_SHARE_PAGES) {
@@ -50,19 +50,21 @@ export async function renderShareImageRequest(request: ShareImageRequest) {
 }
 
 export async function createShareImageResponse(request: ShareImageRequest): Promise<Response> {
-  request = { ...request, payload: withCanonicalShareUrl(request.payload) };
+  request = { ...request, payload: withCanonicalShareUrl(request.payload),
+    options: { ...request.options, imageFormat: request.options.imageFormat ?? 'jpeg' } };
   const { layout, pages } = await renderShareImageRequest(request);
   const manifest: ShareImageManifest = {
-    type: request.payload.type, ...request.options, width: layout.width, height: layout.height,
+    type: request.payload.type, ...request.options, imageFormat: request.options.imageFormat ?? 'jpeg', width: layout.width, height: layout.height,
     text: getShareText(request.payload), url: request.payload.url,
     pages: pages.map(({ page }) => ({ index: page.index, field: `page-${page.index}`, filename: getShareFilename(request.payload, request.options, page.index) })),
   };
-  // Multipart keeps PNG bytes unchanged and avoids a large base64 JSON response.
+  const mimeType = request.options.imageFormat === 'png' ? 'image/png' : 'image/jpeg';
+  // Multipart avoids a large base64 JSON response and carries only the selected image encoding.
   const form = new FormData();
   form.set('manifest', JSON.stringify(manifest));
-  for (const [index, { png }] of pages.entries()) {
+  for (const [index, { image }] of pages.entries()) {
     const page = manifest.pages[index];
-    form.set(page.field, new Blob([new Uint8Array(png)], { type: 'image/png' }), page.filename);
+    form.set(page.field, new Blob([new Uint8Array(image)], { type: mimeType }), page.filename);
   }
   return new Response(form, { headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 }

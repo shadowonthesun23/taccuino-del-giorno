@@ -1,4 +1,4 @@
-// A stored ZIP needs no dependency or recompression: every PNG inside remains byte-for-byte identical.
+// Stored ZIP entries need no dependency or recompression: every selected image remains byte-for-byte identical.
 const crcTable = Uint32Array.from({ length: 256 }, (_, index) => {
   let value = index;
   for (let bit = 0; bit < 8; bit += 1) value = value & 1 ? 0xedb88320 ^ value >>> 1 : value >>> 1;
@@ -15,8 +15,12 @@ export async function createShareDownload(files: File[], archiveName: string): P
   if (files.length === 1) return files[0];
   const local: Uint8Array<ArrayBuffer>[] = [], central: Uint8Array<ArrayBuffer>[] = [];
   let localSize = 0, centralSize = 0;
+  const extension = files[0].name.match(/\.(jpg|png)$/u)?.[1];
+  if (!extension) throw new Error('Nome immagine non valido.');
   for (const file of files) {
-    if (!/^[\w.-]+\.png$/u.test(file.name)) throw new Error('Nome immagine non valido.');
+    if (!/^[\w.-]+\.(?:jpg|png)$/u.test(file.name) || !file.name.endsWith(`.${extension}`)) {
+      throw new Error('Nome immagine non valido.');
+    }
     const name = new TextEncoder().encode(file.name);
     const bytes = new Uint8Array(await file.arrayBuffer());
     const crc = crc32(bytes);

@@ -19,6 +19,9 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
   shareFormat: {
     IT: 'Formato immagine', EN: 'Image format', FR: 'Format de l’image', DE: 'Bildformat', ES: 'Formato de imagen', PT: 'Formato da imagem',
   },
+  shareOutputFormat: {
+    IT: 'Formato', EN: 'Format', FR: 'Format', DE: 'Format', ES: 'Formato', PT: 'Formato',
+  },
   shareImageTheme: {
     IT: 'Tema dell’immagine', EN: 'Image theme', FR: 'Thème de l’image', DE: 'Bildthema', ES: 'Tema de la imagen', PT: 'Tema da imagem',
   },

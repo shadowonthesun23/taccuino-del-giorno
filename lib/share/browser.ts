@@ -21,13 +21,15 @@ export async function prepareShareImages(response: Response, request: ShareImage
   if (typeof raw !== 'string') throw new Error('Risposta Share non valida.');
   const manifest = JSON.parse(raw) as ShareImageManifest;
   if (!manifest.pages?.length || manifest.type !== request.payload.type || manifest.format !== request.options.format
+    || manifest.imageFormat !== (request.options.imageFormat ?? 'jpeg')
     || manifest.theme !== request.options.theme || manifest.composition !== request.options.composition) {
     throw new Error('Risposta Share non coerente con le opzioni selezionate.');
   }
+  const mimeType = manifest.imageFormat === 'png' ? 'image/png' : 'image/jpeg';
   const files = manifest.pages.map(page => {
     const blob = form.get(page.field);
-    if (!(blob instanceof Blob) || blob.type !== 'image/png' || !blob.size) throw new Error('Pagina Share mancante.');
-    return new File([blob], page.filename, { type: 'image/png', lastModified: 0 });
+    if (!(blob instanceof Blob) || blob.type !== mimeType || !blob.size) throw new Error('Pagina Share mancante.');
+    return new File([blob], page.filename, { type: mimeType, lastModified: 0 });
   });
   const download = await createShareDownload(files, getShareFilename(request.payload, request.options));
   const pages = files.map((file, index) => ({ index: manifest.pages[index].index, file, src: URL.createObjectURL(file) }));

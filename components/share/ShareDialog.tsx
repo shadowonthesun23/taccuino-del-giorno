@@ -139,6 +139,15 @@ export default function ShareDialog({ id, payload, initialPreferences, homeTheme
             <div className={styles.segment} role="group" aria-label={t('shareFormat', lingua)}>
               {(['post', 'story'] as const).map(format => <button type="button" key={format} aria-pressed={preferences.format === format} onClick={() => changePreference({ format })}>{format === 'post' ? 'Post' : 'Story'}</button>)}
             </div>
+            <div className={styles.formatControl}>
+              <span className={styles.formatLabel}>{t('shareOutputFormat', lingua)}</span>
+              <div className={styles.segment} role="group" aria-label={t('shareOutputFormat', lingua)}>
+                {(['jpeg', 'png'] as const).map(imageFormat => <button type="button" key={imageFormat}
+                  aria-pressed={preferences.imageFormat === imageFormat} onClick={() => changePreference({ imageFormat })}>
+                  {imageFormat.toUpperCase()}
+                </button>)}
+              </div>
+            </div>
             <div className={styles.segment} role="group" aria-label={t('shareImageTheme', lingua)}>
               <button type="button" aria-pressed={preferences.theme === 'light'} onClick={() => changePreference({ theme: 'light' })}><Sun aria-hidden="true" />{t('shareLight', lingua)}</button>
               <button type="button" aria-pressed={preferences.theme === 'dark'} onClick={() => changePreference({ theme: 'dark' })}><Moon aria-hidden="true" />{t('shareDark', lingua)}</button>

@@ -82,14 +82,14 @@ for (const format of ['post', 'story'] as ShareFormat[]) {
       assert.equal(pages.length, 1);
       assertIntact(layout, shortPoem);
       assertStorySafeArea(layout, pages[0].boxes);
-      const metadata = await sharp(pages[0].png).metadata();
+      const metadata = await sharp(pages[0].image).metadata();
       assert.equal(metadata.format, 'png');
       assert.equal(metadata.width, SHARE_FORMATS[format].width);
       assert.equal(metadata.height, SHARE_FORMATS[format].height);
       const seal = pages[0].boxes.find((box) => box.name === 'seal');
       assert.equal(seal?.width, SHARE_SPACE.sealSize);
       assert.equal(seal?.height, SHARE_SPACE.sealSize);
-      const sealPixels = await sharp(pages[0].png).extract({
+      const sealPixels = await sharp(pages[0].image).extract({
         left: Math.round(seal!.left), top: Math.round(seal!.top),
         width: SHARE_SPACE.sealSize, height: SHARE_SPACE.sealSize,
       }).removeAlpha().raw().toBuffer();
@@ -163,7 +163,7 @@ test('editorial notes never affect the image, geometry or page count in any form
     assert.equal(withNote.pages.length, 1);
     assertIntact(withNote.layout, payload);
     assert.deepEqual(withNote.layout, withoutNote.layout);
-    assert.deepEqual(withNote.pages[0].png, withoutNote.pages[0].png);
+    assert.deepEqual(withNote.pages[0].image, withoutNote.pages[0].image);
     assert.ok(withNote.pages[0].boxes.every(box => !box.name.startsWith('note')));
   }
   assert.equal(payload.note, note, 'The stored payload is left intact.');
@@ -194,7 +194,7 @@ test('explicit Light/Dark pixels ignore the opposite global browser theme', asyn
         get: () => { throw new Error(`The page is ${theme === 'light' ? 'dark' : 'light'}; renderer must not read its DOM.`); },
       });
       const { pages } = await renderPoemShare(shortPoem, { format: 'post', theme });
-      const pixel = await sharp(pages[0].png).extract({ left: 0, top: 0, width: 1, height: 1 }).removeAlpha().raw().toBuffer();
+      const pixel = await sharp(pages[0].image).extract({ left: 0, top: 0, width: 1, height: 1 }).removeAlpha().raw().toBuffer();
       const paper = Buffer.from(SHARE_PALETTES[theme].paper.replace('#', ''), 'hex');
       for (let channel = 0; channel < 3; channel += 1) assert.ok(Math.abs(pixel[channel] - paper[channel]) <= 5);
     }
@@ -295,7 +295,7 @@ test('Story PNGs keep only full-bleed paper in the reserved bands, without previ
       { left: 0, top: 250, width: 72, height: 1420 },
       { left: 1008, top: 250, width: 72, height: 1420 },
     ]) {
-      const pixels = await sharp(page.png).extract(band).removeAlpha().raw().toBuffer();
+      const pixels = await sharp(page.image).extract(band).removeAlpha().raw().toBuffer();
       for (let offset = 0; offset < pixels.length; offset += 3) for (let channel = 0; channel < 3; channel += 1) {
         assert.ok(Math.abs(pixels[offset + channel] - paper[channel]) <= 5, 'Only the subtle paper may occupy a reserved band.');
       }
@@ -361,7 +361,7 @@ test('both paper themes have restrained grain beneath unchanged ink in Post and 
   for (const format of ['post', 'story'] as ShareFormat[]) for (const theme of ['light', 'dark'] as ShareTheme[]) {
     const { pages } = await renderPoemShare(shortPoem, { format, theme });
     const paper = Buffer.from(SHARE_PALETTES[theme].paper.replace('#', ''), 'hex');
-    const background = await sharp(pages[0].png).extract({ left: 0, top: 0, width: 64, height: 64 })
+    const background = await sharp(pages[0].image).extract({ left: 0, top: 0, width: 64, height: 64 })
       .removeAlpha().raw().toBuffer();
     const shades = new Set<number>();
     for (let offset = 0; offset < background.length; offset += 3) {
@@ -370,7 +370,7 @@ test('both paper themes have restrained grain beneath unchanged ink in Post and 
     }
     assert.ok(shades.size >= 4, 'Paper must have actual tonal variation, not a uniform fill.');
     const verse = pages[0].boxes.find(box => box.name === 'verse-0')!;
-    const versePixels = await sharp(pages[0].png).extract({
+    const versePixels = await sharp(pages[0].image).extract({
       left: Math.ceil(verse.left), top: Math.ceil(verse.top),
       width: Math.floor(verse.width), height: Math.floor(verse.height),
     }).removeAlpha().raw().toBuffer();
@@ -386,7 +386,7 @@ test('both paper themes have restrained grain beneath unchanged ink in Post and 
 test('the same input renders deterministically; counters omit a single page and never abbreviate multipage totals', async () => {
   const first = await renderPoemShare(shortPoem, { format: 'post', theme: 'light' });
   const second = await renderPoemShare(shortPoem, { format: 'post', theme: 'light' });
-  assert.deepEqual(first.pages[0].png, second.pages[0].png);
+  assert.deepEqual(first.pages[0].image, second.pages[0].image);
   assert.equal(formatSharePage(1, 1), '');
   assert.equal(formatSharePage(1, 3), '01 / 03');
   assert.equal(formatSharePage(100, 120), '100 / 120');

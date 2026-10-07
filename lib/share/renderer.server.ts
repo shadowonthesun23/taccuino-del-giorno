@@ -107,9 +107,11 @@ export async function renderSharePages<Page extends SharePageBase>(
     });
     assertSharePageBounds(layout, boxes);
     const canvas = background ? sharp(background) : sharp(paper!, { raw: { width: layout.width, height: layout.height, channels: 3 } });
-    const png = await canvas
-      .composite([{ input: Buffer.from(svg) }]).png().toBuffer();
-    pages.push({ page, png, boxes });
+    const output = canvas.composite([{ input: Buffer.from(svg) }]);
+    const image = layout.imageFormat === 'png'
+      ? await output.png().toBuffer()
+      : await output.jpeg({ quality: 95, chromaSubsampling: '4:4:4', progressive: true }).toBuffer();
+    pages.push({ page, image, boxes });
   }
   return { pages, monoDescription: assets.monoDescription };
 }

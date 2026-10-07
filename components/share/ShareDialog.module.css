@@ -95,6 +95,8 @@ button.trigger {
 .options { display: flex; flex-shrink: 0; flex-wrap: wrap; gap: 8px 14px; justify-content: center; padding: 0 16px 12px; }
 .segment { border: 1px solid var(--share-ui-rule); border-radius: 999px; display: flex; gap: 2px; padding: 2px; }
 .segment button { padding: 0 12px; }
+.formatControl { align-items: center; display: flex; gap: 8px; }
+.formatLabel { color: var(--share-ui-muted); font-size: 12px; }
 .imageStage { align-items: center; background: transparent; display: flex; flex: 1; justify-content: center; min-height: 0; overflow: auto; padding: 18px; }
 /* Drop shadows follow the opaque PNG, not the larger object-fit element box. */
 .previewImage { filter: drop-shadow(0 0 0.65px var(--share-preview-edge)) drop-shadow(0 2px 4px var(--share-preview-shadow)); height: 100%; max-height: 100%; object-fit: contain; width: 100%; }
