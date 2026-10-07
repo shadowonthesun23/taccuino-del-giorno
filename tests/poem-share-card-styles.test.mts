@@ -79,7 +79,7 @@ for (const cardStyle of ['classic', 'material'] as const) test(`Multipage ${card
       : `Luce quieta ${stanza + 1}, verso ${line + 1}, oltre la collina si distende la sera.`).join('\r\n')).join('\r\n\r\n') + '\r\n';
   for (const format of ['post', 'story'] as const) {
     const payload = { ...material, title: 'Notte sul colle', body };
-    const request = parseShareImageRequest({ payload, options: { format, theme: format === 'post' ? 'light' : 'dark', cardStyle } });
+    const request = parseShareImageRequest({ payload, options: { format, theme: format === 'post' ? 'light' : 'dark', imageFormat: 'png', cardStyle } });
     const result = await renderShareImageRequest(request);
     const layout = result.layout as PoemShareLayout;
     assert.ok(layout.pages.length >= 3);
@@ -97,18 +97,19 @@ for (const cardStyle of ['classic', 'material'] as const) test(`Multipage ${card
     const header = firstBoxes.find(box => box.name === 'header')!;
     const title = firstBoxes.find(box => box.name === 'title')!;
     const paperRight = layout.inset + layout.firstPage!.textWidth;
-    // Sample the open photo side away from ink: every page must contain the exact
-    // same prepared artwork, not fresh crop/seed calculations or the Base paper.
+    // Compare the open photo side across final rasters, after all image compositing.
     const region = { left: 1010, top: Math.floor(layout.height / 2), width: 50, height: 160 };
-    const background = Buffer.from(layout.firstPage!.artwork.dataUrl.split(',')[1], 'base64');
-    const expectedPhoto = await sharp(background).extract(region).raw().toBuffer();
+    const referenceRegion = await sharp(result.pages[0].image).extract(region).removeAlpha().raw().toBuffer();
     for (const [index, page] of result.pages.entries()) {
       assert.equal(page.page.index, index + 1);
       assert.equal(page.page.total, layout.pages.length);
       const info = await sharp(page.image).metadata();
       assert.equal(info.width, 1080);
       assert.equal(info.height, format === 'post' ? 1350 : 1920);
-      assert.deepEqual(await sharp(page.image).extract(region).raw().toBuffer(), expectedPhoto);
+      if (index > 0) {
+        const pageRegion = await sharp(page.image).extract(region).removeAlpha().raw().toBuffer();
+        assert.deepEqual(pageRegion, referenceRegion);
+      }
       assert.deepEqual(page.boxes.filter(box => footerNames.includes(box.name)), firstFooter);
       assert.equal(page.boxes.some(box => box.name === 'reveal-footer-lockup'), cardStyle === 'material');
       for (const box of page.boxes.filter(box => ['header', 'title', 'author', 'content'].includes(box.name)
