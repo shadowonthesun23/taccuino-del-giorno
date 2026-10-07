@@ -3,17 +3,20 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { Children, isValidElement, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import sharp from 'sharp';
-import { SaintShareDocument } from '../components/share/SaintShareDocument.ts';
+import { SaintShareDocument, SaintShareFooter } from '../components/share/SaintShareDocument.ts';
 import type { DatiTaccuino } from '../lib/types.ts';
 import { prepareShareImages, shareImageFiles } from '../lib/share/browser.ts';
 import { getShareText, getShareTitle, createHomeSharePayload, getShareImageOptions } from '../lib/share/home.ts';
 import { createSaintSharePayload, SAINT_STANDARD_TYPOGRAPHY, SAINT_MIN_BODY_SIZE, saintTypographyCandidates } from '../lib/share/saint.ts';
-import { paintSaintArtwork, prepareSaintArtwork, saintArtworkCover, saintPaperCurve, saintPaperOpacity } from '../lib/share/saint-image.server.ts';
-import { renderSaintShare } from '../lib/share/saint-render.server.ts';
+import { paintSaintArtwork, prepareSaintArtwork, SAINT_TORN_PAPER_VARIANTS, saintArtworkCover, saintPaperOpacity, saintTornPaperBoundary, saintTornPaperDesign, saintTornPaperLipBoundary } from '../lib/share/saint-image.server.ts';
+import { createPaperPixels } from '../lib/share/paper.server.ts';
+import { SHARE_FORMATS } from '../lib/share/tokens.ts';
+import { layoutSaintShare, renderSaintShare, SAINT_TITLE_PAPER_GAP } from '../lib/share/saint-render.server.ts';
 import { handleShareImageRequest } from '../lib/share/service.server.ts';
 import { parseShareImageRequest, ShareRequestError } from '../lib/share/request.ts';
 import type { SaintShareArtwork, SaintShareLayout, SaintSharePayload } from '../lib/share/types.ts';
 import { ShareLayoutError } from '../lib/share/types.ts';
+import { DEFAULT_SHARE_REVEAL, getShareRevealImageCrop, normalizeShareReveal, resolveShareReveal } from '../lib/share/reveal.ts';
 
 // Exact saved public record from /api/oggi?data=2026-08-06.
 const day = { santi: [{ nome: 'Trasfigurazione del Signore', ruolo: 'Festa del Signore', anni: 'evento evangelico',
@@ -22,6 +25,7 @@ const day = { santi: [{ nome: 'Trasfigurazione del Signore', ruolo: 'Festa del S
 const base = createSaintSharePayload(day, { date: '2026-08-06' });
 const credit = 'Raffaello Sanzio — Trasfigurazione · Pinacoteca Vaticana';
 const crop = { x: 50, y: 0, zoom: 1.4 };
+const tearDates = ['2026-10-03', '2026-10-02', '2026-10-05', '2026-10-01', '2026-10-07'] as const;
 const bruno = { santi: [{ nome: 'San Bruno di Calabria', ruolo: 'sacerdote, fondatore dei Certosini', anni: 'ca. 1030–1101',
   biografia: 'Nato a Colonia intorno al 1030, Bruno fu maestro a Reims prima di lasciare una promettente carriera ecclesiastica per scegliere la vita eremitica. Con alcuni compagni fondò la comunità della Grande Chartreuse, dalla quale ebbe origine l’Ordine certosino. Chiamato a Roma da papa Urbano II, tornò poi alla vita di solitudine in Calabria, dove morì nel 1101.',
 }] };
@@ -125,57 +129,351 @@ test('Full-card background has no transparent image perimeter and reuses determi
   assert.ok(texture.size > 2, 'Existing paper grain sits above the image.');
 });
 
-test('Paper opacity opens broadly toward the right, protects the footer and never follows rectangular text boxes', async () => {
+test('Torn boundary is deterministic, protects every reading row and physically exits before the footer', () => {
+  for (const format of ['post', 'story'] as const) {
+    const { width, height } = SHARE_FORMATS[format];
+    for (const readingRight of [647, 1012]) {
+      const veil = { readingRight, top: format === 'post' ? 76 : 250, footerTop: height - 320 };
+      const samples = [];
+      for (let y = 0; y < height; y++) {
+        const boundary = saintTornPaperBoundary(y, width, height, veil);
+        assert.equal(boundary, saintTornPaperBoundary(y, width, height, { ...veil }));
+        assert.ok(Number.isFinite(boundary) && boundary >= readingRight + 2);
+        for (const x of [0, readingRight - 1, readingRight]) {
+          assert.equal(saintPaperOpacity(x, y, width, height, veil), 1, 'The entire reading column is opaque.');
+        }
+        if (y >= veil.top && y < veil.footerTop - 240) samples.push(boundary);
+        if (y >= veil.footerTop) assert.ok(boundary > width, 'The footer has no photograph or torn edge.');
+      }
+      assert.ok(Math.max(...samples) - Math.min(...samples) > 30, 'The edge has broad, unequal turns.');
+      assert.ok(samples.every(x => x < readingRight + 110), 'The soft body edge keeps its gentle turns beside the reading column.');
+    }
+  }
+});
+
+test('Canonical card dates stably select five tear families and different detail seeds within the same family', () => {
+  assert.deepEqual(SAINT_TORN_PAPER_VARIANTS, ['soft-curve', 'deep-curve', 'narrow-reveal', 'wide-reveal', 'vertical-full']);
+  const expectedSeeds = [1669147735, 1652370116, 1635592497, 1702702973, 1602037259];
+  tearDates.forEach((date, index) => {
+    const expected = { variant: SAINT_TORN_PAPER_VARIANTS[index], seed: expectedSeeds[index] };
+    assert.deepEqual(saintTornPaperDesign(date), expected, 'Pinned dates protect the hash and family order against accidental remapping.');
+    assert.deepEqual(saintTornPaperDesign(`${date}`), expected);
+  });
+  assert.deepEqual(saintTornPaperDesign(), { variant: 'soft-curve', seed: 0 });
+  const dates = Array.from({ length: 31 }, (_, index) => `2026-10-${String(index + 1).padStart(2, '0')}`);
+  assert.equal(new Set(dates.map(date => saintTornPaperDesign(date).variant)).size, 5);
+  assert.equal(new Set(dates.map(date => saintTornPaperDesign(date).seed)).size, 31);
+  const first = saintTornPaperDesign('2026-10-03'), second = saintTornPaperDesign('2026-10-06');
+  assert.equal(first.variant, second.variant);
+  assert.notEqual(first.seed, second.seed, 'A repeated family still receives date-specific secondary details.');
+  const veil = { readingRight: 647, top: 250, footerTop: 1600 };
+  const sample = (date: string) => Array.from({ length: 30 }, (_, index) => {
+    const y = 300 + index * 31, dated = { ...veil, date };
+    const edge = saintTornPaperBoundary(y, 1080, 1920, dated);
+    return [edge, saintTornPaperLipBoundary(y, 1080, 1920, dated) - edge];
+  });
+  assert.deepEqual(sample('2026-10-03'), sample('2026-10-03'));
+  assert.notDeepEqual(sample('2026-10-03'), sample('2026-10-06'));
+});
+
+test('All dated families protect reading and lip scale; only vertical-full keeps the image open past the footer', () => {
+  for (const format of ['post', 'story'] as const) {
+    const { width, height } = SHARE_FORMATS[format];
+    const bodyProfiles: number[][] = [];
+    for (const date of tearDates) {
+      const veil = { readingRight: 647, top: format === 'post' ? 76 : 250, footerTop: height - 320, date };
+      const full = resolveShareReveal(date).variant === 'vertical-full';
+      const thickness = [], profile = [];
+      for (let y = 0; y < height; y++) {
+        const edge = saintTornPaperBoundary(y, width, height, veil);
+        assert.equal(edge, saintTornPaperBoundary(y, width, height, { ...veil }));
+        assert.equal(saintPaperOpacity(veil.readingRight, y, width, height, veil), 1);
+        if (y >= veil.footerTop) assert.ok(full ? edge < veil.readingRight + 45 : edge > width,
+          'Only the full-height family leaves the photograph visible beside the paper-side footer.');
+        if (y >= veil.top + 20 && y < veil.footerTop - 260) {
+          assert.ok(edge >= veil.readingRight + 16 && edge < veil.readingRight + 260, 'Every silhouette protects text, including the deliberately narrower photo window.');
+          const lip = saintTornPaperLipBoundary(y, width, height, veil) - edge;
+          assert.ok(lip >= 10 - 1e-8 && lip <= 34);
+          thickness.push(lip); profile.push(edge);
+        }
+      }
+      const span = Math.max(...profile) - Math.min(...profile);
+      assert.ok(full ? span > 3 && span < 35 : span > 16, 'The full-height/narrow edges remain restrained while each family retains natural turns.');
+      const mean = thickness.reduce((sum, value) => sum + value, 0) / thickness.length;
+      assert.ok(mean >= 18 && mean <= 28);
+      assert.ok(Math.max(...thickness) > 30 && Math.min(...thickness) < 12);
+      bodyProfiles.push(profile);
+    }
+    assert.equal(new Set(bodyProfiles.map(profile => JSON.stringify(profile))).size, 5);
+  }
+});
+
+test('The measured saint layout passes its own card date to the raster and reproduces the same dated PNG', async () => {
+  const payload = await illustrated();
+  const options = { format: 'story', theme: 'light' } as const;
+  const layout = await layoutSaintShare(payload, options);
+  const art = payload.artwork!, bytes = Buffer.from(art.imageUrl.split(',')[1], 'base64');
+  const veil = { readingRight: layout.inset + layout.pages[0].textWidth + 16,
+    top: layout.safeArea.top, footerTop: layout.footerTop,
+    ...(layout.title.overArtwork ? { title: { left: layout.inset + layout.pages[0].textWidth + 16,
+      top: layout.title.top, width: layout.title.width - layout.pages[0].textWidth - 16, height: layout.title.height } } : {}) };
+  const expected = await paintSaintArtwork(bytes, art, layout.width, layout.height, options.theme, { ...veil, date: payload.date });
+  assert.equal(layout.artwork?.dataUrl, expected, 'The active share path uses the payload date rather than an unrelated clock or default tear.');
+  assert.notEqual(expected, await paintSaintArtwork(bytes, art, layout.width, layout.height, options.theme, { ...veil, date: '2026-10-07' }));
+  assert.equal(reconstruct(layout, 0), payload.saints[0].biography);
+  assert.deepEqual(art.crop, crop);
+});
+
+test('Manual reveal settings survive the actual Home payload and Share request boundary without changing other share types', () => {
+  const shareReveal = normalizeShareReveal({ mode: 'manual', variant: 'vertical-full', imageOffsetX: 18, imageOffsetY: -12, imageScale: 1.3 });
+  const data = { ...day, editorial_share_reveals: { saint: shareReveal } } as DatiTaccuino;
+  const payload = createHomeSharePayload('saint', data, { date: base.date });
+  assert.equal(payload.type, 'saint');
+  if (payload.type !== 'saint') return;
+  assert.deepEqual(payload.shareReveal, shareReveal);
+  const parsed = parseShareImageRequest({ payload, options: { format: 'post', theme: 'dark' } });
+  assert.deepEqual(parsed.payload, payload);
+  const missing = parseShareImageRequest({ payload: { ...payload, shareReveal: { mode: 'manual' } }, options: parsed.options });
+  assert.equal(missing.payload.type, 'saint');
+  if (missing.payload.type === 'saint') assert.deepEqual(missing.payload.shareReveal, DEFAULT_SHARE_REVEAL);
+  const poemDay = { ...data, poesia: { testo: 'Primo verso\nSecondo verso', autore: 'Autore', fonte: 'Opera', nota: '' } };
+  assert.deepEqual(createHomeSharePayload('poem', poemDay, { date: base.date }),
+    createHomeSharePayload('poem', { ...poemDay, editorial_share_reveals: undefined }, { date: base.date }));
+});
+
+test('Image X/Y/scale use the existing cover crop exactly once, deterministically, without mutating the saved focal point', async () => {
+  const width = 320, height = 480, pixels = Buffer.alloc(width * height * 3);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const index = (y * width + x) * 3;
+    pixels[index] = Math.round(25 + x / width * 170); pixels[index + 1] = Math.round(25 + y / height * 170); pixels[index + 2] = 80;
+  }
+  const bytes = await sharp(pixels, { raw: { width, height, channels: 3 } }).png().toBuffer();
+  const artwork = { imageUrl: '', credit: '', crop: { x: 50, y: 40, zoom: 1.2 } }, original = structuredClone(artwork);
+  const config = normalizeShareReveal({ mode: 'manual', variant: 'soft-curve', imageOffsetX: 20, imageOffsetY: -20, imageScale: 1.3 });
+  const neutral = { ...config, imageOffsetX: 0, imageOffsetY: 0, imageScale: 1 };
+  const veil = { readingRight: 220, top: 25, footerTop: 500, date: base.date };
+  const actual = await paintSaintArtwork(bytes, artwork, 400, 600, 'light', { ...veil, reveal: config });
+  const expected = await paintSaintArtwork(bytes, { ...artwork, crop: getShareRevealImageCrop(artwork.crop, config) },
+    400, 600, 'light', { ...veil, reveal: neutral });
+  assert.equal(actual, expected);
+  assert.equal(actual, await paintSaintArtwork(bytes, artwork, 400, 600, 'light', { ...veil, reveal: config }));
+  const standard = await paintSaintArtwork(bytes, artwork, 400, 600, 'light', { ...veil, reveal: neutral });
+  for (const patch of [{ imageOffsetX: 15 }, { imageOffsetY: -15 }, { imageScale: 1.25 }]) {
+    assert.notEqual(standard, await paintSaintArtwork(bytes, artwork, 400, 600, 'light', { ...veil, reveal: { ...neutral, ...patch } }));
+  }
+  assert.deepEqual(artwork, original);
+});
+
+test('Vertical-full renders through the bottom with its logo first on the paper side, URL and credit below, in both formats/themes', async () => {
+  const payload = createSaintSharePayload(faustina, { date: '2026-10-05', shareReveal: normalizeShareReveal({ mode: 'manual', variant: 'vertical-full' }) });
+  payload.artwork = { imageUrl: await raster(), credit: faustinaCredit, crop: { x: 50, y: 0, zoom: 1 } };
+  for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) {
+    const result = await renderSaintShare(payload, { format, theme }), { layout } = result;
+    assert.deepEqual(layout.reveal, resolveShareReveal(payload.date, payload.shareReveal));
+    assert.equal(reconstruct(layout, 0), faustina.santi[0].biografia);
+    assert.ok(layout.title.lines <= 3 && layout.biographySize >= 28);
+    const boxes = result.pages[0].boxes;
+    const footer = boxes.find(box => box.name === 'footer')!, seal = boxes.find(box => box.name === 'seal')!;
+    const brand = boxes.find(box => box.name === 'reveal-footer-brand')!, url = boxes.find(box => box.name === 'url')!;
+    const date = boxes.find(box => box.name === 'date')!, artworkCredit = boxes.find(box => box.name === 'saint-artwork-credit')!;
+    assert.equal(footer.width, layout.pages[0].textWidth);
+    assert.equal(seal.left, layout.inset);
+    assert.equal(layout.inset, 84);
+    assert.ok(Math.abs(brand.left - seal.left - seal.width - 24) < 0.1);
+    assert.ok(Math.abs(brand.height - seal.height) < 3, 'The three text lines form one compact lockup with the visible logo.');
+    assert.ok(seal.width < 101 && seal.height < 99, 'The viewport excludes PNG padding while keeping its previous visible scale.');
+    assert.equal(date.left, brand.left);
+    assert.equal(url.left, layout.inset); assert.ok(url.top >= seal.top + seal.height);
+    assert.equal(artworkCredit.left, layout.inset); assert.ok(artworkCredit.top >= url.top + url.height);
+    assert.ok(artworkCredit.left + artworkCredit.width < layout.inset + layout.pages[0].textWidth + 16);
+    const photo = await sharp(Buffer.from(layout.artwork!.dataUrl.split(',')[1], 'base64')).ensureAlpha().raw().toBuffer();
+    assert.deepEqual([...photo.subarray(((layout.height - 1) * layout.width + layout.width - 1) * 4)], [64, 53, 45, 255]);
+    const foreground = await sharp(result.pages[0].png).ensureAlpha().raw().toBuffer();
+    let firstInk = layout.width;
+    for (let y = Math.ceil(seal.top); y < Math.floor(seal.top + seal.height); y++) {
+      for (let x = 80; x < Math.floor(seal.left + seal.width); x++) {
+        const offset = (y * layout.width + x) * 4;
+        if (Math.abs(foreground[offset] - photo[offset]) > 4) firstInk = Math.min(firstInk, x);
+      }
+    }
+    assert.ok(firstInk >= layout.inset && firstInk <= layout.inset + 2,
+      `Visible logo ink starts at the same X as the rule, URL, credit and body, not inside transparent PNG padding (${firstInk}).`);
+    for (const variant of SAINT_TORN_PAPER_VARIANTS.filter(variant => variant !== 'vertical-full')) {
+      const normal = SaintShareFooter({ ...payload, shareReveal: normalizeShareReveal({ mode: 'manual', variant }) }, layout.contentWidth, layout, '', true);
+      assert.deepEqual(normal, SaintShareFooter({ ...payload, shareReveal: undefined }, layout.contentWidth, layout, '', true), 'Other families retain the exact existing footer.');
+    }
+  }
+});
+
+test('Paper switches from opaque to exposed photograph within a few raster pixels, without a broad fade', () => {
+  for (const format of ['post', 'story'] as const) {
+    const { width, height } = SHARE_FORMATS[format];
+    const veil = { readingRight: 647, top: format === 'post' ? 76 : 250, footerTop: height - 320 };
+    for (let y = 0; y < veil.footerTop; y += 17) {
+      const boundary = saintTornPaperBoundary(y, width, height, veil);
+      assert.equal(saintPaperOpacity(boundary - 2, y, width, height, veil), 1);
+      assert.equal(saintPaperOpacity(boundary + 2, y, width, height, veil), 0);
+      const edge = saintPaperOpacity(boundary, y, width, height, veil);
+      assert.ok(edge > 0 && edge < 1, 'Only the physical edge is anti-aliased.');
+    }
+  }
+});
+
+test('Torn boundary has medium notches and pixel-scale damage, interspersed with quieter stretches', () => {
+  for (const format of ['post', 'story'] as const) {
+    const { width, height } = SHARE_FORMATS[format];
+    const veil = { readingRight: 647, top: format === 'post' ? 76 : 250, footerTop: height - 320 };
+    let rows = 0, rough = 0, quiet = 0, microPeak = 0, mediumPeak = 0;
+    for (let y = veil.top + 20; y < veil.footerTop - 260; y++) {
+      const edge = (dy: number) => saintTornPaperBoundary(y + dy, width, height, veil);
+      const micro = Math.abs(edge(0) - (edge(-2) + edge(2)) / 2);
+      const medium = Math.abs(edge(0) - (edge(-18) + edge(18)) / 2);
+      rows++;
+      if (micro > 0.3) rough++;
+      // Quiet stretches retain subpixel grain instead of becoming perfect curves.
+      if (micro < 0.12) quiet++;
+      microPeak = Math.max(microPeak, micro); mediumPeak = Math.max(mediumPeak, medium);
+    }
+    assert.ok(microPeak > 1 && microPeak < 5, 'The edge has small material tears, not just smooth macro curves.');
+    assert.ok(mediumPeak > 3, 'Larger irregular notches survive at the medium scale.');
+    assert.ok(rough > rows * 0.1 && quiet > rows * 0.1, 'Damage is concentrated in patches, rather than evenly distributed.');
+  }
+});
+
+test('The correlated outer lip stays legible at preview scale, with thin sections and occasional wider peaks', () => {
+  for (const format of ['post', 'story'] as const) {
+    const { width, height } = SHARE_FORMATS[format];
+    const veil = { readingRight: 647, top: format === 'post' ? 76 : 250, footerTop: height - 320 };
+    const thickness = [];
+    for (let y = veil.top + 20; y < veil.footerTop - 260; y++) {
+      const outer = saintTornPaperLipBoundary(y, width, height, veil);
+      assert.equal(outer, saintTornPaperLipBoundary(y, width, height, { ...veil }));
+      const value = outer - saintTornPaperBoundary(y, width, height, veil);
+      assert.ok(value >= 10 - 1e-8 && value <= 34);
+      thickness.push(value);
+    }
+    const worn = thickness.filter(value => value < 12).length;
+    assert.ok(worn > 0 && worn < thickness.length * 0.3, 'Only selected stretches have a thin lip.');
+    assert.ok(Math.max(...thickness) > 30 && Math.min(...thickness) < 12, 'The underside has both pronounced and thinner sections.');
+    const mean = thickness.reduce((sum, value) => sum + value, 0) / thickness.length;
+    assert.ok(mean >= 18 && mean <= 28, 'The average lip becomes a visible 6–9px strip at 360px wide.');
+  }
+});
+
+test('Sharp layers an opaque textured lip outside the main sheet, followed by its shadow and unchanged photograph', async () => {
   const input = (await illustrated()).artwork!;
   const bytes = Buffer.from(input.imageUrl.split(',')[1], 'base64');
-  const veil = { readingRight: 220, footerTop: 420 };
-  for (const theme of ['light', 'dark'] as const) {
-    const image = await paintSaintArtwork(bytes, input, 400, 500, theme, veil);
-    const data = await sharp(Buffer.from(image.split(',')[1], 'base64')).ensureAlpha().raw().toBuffer();
-    assert.equal(data[3], 255);
-    assert.ok(saintPaperOpacity(180, 230, 400, theme, veil) > 0.98);
-    assert.ok(saintPaperOpacity(240, 230, 400, theme, veil) > saintPaperOpacity(280, 230, 400, theme, veil));
-    assert.ok(saintPaperOpacity(280, 230, 400, theme, veil) > saintPaperOpacity(320, 230, 400, theme, veil));
-    assert.equal(saintPaperOpacity(390, 420, 400, theme, veil), 1);
-    assert.ok(saintPaperOpacity(390, 180, 400, theme, veil) < 0.4, 'No top/bottom image-edge feathering.');
-  }
-});
-
-test('Curved paper opening is airier above, returns below and fades more slowly than the previous approved wash', () => {
-  const width = 1080, readingRight = 647, veil = { readingRight, top: 76, footerTop: 1100 };
-  const smooth = (v: number) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
-  assert.ok(saintPaperCurve(76, width, veil) < -70);
-  assert.ok(saintPaperCurve(588, width, veil) > 70);
-  assert.ok(Math.abs(saintPaperCurve(844, width, veil)) < 0.001);
-  assert.ok(saintPaperCurve(1100, width, veil) < -70);
-  for (const theme of ['light', 'dark'] as const) for (const y of [76, 332, 588]) {
-    const strength = theme === 'light' ? 0.82 : 0.68;
-    const drift = width * (0.012 * Math.sin(y / width * 3.1) + 0.008 * Math.sin(y / width * 1.3 + 1));
-    const old = (x: number) => 1 - (0.08 * smooth((x - readingRight + width * 0.2 - drift) / (width * 0.46))
-      + 0.92 * smooth((x - readingRight + width * 0.03 - drift) / (width * 0.32))) * strength;
-    const next = (x: number) => saintPaperOpacity(x, y, width, theme, veil);
-    let oldPeak = 0, nextPeak = 0;
-    for (let x = 1; x < width; x++) {
-      oldPeak = Math.max(oldPeak, Math.abs(old(x) - old(x - 1)));
-      nextPeak = Math.max(nextPeak, Math.abs(next(x) - next(x - 1)));
-      assert.ok(next(x) <= next(x - 1), 'The wash is continuous and monotonic across the page.');
+  // Different underlying photographs must not affect opaque paper or the lip's interior.
+  const alternateBytes = await sharp({ create: { width: 240, height: 360, channels: 3, background: '#a34762' } }).png().toBuffer();
+  const lightImages = new Map<string, Buffer>();
+  for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) {
+    const { width, height } = SHARE_FORMATS[format];
+    const veil = { readingRight: 647, top: format === 'post' ? 76 : 250, footerTop: height - 320, date: '2026-10-03' };
+    const image = await paintSaintArtwork(bytes, input, width, height, theme, veil);
+    const { data, info } = await sharp(Buffer.from(image.split(',')[1], 'base64')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    if (theme === 'light') lightImages.set(format, data);
+    const alternate = await paintSaintArtwork(alternateBytes, input, width, height, theme, veil);
+    const alternateData = await sharp(Buffer.from(alternate.split(',')[1], 'base64')).ensureAlpha().raw().toBuffer();
+    assert.equal(info.width, width); assert.equal(info.height, height); assert.equal(info.channels, 4);
+    const paper = createPaperPixels(width, height, theme);
+    const pixel = (x: number, y: number) => data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4);
+    const alternatePixel = (x: number, y: number) => alternateData.subarray((y * width + x) * 4, (y * width + x) * 4 + 4);
+    const paperPixel = (x: number, y: number) => paper.subarray((y * width + x) * 3, (y * width + x) * 3 + 3);
+    for (const y of [veil.top + 75, Math.round((veil.top + veil.footerTop - 240) / 2), veil.footerTop - 300]) {
+      const boundary = saintTornPaperBoundary(y + 0.5, width, height, veil);
+      for (const x of [veil.readingRight, Math.floor(boundary - 2)]) {
+        assert.deepEqual(pixel(x, y).subarray(0, 3), paperPixel(x, y), 'The main sheet retains its exact paper pixels, right up to the edge.');
+        assert.equal(pixel(x, y)[3], 255);
+      }
+      const outer = saintTornPaperLipBoundary(y + 0.5, width, height, veil);
+      assert.deepEqual([...pixel(Math.ceil(outer + 20), y)], [64, 53, 45, 255], 'Exposed photograph has no colour treatment or paper wash.');
     }
-    assert.ok(nextPeak < oldPeak * 0.9);
-    assert.ok(next(631) > 0.98, 'The entire biography column remains protected.');
-    assert.ok(next(1079) < 0.4, 'The right-hand subject stays visible.');
+    let rows = 0, opaqueLipRows = 0, gaps = 0, shadowRows = 0, looseFiberRows = 0;
+    const lipTones = new Set<string>();
+    for (let y = veil.top + 20; y < veil.footerTop - 260; y++) {
+      rows++;
+      const boundary = saintTornPaperBoundary(y + 0.5, width, height, veil);
+      const outer = saintTornPaperLipBoundary(y + 0.5, width, height, veil);
+      if (outer - boundary > 7) {
+        const x = Math.ceil(boundary + 1), lip = pixel(x, y);
+        assert.deepEqual(lip, alternatePixel(x, y), 'The actual underside covers the photo completely, rather than washing over it.');
+        assert.ok(lip[0] > lip[1] && lip[1] > lip[2], 'The underside stays warm in both themes.');
+        assert.ok(lip[0] >= 247 && lip[1] >= 240 && lip[2] >= 230 && lip[2] <= 248, 'The pulp remains bright warm ivory, including in dark mode.');
+        lipTones.add(lip.subarray(0, 3).toString('hex'));
+        if (theme === 'dark') {
+          const reference = lightImages.get(format)!;
+          const index = (y * width + x) * 4;
+          assert.deepEqual(lip, reference.subarray(index, index + 4), 'Opaque pulp has exactly the same colour and grain in light and dark.');
+        }
+        opaqueLipRows++;
+      }
+      const fiberX = Math.floor(outer - 2);
+      if (Math.abs(pixel(fiberX, y)[0] - alternatePixel(fiberX, y)[0]) > 20) gaps++;
+      const shadow = pixel(Math.ceil(outer + 5), y);
+      if (shadow[0] < 64 && shadow[0] >= 54) shadowRows++;
+      let loose = false;
+      for (let x = Math.ceil(outer + 2); x < outer + 13; x++) {
+        // Shadow alone transmits at least 80% of the photo; fibres cover substantially more.
+        if (Math.abs(pixel(x, y)[0] - alternatePixel(x, y)[0]) < (163 - 64) * 0.73) loose = true;
+      }
+      if (loose) looseFiberRows++;
+    }
+    assert.ok(opaqueLipRows > rows * 0.3, 'A small physical strip protrudes beyond the main paper in much of the edge.');
+    assert.ok(lipTones.size > 6, 'The pulp has tonal grain and warm imperfections rather than a flat outline.');
+    assert.ok(gaps > 0 && gaps < rows * 0.1, 'A few tiny voids interrupt the material edge.');
+    assert.ok(shadowRows > rows * 0.6, 'A weak contact shadow begins outside the lip, interrupted by loose fibres.');
+    assert.ok(looseFiberRows > 2 && looseFiberRows < rows * 0.15, 'Short fibres protrude into the photo only in isolated clusters.');
+    assert.deepEqual(pixel(width - 1, veil.footerTop).subarray(0, 3), paperPixel(width - 1, veil.footerTop), 'The footer closes with the original paper, without a residual fibre strip.');
   }
-  assert.ok(saintPaperOpacity(850, 76, width, 'light', veil) < saintPaperOpacity(850, 588, width, 'light', veil), 'The upper opening is more generous.');
 });
 
-test('Name contrast aid is a diffuse paper cloud confined around the measured name, with no hard edges', () => {
+test('All five dated tears preserve a warm fibre strip and contact shadow at 360×640 in both themes', async () => {
+  const input = (await illustrated()).artwork!;
+  const bytes = Buffer.from(input.imageUrl.split(',')[1], 'base64');
+  const width = 1080, height = 1920;
+  for (const date of tearDates) for (const theme of ['light', 'dark'] as const) {
+    const veil = { readingRight: 647, top: 250, footerTop: 1600, date };
+    const image = await paintSaintArtwork(bytes, input, width, height, theme, veil);
+    // Mitchell avoids the strong dark ringing Lanczos introduces beside pale paper on a dark photo.
+    const preview = await sharp(Buffer.from(image.split(',')[1], 'base64')).resize(360, 640, { kernel: 'mitchell' }).ensureAlpha().raw().toBuffer();
+    const paper = await sharp(createPaperPixels(width, height, theme), { raw: { width, height, channels: 3 } }).resize(360, 640, { kernel: 'mitchell' }).raw().toBuffer();
+    let rows = 0, wideRows = 0, clearlyVisibleRows = 0, visibleWidth = 0, shadowRows = 0;
+    for (let y = 90; y < 445; y++) {
+      const exportY = (y + 0.5) * 3;
+      const main = saintTornPaperBoundary(exportY, width, height, veil) / 3;
+      const outer = saintTornPaperLipBoundary(exportY, width, height, veil) / 3;
+      rows++;
+      if (outer - main >= 6) {
+        let visible = 0;
+        for (let x = Math.floor(main); x <= Math.ceil(outer); x++) {
+          if (x + 0.5 <= main || x + 0.5 >= outer) continue;
+          const p = (y * 360 + x) * 4, reference = (y * 360 + x) * 3;
+          if (preview[p] - paper[reference] >= (theme === 'light' ? 6 : 9)
+            && preview[p + 1] - paper[reference + 1] >= 5 && preview[p + 2] - paper[reference + 2] >= 6) visible++;
+        }
+        if (visible >= 5) clearlyVisibleRows++;
+        visibleWidth += visible; wideRows++;
+      }
+      const shadowX = Math.ceil(outer) + 1;
+      const shadow = preview[(y * 360 + shadowX) * 4];
+      if (shadow <= 62 && shadow >= 54) shadowRows++;
+    }
+    assert.ok(wideRows > rows * 0.5 && visibleWidth / wideRows >= 6, 'A broad fibre strip survives actual downsampling.');
+    assert.ok(clearlyVisibleRows > wideRows * 0.95, 'Only isolated pores briefly interrupt the clearly visible strip.');
+    assert.ok(shadowRows > rows * 0.65, 'Depth remains visible on the photo side at preview scale.');
+  }
+});
+
+test('Name contrast aid stays local to the measured title and leaves the body tear sharp', () => {
   const base = { readingRight: 647, top: 76, footerTop: 1100 };
   const title = { left: 647, top: 123, width: 349, height: 116 };
-  for (const theme of ['light', 'dark'] as const) {
-    const plain = saintPaperOpacity(830, 181, 1080, theme, base);
-    const aided = saintPaperOpacity(830, 181, 1080, theme, { ...base, title });
+  for (const height of [1350, 1920]) {
+    const plain = saintPaperOpacity(830, 181, 1080, height, base);
+    const aided = saintPaperOpacity(830, 181, 1080, height, { ...base, title });
     assert.ok(aided > plain + 0.04);
-    assert.ok(Math.abs(saintPaperOpacity(830, 900, 1080, theme, base)
-      - saintPaperOpacity(830, 900, 1080, theme, { ...base, title })) < 0.001);
+    assert.ok(aided <= 0.28, 'The retained halo cannot become an opaque box over the photograph.');
+    for (const y of [0, 350, 900]) assert.equal(saintPaperOpacity(830, y, 1080, height, base),
+      saintPaperOpacity(830, y, 1080, height, { ...base, title }));
   }
 });
 
@@ -215,13 +513,13 @@ test('Yesterday’s complete Faustina biography produces one PNG through the rea
     const result = await renderSaintShare({ ...payload, artwork: { imageUrl, credit: faustinaCredit, crop: { x: 50, y: 0, zoom: 1 } } }, { format, theme: 'light' });
     assert.equal(reconstruct(result.layout, 0), faustina.santi[0].biografia);
     assert.ok(result.layout.typography.biographySize >= 32, 'Title fitting recovers room before shrinking the biography.');
-    assert.ok(result.layout.title.lines <= 2);
+    assert.ok(result.layout.title.lines <= 3);
     assert.ok(result.layout.pages[0].contentHeight <= result.layout.bodyCapacity);
     assert.doesNotMatch(result.layout.pages[0].blocks[0].text, /…|\.\.\./u);
   }
 });
 
-test('Guide names stay on one or two measured lines, with only the name allowed over the painting', async () => {
+test('Guide names stay on up to three measured lines wholly inside the real paper', async () => {
   const imageUrl = await raster();
   for (const [record, date] of [[bruno, '2026-10-06'], [faustina, '2026-10-05'], [day, '2026-08-06']] as const) {
     const payload = createSaintSharePayload(record, { date });
@@ -230,12 +528,20 @@ test('Guide names stay on one or two measured lines, with only the name allowed 
       const result = await renderSaintShare(payload, { format, theme });
       const { layout } = result, page = layout.pages[0];
       assert.equal(result.pages.length, 1);
-      assert.ok(layout.title.lines === 1 || layout.title.lines === 2);
+      assert.ok(layout.title.lines >= 1 && layout.title.lines <= 3);
       const boxes = result.pages[0].boxes;
       const name = boxes.find(b => b.name === 'saint-name')!;
-      assert.equal(Math.max(1, Math.ceil((name.height - 13) / (layout.title.size * 1.4))), layout.title.lines);
+      assert.equal(Math.max(1, Math.ceil((name.height - 13) / (layout.title.size * layout.title.lineHeight))), layout.title.lines);
       assert.ok(Math.abs(name.top - layout.title.top) < 1);
       assert.equal(name.width, layout.title.width);
+      assert.equal(layout.title.overArtwork, false);
+      for (let y = Math.floor(name.top); y <= Math.ceil(name.top + name.height); y++) {
+        const edge = saintTornPaperBoundary(y + 0.5, layout.width, layout.height, {
+          readingRight: layout.inset + page.textWidth + 16, top: layout.safeArea.top,
+          footerTop: layout.footerTop, date: payload.date, reveal: payload.shareReveal,
+        });
+        assert.ok(name.left + name.width <= edge - SAINT_TITLE_PAPER_GAP, 'The measured name leaves room before the beige edge and fibres.');
+      }
       assert.equal(reconstruct(layout, 0), record.santi[0].biografia);
       assert.equal(page.textWidth, 547);
       const biography = boxes.find(b => b.name === 'saint-0-biography')!;
@@ -244,17 +550,41 @@ test('Guide names stay on one or two measured lines, with only the name allowed 
         assert.equal(b.left, layout.inset);
         assert.equal(b.width, page.textWidth);
         for (let y = b.top; y < b.top + b.height; y += 24) {
-          assert.ok(saintPaperOpacity(b.left + b.width, y, layout.width, theme,
-            { readingRight: layout.inset + page.textWidth + 16, top: layout.safeArea.top, footerTop: layout.footerTop }) > 0.98);
+          assert.equal(saintPaperOpacity(b.left + b.width, y, layout.width, layout.height,
+            { readingRight: layout.inset + page.textWidth + 16, top: layout.safeArea.top, footerTop: layout.footerTop, date: payload.date }), 1);
         }
       }
       const tree = SaintShareDocument(payload, layout, page, '');
       const titleNode = findBox(tree, 'saint-name')!;
-      assert.equal(titleNode.props.children, record.santi[0].nome);
+      const nameText = Children.toArray(titleNode.props.children).map(node =>
+        isValidElement<{ children?: ReactNode }>(node) ? node.props.children : node).join(' ');
+      assert.equal(nameText.replace(/\s+/gu, ' '), record.santi[0].nome);
       assert.equal(!!titleNode.props.style?.textShadow, layout.title.overArtwork);
       assert.equal(findBox(tree, 'saint-0-biography')?.props.style?.textShadow, undefined);
-      if (record === faustina) assert.equal(layout.title.lines, format === 'post' ? 1 : 2);
+      if (record === faustina) assert.ok(layout.title.lines >= 2);
     }
+  }
+});
+
+test('Beata Vergine Maria del Rosario produces a complete preview PNG through the real Share API in every family/format/theme', async () => {
+  const name = 'Beata Vergine Maria del Rosario', imageUrl = await raster();
+  const saints = [{ name, role: 'Memoria mariana', years: '', biography: base.saints[0].biography }];
+  for (const variant of SAINT_TORN_PAPER_VARIANTS) for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) {
+    const input = { payload: { ...base, date: '2026-10-07', saints,
+      artwork: { imageUrl, credit: '', crop }, shareReveal: normalizeShareReveal({ mode: 'manual', variant }) }, options: { format, theme } };
+    const response = await handleShareImageRequest(new Request('http://localhost:3000/api/share', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+    }));
+    assert.equal(response.status, 200, `${variant}/${format}/${theme}: this name must not make the preview unavailable.`);
+    const result = await prepareShareImages(response, input);
+    try {
+      assert.equal(result.files.length, 1);
+      assert.ok(result.manifest.text.includes(name));
+      assert.ok(result.manifest.text.includes(saints[0].biography));
+      const info = await sharp(Buffer.from(await result.files[0].arrayBuffer())).metadata();
+      assert.equal(info.width, 1080);
+      assert.equal(info.height, SHARE_FORMATS[format].height);
+    } finally { result.dispose(); }
   }
 });
 
@@ -338,11 +668,14 @@ test('Horizontal and vertical sources occupy the same large background without c
 });
 
 test('A long name with a complete biography fits adaptively on a single Story without widening the reading column', async () => {
-  const payload = { ...await illustrated(), saints: [{ ...base.saints[0], name: Array(2).fill(base.saints[0].name).join(' ') }] };
+  // A real long identity replaces the doubled title that used to fit only by crossing onto the photograph.
+  const payload = { ...await illustrated(), saints: [{ ...base.saints[0], name: 'Santa Faustina Kowalska' }] };
   const result = await renderSaintShare(payload, { format: 'story', theme: 'light' });
   assert.equal(result.pages.length, 1);
   assert.equal(reconstruct(result.layout, 0), base.saints[0].biography);
   assert.ok(result.layout.biographySize >= SAINT_MIN_BODY_SIZE);
+  assert.ok(result.layout.title.lines === 2 || result.layout.title.lines === 3);
+  assert.equal(result.layout.title.overArtwork, false);
   assert.equal(result.layout.pages[0].textWidth, 547);
 });
 
@@ -378,6 +711,21 @@ test('Unsupported/unavailable artwork safely yields the typography layout; trust
     assert.equal(calls.length, 1, 'No fetch follows an untrusted redirect.');
     assert.equal(reconstruct(result.layout, 0), day.santi[0].biografia);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test('Missing or undecodable artwork produces the exact same typography-only PNG and layout in both formats/themes', async () => {
+  assert.equal(await prepareSaintArtwork(undefined), undefined);
+  const unavailable = { imageUrl: 'data:image/png;base64,AAAA', credit, crop };
+  assert.equal(await prepareSaintArtwork(unavailable), undefined);
+  for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) {
+    const plain = await renderSaintShare(base, { format, theme });
+    const shareReveal = normalizeShareReveal({ mode: 'manual', variant: 'vertical-full', imageOffsetX: 20, imageOffsetY: 30, imageScale: 1.3 });
+    const absent = await renderSaintShare({ ...base, shareReveal }, { format, theme });
+    assert.deepEqual(absent.layout, plain.layout); assert.deepEqual(absent.pages[0].png, plain.pages[0].png);
+    const fallback = await renderSaintShare({ ...base, artwork: unavailable, shareReveal }, { format, theme });
+    assert.deepEqual(fallback.layout, plain.layout);
+    assert.deepEqual(fallback.pages[0].png, plain.pages[0].png, 'No tear, shadow, fibre or layout changes without a decoded artwork.');
+  }
 });
 
 test('Out-of-scale input cannot silently bypass the readable type floor, clip text or produce partial PNGs', async () => {

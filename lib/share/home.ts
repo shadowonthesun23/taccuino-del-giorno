@@ -7,6 +7,7 @@ import { createQuoteSharePayload } from './quote.ts';
 import { createWordSharePayload } from './word.ts';
 import { createSaintSharePayload, type SaintShareMedia } from './saint.ts';
 import type { QuoteShareComposition, ShareFormat, SharePayload, ShareRenderOptions, ShareTheme } from './types.ts';
+import { sanitizeEditorialShareReveals } from './reveal.ts';
 
 export type HomeShareType = SharePayload['type'];
 export type ShareMode = 'image' | 'text' | 'link';
@@ -56,7 +57,9 @@ export function createHomeSharePayload(type: HomeShareType, day: DatiTaccuino, o
   }
   if (type === 'bible') return createBibleSharePayload(day, options);
   if (type === 'word') return createWordSharePayload(day, options);
-  if (type === 'saint') return createSaintSharePayload(day, options);
+  if (type === 'saint') return createSaintSharePayload(day, {
+    ...options, shareReveal: sanitizeEditorialShareReveals(day.editorial_share_reveals).saint,
+  });
   const sameAuthor = day.autore_giorno.trim().toLocaleLowerCase('it') === day.citazione.autore.trim().toLocaleLowerCase('it');
   // Never attach the day author's bio to a different quote author. Text/link remain usable;
   // the approved image renderer explicitly reports missing authentic metadata instead of inventing it.

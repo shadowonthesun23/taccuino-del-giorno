@@ -19,6 +19,10 @@ import { EditorDayNavigation, useEditorDayIndex } from './components/EditorDayNa
 import SeasonalArtworkEditor from './components/SeasonalArtworkEditor';
 import MusicMomentsEditor from './components/MusicMomentsEditor';
 import ArchivePortraitPositionEditor from './components/ArchivePortraitPositionEditor';
+import { ShareRevealEditor } from './components/ShareRevealEditor';
+import { createSaintSharePayload } from '@/lib/share/saint';
+import type { SaintArtwork } from '@/lib/saint-artwork';
+import { sanitizeEditorialShareReveals, type EditorialShareReveals, type ShareRevealConfig } from '@/lib/share/reveal';
 import type { ArchivePortraitPosition } from '@/lib/archive-portrait-position';
 import workspaceStyles from './editorWorkspace.module.css';
 import { EDITORIAL_MEDIA_FIELDS } from '@/lib/editorial-order';
@@ -289,7 +293,9 @@ export default function EditorPage() {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [mediaOverrides, setMediaOverrides] = useState<EditorialMediaOverrides>({});
   const [mediaCrops, setMediaCrops] = useState<EditorialMediaCrops>({});
+  const [shareReveals, setShareReveals] = useState<EditorialShareReveals>({});
   const [saintImageSource, setSaintImageSource] = useState('');
+  const [saintPreviewArtwork, setSaintPreviewArtwork] = useState<(SaintArtwork & { saintName: string }) | null>(null);
   const [poetImageSource, setPoetImageSource] = useState('');
   const [mediaStatus, setMediaStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [mediaMessage, setMediaMessage] = useState('');
@@ -442,22 +448,27 @@ export default function EditorPage() {
     if (!previewSaintName) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setSaintImageSource('');
+      setSaintPreviewArtwork(null);
       return () => {
         cancelled = true;
       };
     }
 
     setSaintImageSource('');
+    setSaintPreviewArtwork(null);
     fetch(`/api/santo-immagine?nome=${encodeURIComponent(previewSaintName)}`, { cache: 'no-store' })
       .then(async (response) => {
         if (response.status === 204 || !response.ok) return null;
-        return response.json() as Promise<{ imageUrl?: unknown }>;
+        return response.json() as Promise<SaintArtwork>;
       })
       .then((result) => {
-        if (!cancelled) setSaintImageSource(normalizeEditorialMediaValue(result?.imageUrl));
+        if (!cancelled) {
+          setSaintImageSource(normalizeEditorialMediaValue(result?.imageUrl));
+          setSaintPreviewArtwork(result ? { ...result, saintName: previewSaintName } : null);
+        }
       })
       .catch(() => {
-        if (!cancelled) setSaintImageSource('');
+        if (!cancelled) { setSaintImageSource(''); setSaintPreviewArtwork(null); }
       });
 
     return () => {
@@ -500,6 +511,7 @@ export default function EditorPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMediaOverrides(localDocument.overrides);
     setMediaCrops(localDocument.crops);
+    setShareReveals(localDocument.shareReveals ?? {});
     setArtworkLoading(false);
     setContentOverrides({});
     setAutomaticSaintDraft(null);
@@ -531,10 +543,12 @@ export default function EditorPage() {
           if (nextPreview) {
             const remoteOverrides = sanitizeEditorialMediaOverrides(nextPreview.editorial_media);
             const remoteCrops = sanitizeEditorialMediaCrops(nextPreview.editorial_media_crops);
+            const remoteReveals = sanitizeEditorialShareReveals(nextPreview.editorial_share_reveals);
             const localDocument = getEditorialMediaDocument(date.trim());
-            const hasRemoteMedia = Object.keys(remoteOverrides).length > 0 || Object.keys(remoteCrops).length > 0;
+            const hasRemoteMedia = Object.keys(remoteOverrides).length > 0 || Object.keys(remoteCrops).length > 0 || Object.keys(remoteReveals).length > 0;
             setMediaOverrides(hasRemoteMedia ? remoteOverrides : localDocument.overrides);
             setMediaCrops(hasRemoteMedia ? remoteCrops : localDocument.crops);
+            setShareReveals(hasRemoteMedia ? remoteReveals : localDocument.shareReveals ?? {});
             setContentOverrides(sanitizeEditorialContentOverrides(nextPreview.editorial_content));
             setAutomaticSaintDraft(null);
           }
@@ -717,6 +731,7 @@ export default function EditorPage() {
   async function persistMediaDocument(nextOverrides: EditorialMediaOverrides, nextCrops: EditorialMediaCrops) {
     const overrides = sanitizeEditorialMediaOverrides(nextOverrides);
     const crops = sanitizeEditorialMediaCrops(nextCrops);
+    const reveals = sanitizeEditorialShareReveals(shareReveals);
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), EDITORIAL_MEDIA_REQUEST_TIMEOUT_MS);
 
@@ -726,7 +741,7 @@ export default function EditorPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ data: date.trim(), overrides, crops }),
+        body: JSON.stringify({ data: date.trim(), overrides, crops, shareReveals: reveals }),
         signal: controller.signal,
       });
 
@@ -735,12 +750,14 @@ export default function EditorPage() {
         throw new Error(errorText || `Errore ${response.status}`);
       }
 
-      const result = await response.json() as { overrides?: unknown; crops?: unknown };
+      const result = await response.json() as { overrides?: unknown; crops?: unknown; shareReveals?: unknown };
       const savedOverrides = sanitizeEditorialMediaOverrides(result.overrides ?? overrides);
       const savedCrops = sanitizeEditorialMediaCrops(result.crops ?? crops);
-      saveEditorialMediaDocument(date.trim(), { overrides: savedOverrides, crops: savedCrops });
+      const savedReveals = sanitizeEditorialShareReveals(result.shareReveals ?? reveals);
+      saveEditorialMediaDocument(date.trim(), { overrides: savedOverrides, crops: savedCrops, shareReveals: savedReveals });
       setMediaOverrides(savedOverrides);
       setMediaCrops(savedCrops);
+      setShareReveals(savedReveals);
       return { savedOverrides, savedCrops };
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
@@ -873,12 +890,12 @@ export default function EditorPage() {
     }
 
     setMediaStatus('loading');
-    setMediaMessage('Pubblico le immagini nella tavola condivisa…');
+    setMediaMessage('Pubblico media e impostazioni della share…');
 
     try {
       await persistMediaDocument(mediaOverrides, mediaCrops);
       setMediaStatus('success');
-      setMediaMessage('Immagini pubblicate in Supabase: ora valgono per tutti i visitatori.');
+      setMediaMessage('Media e impostazioni share pubblicati per questa data.');
     } catch (error) {
       setMediaStatus('error');
       setMediaMessage(error instanceof Error ? error.message : 'Pubblicazione delle immagini non riuscita.');
@@ -886,7 +903,7 @@ export default function EditorPage() {
   }
 
   async function handleClearMedia() {
-    if (!window.confirm(`Rimuovere tutte le immagini manuali del ${date}?`)) return;
+    if (!window.confirm(`Rimuovere immagini manuali, inquadrature e impostazioni share del ${date}?`)) return;
     setMediaStatus('loading');
     setMediaMessage('Rimuovo le immagini dalla tavola condivisa…');
 
@@ -896,7 +913,7 @@ export default function EditorPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ data: date.trim(), overrides: {}, crops: {} }),
+        body: JSON.stringify({ data: date.trim(), overrides: {}, crops: {}, shareReveals: {} }),
       });
 
       if (!response.ok) {
@@ -907,8 +924,9 @@ export default function EditorPage() {
       clearEditorialMediaOverrides(date.trim());
       setMediaOverrides({});
       setMediaCrops({});
+      setShareReveals({});
       setMediaStatus('success');
-      setMediaMessage('Immagini manuali rimosse dalla tavola condivisa.');
+      setMediaMessage('Media e impostazioni share rimossi per questa data.');
     } catch (error) {
       setMediaStatus('error');
       setMediaMessage(error instanceof Error ? error.message : 'Rimozione delle immagini non riuscita.');
@@ -1215,6 +1233,13 @@ export default function EditorPage() {
   const contentUnsaved = generationMode === 'manual'
     ? JSON.stringify(manualDraft) !== manualSavedSignature
     : automaticContentDirty;
+  const saintPreviewPayload = !previewLoading && previewData?.data === date.trim()
+    && editorContentValue.santi.length > 0
+    && editorContentValue.santi.every(saint => saint.nome.trim() && saint.biografia.trim())
+    ? createSaintSharePayload(editorContentValue, { date: date.trim(), saintMedia: {
+      overrides: mediaOverrides, crop: mediaCrops.tavola_santi,
+      artwork: saintPreviewArtwork?.saintName === editorContentValue.santi[0]?.nome.trim() ? saintPreviewArtwork : null,
+    } }) : undefined;
 
   return (
     <EditorShell
@@ -1528,16 +1553,28 @@ export default function EditorPage() {
             </section>
           ) : null}
 
+          <ShareRevealEditor title="Condividi · Santo" date={date} value={shareReveals.saint}
+            previewPayload={saintPreviewPayload} hasImage={!!saintPreviewPayload?.artwork}
+            disabled={mediaStatus === 'loading' || artworkLoading || previewLoading}
+            onChange={(shareReveal: ShareRevealConfig) => {
+              setShareReveals(current => ({ ...current, saint: shareReveal }));
+              setMediaStatus('idle'); setMediaMessage('');
+            }}
+            onReset={() => {
+              setShareReveals(current => { const next = { ...current }; delete next.saint; return next; });
+              setMediaStatus('idle'); setMediaMessage('');
+            }} />
+
           <div className="editor-media-actions">
-            <p>Le immagini manuali prendono il posto del risultato automatico nella home e nella tavola, per tutti i visitatori. Le inquadrature qui sopra riguardano solo la tavola.</p>
+            <p>Pubblica insieme le immagini, le inquadrature della Tavola e le impostazioni share per questa data.</p>
             <div>
-              <button type="button" className="editor-media-clear" onClick={() => void handleClearMedia()} disabled={mediaStatus === 'loading' || artworkLoading || (!Object.keys(mediaOverrides).length && !Object.keys(mediaCrops).length)}>
+              <button type="button" className="editor-media-clear" onClick={() => void handleClearMedia()} disabled={mediaStatus === 'loading' || artworkLoading || (!Object.keys(mediaOverrides).length && !Object.keys(mediaCrops).length && !Object.keys(shareReveals).length)}>
                 <RotateCcw aria-hidden="true" />
                 <span>Svuota questa data</span>
               </button>
               <button type="button" className="editor-media-save" onClick={() => void handleSaveMedia()} disabled={mediaStatus === 'loading' || artworkLoading}>
                 <Save aria-hidden="true" />
-                <span>{artworkLoading ? 'Attivo…' : mediaStatus === 'loading' ? 'Pubblico…' : 'Pubblica immagini'}</span>
+                <span>{artworkLoading ? 'Attivo…' : mediaStatus === 'loading' ? 'Pubblico…' : 'Pubblica media e share'}</span>
               </button>
             </div>
           </div>

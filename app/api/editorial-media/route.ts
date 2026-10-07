@@ -3,7 +3,10 @@ import { NextResponse } from 'next/server';
 import {
   sanitizeEditorialMediaCrops,
   sanitizeEditorialMediaOverrides,
+  getStoredEditorialShareReveals,
+  serializeEditorialMediaCrops,
 } from '@/lib/editorial-media';
+import { sanitizeEditorialShareReveals } from '@/lib/share/reveal';
 import { getEditorAuthorization } from '@/lib/editor-auth';
 import { prepareEditorialArchivePortrait } from '@/lib/archive-portrait-server';
 
@@ -11,6 +14,7 @@ type EditorialMediaPayload = {
   data?: unknown;
   overrides?: unknown;
   crops?: unknown;
+  shareReveals?: unknown;
 };
 
 const EDITORIAL_MEDIA_MUTATION_TIMEOUT_MS = 15_000;
@@ -73,21 +77,27 @@ export async function POST(request: Request) {
   // The client payload contains only public sections, never internal thumbnail metadata.
   const readSignal = AbortSignal.timeout(EDITORIAL_MEDIA_MUTATION_TIMEOUT_MS);
   let previousOverrides: Record<string, unknown> = {};
+  let previousCrops: unknown;
   let author = '';
   try {
     const [{ data: previous, error }, { data: day, error: dayError }] = await Promise.all([
-      supabase.from('editorial_media_overrides').select('overrides').eq('data', dataIso).abortSignal(readSignal).maybeSingle(),
+      supabase.from('editorial_media_overrides').select('overrides, crops').eq('data', dataIso).abortSignal(readSignal).maybeSingle(),
       supabase.from('contenuti_giornalieri').select('autore_giorno').eq('data', dataIso).abortSignal(readSignal).maybeSingle(),
     ]);
     if (error || dayError) throw error ?? dayError;
     previousOverrides = previous?.overrides ?? {};
+    previousCrops = previous?.crops;
     author = day?.autore_giorno ?? '';
   } catch (error) {
     return mutationErrorResponse('lettura', error, readSignal);
   }
   const pendingOverrides = await prepareEditorialArchivePortrait(dataIso, author, supabase, overrides, previousOverrides);
+  // Older clients may omit the new field; preserve their date's saved share configuration.
+  const shareReveals = payload.shareReveals === undefined
+    ? getStoredEditorialShareReveals(previousCrops) : sanitizeEditorialShareReveals(payload.shareReveals);
+  const storedCrops = serializeEditorialMediaCrops(crops, shareReveals);
 
-  if (Object.keys(pendingOverrides).length === 0 && Object.keys(crops).length === 0) {
+  if (Object.keys(pendingOverrides).length === 0 && Object.keys(storedCrops).length === 0) {
     const signal = AbortSignal.timeout(EDITORIAL_MEDIA_MUTATION_TIMEOUT_MS);
     try {
       const { error } = await supabase
@@ -104,7 +114,7 @@ export async function POST(request: Request) {
       return mutationErrorResponse('rimozione', error, signal);
     }
 
-    return NextResponse.json({ ok: true, data: dataIso, overrides: {}, crops: {} });
+    return NextResponse.json({ ok: true, data: dataIso, overrides: {}, crops: {}, shareReveals: {} });
   }
 
   const signal = AbortSignal.timeout(EDITORIAL_MEDIA_MUTATION_TIMEOUT_MS);
@@ -114,7 +124,7 @@ export async function POST(request: Request) {
       .upsert({
         data: dataIso,
         overrides: pendingOverrides,
-        crops,
+        crops: storedCrops,
         updated_at: new Date().toISOString(),
       }, { onConflict: 'data' })
       .retry(false)
@@ -127,5 +137,5 @@ export async function POST(request: Request) {
     return mutationErrorResponse('salvataggio', error, signal);
   }
 
-  return NextResponse.json({ ok: true, data: dataIso, overrides, crops });
+  return NextResponse.json({ ok: true, data: dataIso, overrides, crops, shareReveals });
 }

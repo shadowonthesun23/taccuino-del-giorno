@@ -62,6 +62,7 @@ import { normalizeBibleReference } from '@/app/lib/readingCardDesign';
 import { getApodOriginalResolutionUrl } from '@/lib/apod';
 import { useTheme } from './ThemeProvider';
 import type { EditorialMediaCrops, EditorialMediaOverrides } from '@/lib/editorial-media';
+import { sanitizeEditorialShareReveals } from '@/lib/share/reveal';
 import type { SceneDraft, SceneViewport } from '@/lib/scene-draft';
 import {
   DEFAULT_EDITORIAL_MEDIA_CROP,
@@ -918,9 +919,10 @@ function NotebookHomeContent({
         if (requestId !== latestDayRequestId) return;
         const remoteEditorialMedia = sanitizeEditorialMediaOverrides(dati.editorial_media);
         const remoteEditorialMediaCrops = sanitizeEditorialMediaCrops(dati.editorial_media_crops);
+        const remoteShareReveals = sanitizeEditorialShareReveals(dati.editorial_share_reveals);
         const localEditorialMediaDocument = getEditorialMediaDocument(dataIso ?? oggi);
         const hasRemoteEditorialMedia = Object.keys(remoteEditorialMedia).length > 0
-          || Object.keys(remoteEditorialMediaCrops).length > 0;
+          || Object.keys(remoteEditorialMediaCrops).length > 0 || Object.keys(remoteShareReveals).length > 0;
         const editorialMediaForDay = hasRemoteEditorialMedia
           ? remoteEditorialMedia
           : localEditorialMediaDocument.overrides;
@@ -931,9 +933,10 @@ function NotebookHomeContent({
           editorialMediaForDay,
           dati.foto_autore_url,
         );
-        const nextData = resolvedAuthorImage
-          ? { ...dati, foto_autore_url: resolvedAuthorImage }
-          : dati;
+        const nextData = { ...dati,
+          ...(resolvedAuthorImage ? { foto_autore_url: resolvedAuthorImage } : {}),
+          editorial_share_reveals: hasRemoteEditorialMedia ? remoteShareReveals : localEditorialMediaDocument.shareReveals ?? {},
+        };
         setData(nextData); setDataOriginale(nextData); setEditorialMedia(editorialMediaForDay); setEditorialMediaCrops(editorialMediaCropsForDay); setDataSelezionata(dataIso); setLoading(false); setActiveSection(targetSection ?? 'autore'); setContentKey(k => k + 1);
         if (!usePageTurn) {
           setIsPreloadExiting(true);

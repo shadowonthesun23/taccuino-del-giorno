@@ -1,3 +1,5 @@
+import type { ShareRevealConfig, ShareRevealSelection } from './reveal.ts';
+
 export type ShareFormat = 'post' | 'story';
 export type ShareTheme = 'light' | 'dark';
 export type ShareContentType = 'poem' | 'quote' | 'word' | 'bible' | 'author' | 'saint' | 'event';
@@ -63,6 +65,7 @@ export interface SaintSharePayload {
   type: 'saint';
   saints: SaintShareEntry[];
   artwork?: SaintShareArtwork;
+  shareReveal?: ShareRevealConfig;
   date: string;
   url: string;
   seal: 'editorial';
@@ -246,14 +249,17 @@ export interface SaintShareLayout extends ShareDocumentLayout<SaintSharePage> {
   biographySize: number;
   typography: SaintShareTypography;
   title: SaintShareTitle;
+  reveal?: ShareRevealSelection;
   artwork?: { dataUrl: string; top: number; width: number; height: number };
 }
 
 export interface SaintShareTitle {
   width: number;
   size: number;
+  lineHeight: number;
   letterSpacing: number;
-  lines: 1 | 2;
+  lines: 1 | 2 | 3;
+  text?: string;
   height: number;
   top: number;
   overArtwork: boolean;

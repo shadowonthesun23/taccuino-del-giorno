@@ -4,6 +4,7 @@ import type { ShareImageRequest } from './home.ts';
 import type { SharePayload } from './types.ts';
 import { getPublicShareUrl } from '../public-urls.ts';
 import { normalizeEditorialMediaValue, sanitizeEditorialMediaCrop } from '../editorial-media.ts';
+import { normalizeShareReveal } from './reveal.ts';
 
 // Existing manual editorial images may contain up to 700k of encoded raster.
 export const MAX_SHARE_REQUEST_BYTES = 800_000;
@@ -64,7 +65,8 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
       const credit = text(image.credit, 'credit', 3_000);
       artwork = { imageUrl, crop, credit: /inserita manualmente/iu.test(credit) ? '' : credit };
     }
-    payload = { ...common, type: 'saint', saints, ...(artwork ? { artwork } : {}) };
+    payload = { ...common, type: 'saint', saints, ...(artwork ? { artwork } : {}),
+      ...(data.shareReveal !== undefined ? { shareReveal: normalizeShareReveal(data.shareReveal) } : {}) };
   } else if (data.type === 'word') {
     payload = {
       date, url, type: 'word', seal: data.seal as 'day' | 'editorial',

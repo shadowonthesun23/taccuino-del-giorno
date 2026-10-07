@@ -4,6 +4,7 @@ import type { AuthorWorksCollection } from './author-works';
 import type { AnnotationMode, DailyAnnotationSets } from './annotations';
 import type { MusicTrack } from './music-tracks';
 import type { AuthorMetadata } from './author-metadata';
+import type { EditorialShareReveals } from './share/reveal';
 
 export type LanguageCode = 'IT' | 'EN' | 'FR' | 'DE' | 'ES' | 'PT';
 export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -100,6 +101,7 @@ export interface ApodData {
 }
 
 export interface DatiTaccuino {
+  editorial_share_reveals?: EditorialShareReveals;
   data?: string;
   data_odierna: string;
   autore_giorno: string;

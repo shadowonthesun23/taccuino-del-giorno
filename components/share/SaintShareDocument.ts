@@ -5,17 +5,22 @@ import { SHARE_FONTS, SHARE_PALETTES, SHARE_TYPE } from '../../lib/share/tokens.
 import type { SaintShareBlock, SaintShareLayout, SaintSharePage, SaintSharePayload, SaintShareTitle, SaintShareTypography, ShareRenderOptions } from '../../lib/share/types.ts';
 import { ShareDocumentBase } from './ShareDocumentBase.ts';
 import { ShareDocumentFooter } from './SharePrimitives.ts';
+import { ShareRevealFooter } from './ShareRevealFooter.ts';
 
 const column: CSSProperties = { display: 'flex', flexDirection: 'column', flexShrink: 0 };
 
-export function SaintShareName(payload: SaintSharePayload, width: number, options: ShareRenderOptions, title?: Pick<SaintShareTitle, 'width' | 'size' | 'letterSpacing' | 'overArtwork'>) {
+export function SaintShareName(payload: SaintSharePayload, width: number, options: ShareRenderOptions, title?: Pick<SaintShareTitle, 'width' | 'size' | 'lineHeight' | 'letterSpacing' | 'overArtwork' | 'text'>) {
   const palette = SHARE_PALETTES[options.theme];
+  const lines = title?.text?.split('\n');
   return h('div', { 'data-share-box': 'saint-name', style: { ...column, width: title?.width ?? width,
     fontFamily: SHARE_FONTS.display,
     fontSize: title?.size ?? (payload.saints.length > 1 ? SAINT_TYPE.multipleName : SAINT_TYPE.name)[options.format],
-    lineHeight: 1.4, letterSpacing: title?.letterSpacing ?? 0, color: palette.ink,
+    lineHeight: title?.lineHeight ?? 1.4, letterSpacing: title?.letterSpacing ?? 0, color: palette.ink,
     ...(title?.overArtwork ? { textShadow: `0 0 6px ${palette.paper}` } : {}),
-    whiteSpace: 'pre-wrap', wordBreak: 'break-word', paddingTop: 8, paddingBottom: 4 } }, payload.saints[0].name);
+    whiteSpace: 'pre-wrap', wordBreak: 'break-word', paddingTop: 8, paddingBottom: 4 } },
+    lines && lines.length > 1 ? lines.map((line, index) => h('div', { key: index, style: {
+      display: 'flex', flexShrink: 0, width: '100%', whiteSpace: 'nowrap', wordBreak: 'normal',
+    } }, line)) : title?.text ?? payload.saints[0].name);
 }
 
 export function SaintShareHeader(payload: SaintSharePayload, width: number, options: ShareRenderOptions, index = 1, total = 1, typography: SaintShareTypography = SAINT_STANDARD_TYPOGRAPHY, title?: SaintShareTitle) {
@@ -57,8 +62,9 @@ export function SaintShareCredit(credit: string, width: number, options: ShareRe
     color: SHARE_PALETTES[options.theme].muted, whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, credit);
 }
 
-export function SaintShareFooter(payload: SaintSharePayload, width: number, options: ShareRenderOptions, seal: string, showCredit = false, typography: SaintShareTypography = SAINT_STANDARD_TYPOGRAPHY) {
-  const brand = ShareDocumentFooter({ source: '', date: payload.date, url: payload.url }, width, options.theme, seal, options.format);
+export function SaintShareFooter(payload: SaintSharePayload, width: number, options: ShareRenderOptions, seal: string, showCredit = false, typography: SaintShareTypography = SAINT_STANDARD_TYPOGRAPHY, verticalFull = false) {
+  const brand = verticalFull ? ShareRevealFooter(payload, width, options.theme, seal, options.format)
+    : ShareDocumentFooter({ source: '', date: payload.date, url: payload.url }, width, options.theme, seal, options.format);
   return h('div', { 'data-share-box': 'footer', style: { ...column, width, gap: typography.creditGap } },
     cloneElement(brand, { 'data-share-box': 'saint-brand-footer' }),
     showCredit && payload.artwork?.credit ? SaintShareCredit(payload.artwork.credit, width, options) : null);
@@ -69,7 +75,8 @@ export function SaintShareDocument(payload: SaintSharePayload, layout: SaintShar
     key: block.id, style: { ...column, marginTop: index ? layout.typography.sectionGap : 0 },
   }, SaintShareFragment(payload, block, page.textWidth, layout, layout.biographySize, layout.typography))));
   const art = layout.artwork;
+  const verticalFull = !!art && layout.reveal?.variant === 'vertical-full';
   // Full-bleed painting + textured paper are composed by Sharp below this transparent document.
   return ShareDocumentBase(layout, SaintShareHeader(payload, page.textWidth, layout, page.index, page.total, layout.typography, layout.title),
-    [text], SaintShareFooter(payload, layout.contentWidth, layout, seal, !!art, layout.typography));
+    [text], SaintShareFooter(payload, verticalFull ? page.textWidth : layout.contentWidth, layout, seal, !!art, layout.typography, verticalFull));
 }
