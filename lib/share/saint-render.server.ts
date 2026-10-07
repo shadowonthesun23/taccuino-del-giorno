@@ -4,11 +4,13 @@ import satori from 'satori';
 import { loadShareAssets, type ShareAssets } from './assets.server.ts';
 import { getShareFrame, getShareSeal, measureShareDocument, measureShareNodes, renderSharePages } from './renderer.server.ts';
 import { paintSaintArtwork, prepareSaintArtwork } from './saint-image.server.ts';
+import { fitClassicSaintShareTitle, paintClassicSaintArtwork } from './saint-classic.server.ts';
+import { resolveShareCardStyle } from './card-style.ts';
 import { paperTearBoundary, type PaperRevealVeil } from './paper-reveal.server.ts';
 import { resolveShareReveal } from './reveal.ts';
 import { SAINT_TYPE, saintTypographyCandidates } from './saint.ts';
 import { SHARE_FONTS } from './tokens.ts';
-import { ShareLayoutError, type SaintShareBlock, type SaintShareLayout, type SaintSharePayload, type SaintShareTitle, type ShareLayoutFrame, type ShareRenderOptions } from './types.ts';
+import { ShareLayoutError, type SaintShareBlock, type SaintShareLayout, type SaintSharePayload, type SaintShareTitle, type ShareLayoutFrame, type ShareRenderOptions, type SaintShareRenderOptions } from './types.ts';
 
 export const SAINT_TITLE_PAPER_GAP = 24;
 const SAINT_TITLE_INK_GUARD = 8;
@@ -113,19 +115,21 @@ export async function fitSaintShareTitle(payload: SaintSharePayload, options: Sh
 }
 
 /** One measured editorial page. The background consumes no text capacity. */
-export async function layoutSaintShare(payload: SaintSharePayload, options: ShareRenderOptions, providedAssets?: ShareAssets): Promise<SaintShareLayout> {
+export async function layoutSaintShare(payload: SaintSharePayload, options: SaintShareRenderOptions, providedAssets?: ShareAssets): Promise<SaintShareLayout> {
   if (!payload.saints.length || payload.saints.some(saint => !saint.name.trim())) throw new ShareLayoutError('È necessario il nome reale del santo.');
   const assets = providedAssets ?? await loadShareAssets();
-  const canvas = getShareFrame(options);
-  const prepared = await prepareSaintArtwork(payload.artwork);
+  const canvas = getShareFrame({ format: options.format, theme: options.theme });
+  // Requests without a user style retain the approved Editor/material path verbatim.
+  const cardStyle = options.cardStyle === undefined ? 'material' : resolveShareCardStyle(payload, options.cardStyle);
+  const prepared = cardStyle === 'base' ? undefined : await prepareSaintArtwork(payload.artwork);
   const illustratedSingle = !!prepared && payload.saints.length === 1;
   const readingWidth = illustratedSingle ? Math.round(canvas.contentWidth * 0.6) : canvas.contentWidth;
   const textWidth = readingWidth;
-  const reveal = prepared ? resolveShareReveal(payload.date, payload.shareReveal) : undefined;
+  const reveal = prepared && cardStyle === 'material' ? resolveShareReveal(payload.date, payload.shareReveal) : undefined;
   const verticalFull = reveal?.variant === 'vertical-full';
   const candidates = saintTypographyCandidates();
   let paper: SaintTitlePaperArea | undefined;
-  if (prepared) {
+  if (prepared && cardStyle === 'material') {
     const standard = candidates[0];
     const heights = await measureShareNodes([
       SaintShareHeader(payload, readingWidth, options, 1, 1, standard),
@@ -141,7 +145,9 @@ export async function layoutSaintShare(payload: SaintSharePayload, options: Shar
       top: canvas.safeArea.top + heights.get('saint-eyebrow')! + Math.min(...gaps),
       topRange: Math.max(...gaps) - Math.min(...gaps), veils: [veil, { ...veil, footerTop: compactFooterTop }] };
   }
-  let title = await fitSaintShareTitle(payload, options, readingWidth, canvas.contentWidth, assets, paper);
+  let title = (prepared && cardStyle === 'classic'
+    ? await fitClassicSaintShareTitle(payload, options, readingWidth, canvas.contentWidth, true, assets) : undefined)
+    ?? await fitSaintShareTitle(payload, options, readingWidth, canvas.contentWidth, assets, paper);
   let typography = candidates[0];
   let frame: ShareLayoutFrame | undefined;
   let blocks: SaintShareBlock[] = [], contentHeight = 0;
@@ -177,7 +183,8 @@ export async function layoutSaintShare(payload: SaintSharePayload, options: Shar
   let artwork: SaintShareLayout['artwork'];
   if (prepared) {
     const { width, height } = canvas;
-    const dataUrl = await paintSaintArtwork(prepared.bytes, payload.artwork!, width, height, options.theme,
+    const paint = cardStyle === 'classic' ? paintClassicSaintArtwork : paintSaintArtwork;
+    const dataUrl = await paint(prepared.bytes, payload.artwork!, width, height, options.theme,
       { readingRight: canvas.inset + textWidth + 16, footerTop: frame.footerTop, top: canvas.safeArea.top, date: payload.date, reveal: payload.shareReveal,
         ...(title.overArtwork ? { title: { left: canvas.inset + textWidth + 16, top: title.top,
           width: title.width - textWidth - 16, height: title.height } } : {}) });
@@ -187,7 +194,7 @@ export async function layoutSaintShare(payload: SaintSharePayload, options: Shar
     textWidth, textCapacity: frame.bodyCapacity, showArtwork: !!artwork }], ...(artwork ? { artwork, reveal } : {}) };
 }
 
-export async function renderSaintShare(payload: SaintSharePayload, options: ShareRenderOptions) {
+export async function renderSaintShare(payload: SaintSharePayload, options: SaintShareRenderOptions) {
   const assets = await loadShareAssets();
   const layout = await layoutSaintShare(payload, options, assets);
   return { layout, ...await renderSharePages(layout, (page, seal) => SaintShareDocument(payload, layout, page, seal), assets,

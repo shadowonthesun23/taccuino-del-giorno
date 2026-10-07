@@ -1,7 +1,8 @@
 import { formatShareDate } from './metadata.ts';
 import { isSameOriginRequest } from '../editor-origin.ts';
 import type { ShareImageRequest } from './home.ts';
-import type { SharePayload } from './types.ts';
+import type { ShareCardStyle, SharePayload } from './types.ts';
+import { getAvailableShareCardStyles } from './card-style.ts';
 import { getPublicShareUrl } from '../public-urls.ts';
 import { normalizeEditorialMediaValue, sanitizeEditorialMediaCrop } from '../editorial-media.ts';
 import { normalizeShareReveal } from './reveal.ts';
@@ -38,6 +39,9 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
   }
   if (data.type === 'quote' ? !['editorial', 'signature'].includes(String(options.composition)) : options.composition !== undefined) {
     throw new ShareRequestError('Composizione Share non valida.');
+  }
+  if (options.cardStyle !== undefined && (data.type !== 'saint' || !['base', 'classic', 'material'].includes(String(options.cardStyle)))) {
+    throw new ShareRequestError('Stile Share non valido.');
   }
   const date = text(data.date, 'date', 10, true);
   try { formatShareDate(date); } catch { throw new ShareRequestError('Data Share non valida.'); }
@@ -90,10 +94,15 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
       ? { ...editorial, type: 'poem', author: text(data.author, 'author', 300, true) }
       : { ...editorial, type: 'bible' };
   }
+  if (payload.type === 'saint' && options.cardStyle !== undefined
+    && !getAvailableShareCardStyles(payload).includes(options.cardStyle as ShareCardStyle)) {
+    throw new ShareRequestError('Stile Share non disponibile per questa giornata.');
+  }
   return {
     payload,
     options: { format: options.format as 'post' | 'story', theme: options.theme as 'light' | 'dark',
-      ...(data.type === 'quote' ? { composition: options.composition as 'editorial' | 'signature' } : {}) },
+      ...(data.type === 'quote' ? { composition: options.composition as 'editorial' | 'signature' } : {}),
+      ...(data.type === 'saint' && options.cardStyle !== undefined ? { cardStyle: options.cardStyle as ShareCardStyle } : {}) },
   };
 }
 

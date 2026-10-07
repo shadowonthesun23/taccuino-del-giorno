@@ -31,6 +31,18 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
   shareComposition: {
     IT: 'Composizione', EN: 'Composition', FR: 'Composition', DE: 'Komposition', ES: 'Composición', PT: 'Composição',
   },
+  shareCardStyle: {
+    IT: 'Stile della card', EN: 'Card style', FR: 'Style de la carte', DE: 'Kartenstil', ES: 'Estilo de la tarjeta', PT: 'Estilo do cartão',
+  },
+  shareStyleBase: {
+    IT: 'Base', EN: 'Base', FR: 'Base', DE: 'Basis', ES: 'Base', PT: 'Base',
+  },
+  shareStyleClassic: {
+    IT: 'Classico', EN: 'Classic', FR: 'Classique', DE: 'Klassisch', ES: 'Clásico', PT: 'Clássico',
+  },
+  shareStyleMaterial: {
+    IT: 'Materico', EN: 'Textured', FR: 'Matière', DE: 'Papierstruktur', ES: 'Texturado', PT: 'Texturizado',
+  },
   shareEditorial: {
     IT: 'Editoriale', EN: 'Editorial', FR: 'Éditoriale', DE: 'Editorial', ES: 'Editorial', PT: 'Editorial',
   },

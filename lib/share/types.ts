@@ -2,6 +2,7 @@ import type { ShareRevealConfig, ShareRevealSelection } from './reveal.ts';
 
 export type ShareFormat = 'post' | 'story';
 export type ShareTheme = 'light' | 'dark';
+export type ShareCardStyle = 'base' | 'classic' | 'material';
 export type ShareContentType = 'poem' | 'quote' | 'word' | 'bible' | 'author' | 'saint' | 'event';
 export type ShareSeal = 'editorial' | 'day' | 'archive-cream' | 'archive-knockout';
 
@@ -82,6 +83,11 @@ export type SharePayload = PoemSharePayload | BibleSharePayload | QuoteSharePayl
 export interface ShareRenderOptions {
   format: ShareFormat;
   theme: ShareTheme;
+}
+
+export interface SaintShareRenderOptions extends ShareRenderOptions {
+  /** Absent for the existing Editor preview, which retains the approved reveal. */
+  cardStyle?: ShareCardStyle;
 }
 
 /** Insets for important editorial content; the paper still fills the whole image. */

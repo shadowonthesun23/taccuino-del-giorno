@@ -6,13 +6,13 @@ import { createPoemSharePayload } from './poem.ts';
 import { createQuoteSharePayload } from './quote.ts';
 import { createWordSharePayload } from './word.ts';
 import { createSaintSharePayload, type SaintShareMedia } from './saint.ts';
-import type { QuoteShareComposition, ShareFormat, SharePayload, ShareRenderOptions, ShareTheme } from './types.ts';
+import type { QuoteShareComposition, ShareCardStyle, ShareFormat, SharePayload, ShareRenderOptions, ShareTheme } from './types.ts';
 import { sanitizeEditorialShareReveals } from './reveal.ts';
 
 export type HomeShareType = SharePayload['type'];
 export type ShareMode = 'image' | 'text' | 'link';
 export interface SharePreferences extends ShareRenderOptions { composition: QuoteShareComposition }
-export interface ShareImageOptions extends ShareRenderOptions { composition?: QuoteShareComposition }
+export interface ShareImageOptions extends ShareRenderOptions { composition?: QuoteShareComposition; cardStyle?: ShareCardStyle }
 export interface ShareImageRequest { payload: SharePayload; options: ShareImageOptions }
 export interface ShareImageManifest {
   type: HomeShareType;
@@ -34,10 +34,11 @@ export function getSharePreferences(homeTheme: ShareTheme): SharePreferences {
 export function rememberSharePreferences(preferences: SharePreferences): void {
   sessionPreferences = { ...preferences };
 }
-export function getShareImageOptions(type: HomeShareType, preferences: SharePreferences): ShareImageOptions {
+export function getShareImageOptions(type: HomeShareType, preferences: SharePreferences, cardStyle?: ShareCardStyle): ShareImageOptions {
   return {
     format: preferences.format, theme: preferences.theme,
     ...(type === 'quote' ? { composition: preferences.composition } : {}),
+    ...(type === 'saint' && cardStyle ? { cardStyle } : {}),
   };
 }
 
