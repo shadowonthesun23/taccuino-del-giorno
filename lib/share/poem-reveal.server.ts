@@ -5,22 +5,41 @@ import type { ShareAssets } from './assets.server.ts';
 import { paintShareArtwork } from './artwork.server.ts';
 import { getShareFrame, getShareSeal, measureShareDocument } from './renderer.server.ts';
 import { paginateShareUnits } from './pagination.ts';
-import { resolveShareReveal } from './reveal.ts';
+import { resolveShareReveal, type ShareTearVariant } from './reveal.ts';
 import { SHARE_FONTS, SHARE_SPACE, SHARE_TYPE } from './tokens.ts';
 import { ShareLayoutError, type PoemShareLayout, type PoemSharePayload, type ShareMeasuredUnit } from './types.ts';
 
-/** Choose width from actual verses, never from the Saint's fixed reading column.
- * Keep 70–82% of the Base width with the same font; ordinary wrapping retains every original newline. */
-async function poemReadingWidth(base: PoemShareLayout, assets: ShareAssets) {
-  let longest = 0;
+const POEM_READING_RATIOS: Record<ShareTearVariant, number> = {
+  'soft-curve': 0.63, 'deep-curve': 0.60, 'narrow-reveal': 0.68, 'wide-reveal': 0.56, 'vertical-full': 0.60,
+};
+
+/** Leave real space for the portrait. Whole words, rather than whole verses,
+ * set the minimum width; every original verse remains an indivisible pagination unit. */
+async function poemReadingGeometry(payload: PoemSharePayload, base: PoemShareLayout, assets: ShareAssets, style: 'classic' | 'material', variant: ShareTearVariant) {
+  const longest = { body: 0, title: 0, author: 0 };
+  const words = [...new Set(base.pages.flatMap(page => page.units).flatMap(unit => unit.text.split(/\s+/u)).filter(Boolean))];
+  const groups = [
+    { kind: 'body', words, font: SHARE_FONTS.editorial, size: SHARE_TYPE.body },
+    { kind: 'title', words: (payload.title || payload.label).split(/\s+/u), font: SHARE_FONTS.display, size: SHARE_TYPE.title },
+    { kind: 'author', words: payload.author.split(/\s+/u), font: SHARE_FONTS.editorial, size: SHARE_TYPE.author[base.format] },
+  ] as const;
   await satori(h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', width: 32000 } },
-    ...base.pages[0].units.filter(unit => unit.text.trim()).map(unit => h('div', {
-      'data-poem-verse-width': unit.id, style: { display: 'flex', flexShrink: 0, whiteSpace: 'pre',
-        fontFamily: SHARE_FONTS.editorial, fontSize: SHARE_TYPE.body },
-    }, unit.text))), { width: 32000, fonts: assets.fonts, embedFont: false,
-    onNodeDetected: node => { if (node.props['data-poem-verse-width']) longest = Math.max(longest, node.width); },
+    ...groups.flatMap(group => group.words.map(word => h('div', {
+      'data-poem-word-width': group.kind, style: { display: 'flex', flexShrink: 0, whiteSpace: 'pre',
+        fontFamily: group.font, fontSize: group.size },
+    }, word)))), { width: 32000, fonts: assets.fonts, embedFont: false,
+    onNodeDetected: node => {
+      const kind = node.props['data-poem-word-width'] as keyof typeof longest | undefined;
+      if (kind) longest[kind] = Math.max(longest[kind], node.width);
+    },
   });
-  return Math.min(Math.round(base.contentWidth * 0.82), Math.max(Math.round(base.contentWidth * 0.70), Math.ceil(longest + 8)));
+  const textWidth = Math.min(Math.round(base.contentWidth * 0.78), Math.max(
+    Math.round(base.contentWidth * (style === 'classic' ? 0.66 : POEM_READING_RATIOS[variant])), Math.ceil(longest.body + 12)));
+  const fitWord = (size: number, wordWidth: number) => Math.max(1, Math.min(size, Math.floor(size * (textWidth - 12) / Math.max(1, wordWidth))));
+  return { textWidth, typography: {
+    titleSize: fitWord(SHARE_TYPE.title, longest.title), authorSize: fitWord(SHARE_TYPE.author[base.format], longest.author),
+    bodySize: fitWord(SHARE_TYPE.body, longest.body),
+  } };
 }
 
 /** Same stanza preference as Base, stopping after the complete opening page.
@@ -49,15 +68,17 @@ function firstPageUnits(units: ShareMeasuredUnit[], capacity: number) {
 
 export async function layoutPoemReveal(payload: PoemSharePayload, base: PoemShareLayout, assets: ShareAssets,
   bytes: Buffer, style: 'classic' | 'material'): Promise<PoemShareLayout> {
-  const canvas = getShareFrame({ format: base.format, theme: base.theme });
-  const textWidth = await poemReadingWidth(base, assets);
-  const verticalFull = style === 'material' && resolveShareReveal(payload.date, payload.shareReveal).variant === 'vertical-full';
+  const canvas = getShareFrame({ format: base.format, theme: base.theme,
+    ...(base.imageFormat ? { imageFormat: base.imageFormat } : {}) });
+  const variant = resolveShareReveal(payload.date, payload.shareReveal).variant;
+  const { textWidth, typography } = await poemReadingGeometry(payload, base, assets, style, variant);
+  const verticalFull = style === 'material' && variant === 'vertical-full';
   const baseUnits = base.pages.flatMap(page => page.units);
   const measure = (total: number) => measureShareDocument(canvas, assets, [
-    PoemShareHeader(payload, textWidth, base.theme, base.format, 1, total),
+    PoemShareHeader(payload, textWidth, base.theme, base.format, 1, total, false, typography),
     PoemIllustratedFooter(payload, verticalFull ? textWidth : base.contentWidth, base.theme, getShareSeal(assets, base), base.format, verticalFull),
-    ...baseUnits.map(unit => PoemShareLine(unit, textWidth, base.theme)),
-  ], SHARE_TYPE.body * SHARE_TYPE.bodyLineHeight);
+    ...baseUnits.map(unit => PoemShareLine(unit, textWidth, base.theme, typography)),
+  ], typography.bodySize * SHARE_TYPE.bodyLineHeight);
   let { frame, heights } = await measure(2);
   const measured = () => baseUnits.map(unit => ({ ...unit, height: heights.get(unit.id)! }));
   let first = firstPageUnits(measured(), frame.bodyCapacity);
@@ -67,9 +88,9 @@ export async function layoutPoemReveal(payload: PoemSharePayload, base: PoemShar
   }
   const continuationMeasurement = first.length < baseUnits.length
     ? (await measureShareDocument(canvas, assets, [
-      PoemShareHeader(payload, textWidth, base.theme, base.format, 2, 2, true),
+      PoemShareHeader(payload, textWidth, base.theme, base.format, 2, 2, true, typography),
       PoemIllustratedFooter(payload, verticalFull ? textWidth : base.contentWidth, base.theme, getShareSeal(assets, base), base.format, verticalFull),
-    ], SHARE_TYPE.body * SHARE_TYPE.bodyLineHeight)).frame : undefined;
+    ], typography.bodySize * SHARE_TYPE.bodyLineHeight)).frame : undefined;
   // Identical footer nodes can round differently in the measurement flow after
   // a shorter header. Anchor the template footer to the opening page exactly.
   const continuationFrame = continuationMeasurement ? { ...continuationMeasurement,
@@ -84,6 +105,6 @@ export async function layoutPoemReveal(payload: PoemSharePayload, base: PoemShar
     profileWidth: base.contentWidth * 0.6,
     date: payload.date, reveal: payload.shareReveal,
   }, style);
-  return { ...base, pages, ...(continuationFrame ? { continuationFrame } : {}), firstPage: { frame, textWidth, verticalFull,
+  return { ...base, pages, ...(continuationFrame ? { continuationFrame } : {}), firstPage: { frame, textWidth, typography, verticalFull,
     artwork: { dataUrl, width: base.width, height: base.height } } };
 }

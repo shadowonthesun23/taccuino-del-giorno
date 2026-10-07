@@ -16,7 +16,8 @@ import { handleShareImageRequest } from '../lib/share/service.server.ts';
 import { parseShareImageRequest, ShareRequestError } from '../lib/share/request.ts';
 import type { SaintShareArtwork, SaintShareLayout, SaintSharePayload } from '../lib/share/types.ts';
 import { ShareLayoutError } from '../lib/share/types.ts';
-import { DEFAULT_SHARE_REVEAL, getShareRevealImageCrop, normalizeShareReveal, resolveShareReveal } from '../lib/share/reveal.ts';
+import { DEFAULT_SHARE_REVEAL, normalizeShareReveal, resolveShareReveal } from '../lib/share/reveal.ts';
+import { paintPaperReveal } from '../lib/share/paper-reveal.server.ts';
 
 // Exact saved public record from /api/oggi?data=2026-08-06.
 const day = { santi: [{ nome: 'Trasfigurazione del Signore', ruolo: 'Festa del Signore', anni: 'evento evangelico',
@@ -68,9 +69,9 @@ test('Saint Home uses the shared trigger/modal and removes only the old saint ex
   assert.match(section, /className="saint-card-artwork saint-card-mounted-slide"/u, 'Public Home artwork stays unchanged.');
   assert.match(section, /onToggleSaved=\{\(\) => saveCard\('santi'/u);
   const trigger = readFileSync(new URL('../components/share/ShareButton.tsx', import.meta.url), 'utf8');
-  assert.match(trigger, /createHomeSharePayload\(type, data, \{ date, url, saintMedia \}\)/u);
+  assert.match(trigger, /createHomeSharePayload\(type, data, \{ date, url, saintMedia, poemMedia \}\)/u);
   assert.match(trigger, /<ShareDialog/u);
-  assert.deepEqual(getShareImageOptions('saint', { format: 'story', theme: 'dark', composition: 'signature' }), { format: 'story', theme: 'dark' });
+  assert.deepEqual(getShareImageOptions('saint', { format: 'story', theme: 'dark', composition: 'signature' }), { format: 'story', theme: 'dark', imageFormat: 'jpeg' });
 });
 
 test('Manual/automatic metadata, crop and complete biographies reuse the existing saint credit model', async () => {
@@ -253,9 +254,10 @@ test('Image X/Y/scale use the existing cover crop exactly once, deterministicall
   const neutral = { ...config, imageOffsetX: 0, imageOffsetY: 0, imageScale: 1 };
   const veil = { readingRight: 220, top: 25, footerTop: 500, date: base.date };
   const actual = await paintSaintArtwork(bytes, artwork, 400, 600, 'light', { ...veil, reveal: config });
-  const expected = await paintSaintArtwork(bytes, { ...artwork, crop: getShareRevealImageCrop(artwork.crop, config) },
-    400, 600, 'light', { ...veil, reveal: neutral });
-  assert.equal(actual, expected);
+  const { scaledWidth, scaledHeight, ...region } = saintArtworkCover(width, height, 400, 600, artwork.crop, config);
+  const cover = await sharp(bytes).resize(scaledWidth, scaledHeight, { fit: 'fill' }).extract(region).png().toBuffer();
+  const expected = await paintPaperReveal(cover, 400, 600, 'light', { ...veil, reveal: config });
+  assert.equal(actual, `data:image/png;base64,${expected.toString('base64')}`);
   assert.equal(actual, await paintSaintArtwork(bytes, artwork, 400, 600, 'light', { ...veil, reveal: config }));
   const standard = await paintSaintArtwork(bytes, artwork, 400, 600, 'light', { ...veil, reveal: neutral });
   for (const patch of [{ imageOffsetX: 15 }, { imageOffsetY: -15 }, { imageScale: 1.25 }]) {
@@ -268,7 +270,7 @@ test('Vertical-full renders through the bottom with its logo first on the paper 
   const payload = createSaintSharePayload(faustina, { date: '2026-10-05', shareReveal: normalizeShareReveal({ mode: 'manual', variant: 'vertical-full' }) });
   payload.artwork = { imageUrl: await raster(), credit: faustinaCredit, crop: { x: 50, y: 0, zoom: 1 } };
   for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) {
-    const result = await renderSaintShare(payload, { format, theme }), { layout } = result;
+    const result = await renderSaintShare(payload, { format, theme, imageFormat: 'png' }), { layout } = result;
     assert.deepEqual(layout.reveal, resolveShareReveal(payload.date, payload.shareReveal));
     assert.equal(reconstruct(layout, 0), faustina.santi[0].biografia);
     assert.ok(layout.title.lines <= 3 && layout.biographySize >= 28);

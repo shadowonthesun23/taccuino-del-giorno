@@ -2,7 +2,7 @@ import { formatShareDate } from './metadata.ts';
 import { isSameOriginRequest } from '../editor-origin.ts';
 import type { ShareImageRequest } from './home.ts';
 import type { ShareArtwork, ShareCardStyle, SharePayload } from './types.ts';
-import { getAvailableShareCardStyles } from './card-style.ts';
+import { getAvailableShareCardStyles, normalizeShareCardStyleConfig } from './card-style.ts';
 import { getPublicShareUrl } from '../public-urls.ts';
 import { normalizeEditorialMediaValue, sanitizeEditorialMediaCrop } from '../editorial-media.ts';
 import { normalizeShareReveal } from './reveal.ts';
@@ -74,7 +74,8 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
     });
     const artwork = parseShareArtwork(data.artwork);
     payload = { ...common, type: 'saint', saints, ...(artwork ? { artwork } : {}),
-      ...(data.shareReveal !== undefined ? { shareReveal: normalizeShareReveal(data.shareReveal) } : {}) };
+      ...(data.shareReveal !== undefined ? { shareReveal: normalizeShareReveal(data.shareReveal) } : {}),
+      ...(data.shareStyles !== undefined ? { shareStyles: normalizeShareCardStyleConfig(record(data.shareStyles)) } : {}) };
   } else if (data.type === 'word') {
     payload = {
       date, url, type: 'word', seal: data.seal as 'day' | 'editorial',
@@ -98,7 +99,8 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
       const artwork = parseShareArtwork(data.artwork);
       payload = { ...editorial, type: 'poem', author: text(data.author, 'author', 300, true),
         ...(artwork ? { artwork } : {}),
-        ...(data.shareReveal !== undefined ? { shareReveal: normalizeShareReveal(data.shareReveal) } : {}) };
+        ...(data.shareReveal !== undefined ? { shareReveal: normalizeShareReveal(data.shareReveal) } : {}),
+        ...(data.shareStyles !== undefined ? { shareStyles: normalizeShareCardStyleConfig(record(data.shareStyles)) } : {}) };
     } else payload = { ...editorial, type: 'bible' };
   }
   if ((payload.type === 'saint' || payload.type === 'poem') && options.cardStyle !== undefined

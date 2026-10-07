@@ -6,13 +6,15 @@ import { createHomeSharePayload } from '../lib/share/home.ts';
 import { getEditorialMediaDocument, saveEditorialMediaDocument, saveEditorialMediaOverrides } from '../lib/editorial-media.ts';
 import { DEFAULT_SHARE_REVEAL, normalizeShareReveal, resolveShareReveal, type ShareRevealConfig } from '../lib/share/reveal.ts';
 import { createSaintSharePayload } from '../lib/share/saint.ts';
+import { getAvailableShareCardStyles, getDefaultShareCardStyle, type ShareCardStyleConfig } from '../lib/share/card-style.ts';
 
 const require = createRequire(import.meta.url), ts = require('typescript') as typeof import('typescript');
 const { registerHooks } = require('node:module') as { registerHooks: (hooks: Record<string, unknown>) => void };
 const root = new URL('..', import.meta.url), moduleUrl = (source: string) => `data:text/javascript,${encodeURIComponent(source)}`;
 const rows = new Map<string, Record<string, unknown>>();
 const state = { allowed: true, reads: 0, writes: [] as { table: string; document: Record<string, unknown> | null }[],
-  day: { data: '2026-10-07', autore_giorno: 'Figura', santi: [{ nome: 'Santo', ruolo: 'Ruolo', anni: '', biografia: 'Biografia salvata.' }] } };
+  day: { data: '2026-10-07', autore_giorno: 'Figura', poesia: { autore: 'Poeta', fonte: 'Opera', testo: 'Primo verso\nSecondo verso', nota: '' },
+    santi: [{ nome: 'Santo', ruolo: 'Ruolo', anni: '', biografia: 'Biografia salvata.' }] } };
 const client = { from(table: string) {
   let date = '', action = 'read', document: Record<string, unknown> | null = null;
   const query = {
@@ -47,7 +49,7 @@ registerHooks({
       '@/lib/author-metadata': 'export const getAuthorMetadata=async()=>({imageUrl:null,birthDate:null,deathDate:null,gender:null});',
     };
     if (Object.hasOwn(mocks, specifier)) return next(moduleUrl(mocks[specifier]), context);
-    if (specifier === 'react' && context.parentURL?.endsWith('/ShareRevealEditor.tsx')) return next(moduleUrl('export const useId=()=>"reveal-editor";'), context);
+    if (specifier === 'react' && context.parentURL?.endsWith('/ShareRevealEditor.tsx')) return next(moduleUrl('export const useId=()=>"reveal-editor";export const useState=()=>[undefined,()=>{}];'), context);
     if (specifier.endsWith('.module.css')) return next(moduleUrl('export default {};'), context);
     if (specifier.startsWith('@/')) return next(new URL(`${specifier.slice(2)}.ts`, root).href, context);
     if (specifier.startsWith('.') && context.parentURL?.startsWith(root.href)) {
@@ -110,15 +112,48 @@ test('Legacy Media saves preserve the new namespace; settings alone persist; an 
   assert.equal(cleared.status, 200); assert.equal(rows.has(date), false);
 });
 
+test('Explicit independent Saint/Poem styles and the poet override round-trip through the existing JSON and public payloads', async () => {
+  const styles = { saint: { classic: false, material: true, defaultStyle: 'material' },
+    poem: { classic: true, material: false, defaultStyle: 'classic' } };
+  const overrides = { autore: 'https://example.test/figure.png', poesia: 'https://example.test/poet.webp',
+    poesia_artwork_author: 'Fotografo', poesia_artwork_title: 'Ritratto del poeta', poesia_artwork_source: 'Archivio' };
+  const crops = { tavola_poesia: { x: 30, y: 60, zoom: 1.2 } };
+  const response = await POST(request({ data: date, overrides, crops, shareStyles: styles, shareReveals: { poem: config } }));
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).shareStyles, styles);
+  assert.deepEqual((rows.get(date)?.crops as Record<string, unknown>).share_styles, styles);
+  const home = await GET(new Request(`http://localhost/api/oggi?data=${date}`)), day = await home.json();
+  assert.deepEqual(day.editorial_share_styles, styles);
+  assert.equal(day.editorial_media.autore, overrides.autore);
+  const payload = createHomeSharePayload('poem', day, { date, poemMedia: { overrides: day.editorial_media, crop: crops.tavola_poesia } });
+  assert.equal(payload.type, 'poem');
+  if (payload.type === 'poem') {
+    assert.equal(payload.artwork?.imageUrl, overrides.poesia);
+    assert.equal(payload.artwork?.credit, 'Fotografo · Ritratto del poeta · Archivio');
+    assert.deepEqual(payload.artwork?.crop, crops.tavola_poesia);
+    assert.deepEqual(payload.shareReveal, config);
+    assert.deepEqual(getAvailableShareCardStyles(payload), ['base', 'classic']);
+    assert.equal(getDefaultShareCardStyle(payload), 'classic');
+  }
+  const legacy = await POST(request({ data: date, overrides, crops }));
+  assert.deepEqual((await legacy.json()).shareStyles, styles, 'Omitted policy cannot erase a published explicit selection.');
+  assert.equal((await POST(request({ data: date, overrides: {}, crops: {}, shareReveals: {}, shareStyles: {} }))).status, 200);
+  assert.equal(rows.has(date), false);
+  const baseOnly = { poem: { classic: false, material: false, defaultStyle: 'base' } };
+  await POST(request({ data: date, overrides: {}, crops: {}, shareStyles: baseOnly }));
+  assert.deepEqual((rows.get(date)?.crops as Record<string, unknown>).share_styles, baseOnly, 'Explicit Base alone must persist without an image.');
+});
+
 test('Reveal writes retain Editor authorization; restore excludes share metadata from daily content', async () => {
   const writes = state.writes.length, reads = state.reads;
   state.allowed = false;
   try { assert.equal((await POST(request({ data: date, shareReveals: { saint: config } }))).status, 403); }
   finally { state.allowed = true; }
   assert.equal(state.writes.length, writes); assert.equal(state.reads, reads);
-  const response = await restore(request({ data: date, contenuto: { ...state.day, editorial_share_reveals: { saint: config } } }));
+  const response = await restore(request({ data: date, contenuto: { ...state.day, editorial_share_reveals: { saint: config }, editorial_share_styles: { poem: {} } } }));
   assert.equal(response.status, 200);
   assert.equal('editorial_share_reveals' in state.writes.at(-1)!.document!, false);
+  assert.equal('editorial_share_styles' in state.writes.at(-1)!.document!, false);
 });
 
 test('Local date documents retain reusable reveal settings, even without images, and other Media edits preserve them', () => {
@@ -127,10 +162,13 @@ test('Local date documents retain reusable reveal settings, even without images,
     getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value),
   } } });
   try {
-    assert.ok(saveEditorialMediaDocument(date, { overrides: {}, crops: {}, shareReveals: { saint: config } }));
+    const shareStyles = { poem: { classic: false, material: false, defaultStyle: 'base' as const } };
+    assert.ok(saveEditorialMediaDocument(date, { overrides: {}, crops: {}, shareReveals: { saint: config }, shareStyles }));
     assert.deepEqual(getEditorialMediaDocument(date).shareReveals, { saint: config });
+    assert.deepEqual(getEditorialMediaDocument(date).shareStyles, shareStyles);
     assert.ok(saveEditorialMediaOverrides(date, { opera: 'https://example.test/work.jpg' }));
     assert.deepEqual(getEditorialMediaDocument(date).shareReveals, { saint: config });
+    assert.deepEqual(getEditorialMediaDocument(date).shareStyles, shareStyles);
     assert.deepEqual(getEditorialMediaDocument('2026-10-06'), { overrides: {}, crops: {} });
     assert.ok(saveEditorialMediaDocument(date, { overrides: {}, crops: {} }));
     assert.deepEqual(getEditorialMediaDocument(date), { overrides: {}, crops: {} });
@@ -147,6 +185,7 @@ function nodes(tree: unknown): Node[] {
 }
 test('Editor controls display the dated automatic variant, respect manual selection and keep all image controls independent', () => {
   const changes: ShareRevealConfig[] = [], props = { date, title: 'Condividi · Santo', hasImage: true,
+    styleConfig: { classic: true, material: true, defaultStyle: 'classic' as const }, onStylesChange: () => {},
     onReset: () => {}, onChange: (value: ShareRevealConfig) => changes.push(value) };
   const control = (tree: unknown, field: string) => nodes(tree).find(node => node.props.id === `reveal-editor-${field}`)!;
   const change = (node: Node, value: string) => (node.props.onChange as (event: { target: { value: string } }) => void)({ target: { value } });
@@ -174,10 +213,33 @@ test('Editor preview receives current unsaved settings instead of the saved payl
   const current = { ...config, variant: 'wide-reveal' as const, imageOffsetX: -24, imageOffsetY: 17, imageScale: 1.55 };
   const preview = (value?: ShareRevealConfig) => {
     const tree = ShareRevealEditor({ date, title: 'Condividi · Santo', hasImage: true,
-      previewPayload, value, onChange: () => {}, onReset: () => {} });
+      styleConfig: { classic: true, material: true, defaultStyle: 'classic' },
+      previewPayload, value, onStylesChange: () => {}, onChange: () => {}, onReset: () => {} });
     return nodes(tree).find(node => node.props.payload)?.props.payload as typeof previewPayload;
   };
   assert.deepEqual(preview(current).shareReveal, current);
   assert.deepEqual(preview().shareReveal, DEFAULT_SHARE_REVEAL);
   assert.deepEqual(previewPayload.shareReveal, config, 'Preview does not mutate the saved configuration.');
+});
+
+test('Editor style controls are independent from tear selection, gate Material controls and preview the selected default', () => {
+  const changes: ShareCardStyleConfig[] = [], reveals: ShareRevealConfig[] = [];
+  const props = { date, title: 'Condividi · Poesia', contentType: 'poem' as const, hasImage: true, value: config,
+    onStylesChange: (value: ShareCardStyleConfig) => changes.push(value), onChange: (value: ShareRevealConfig) => reveals.push(value), onReset: () => {} };
+  const control = (tree: unknown, field: string) => nodes(tree).find(node => node.props.id === `reveal-editor-${field}`);
+  const baseOnly = ShareRevealEditor({ ...props, styleConfig: { classic: false, material: false, defaultStyle: 'base' } });
+  assert.equal(control(baseOnly, 'mode'), undefined); assert.equal(control(baseOnly, 'variant'), undefined);
+  assert.equal(control(baseOnly, 'imageScale'), undefined);
+  const classic = ShareRevealEditor({ ...props, styleConfig: { classic: true, material: false, defaultStyle: 'classic' } });
+  assert.equal(control(classic, 'mode'), undefined); assert.equal(control(classic, 'variant'), undefined);
+  assert.ok(control(classic, 'imageScale'));
+  (control(classic, 'material')!.props.onChange as (event: unknown) => void)({ target: { checked: true } });
+  assert.deepEqual(changes.at(-1), { classic: true, material: true, defaultStyle: 'classic' });
+  const both = ShareRevealEditor({ ...props, styleConfig: changes.at(-1)! });
+  (control(both, 'variant')!.props.onChange as (event: unknown) => void)({ target: { value: 'wide-reveal' } });
+  assert.equal(changes.length, 1, 'A tear edit cannot change the style/default or publish it.');
+  assert.equal(reveals.at(-1)?.variant, 'wide-reveal');
+  (control(both, 'default')!.props.onChange as (event: unknown) => void)({ target: { value: 'material' } });
+  const material = ShareRevealEditor({ ...props, styleConfig: changes.at(-1)! });
+  assert.equal(nodes(material).find(node => node.props.contentType === 'poem')!.props.cardStyle, 'material');
 });

@@ -24,6 +24,8 @@ import { createSaintSharePayload } from '@/lib/share/saint';
 import { createPoemSharePayload } from '@/lib/share/poem';
 import type { SaintArtwork } from '@/lib/saint-artwork';
 import { sanitizeEditorialShareReveals, type EditorialShareReveals, type ShareRevealConfig } from '@/lib/share/reveal';
+import { getEditorialShareCardStyleConfig, sanitizeEditorialShareStyles, type EditorialShareStyles } from '@/lib/share/card-style';
+import { POET_IMAGE_TYPES, readEditorialImageFile } from '@/lib/editorial-image-upload';
 import type { ArchivePortraitPosition } from '@/lib/archive-portrait-position';
 import workspaceStyles from './editorWorkspace.module.css';
 import { EDITORIAL_MEDIA_FIELDS } from '@/lib/editorial-order';
@@ -34,6 +36,7 @@ import {
   DEFAULT_EDITORIAL_MEDIA_CROP,
   getEditorialMediaCropImageStyle,
   getEditorialAuthorImage,
+  getEditorialPoemMedia,
   getEditorialAuthorManualSource,
   getEditorialAuthorSource,
   getEditorialMediaDocument,
@@ -82,6 +85,11 @@ const SAINT_ARTWORK_ATTRIBUTION_FIELDS = [
   { key: 'santi_artwork_title', label: 'Titolo dell’opera' },
   { key: 'santi_artwork_source', label: 'Collocazione / fonte' },
 ] as const;
+const POET_ARTWORK_ATTRIBUTION_FIELDS = [
+  { key: 'poesia_artwork_author', label: 'Autore / attribuzione' },
+  { key: 'poesia_artwork_title', label: 'Titolo dell’immagine' },
+  { key: 'poesia_artwork_source', label: 'Collocazione / fonte' },
+] as const;
 
 function mediaSearchQuery(id: EditorialMediaFieldId, preview: EditorPreviewData | null, author: string, date: string) {
   const currentAuthor = preview?.autore_giorno?.trim() || author.trim() || 'figura del giorno';
@@ -91,6 +99,8 @@ function mediaSearchQuery(id: EditorialMediaFieldId, preview: EditorPreviewData 
       return `${currentAuthor} ritratto`;
     case 'santi':
       return `${preview?.santi?.[0]?.nome?.trim() || 'santo del giorno'} immagine`;
+    case 'poesia':
+      return `${preview?.poesia?.autore?.trim() || 'poeta'} ritratto`;
     case 'opera':
       return `${preview?.keyword_arte_en?.trim() || 'artwork museum'} painting`;
     case 'musica':
@@ -242,46 +252,6 @@ function TableCropField({
   );
 }
 
-function readImageFile(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    if (!file.type.startsWith('image/')) {
-      reject(new Error('Scegli un file immagine.'));
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Impossibile leggere il file immagine.'));
-    reader.onload = () => {
-      const image = new Image();
-      image.onerror = () => reject(new Error('Impossibile preparare l’anteprima dell’immagine.'));
-      image.onload = () => {
-        const maxSide = 1400;
-        const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-        const context = canvas.getContext('2d');
-        if (!context) {
-          reject(new Error('Il browser non permette di preparare questa immagine.'));
-          return;
-        }
-
-        context.fillStyle = '#f8f6f0';
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
-        if (!normalizeEditorialMediaValue(dataUrl)) {
-          reject(new Error('L’immagine è troppo grande. Scegline una più leggera.'));
-          return;
-        }
-        resolve(dataUrl);
-      };
-      image.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
 export default function EditorPage() {
   const [date, setDate] = useState(todayInRome);
   const [author, setAuthor] = useState('');
@@ -295,6 +265,8 @@ export default function EditorPage() {
   const [mediaOverrides, setMediaOverrides] = useState<EditorialMediaOverrides>({});
   const [mediaCrops, setMediaCrops] = useState<EditorialMediaCrops>({});
   const [shareReveals, setShareReveals] = useState<EditorialShareReveals>({});
+  const [publishedShareReveals, setPublishedShareReveals] = useState<EditorialShareReveals>({});
+  const [shareStyles, setShareStyles] = useState<EditorialShareStyles>({});
   const [saintImageSource, setSaintImageSource] = useState('');
   const [saintPreviewArtwork, setSaintPreviewArtwork] = useState<(SaintArtwork & { saintName: string }) | null>(null);
   const [poetPreviewMedia, setPoetPreviewMedia] = useState<{ media: ReadingMedia; poetName: string } | null>(null);
@@ -325,7 +297,8 @@ export default function EditorPage() {
   const previewSaintName = previewData?.santi?.[0]?.nome?.trim() ?? '';
   const previewPoetName = (generationMode === 'manual' ? manualDraft.poesia.autore
     : contentOverrides.poesia?.autore ?? previewData?.poesia?.autore)?.trim() ?? '';
-  const poetImageSource = poetPreviewMedia?.poetName === previewPoetName ? normalizeEditorialMediaValue(poetPreviewMedia.media.imageUrl) : '';
+  const poetImageSource = getEditorialPoemMedia(mediaOverrides,
+    poetPreviewMedia?.poetName === previewPoetName ? poetPreviewMedia.media : null)?.imageUrl ?? '';
 
   useEffect(() => {
     if (!/^\d{4}-\d{2}-\d{2}$/u.test(date)) return;
@@ -515,6 +488,8 @@ export default function EditorPage() {
     setMediaOverrides(localDocument.overrides);
     setMediaCrops(localDocument.crops);
     setShareReveals(localDocument.shareReveals ?? {});
+    setPublishedShareReveals(localDocument.shareReveals ?? {});
+    setShareStyles(localDocument.shareStyles ?? {});
     setArtworkLoading(false);
     setContentOverrides({});
     setAutomaticSaintDraft(null);
@@ -547,11 +522,14 @@ export default function EditorPage() {
             const remoteOverrides = sanitizeEditorialMediaOverrides(nextPreview.editorial_media);
             const remoteCrops = sanitizeEditorialMediaCrops(nextPreview.editorial_media_crops);
             const remoteReveals = sanitizeEditorialShareReveals(nextPreview.editorial_share_reveals);
+            const remoteStyles = sanitizeEditorialShareStyles(nextPreview.editorial_share_styles);
             const localDocument = getEditorialMediaDocument(date.trim());
-            const hasRemoteMedia = Object.keys(remoteOverrides).length > 0 || Object.keys(remoteCrops).length > 0 || Object.keys(remoteReveals).length > 0;
+            const hasRemoteMedia = Object.keys(remoteOverrides).length > 0 || Object.keys(remoteCrops).length > 0 || Object.keys(remoteReveals).length > 0 || Object.keys(remoteStyles).length > 0;
             setMediaOverrides(hasRemoteMedia ? remoteOverrides : localDocument.overrides);
             setMediaCrops(hasRemoteMedia ? remoteCrops : localDocument.crops);
             setShareReveals(hasRemoteMedia ? remoteReveals : localDocument.shareReveals ?? {});
+            setPublishedShareReveals(hasRemoteMedia ? remoteReveals : localDocument.shareReveals ?? {});
+            setShareStyles(hasRemoteMedia ? remoteStyles : localDocument.shareStyles ?? {});
             setContentOverrides(sanitizeEditorialContentOverrides(nextPreview.editorial_content));
             setAutomaticSaintDraft(null);
           }
@@ -652,14 +630,16 @@ export default function EditorPage() {
     setMediaOverrides((current) => section === 'autore'
       ? replaceEditorialAuthorSource(current, value)
       : { ...current, [section]: value });
-    if (section === 'autore' || section === 'santi') {
+    if (section === 'autore' || section === 'santi' || section === 'poesia') {
       setMediaCrops((current) => {
         const next = { ...current };
         if (section === 'autore') {
           delete next.autore;
           delete next.tavola_autore;
-        } else {
+        } else if (section === 'santi') {
           delete next.tavola_santi;
+        } else {
+          delete next.tavola_poesia;
         }
         return next;
       });
@@ -723,7 +703,7 @@ export default function EditorPage() {
     if (!file) return;
 
     try {
-      const dataUrl = await readImageFile(file);
+      const dataUrl = await readEditorialImageFile(file, section === 'poesia' ? POET_IMAGE_TYPES : undefined);
       updateMediaOverride(section, dataUrl);
     } catch (error) {
       setMediaStatus('error');
@@ -731,10 +711,11 @@ export default function EditorPage() {
     }
   }
 
-  async function persistMediaDocument(nextOverrides: EditorialMediaOverrides, nextCrops: EditorialMediaCrops) {
+  async function persistMediaDocument(nextOverrides: EditorialMediaOverrides, nextCrops: EditorialMediaCrops, publishShare = false) {
     const overrides = sanitizeEditorialMediaOverrides(nextOverrides);
     const crops = sanitizeEditorialMediaCrops(nextCrops);
     const reveals = sanitizeEditorialShareReveals(shareReveals);
+    const styles = sanitizeEditorialShareStyles({ saint: saintStyleConfig, poem: poemStyleConfig });
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), EDITORIAL_MEDIA_REQUEST_TIMEOUT_MS);
 
@@ -744,7 +725,8 @@ export default function EditorPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ data: date.trim(), overrides, crops, shareReveals: reveals }),
+        body: JSON.stringify({ data: date.trim(), overrides, crops,
+          ...(publishShare ? { shareReveals: reveals, shareStyles: styles } : {}) }),
         signal: controller.signal,
       });
 
@@ -753,14 +735,16 @@ export default function EditorPage() {
         throw new Error(errorText || `Errore ${response.status}`);
       }
 
-      const result = await response.json() as { overrides?: unknown; crops?: unknown; shareReveals?: unknown };
+      const result = await response.json() as { overrides?: unknown; crops?: unknown; shareReveals?: unknown; shareStyles?: unknown };
       const savedOverrides = sanitizeEditorialMediaOverrides(result.overrides ?? overrides);
       const savedCrops = sanitizeEditorialMediaCrops(result.crops ?? crops);
-      const savedReveals = sanitizeEditorialShareReveals(result.shareReveals ?? reveals);
-      saveEditorialMediaDocument(date.trim(), { overrides: savedOverrides, crops: savedCrops, shareReveals: savedReveals });
+      const savedReveals = sanitizeEditorialShareReveals(result.shareReveals ?? previewData?.editorial_share_reveals);
+      const savedStyles = sanitizeEditorialShareStyles(result.shareStyles ?? previewData?.editorial_share_styles);
+      saveEditorialMediaDocument(date.trim(), { overrides: savedOverrides, crops: savedCrops, shareReveals: savedReveals, shareStyles: savedStyles });
       setMediaOverrides(savedOverrides);
       setMediaCrops(savedCrops);
-      setShareReveals(savedReveals);
+      if (publishShare) { setShareReveals(savedReveals); setShareStyles(savedStyles); }
+      setPublishedShareReveals(savedReveals);
       return { savedOverrides, savedCrops };
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
@@ -896,7 +880,7 @@ export default function EditorPage() {
     setMediaMessage('Pubblico media e impostazioni della share…');
 
     try {
-      await persistMediaDocument(mediaOverrides, mediaCrops);
+      await persistMediaDocument(mediaOverrides, mediaCrops, true);
       setMediaStatus('success');
       setMediaMessage('Media e impostazioni share pubblicati per questa data.');
     } catch (error) {
@@ -916,7 +900,7 @@ export default function EditorPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ data: date.trim(), overrides: {}, crops: {}, shareReveals: {} }),
+        body: JSON.stringify({ data: date.trim(), overrides: {}, crops: {}, shareReveals: {}, shareStyles: {} }),
       });
 
       if (!response.ok) {
@@ -928,6 +912,8 @@ export default function EditorPage() {
       setMediaOverrides({});
       setMediaCrops({});
       setShareReveals({});
+      setPublishedShareReveals({});
+      setShareStyles({});
       setMediaStatus('success');
       setMediaMessage('Media e impostazioni share rimossi per questa data.');
     } catch (error) {
@@ -1239,14 +1225,19 @@ export default function EditorPage() {
   const saintPreviewPayload = !previewLoading && previewData?.data === date.trim()
     && editorContentValue.santi.length > 0
     && editorContentValue.santi.every(saint => saint.nome.trim() && saint.biografia.trim())
-    ? createSaintSharePayload(editorContentValue, { date: date.trim(), saintMedia: {
+    ? createSaintSharePayload(editorContentValue, { date: date.trim(), shareReveal: shareReveals.saint, shareStyles: shareStyles.saint, saintMedia: {
       overrides: mediaOverrides, crop: mediaCrops.tavola_santi,
       artwork: saintPreviewArtwork?.saintName === editorContentValue.santi[0]?.nome.trim() ? saintPreviewArtwork : null,
     } }) : undefined;
   const poemPreviewPayload = !previewLoading && previewData?.data === date.trim() && editorContentValue.poesia.testo.trim()
     ? createPoemSharePayload(editorContentValue, { date: date.trim(), title: editorContentValue.poesia.fonte || undefined, includeNote: false,
+      shareReveal: shareReveals.poem, shareStyles: shareStyles.poem,
       poemMedia: { artwork: poetPreviewMedia?.poetName === editorContentValue.poesia.autore.trim() ? poetPreviewMedia.media : null,
-        crop: mediaCrops.tavola_poesia } }) : undefined;
+        overrides: mediaOverrides, crop: mediaCrops.tavola_poesia } }) : undefined;
+  const saintStyleConfig = getEditorialShareCardStyleConfig({ artwork: saintPreviewPayload?.artwork,
+    shareReveal: publishedShareReveals.saint, shareStyles: shareStyles.saint });
+  const poemStyleConfig = getEditorialShareCardStyleConfig({ artwork: poemPreviewPayload?.artwork,
+    shareReveal: publishedShareReveals.poem, shareStyles: shareStyles.poem });
 
   return (
     <EditorShell
@@ -1426,17 +1417,29 @@ export default function EditorPage() {
                       <input
                         id={`editor-media-file-${field.id}`}
                         type="file"
-                        accept="image/*"
+                        accept={field.id === 'poesia' ? 'image/jpeg,image/png,image/webp' : 'image/*'}
                         onChange={(event) => void handleMediaFileChange(field.id, event)}
                       />
                     </label>
                   </div>
-                  {value ? (
+                  {value || (field.id === 'poesia' && poetImageSource) ? (
                     <div className="editor-media-preview">
                       {/* eslint-disable-next-line @next/next/no-img-element -- editor previews accept author-supplied remote URLs and local data URLs */}
-                      <img src={value} alt={`Anteprima: ${field.label}`} />
-                      <button type="button" onClick={() => updateMediaOverride(field.id, '')}>Rimuovi</button>
+                      <img src={field.id === 'poesia' ? poetImageSource : value} alt={`Anteprima: ${field.label}`} />
+                      {value ? <button type="button" onClick={() => updateMediaOverride(field.id, '')}>{field.id === 'poesia' ? 'Torna alla fotografia automatica' : 'Rimuovi'}</button> : null}
                     </div>
+                  ) : null}
+                  {field.id === 'poesia' ? (
+                    <section className="editor-saint-attribution" aria-labelledby="editor-poet-attribution-title">
+                      <h3 id="editor-poet-attribution-title">Credito del ritratto</h3>
+                      <div className="editor-saint-attribution-fields">
+                        {POET_ARTWORK_ATTRIBUTION_FIELDS.map(({ key, label }) => <label key={key} htmlFor={`editor-${key}`}>
+                          <span>{label}</span>
+                          <input id={`editor-${key}`} className="editor-media-input" type="text" maxLength={500}
+                            value={mediaOverrides[key] ?? ''} onChange={event => updateSaintArtworkAttribution(key, event.target.value)} />
+                        </label>)}
+                      </div>
+                    </section>
                   ) : null}
                   {field.id === 'santi' ? (
                     <section className="editor-saint-attribution" aria-labelledby="editor-saint-attribution-title">
@@ -1561,6 +1564,9 @@ export default function EditorPage() {
           ) : null}
 
           <ShareRevealEditor title="Condividi · Santo" date={date} value={shareReveals.saint}
+            styleConfig={saintStyleConfig} onStylesChange={value => {
+              setShareStyles(current => ({ ...current, saint: value })); setMediaStatus('idle'); setMediaMessage('');
+            }}
             previewPayload={saintPreviewPayload} hasImage={!!saintPreviewPayload?.artwork}
             disabled={mediaStatus === 'loading' || artworkLoading || previewLoading}
             onChange={(shareReveal: ShareRevealConfig) => {
@@ -1573,6 +1579,9 @@ export default function EditorPage() {
             }} />
 
           <ShareRevealEditor title="Condividi · Poesia" contentType="poem" date={date} value={shareReveals.poem}
+            styleConfig={poemStyleConfig} onStylesChange={value => {
+              setShareStyles(current => ({ ...current, poem: value })); setMediaStatus('idle'); setMediaMessage('');
+            }}
             previewPayload={poemPreviewPayload} hasImage={!!poemPreviewPayload?.artwork}
             disabled={mediaStatus === 'loading' || artworkLoading || previewLoading}
             onChange={(shareReveal: ShareRevealConfig) => {
@@ -1587,7 +1596,7 @@ export default function EditorPage() {
           <div className="editor-media-actions">
             <p>Pubblica insieme le immagini, le inquadrature della Tavola e le impostazioni share per questa data.</p>
             <div>
-              <button type="button" className="editor-media-clear" onClick={() => void handleClearMedia()} disabled={mediaStatus === 'loading' || artworkLoading || (!Object.keys(mediaOverrides).length && !Object.keys(mediaCrops).length && !Object.keys(shareReveals).length)}>
+              <button type="button" className="editor-media-clear" onClick={() => void handleClearMedia()} disabled={mediaStatus === 'loading' || artworkLoading || (!Object.keys(mediaOverrides).length && !Object.keys(mediaCrops).length && !Object.keys(shareReveals).length && !Object.keys(shareStyles).length)}>
                 <RotateCcw aria-hidden="true" />
                 <span>Svuota questa data</span>
               </button>

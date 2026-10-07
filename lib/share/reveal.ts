@@ -1,4 +1,4 @@
-/** Shared, serializable reveal settings. Only Saint currently renders them. */
+/** Shared, serializable reveal settings for Saint and Poem. */
 export const SHARE_TEAR_VARIANTS = ['soft-curve', 'deep-curve', 'narrow-reveal', 'wide-reveal', 'vertical-full'] as const;
 export type ShareTearVariant = typeof SHARE_TEAR_VARIANTS[number];
 
@@ -8,7 +8,7 @@ export interface ShareRevealConfig {
   /** Signed focal offsets, relative to the existing crop. Positive moves the image right/down. */
   imageOffsetX: number;
   imageOffsetY: number;
-  /** Multiplier of the existing crop's zoom; the source always covers the canvas. */
+  /** Relative zoom; zoom-out is bounded by full source coverage with pan reserve. */
   imageScale: number;
 }
 
@@ -62,11 +62,4 @@ export function resolveShareReveal(date?: string, settings?: unknown): ShareReve
   }
   const config = normalizeShareReveal(settings);
   return { variant: config.variant ?? SHARE_TEAR_VARIANTS[seed % SHARE_TEAR_VARIANTS.length], seed };
-}
-
-/** Extend the existing focal crop without changing the saved source or its original settings. */
-export function getShareRevealImageCrop(crop: { x: number; y: number; zoom: number }, settings?: unknown) {
-  const config = normalizeShareReveal(settings);
-  return { x: clamp(crop.x - config.imageOffsetX, 0, 100), y: clamp(crop.y - config.imageOffsetY, 0, 100),
-    zoom: clamp(crop.zoom * config.imageScale, 1, 3) };
 }

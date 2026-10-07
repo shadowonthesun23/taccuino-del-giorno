@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { applyEditorialContentOverrides, sanitizeEditorialContentOverrides } from '@/lib/editorial-content';
-import { getStoredEditorialShareReveals, sanitizeEditorialMediaCrops, sanitizeEditorialMediaOverrides } from '@/lib/editorial-media';
+import { getStoredEditorialShareReveals, getStoredEditorialShareStyles, sanitizeEditorialMediaCrops, sanitizeEditorialMediaOverrides } from '@/lib/editorial-media';
 import { getAuthorMetadata } from '@/lib/author-metadata';
 import { getFallbackContent } from '@/lib/fallback-content';
 import { normalizeAuthorWorksName, sanitizeAuthorWorksCollection } from '@/lib/author-works';
@@ -108,6 +108,7 @@ export async function GET(request: Request) {
         editorial_media: editorialMedia,
         editorial_media_crops: sanitizeEditorialMediaCrops(editorialMediaRow?.crops),
         editorial_share_reveals: getStoredEditorialShareReveals(editorialMediaRow?.crops),
+        editorial_share_styles: getStoredEditorialShareStyles(editorialMediaRow?.crops),
         editorial_content: isManualDay ? {} : editorialContent,
         author_works_collection: sanitizeAuthorWorksCollection(
           authorWorksRow?.collection,

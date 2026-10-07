@@ -8,7 +8,8 @@ import { normalizeShareReveal } from '../lib/share/reveal.ts';
 import { handleShareImageRequest } from '../lib/share/service.server.ts';
 import { SHARE_FORMATS } from '../lib/share/tokens.ts';
 import type { ShareImageRequest } from '../lib/share/home.ts';
-import type { SaintSharePayload } from '../lib/share/types.ts';
+import type { SaintSharePayload, ShareCardStyle, SharePayload } from '../lib/share/types.ts';
+import { createPoemSharePayload } from '../lib/share/poem.ts';
 
 const require = createRequire(import.meta.url), ts = require('typescript') as typeof import('typescript');
 const { registerHooks } = require('node:module') as { registerHooks: (hooks: Record<string, unknown>) => void };
@@ -89,9 +90,10 @@ function response(request: ShareImageRequest) {
 }
 
 async function fixture(run: (api: {
-  render: () => unknown; update: (payload?: SaintSharePayload) => unknown; click: (label: string) => unknown;
+  render: () => unknown; update: (payload?: SharePayload) => unknown; click: (label: string) => unknown;
+  chooseStyle: (style: ShareCardStyle) => unknown;
   tick: (ms: number) => void; requests: Pending[]; blobs: Map<string, Blob>; revoked: string[]; unmount: () => void;
-}) => Promise<void>, initial: SaintSharePayload | undefined = payload) {
+}) => Promise<void>, initial: SharePayload | undefined = payload, initialStyle?: ShareCardStyle) {
   const originals = new Map(['window', 'fetch'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   const createUrl = URL.createObjectURL, revokeUrl = URL.revokeObjectURL;
   hooks = new Hooks();
@@ -108,8 +110,9 @@ async function fixture(run: (api: {
   }) });
   URL.createObjectURL = blob => { assert.ok(blob instanceof Blob); const url = `blob:preview-${++blobId}`; blobs.set(url, blob); return url; };
   URL.revokeObjectURL = url => { revoked.push(url); };
-  let current: SaintSharePayload | undefined = initial;
-  const render = (strict = false) => { hooks.index = 0; const tree = ShareRevealPreview({ payload: current }); hooks.commit(strict); return tree; };
+  let current: SharePayload | undefined = initial, currentStyle = initialStyle;
+  const render = (strict = false) => { hooks.index = 0; const tree = ShareRevealPreview({ payload: current, cardStyle: currentStyle,
+    contentType: current?.type === 'poem' ? 'poem' : 'saint' }); hooks.commit(strict); return tree; };
   const tick = (ms: number) => {
     now += ms;
     for (const [id, timer] of [...timers]) if (timer.at <= now) { timers.delete(id); timer.callback(); }
@@ -118,6 +121,7 @@ async function fixture(run: (api: {
     render(true);
     await run({ render, tick, requests, blobs, revoked, unmount: () => hooks.unmount(),
       update: value => { current = value; return render(); },
+      chooseStyle: value => { currentStyle = value; return render(); },
       click: text => { const button = nodes(render()).find(node => node.type === 'button' && label(node.props.children) === text)!;
         assert.ok(button, `Missing ${text}`); (button.props.onClick as () => void)(); return render(); },
     });
@@ -144,8 +148,31 @@ test('Preview sends unsaved payload to the real Share API and displays exactly i
     assert.deepEqual(Buffer.from(await shown.arrayBuffer()), expected);
     assert.equal(stage(tree).props['aria-busy'], false);
     assert.equal((await sharp(expected).metadata()).height, 1350);
+    assert.equal((await sharp(expected).metadata()).format, 'png');
     assert.deepEqual(payload.artwork?.crop, { x: 44, y: 21, zoom: 1.2 });
   });
+});
+
+test('Saint and Poem previews send the selected Base/Classic/Material style explicitly through the final lossless renderer', async () => {
+  const poem = createPoemSharePayload({ poesia: { autore: 'Poeta', testo: 'La sera ritorna\nfra i rami del colle.', fonte: 'Notte', nota: '' } }, { date: payload.date, title: 'Notte' });
+  for (const content of [payload, { ...poem, artwork: payload.artwork, shareReveal: payload.shareReveal }]) {
+    const configured = { ...content, shareStyles: { classic: true, material: true, defaultStyle: 'base' as const } };
+    await fixture(async ({ requests, tick, chooseStyle }) => {
+      for (const [index, cardStyle] of (['base', 'classic', 'material'] as const).entries()) {
+        chooseStyle(cardStyle); tick(300);
+        assert.equal(requests.length, index + 1);
+        assert.equal(requests[index].body.options.cardStyle, cardStyle);
+        assert.deepEqual(requests[index].body.payload, JSON.parse(JSON.stringify(configured)));
+        const response = await handleShareImageRequest(new Request('http://localhost/api/share', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(requests[index].body),
+        }));
+        assert.equal(response.status, 200);
+        const form = await response.clone().formData();
+        assert.equal((await sharp(Buffer.from(await (form.get('page-1') as Blob).arrayBuffer())).metadata()).format, 'png');
+        requests[index].resolve(response); await flush();
+      }
+    }, configured, 'base');
+  }
 });
 
 test('300ms debounce coalesces slider changes, including Strict Mode; unrelated rerenders do not fetch again', async () => {
@@ -189,7 +216,7 @@ test('Post/Story and Light/Dark use the four real options and exact aspect ratio
     for (const [index, choice] of choices.entries()) {
       if ('button' in choice) click(choice.button);
       tick(300); assert.equal(requests.length, index + 1);
-      assert.deepEqual(requests[index].body.options, { format: choice.format, theme: choice.theme });
+      assert.deepEqual(requests[index].body.options, { format: choice.format, theme: choice.theme, imageFormat: 'png' });
       assert.deepEqual((requests[index].body.payload as SaintSharePayload).shareReveal, payload.shareReveal);
       requests[index].resolve(response(requests[index].body)); await flush();
       const tree = render(), expected = SHARE_FORMATS[choice.format];

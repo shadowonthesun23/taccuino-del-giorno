@@ -4,17 +4,17 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { fetchShareImages, type PreparedShareImages } from '@/lib/share/browser';
 import type { ShareImageRequest } from '@/lib/share/home';
 import { SHARE_FORMATS } from '@/lib/share/tokens';
-import type { ShareFormat, SharePayload, ShareTheme } from '@/lib/share/types';
+import type { ShareCardStyle, ShareFormat, SharePayload, ShareTheme } from '@/lib/share/types';
 import styles from './shareRevealEditor.module.css';
 
-export function ShareRevealPreview({ payload, contentType = 'saint' }: { payload?: SharePayload; contentType?: 'saint' | 'poem' }) {
+export function ShareRevealPreview({ payload, contentType = 'saint', cardStyle }: { payload?: SharePayload; contentType?: 'saint' | 'poem'; cardStyle?: ShareCardStyle }) {
   const [format, setFormat] = useState<ShareFormat>('post');
   const [theme, setTheme] = useState<ShareTheme>('light');
   const [attempt, setAttempt] = useState(0);
   const [render, setRender] = useState<{ key: string; scope: string; document?: PreparedShareImages; error?: string }>();
   const ownedDocument = useRef<PreparedShareImages | undefined>(undefined);
   // A serialized key avoids another render request when unrelated Editor state changes.
-  const requestKey = payload ? JSON.stringify({ payload, options: { format, theme } } satisfies ShareImageRequest) : '';
+  const requestKey = payload ? JSON.stringify({ payload, options: { format, theme, imageFormat: 'png', cardStyle } } satisfies ShareImageRequest) : '';
   const key = requestKey ? `${requestKey}:${attempt}` : '';
   const scope = payload ? `${payload.type}:${payload.date}` : '';
   const document = render?.scope === scope ? render.document : undefined;

@@ -8,7 +8,7 @@ import { getShareFrame, getShareSeal, measureShareDocument, renderSharePages } f
 import { SHARE_TYPE } from './tokens.ts';
 import { ShareLayoutError, type PoemShareLayout, type PoemSharePage, type PoemSharePayload, type PoemShareRenderOptions } from './types.ts';
 import { prepareShareArtwork } from './artwork.server.ts';
-import { resolveShareCardStyle } from './card-style.ts';
+import { getDefaultShareCardStyle, resolveShareCardStyle } from './card-style.ts';
 import { layoutPoemReveal } from './poem-reveal.server.ts';
 
 export { assertSharePageBounds } from './renderer.server.ts';
@@ -19,7 +19,8 @@ export async function layoutPoemShare(
   const assets = providedAssets ?? await loadShareAssets();
   if (payload.type !== 'poem') throw new ShareLayoutError('Questo renderer richiede una poesia.');
   if (!payload.body.trim()) throw new ShareLayoutError('Il testo editoriale della poesia è vuoto.');
-  const canvas = getShareFrame({ format: options.format, theme: options.theme });
+  const canvas = getShareFrame({ format: options.format, theme: options.theme,
+    ...(options.imageFormat ? { imageFormat: options.imageFormat } : {}) });
   const units = getShareTextUnits(payload.body, 'verse');
   const measured = await measureShareDocument(canvas, assets, [
     PoemShareHeader(payload, canvas.contentWidth, options.theme, options.format, 1, 2),
@@ -47,7 +48,9 @@ export async function layoutPoemShare(
     ...frame, noteHeadingHeight: 0,
     pages,
   };
-  const style = options.cardStyle === undefined ? (payload.shareReveal ? 'material' : 'base') : resolveShareCardStyle(payload, options.cardStyle);
+  const style = options.cardStyle === undefined
+    ? payload.shareStyles ? getDefaultShareCardStyle(payload) : payload.shareReveal ? 'material' : 'base'
+    : resolveShareCardStyle(payload, options.cardStyle);
   if (style === 'base') return layoutPoemContinuation(payload, base, assets);
   const prepared = await prepareShareArtwork(payload.artwork, 'Share Poesia');
   return prepared ? layoutPoemReveal(payload, base, assets, prepared.bytes, style) : layoutPoemContinuation(payload, base, assets);

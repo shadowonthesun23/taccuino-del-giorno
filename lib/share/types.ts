@@ -1,4 +1,5 @@
 import type { ShareRevealConfig, ShareRevealSelection } from './reveal.ts';
+import type { ShareCardStyleConfig } from './card-style.ts';
 
 export type ShareFormat = 'post' | 'story';
 export type ShareImageFormat = 'jpeg' | 'png';
@@ -23,6 +24,7 @@ export interface PoemSharePayload extends ShareEditorialPayload {
   note?: string;
   artwork?: ShareArtwork;
   shareReveal?: ShareRevealConfig;
+  shareStyles?: ShareCardStyleConfig;
 }
 
 export interface BibleSharePayload extends ShareEditorialPayload {
@@ -71,6 +73,7 @@ export interface SaintSharePayload {
   saints: SaintShareEntry[];
   artwork?: SaintShareArtwork;
   shareReveal?: ShareRevealConfig;
+  shareStyles?: ShareCardStyleConfig;
   date: string;
   url: string;
   seal: 'editorial';
@@ -145,6 +148,8 @@ export interface ShareDocumentLayout<Page extends SharePageBase> extends ShareLa
   pages: Page[];
 }
 
+export interface PoemShareTypography { titleSize: number; authorSize: number; bodySize: number }
+
 export interface PoemShareLayout extends ShareDocumentLayout<PoemSharePage> {
   noteHeadingHeight: number;
   /** Compact continuation header, with the same reading column and template footer. */
@@ -153,6 +158,7 @@ export interface PoemShareLayout extends ShareDocumentLayout<PoemSharePage> {
   firstPage?: {
     frame: ShareLayoutFrame;
     textWidth: number;
+    typography: PoemShareTypography;
     artwork: { dataUrl: string; width: number; height: number };
     verticalFull: boolean;
   };

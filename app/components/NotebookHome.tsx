@@ -63,10 +63,12 @@ import { getApodOriginalResolutionUrl } from '@/lib/apod';
 import { useTheme } from './ThemeProvider';
 import type { EditorialMediaCrops, EditorialMediaOverrides } from '@/lib/editorial-media';
 import { sanitizeEditorialShareReveals } from '@/lib/share/reveal';
+import { sanitizeEditorialShareStyles } from '@/lib/share/card-style';
 import type { SceneDraft, SceneViewport } from '@/lib/scene-draft';
 import {
   DEFAULT_EDITORIAL_MEDIA_CROP,
   getEditorialAuthorImage,
+  getEditorialPoemMedia,
   getEditorialMediaCropImageStyle,
   getEditorialMediaDocument,
   sanitizeEditorialMediaCrops,
@@ -131,7 +133,7 @@ function getReadingMediaCreditLabel(
   media: ReadingMedia,
 ) {
   const labels = { IT: 'Ritratto', EN: 'Portrait', FR: 'Portrait', DE: 'Porträt', ES: 'Retrato', PT: 'Retrato' } as const;
-  const source = media.source === 'wikimedia' ? 'Wikimedia Commons' : 'Wikipedia';
+  const source = media.source === 'editorial' ? media.credit ?? '' : media.source === 'wikimedia' ? 'Wikimedia Commons' : 'Wikipedia';
   return [labels[lingua], source].filter(Boolean).join(' · ');
 }
 
@@ -920,9 +922,10 @@ function NotebookHomeContent({
         const remoteEditorialMedia = sanitizeEditorialMediaOverrides(dati.editorial_media);
         const remoteEditorialMediaCrops = sanitizeEditorialMediaCrops(dati.editorial_media_crops);
         const remoteShareReveals = sanitizeEditorialShareReveals(dati.editorial_share_reveals);
+        const remoteShareStyles = sanitizeEditorialShareStyles(dati.editorial_share_styles);
         const localEditorialMediaDocument = getEditorialMediaDocument(dataIso ?? oggi);
         const hasRemoteEditorialMedia = Object.keys(remoteEditorialMedia).length > 0
-          || Object.keys(remoteEditorialMediaCrops).length > 0 || Object.keys(remoteShareReveals).length > 0;
+          || Object.keys(remoteEditorialMediaCrops).length > 0 || Object.keys(remoteShareReveals).length > 0 || Object.keys(remoteShareStyles).length > 0;
         const editorialMediaForDay = hasRemoteEditorialMedia
           ? remoteEditorialMedia
           : localEditorialMediaDocument.overrides;
@@ -936,6 +939,7 @@ function NotebookHomeContent({
         const nextData = { ...dati,
           ...(resolvedAuthorImage ? { foto_autore_url: resolvedAuthorImage } : {}),
           editorial_share_reveals: hasRemoteEditorialMedia ? remoteShareReveals : localEditorialMediaDocument.shareReveals ?? {},
+          editorial_share_styles: hasRemoteEditorialMedia ? remoteShareStyles : localEditorialMediaDocument.shareStyles ?? {},
         };
         setData(nextData); setDataOriginale(nextData); setEditorialMedia(editorialMediaForDay); setEditorialMediaCrops(editorialMediaCropsForDay); setDataSelezionata(dataIso); setLoading(false); setActiveSection(targetSection ?? 'autore'); setContentKey(k => k + 1);
         if (!usePageTurn) {
@@ -1020,15 +1024,16 @@ function NotebookHomeContent({
           }
         }
         const poemAuthor = nextData.poesia.autore.trim();
+        setReadingMedia({ poesia: getEditorialPoemMedia(editorialMediaForDay, null), bibbia: null });
         runWhenIdle(() => {
           if (requestId !== latestDayRequestId) return;
           fetch(`/api/reading-media?autore=${encodeURIComponent(poemAuthor)}`)
             .then((response) => response.ok ? response.json() as Promise<ReadingMediaResult> : null)
             .then((media) => {
-              if (requestId === latestDayRequestId) setReadingMedia(media ?? { poesia: null, bibbia: null });
+              if (requestId === latestDayRequestId) setReadingMedia({ poesia: getEditorialPoemMedia(editorialMediaForDay, media?.poesia ?? null), bibbia: media?.bibbia ?? null });
             })
             .catch(() => {
-              if (requestId === latestDayRequestId) setReadingMedia({ poesia: null, bibbia: null });
+              if (requestId === latestDayRequestId) setReadingMedia({ poesia: getEditorialPoemMedia(editorialMediaForDay, null), bibbia: null });
             });
         });
         if (editorialMediaForDay.musica) {
@@ -2294,6 +2299,8 @@ function NotebookHomeContent({
                     >
                       {getReadingMediaCreditLabel(lingua, readingMedia.poesia)}
                     </a>
+                  ) : readingMedia.poesia?.credit ? (
+                    <span className="reading-card-credit">{getReadingMediaCreditLabel(lingua, readingMedia.poesia)}</span>
                   ) : null}
                 </div>
               </div>

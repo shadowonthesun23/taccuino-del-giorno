@@ -67,7 +67,7 @@ export interface DailyTraceCandidate extends DailyTrace {
   matchSignals?: DailyTraceMatchSignals;
 }
 
-export type ReadingMediaSource = 'wikimedia' | 'wikipedia';
+export type ReadingMediaSource = 'wikimedia' | 'wikipedia' | 'editorial';
 
 export interface ReadingMedia {
   imageUrl: string;
@@ -77,6 +77,7 @@ export interface ReadingMedia {
   license: string;
   licenseUrl: string;
   source: ReadingMediaSource;
+  credit?: string;
 }
 
 export interface ReadingMediaResult {
@@ -101,6 +102,7 @@ export interface ApodData {
 }
 
 export interface DatiTaccuino {
+  editorial_share_styles?: import('./share/card-style').EditorialShareStyles;
   editorial_share_reveals?: EditorialShareReveals;
   data?: string;
   data_odierna: string;

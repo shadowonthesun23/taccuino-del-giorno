@@ -9,6 +9,9 @@ import { createShareImageResponse } from '../lib/share/service.server.ts';
 import type { ShareImageFormat, SharePayload } from '../lib/share/types.ts';
 import { DEV_POEM } from '../lib/share/dev-fixture.ts';
 import { DEV_QUOTE } from '../lib/share/dev-quote-fixture.ts';
+import { createSaintSharePayload } from '../lib/share/saint.ts';
+import { createPoemSharePayload } from '../lib/share/poem.ts';
+import { DEFAULT_SHARE_REVEAL } from '../lib/share/reveal.ts';
 
 function makeRequest(payload: SharePayload, imageFormat: ShareImageFormat): ShareImageRequest {
   return { payload, options: { format: 'post', theme: 'light', imageFormat,
@@ -86,6 +89,21 @@ for (const imageFormat of ['jpeg', 'png'] as const) test(`Multipage ${imageForma
       assert.match(entry.name, imageFormat === 'jpeg' ? /\.jpg$/u : /\.png$/u);
       assert.equal(entry.name, prepared.files[index].name);
       assert.deepEqual(entry.bytes, new Uint8Array(await prepared.files[index].arrayBuffer()));
+      assert.equal((await sharp(entry.bytes).metadata()).format, imageFormat);
     }
   } finally { prepared.dispose(); }
+});
+
+test('Saint and Poem retain the selected JPEG/PNG encoding in all three compositions', async () => {
+  const bytes = await sharp({ create: { width: 30, height: 40, channels: 3, background: '#70533b' } }).png().toBuffer();
+  const artwork = { imageUrl: `data:image/png;base64,${bytes.toString('base64')}`, crop: { x: 50, y: 50, zoom: 1 }, credit: '' };
+  const saint = createSaintSharePayload({ santi: [{ nome: 'San Bruno', ruolo: 'Sacerdote', anni: '', biografia: 'Una biografia completa.' }] }, { date: '2026-10-08' });
+  const poem = createPoemSharePayload({ poesia: { autore: 'Poeta', fonte: 'Notte', testo: 'La luna resta\nsopra la collina.', nota: '' } }, { date: saint.date, title: 'Notte' });
+  for (const content of [saint, poem]) for (const imageFormat of ['jpeg', 'png'] as const) for (const cardStyle of ['base', 'classic', 'material'] as const) {
+    const payload = { ...content, artwork, shareReveal: { ...DEFAULT_SHARE_REVEAL },
+      shareStyles: { classic: true, material: true, defaultStyle: 'classic' as const } };
+    const prepared = await exportImages({ payload, options: { format: 'post', theme: 'light', imageFormat, cardStyle } });
+    try { assert.equal((await sharp(Buffer.from(await prepared.files[0].arrayBuffer())).metadata()).format, imageFormat); }
+    finally { prepared.dispose(); }
+  }
 });

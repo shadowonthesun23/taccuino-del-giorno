@@ -5,7 +5,7 @@ import { loadShareAssets, type ShareAssets } from './assets.server.ts';
 import { getShareFrame, getShareSeal, measureShareDocument, measureShareNodes, renderSharePages } from './renderer.server.ts';
 import { paintSaintArtwork, prepareSaintArtwork } from './saint-image.server.ts';
 import { fitClassicSaintShareTitle, paintClassicSaintArtwork } from './saint-classic.server.ts';
-import { resolveShareCardStyle } from './card-style.ts';
+import { getDefaultShareCardStyle, resolveShareCardStyle } from './card-style.ts';
 import { paperTearBoundary, type PaperRevealVeil } from './paper-reveal.server.ts';
 import { resolveShareReveal } from './reveal.ts';
 import { SAINT_TYPE, saintTypographyCandidates } from './saint.ts';
@@ -118,9 +118,12 @@ export async function fitSaintShareTitle(payload: SaintSharePayload, options: Sh
 export async function layoutSaintShare(payload: SaintSharePayload, options: SaintShareRenderOptions, providedAssets?: ShareAssets): Promise<SaintShareLayout> {
   if (!payload.saints.length || payload.saints.some(saint => !saint.name.trim())) throw new ShareLayoutError('È necessario il nome reale del santo.');
   const assets = providedAssets ?? await loadShareAssets();
-  const canvas = getShareFrame({ format: options.format, theme: options.theme });
+  const canvas = getShareFrame({ format: options.format, theme: options.theme,
+    ...(options.imageFormat ? { imageFormat: options.imageFormat } : {}) });
   // Requests without a user style retain the approved Editor/material path verbatim.
-  const cardStyle = options.cardStyle === undefined ? 'material' : resolveShareCardStyle(payload, options.cardStyle);
+  const cardStyle = options.cardStyle === undefined
+    ? payload.shareStyles ? getDefaultShareCardStyle(payload) : 'material'
+    : resolveShareCardStyle(payload, options.cardStyle);
   const prepared = cardStyle === 'base' ? undefined : await prepareSaintArtwork(payload.artwork);
   const illustratedSingle = !!prepared && payload.saints.length === 1;
   const readingWidth = illustratedSingle ? Math.round(canvas.contentWidth * 0.6) : canvas.contentWidth;

@@ -1,6 +1,8 @@
 import { isDailyTraceStorageUrl } from './daily-trace-storage.ts';
 import { sanitizeArchivePortraitPosition, type ArchivePortraitPosition } from './archive-portrait-position.ts';
 import { sanitizeEditorialShareReveals, type EditorialShareReveals } from './share/reveal.ts';
+import { sanitizeEditorialShareStyles, type EditorialShareStyles } from './share/card-style.ts';
+import type { ReadingMedia } from './types.ts';
 
 export const EDITORIAL_MEDIA_STORAGE_KEY = 'taccuino-editorial-media-v1';
 
@@ -8,6 +10,7 @@ export const EDITORIAL_MEDIA_SECTION_IDS = [
   'autore',
   'autore_source',
   'santi',
+  'poesia',
   'opera',
   'musica',
   'apod',
@@ -18,6 +21,9 @@ export const EDITORIAL_MEDIA_ATTRIBUTION_IDS = [
   'santi_artwork_author',
   'santi_artwork_title',
   'santi_artwork_source',
+  'poesia_artwork_author',
+  'poesia_artwork_title',
+  'poesia_artwork_source',
 ] as const;
 
 export type EditorialMediaAttributionId = typeof EDITORIAL_MEDIA_ATTRIBUTION_IDS[number];
@@ -45,6 +51,7 @@ export interface EditorialMediaDocument {
   overrides: EditorialMediaOverrides;
   crops: EditorialMediaCrops;
   shareReveals?: EditorialShareReveals;
+  shareStyles?: EditorialShareStyles;
 }
 
 type EditorialMediaStore = Record<string, EditorialMediaDocument>;
@@ -164,6 +171,18 @@ export function getEditorialAuthorImage(
     || getEditorialAuthorSource(overrides, automaticSource);
 }
 
+/** The poet has an independent image override; automatic metadata belongs only to the automatic photo. */
+export function getEditorialPoemMedia(overrides: EditorialMediaOverrides, automatic: ReadingMedia | null): ReadingMedia | null {
+  const imageUrl = normalizeEditorialMediaValue(overrides.poesia);
+  if (!imageUrl) return automatic;
+  const author = normalizeEditorialMediaAttribution(overrides.poesia_artwork_author);
+  const title = normalizeEditorialMediaAttribution(overrides.poesia_artwork_title);
+  const source = normalizeEditorialMediaAttribution(overrides.poesia_artwork_source);
+  const sourceUrl = source.startsWith('https://') ? normalizeEditorialMediaValue(source) : '';
+  return { imageUrl, author, title, sourceUrl, license: '', licenseUrl: '', source: 'editorial',
+    credit: [author, title, source].filter(Boolean).join(' · ') };
+}
+
 export function replaceEditorialAuthorSource(
   overrides: EditorialMediaOverrides,
   source: string,
@@ -227,10 +246,16 @@ export function getStoredEditorialShareReveals(crops: unknown): EditorialShareRe
   return sanitizeEditorialShareReveals(isRecord(crops) ? crops.share_reveals : undefined);
 }
 
-export function serializeEditorialMediaCrops(crops: unknown, reveals: unknown) {
+export function getStoredEditorialShareStyles(crops: unknown): EditorialShareStyles {
+  return sanitizeEditorialShareStyles(isRecord(crops) ? crops.share_styles : undefined);
+}
+
+export function serializeEditorialMediaCrops(crops: unknown, reveals: unknown, styles?: unknown) {
   const shareReveals = sanitizeEditorialShareReveals(reveals);
+  const shareStyles = sanitizeEditorialShareStyles(styles);
   return { ...sanitizeEditorialMediaCrops(crops),
-    ...(Object.keys(shareReveals).length ? { share_reveals: shareReveals } : {}) };
+    ...(Object.keys(shareReveals).length ? { share_reveals: shareReveals } : {}),
+    ...(Object.keys(shareStyles).length ? { share_styles: shareStyles } : {}) };
 }
 
 function normalizeDocument(value: unknown): EditorialMediaDocument {
@@ -238,12 +263,14 @@ function normalizeDocument(value: unknown): EditorialMediaDocument {
     return { overrides: sanitizeEditorialMediaOverrides(value), crops: {} };
   }
 
-  const hasDocumentShape = 'overrides' in value || 'crops' in value || 'shareReveals' in value;
+  const hasDocumentShape = 'overrides' in value || 'crops' in value || 'shareReveals' in value || 'shareStyles' in value;
   const shareReveals = sanitizeEditorialShareReveals(value.shareReveals ?? getStoredEditorialShareReveals(value.crops));
+  const shareStyles = sanitizeEditorialShareStyles(value.shareStyles ?? getStoredEditorialShareStyles(value.crops));
   return {
     overrides: sanitizeEditorialMediaOverrides(hasDocumentShape ? value.overrides : value),
     crops: sanitizeEditorialMediaCrops(hasDocumentShape ? value.crops : {}),
     ...(Object.keys(shareReveals).length ? { shareReveals } : {}),
+    ...(Object.keys(shareStyles).length ? { shareStyles } : {}),
   };
 }
 
@@ -284,7 +311,7 @@ export function saveEditorialMediaDocument(date: string, document: EditorialMedi
     const store = readStore();
     const normalized = normalizeDocument(document);
     if (Object.keys(normalized.overrides).length > 0 || Object.keys(normalized.crops).length > 0
-      || Object.keys(normalized.shareReveals ?? {}).length > 0) {
+      || Object.keys(normalized.shareReveals ?? {}).length > 0 || Object.keys(normalized.shareStyles ?? {}).length > 0) {
       store[date] = normalized;
     } else {
       delete store[date];

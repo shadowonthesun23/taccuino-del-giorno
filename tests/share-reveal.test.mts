@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
-import { DEFAULT_SHARE_REVEAL, getShareRevealImageCrop, normalizeShareReveal, resolveShareReveal,
+import { DEFAULT_SHARE_REVEAL, normalizeShareReveal, resolveShareReveal,
   sanitizeEditorialShareReveals, SHARE_TEAR_VARIANTS } from '../lib/share/reveal.ts';
 import { getStoredEditorialShareReveals, serializeEditorialMediaCrops } from '../lib/editorial-media.ts';
 import { paperTearBoundary, paperTearLipBoundary, paperTearMacroBoundary } from '../lib/share/paper-reveal.server.ts';
+import { coverShareArtwork, shareArtworkCover } from '../lib/share/artwork.server.ts';
+import sharp from 'sharp';
 
 test('Manual selection respects every family while retaining the deterministic date seed', () => {
   for (const date of ['2026-10-01', '2026-10-07', '2025-12-31']) for (const variant of SHARE_TEAR_VARIANTS) {
@@ -27,17 +29,47 @@ test('Missing manual values safely revert to auto and malformed image adjustment
   assert.equal(normalizeShareReveal({ imageScale: 0 }).imageScale, 0.75);
 });
 
-test('Relative image settings extend the saved crop once, leave it untouched and never uncover empty source bounds', () => {
-  const crop = { x: 42, y: 63, zoom: 1.4 }, original = { ...crop };
-  assert.deepEqual(getShareRevealImageCrop(crop), crop);
-  const settings = { imageOffsetX: 20, imageOffsetY: -18, imageScale: 1.25 };
-  const expected = { x: 22, y: 81, zoom: 1.75 };
-  assert.deepEqual(getShareRevealImageCrop(crop, settings), expected);
-  assert.deepEqual(getShareRevealImageCrop(crop, JSON.parse(JSON.stringify(settings))), expected);
-  assert.deepEqual(crop, original);
-  for (const x of [0, 50, 100]) for (const y of [0, 50, 100]) for (const zoom of [1, 2, 3]) {
-    const adjusted = getShareRevealImageCrop({ x, y, zoom }, { imageOffsetX: 500, imageOffsetY: -500, imageScale: 100 });
-    assert.ok(adjusted.x >= 0 && adjusted.x <= 100 && adjusted.y >= 0 && adjusted.y <= 100 && adjusted.zoom >= 1 && adjusted.zoom <= 3);
+test('Pan and scale have real travel at zoom 1 for portrait, square and landscape, preserving aspect ratio and source bounds', () => {
+  for (const [sourceWidth, sourceHeight] of [[600, 900], [800, 800], [1200, 600]]) for (const height of [1350, 1920]) {
+    for (const x of [0, 50, 100]) for (const y of [0, 50, 100]) for (const zoom of [1, 2, 3]) {
+      const crop = { x, y, zoom }, original = { ...crop };
+      const cover = (settings: unknown) => shareArtworkCover(sourceWidth, sourceHeight, 1080, height, crop, normalizeShareReveal(settings));
+      for (const imageScale of [0.75, 1, 2]) {
+        const neutral = cover({ imageScale });
+        assert.ok(cover({ imageScale, imageOffsetX: 20 }).left < neutral.left, 'Positive X moves the photo right.');
+        assert.ok(cover({ imageScale, imageOffsetX: -20 }).left > neutral.left);
+        assert.ok(cover({ imageScale, imageOffsetY: 20 }).top < neutral.top, 'Positive Y moves the photo down.');
+        assert.ok(cover({ imageScale, imageOffsetY: -20 }).top > neutral.top);
+        for (const imageOffsetX of [-50, 0, 50]) for (const imageOffsetY of [-50, 0, 50]) {
+          const result = cover({ imageScale, imageOffsetX, imageOffsetY });
+          assert.ok(result.left >= 0 && result.left + result.width <= result.scaledWidth);
+          assert.ok(result.top >= 0 && result.top + result.height <= result.scaledHeight);
+          assert.ok(Math.abs(result.scaledWidth / sourceWidth - result.scaledHeight / sourceHeight) <= 1 / Math.min(sourceWidth, sourceHeight));
+        }
+      }
+      assert.ok(cover({ imageScale: 0.75 }).scaledWidth < cover({ imageScale: 1 }).scaledWidth);
+      assert.ok(cover({ imageScale: 1 }).scaledWidth < cover({ imageScale: 2 }).scaledWidth);
+      assert.deepEqual(cover({ imageOffsetX: 22 }), cover(JSON.parse(JSON.stringify({ imageOffsetX: 22 }))));
+      assert.deepEqual(crop, original);
+    }
+  }
+});
+
+test('Real raster pan changes both axes at zoom 1, with the same deterministic geometry in preview and export', async () => {
+  for (const [width, height] of [[60, 90], [80, 80], [120, 60]]) {
+    const pixels = Buffer.alloc(width * height * 3);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const index = (y * width + x) * 3;
+      pixels[index] = Math.round(20 + x / width * 200); pixels[index + 1] = Math.round(20 + y / height * 200); pixels[index + 2] = 90;
+    }
+    const bytes = await sharp(pixels, { raw: { width, height, channels: 3 } }).png().toBuffer();
+    const artwork = { imageUrl: '', credit: '', crop: { x: 50, y: 50, zoom: 1 } };
+    const render = (settings: unknown) => coverShareArtwork(bytes, artwork, 180, 240, { readingRight: 100, footerTop: 220, reveal: normalizeShareReveal(settings) });
+    const standard = await render({});
+    for (const patch of [{ imageOffsetX: 20 }, { imageOffsetY: -20 }, { imageScale: 0.75 }, { imageScale: 1.5 }]) {
+      assert.notDeepEqual(await render(patch), standard);
+      assert.deepEqual(await render(patch), await render(JSON.parse(JSON.stringify(patch))));
+    }
   }
 });
 

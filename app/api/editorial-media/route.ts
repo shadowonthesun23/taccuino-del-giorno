@@ -4,9 +4,11 @@ import {
   sanitizeEditorialMediaCrops,
   sanitizeEditorialMediaOverrides,
   getStoredEditorialShareReveals,
+  getStoredEditorialShareStyles,
   serializeEditorialMediaCrops,
 } from '@/lib/editorial-media';
 import { sanitizeEditorialShareReveals } from '@/lib/share/reveal';
+import { sanitizeEditorialShareStyles } from '@/lib/share/card-style';
 import { getEditorAuthorization } from '@/lib/editor-auth';
 import { prepareEditorialArchivePortrait } from '@/lib/archive-portrait-server';
 
@@ -15,6 +17,7 @@ type EditorialMediaPayload = {
   overrides?: unknown;
   crops?: unknown;
   shareReveals?: unknown;
+  shareStyles?: unknown;
 };
 
 const EDITORIAL_MEDIA_MUTATION_TIMEOUT_MS = 15_000;
@@ -95,7 +98,9 @@ export async function POST(request: Request) {
   // Older clients may omit the new field; preserve their date's saved share configuration.
   const shareReveals = payload.shareReveals === undefined
     ? getStoredEditorialShareReveals(previousCrops) : sanitizeEditorialShareReveals(payload.shareReveals);
-  const storedCrops = serializeEditorialMediaCrops(crops, shareReveals);
+  const shareStyles = payload.shareStyles === undefined
+    ? getStoredEditorialShareStyles(previousCrops) : sanitizeEditorialShareStyles(payload.shareStyles);
+  const storedCrops = serializeEditorialMediaCrops(crops, shareReveals, shareStyles);
 
   if (Object.keys(pendingOverrides).length === 0 && Object.keys(storedCrops).length === 0) {
     const signal = AbortSignal.timeout(EDITORIAL_MEDIA_MUTATION_TIMEOUT_MS);
@@ -114,7 +119,7 @@ export async function POST(request: Request) {
       return mutationErrorResponse('rimozione', error, signal);
     }
 
-    return NextResponse.json({ ok: true, data: dataIso, overrides: {}, crops: {}, shareReveals: {} });
+    return NextResponse.json({ ok: true, data: dataIso, overrides: {}, crops: {}, shareReveals: {}, shareStyles: {} });
   }
 
   const signal = AbortSignal.timeout(EDITORIAL_MEDIA_MUTATION_TIMEOUT_MS);
@@ -137,5 +142,5 @@ export async function POST(request: Request) {
     return mutationErrorResponse('salvataggio', error, signal);
   }
 
-  return NextResponse.json({ ok: true, data: dataIso, overrides, crops, shareReveals });
+  return NextResponse.json({ ok: true, data: dataIso, overrides, crops, shareReveals, shareStyles });
 }

@@ -5,6 +5,7 @@ import { getPublicShareUrl } from '../public-urls.ts';
 import type { DatiTaccuino } from '../types.ts';
 import type { SaintSharePayload, SaintShareTypography } from './types.ts';
 import { normalizeShareReveal, type ShareRevealConfig } from './reveal.ts';
+import { normalizeShareCardStyleConfig, type ShareCardStyleConfig } from './card-style.ts';
 
 export const SAINT_TYPE = {
   name: { post: 74, story: 80 }, role: 32, biography: 36, lineHeight: 1.45,
@@ -50,7 +51,7 @@ export interface SaintShareMedia {
 /** Pass the saved biography intact. No editorial abbreviation or generated prose. */
 export function createSaintSharePayload(
   day: Pick<DatiTaccuino, 'santi'>,
-  options: { date: string; url?: string; saintMedia?: SaintShareMedia; shareReveal?: ShareRevealConfig },
+  options: { date: string; url?: string; saintMedia?: SaintShareMedia; shareReveal?: ShareRevealConfig; shareStyles?: ShareCardStyleConfig },
 ): SaintSharePayload {
   const media = options.saintMedia;
   const overrides = media?.overrides ?? {};
@@ -62,6 +63,7 @@ export function createSaintSharePayload(
     type: 'saint', date: options.date, url: getPublicShareUrl('saint', options.date), seal: 'editorial',
     saints: day.santi.map(saint => ({ name: saint.nome, role: saint.ruolo, years: saint.anni, biography: saint.biografia })),
     ...(options.shareReveal ? { shareReveal: normalizeShareReveal(options.shareReveal) } : {}),
+    ...(options.shareStyles ? { shareStyles: normalizeShareCardStyleConfig(options.shareStyles) } : {}),
     ...(artwork?.imageUrl ? { artwork: {
       imageUrl: artwork.imageUrl, credit: credit.replace(/^Iconografia:\s*/u, ''),
       // Without an editorial crop, retain the upper subject rather than centre-cropping a portrait.

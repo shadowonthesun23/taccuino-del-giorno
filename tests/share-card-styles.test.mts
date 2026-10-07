@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import sharp from 'sharp';
 import { ShareCardStyleControl } from '../components/share/ShareCardStyleControl.ts';
-import { getAvailableShareCardStyles, getDefaultShareCardStyle, resolveShareCardStyle } from '../lib/share/card-style.ts';
+import { getAvailableShareCardStyles, getDefaultShareCardStyle, normalizeShareCardStyleConfig, resolveShareCardStyle } from '../lib/share/card-style.ts';
 import { getShareImageOptions } from '../lib/share/home.ts';
 import { parseShareImageRequest } from '../lib/share/request.ts';
 import { normalizeShareReveal } from '../lib/share/reveal.ts';
@@ -40,6 +40,32 @@ test('Availability and defaults: no photo → Base; photo → Base/Classico; con
   assert.equal(resolveShareCardStyle(photo, 'material'), 'classic');
   assert.throws(() => parseShareImageRequest({ payload: photo, options: { ...options, cardStyle: 'material' } }));
   assert.throws(() => parseShareImageRequest({ payload: material, options: { ...options, cardStyle: 'unknown' } }));
+});
+
+test('Explicit editorial permissions override image/reveal inference, save the default and remain independent', async () => {
+  for (const classic of [false, true]) for (const materialEnabled of [false, true]) {
+    const defaultStyle = materialEnabled ? 'material' : classic ? 'classic' : 'base';
+    const shareStyles = normalizeShareCardStyleConfig({ classic, material: materialEnabled, defaultStyle });
+    const payload = { ...material, shareStyles };
+    const available: ShareCardStyle[] = ['base', ...(classic ? ['classic' as const] : []), ...(materialEnabled ? ['material' as const] : [])];
+    assert.deepEqual(getAvailableShareCardStyles(payload), available);
+    assert.equal(getDefaultShareCardStyle(payload), defaultStyle);
+    for (const cardStyle of ['base', 'classic', 'material'] as const) {
+      if (available.includes(cardStyle)) {
+        assert.deepEqual(parseShareImageRequest({ payload, options: { ...options, cardStyle } }).payload, payload);
+      } else assert.throws(() => parseShareImageRequest({ payload, options: { ...options, cardStyle } }));
+    }
+    assert.deepEqual(getAvailableShareCardStyles({ ...payload, artwork: undefined }), ['base']);
+    assert.equal(getDefaultShareCardStyle({ ...payload, artwork: undefined }), 'base');
+    for (const format of ['post', 'story'] as const) {
+      const implicit = await layoutSaintShare(payload, { ...options, format, theme: format === 'post' ? 'light' : 'dark' });
+      assert.equal(!!implicit.artwork, defaultStyle !== 'base');
+      assert.equal(!!implicit.reveal, defaultStyle === 'material');
+      if (defaultStyle === 'base') assert.equal(implicit.pages[0].textWidth, implicit.contentWidth);
+    }
+  }
+  assert.deepEqual(normalizeShareCardStyleConfig({ classic: 'true', material: true, defaultStyle: 'classic' }),
+    { classic: false, material: true, defaultStyle: 'base' });
 });
 
 test('The selector exposes only styles, hides for Base alone and sends the selected style without changing Editor settings', () => {
