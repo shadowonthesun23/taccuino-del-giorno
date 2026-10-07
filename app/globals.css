@@ -11961,7 +11961,7 @@ body.museum-room-open :is(
 }
 
 .daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-home-date {
-  color: #963136;
+  color: #B95145;
   font-size: clamp(1.65rem, 2.3vw, 2.25rem);
   font-style: italic;
   font-weight: 400;
@@ -11976,7 +11976,7 @@ body.museum-room-open :is(
 }
 
 .daily-correspondences-sheet.is-dark:not(.daily-correspondences-export) .daily-correspondences-home-date {
-  color: #e3a6a2;
+  color: #D98072;
 }
 
 @media (max-width: 680px) {
