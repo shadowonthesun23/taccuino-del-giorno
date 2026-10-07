@@ -8436,6 +8436,14 @@ body.museum-room-open :is(
   background: linear-gradient(to right, transparent 15%, var(--archive-portrait-paper) 94%);
 }
 
+.archive-popover.is-dark .archive-entry-portrait img {
+  opacity: 0.88;
+}
+
+.archive-popover.is-dark .archive-entry-portrait::after {
+  background: linear-gradient(to right, transparent -30%, var(--archive-portrait-paper) 88%);
+}
+
 .archive-entry-portrait img {
   position: absolute;
   inset: 0;
