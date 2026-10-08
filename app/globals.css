@@ -22141,8 +22141,7 @@ body.museum-room-open :is(
   mix-blend-mode: normal;
 }
 
-.card-section-santi.editorial-card:not(.social-export-card) .saints-card-copy,
-.card-section-poesia.editorial-card:not(.social-export-card) .reading-card-layout.has-image .reading-card-copy {
+.card-section-santi.editorial-card:not(.social-export-card) .saints-card-copy {
   max-width: min(64ch, calc(100% - clamp(10.7rem, 21vw, 15rem)));
 }
 
@@ -22194,18 +22193,6 @@ body.museum-room-open :is(
   .card-section-santi.editorial-card:not(.social-export-card) .saint-card-mounted-slide {
     right: clamp(0.45rem, 1.2vw, 1rem);
   }
-
-  .card-section-poesia.editorial-card:not(.social-export-card) .reading-card-layout.has-image .reading-card-copy {
-    max-width: min(60ch, calc(100% - clamp(12.5rem, 22vw, 16rem)));
-  }
-
-  .card-section-poesia.editorial-card:not(.social-export-card) .reading-card-layout.has-image .reading-card-poem-main {
-    min-height: clamp(13rem, calc(21.25vw + 1.5rem), 18rem);
-  }
-
-  .card-section-poesia.editorial-card:not(.social-export-card) .reading-card-mounted-slide {
-    top: clamp(0.25rem, 0.8vw, 0.75rem);
-  }
 }
 
 @media (max-width: 767px) {
@@ -22254,12 +22241,58 @@ body.museum-room-open :is(
   padding-bottom: 1.8rem;
 }
 
-/* The poem's explanation sits below the mounted portrait, so it can use the
-   full reading rail instead of remaining constrained to the text column. */
+/* The portrait participates in the first row. Notes and credits occupy their
+   own full-width rows, including when an unavailable portrait is omitted. */
+.card-section-poesia.editorial-card:not(.social-export-card) .reading-card-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.card-section-poesia.editorial-card:not(.social-export-card) .reading-card-copy {
+  grid-column: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.card-section-poesia.editorial-card:not(.social-export-card) .reading-card-layout > :is(.reading-note, .reading-card-credit) {
+  box-sizing: border-box;
+  grid-column: 1 / -1;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 @media (min-width: 768px) {
-  .card-section-poesia.editorial-card:not(.social-export-card) .reading-note {
-    max-width: none;
-    width: calc(100% + clamp(10.7rem, 20vw, 15rem));
+  .card-section-poesia.editorial-card:not(.social-export-card) .reading-card-layout.has-image {
+    grid-template-columns: minmax(0, 1fr) clamp(9.2rem, 17vw, 12.9rem);
+    column-gap: 1.8rem;
+  }
+
+  .card-section-poesia.editorial-card:not(.social-export-card) .reading-card-mounted-slide {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    position: relative;
+    bottom: auto;
+    right: auto;
+    top: clamp(0.25rem, 0.8vw, 0.75rem);
+    width: 100%;
+  }
+
+  .card-section-poesia.editorial-card:not(.social-export-card) .reading-card-copy {
+    grid-row: 1;
+  }
+}
+
+@media (max-width: 767px) {
+  .card-section-poesia.editorial-card:not(.social-export-card) .reading-card-layout.has-image {
+    display: grid;
+    gap: 0;
+  }
+
+  .card-section-poesia.editorial-card:not(.social-export-card) .reading-card-mounted-slide {
+    margin-bottom: 1.25rem;
   }
 }
 

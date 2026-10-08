@@ -3,6 +3,7 @@ import satori from 'satori';
 import { PoemShareHeader, PoemShareLine, PoemIllustratedFooter } from '../../components/share/PoemShareDocument.ts';
 import type { ShareAssets } from './assets.server.ts';
 import { paintShareArtwork } from './artwork.server.ts';
+import { paperTearBoundary, type PaperRevealVeil } from './paper-reveal.server.ts';
 import { getShareFrame, getShareSeal, measureShareDocument } from './renderer.server.ts';
 import { paginateShareUnits } from './pagination.ts';
 import { resolveShareReveal, type ShareTearVariant } from './reveal.ts';
@@ -66,6 +67,28 @@ function firstPageUnits(units: ShareMeasuredUnit[], capacity: number) {
   return selected;
 }
 
+/** Frame the portrait in the actual opening, with the same window on every page. */
+export function getPoemArtworkVeil(payload: PoemSharePayload, layout: PoemShareLayout, textWidth: number,
+  footerTop: number, style: 'classic' | 'material'): PaperRevealVeil {
+  const veil: PaperRevealVeil = {
+    readingRight: layout.inset + textWidth + 24, footerTop, top: layout.safeArea.top,
+    profileWidth: layout.contentWidth * 0.6, date: payload.date, reveal: payload.shareReveal,
+  };
+  // The lower sweep closes near the footer; the canvas width would close it
+  // halfway down the page and mask much of a square portrait.
+  veil.returnWidth = layout.width - veil.readingRight;
+  const verticalFull = style === 'material' && resolveShareReveal(payload.date, payload.shareReveal).variant === 'vertical-full';
+  const photoHeight = verticalFull ? layout.height : Math.ceil(footerTop);
+  let photoLeft = veil.readingRight;
+  if (style === 'material') {
+    photoLeft = layout.width;
+    for (let y = 0; y < photoHeight; y++) photoLeft = Math.min(photoLeft, paperTearBoundary(y + 0.5, layout.width, layout.height, veil));
+  }
+  const left = Math.floor(photoLeft);
+  veil.imageArea = { left, top: 0, width: layout.width - left, height: photoHeight };
+  return veil;
+}
+
 export async function layoutPoemReveal(payload: PoemSharePayload, base: PoemShareLayout, assets: ShareAssets,
   bytes: Buffer, style: 'classic' | 'material'): Promise<PoemShareLayout> {
   const canvas = getShareFrame({ format: base.format, theme: base.theme,
@@ -100,11 +123,8 @@ export async function layoutPoemReveal(payload: PoemSharePayload, base: PoemShar
   const continuation = continuationFrame ? paginateShareUnits(measured().slice(first.length), continuationFrame.bodyCapacity, 0) : [];
   const pages = [{ index: 1, total: 0, units: first, contentHeight: first.reduce((sum, unit) => sum + unit.height, 0) }, ...continuation];
   pages.forEach((page, index) => { page.index = index + 1; page.total = pages.length; });
-  const dataUrl = await paintShareArtwork(bytes, payload.artwork!, base.width, base.height, base.theme, {
-    readingRight: base.inset + textWidth + 24, footerTop: frame.footerTop, top: base.safeArea.top,
-    profileWidth: base.contentWidth * 0.6,
-    date: payload.date, reveal: payload.shareReveal,
-  }, style);
+  const veil = getPoemArtworkVeil(payload, base, textWidth, frame.footerTop, style);
+  const dataUrl = await paintShareArtwork(bytes, payload.artwork!, base.width, base.height, base.theme, veil, style);
   return { ...base, pages, ...(continuationFrame ? { continuationFrame } : {}), firstPage: { frame, textWidth, typography, verticalFull,
     artwork: { dataUrl, width: base.width, height: base.height } } };
 }

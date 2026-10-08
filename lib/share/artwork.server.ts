@@ -70,10 +70,38 @@ export function shareArtworkCover(sourceWidth: number, sourceHeight: number, wid
     top: pan(anchorY, scaledHeight - height, adjustments.imageOffsetY), width, height };
 }
 
+/** A dedicated photo window, with the Tavola focal point but its own Share scale.
+ * A small cover reserve keeps both pan axes usable even at the minimum zoom. */
+export function shareArtworkWindowCover(sourceWidth: number, sourceHeight: number, width: number, height: number,
+  crop: ShareArtwork['crop'], settings?: ShareRevealConfig) {
+  const adjustments = normalizeShareReveal(settings);
+  const zoom = adjustments.imageScale >= 1 ? 1.1 * adjustments.imageScale
+    : 1.04 + 0.06 * (adjustments.imageScale - 0.75) / 0.25;
+  const scale = Math.max(width / sourceWidth, height / sourceHeight) * zoom;
+  const scaledWidth = Math.ceil(sourceWidth * scale), scaledHeight = Math.ceil(sourceHeight * scale);
+  const pan = (sourceSize: number, windowSize: number, focal: number, offset: number) => {
+    const travel = sourceSize - windowSize;
+    const anchor = Math.max(travel * 0.1, Math.min(travel * 0.9, sourceSize * focal / 100 - windowSize / 2));
+    return Math.round(offset >= 0 ? anchor * (1 - offset / 50) : anchor + (travel - anchor) * (-offset / 50));
+  };
+  return { scaledWidth, scaledHeight,
+    left: pan(scaledWidth, width, crop.x, adjustments.imageOffsetX),
+    top: pan(scaledHeight, height, crop.y, adjustments.imageOffsetY), width, height };
+}
+
 
 /** Decode/crop once; Share adjustments remain relative to the saved editorial crop. */
 export async function coverShareArtwork(bytes: Buffer, artwork: ShareArtwork, width: number, height: number, veil: PaperRevealVeil) {
   const original = await sharp(bytes, { limitInputPixels: 40_000_000 }).rotate().toBuffer({ resolveWithObject: true });
+  if (veil.imageArea) {
+    const area = veil.imageArea;
+    const { scaledWidth, scaledHeight, ...region } = shareArtworkWindowCover(original.info.width, original.info.height,
+      area.width, area.height, artwork.crop, veil.reveal);
+    const photo = await sharp(original.data).resize(scaledWidth, scaledHeight, { fit: 'fill' })
+      .extract(region).flatten({ background: '#26221e' }).toColourspace('srgb').png().toBuffer();
+    return sharp({ create: { width, height, channels: 3, background: '#26221e' } })
+      .composite([{ input: photo, left: area.left, top: area.top }]).png().toBuffer();
+  }
   const { scaledWidth, scaledHeight, ...region } = shareArtworkCover(original.info.width, original.info.height, width, height, artwork.crop, veil.reveal);
   return sharp(original.data).resize(scaledWidth, scaledHeight, { fit: 'fill' })
     .extract(region).flatten({ background: '#26221e' }).toColourspace('srgb').png().toBuffer();

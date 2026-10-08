@@ -12,6 +12,10 @@ export interface PaperRevealVeil {
   readingRight: number;
   /** Optional horizontal scale for a different reading geometry; fibres keep export-pixel thickness. */
   profileWidth?: number;
+  /** Consumers with a dedicated photo column can frame that window instead of the whole canvas. */
+  imageArea?: { left: number; top: number; width: number; height: number };
+  /** Scale the lower return to the opening, independently of the canvas width. */
+  returnWidth?: number;
   footerTop: number;
   top?: number;
   date?: string;
@@ -61,7 +65,7 @@ function paperProfile(phase: number, points: readonly PaperProfilePoint[]) {
 }
 
 function paperTearReturnStart(width: number, height: number, veil: PaperRevealVeil, variant: Exclude<ShareTearVariant, 'vertical-full'>) {
-  return Math.max(veil.top ?? 0, Math.min(height, veil.footerTop) - width * TORN_PAPER_RETURNS[variant].span);
+  return Math.max(veil.top ?? 0, Math.min(height, veil.footerTop) - (veil.returnWidth ?? width) * TORN_PAPER_RETURNS[variant].span);
 }
 
 function paperTearPhase(y: number, width: number, height: number, veil: PaperRevealVeil, variant: ShareTearVariant) {

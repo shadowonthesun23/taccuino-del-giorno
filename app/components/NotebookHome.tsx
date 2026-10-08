@@ -69,6 +69,7 @@ import {
   DEFAULT_EDITORIAL_MEDIA_CROP,
   getEditorialAuthorImage,
   getEditorialPoemMedia,
+  getRenderableImageUrl,
   getEditorialMediaCropImageStyle,
   getEditorialMediaDocument,
   sanitizeEditorialMediaCrops,
@@ -468,6 +469,7 @@ function NotebookHomeContent({
   const [isApodExpanded, setIsApodExpanded] = useState(false);
   const [saintArtwork, setSaintArtwork] = useState<SaintArtworkResult | null>(null);
   const [readingMedia, setReadingMedia] = useState<ReadingMediaResult>({ poesia: null, bibbia: null });
+  const [failedPoemImage, setFailedPoemImage] = useState<{ date: string; url: string } | null>(null);
   const [musicCover, setMusicCover] = useState<string | null>(null);
   const [editorialMedia, setEditorialMedia] = useState<EditorialMediaOverrides>({});
   const [editorialMediaCrops, setEditorialMediaCrops] = useState<EditorialMediaCrops>({});
@@ -903,7 +905,7 @@ function NotebookHomeContent({
       setLoading(true);
       setIsPreloadExiting(false);
     }
-    setError(null); setPopoverOpen(false); setSavedDrawerOpen(false); setTranslationsCache({}); setErroreTraduzioni(null); setShowExportCard(false); setSocialStoriesOpen(false); setSaintArtwork(null); setReadingMedia({ poesia: null, bibbia: null }); setMusicCover(null); setEditorialMedia({}); setEditorialMediaCrops({}); setApod(null); setApodLoading(false); setIsApodExpanded(false);
+    setError(null); setPopoverOpen(false); setSavedDrawerOpen(false); setTranslationsCache({}); setErroreTraduzioni(null); setShowExportCard(false); setSocialStoriesOpen(false); setSaintArtwork(null); setReadingMedia({ poesia: null, bibbia: null }); setFailedPoemImage(null); setMusicCover(null); setEditorialMedia({}); setEditorialMediaCrops({}); setApod(null); setApodLoading(false); setIsApodExpanded(false);
     document.documentElement.style.setProperty('--reading-progress-scale', '0'); setReadingComplete(false);
     const url = dataIso ? `/api/oggi?data=${dataIso}` : '/api/oggi';
     const minimumTurnDelay = usePageTurn
@@ -1291,7 +1293,8 @@ function NotebookHomeContent({
   const dataExLibris = dataSelezionata ?? oggi;
   const dailyTrace = getHomeDailyTrace(data?.traccia_giorno, tracePreviewEnabled);
   const authorImageCrop = editorialMediaCrops.autore ?? DEFAULT_EDITORIAL_MEDIA_CROP;
-  const poemImageUrl = proxiedImageUrl(readingMedia.poesia?.imageUrl);
+  const poemImageUrl = getRenderableImageUrl(readingMedia.poesia?.imageUrl);
+  const hasPoemImage = Boolean(poemImageUrl && !(failedPoemImage?.date === dataExLibris && failedPoemImage.url === poemImageUrl));
   const inizialiExLibris = data ? getInitials(data.autore_giorno) : 'TDG';
   const { day: dayOfYear, total: totalDays } = getDayOfYearInfo(dataExLibris);
   const currentSealColor = DAILY_SEAL_COLORS[(dayOfYear - 1) % DAILY_SEAL_COLORS.length];
@@ -2254,15 +2257,15 @@ function NotebookHomeContent({
                 poemMedia={{ artwork: readingMedia.poesia, crop: editorialMediaCrops.tavola_poesia }} />}
               isSaved={isCardSaved('poesia')}
               onToggleSaved={() => saveCard('poesia', data.poesia.fonte || t('poemCard', lingua), data.poesia.testo.slice(0, 180), data.poesia.autore)}>
-              <div className={`reading-card-layout ${poemImageUrl ? 'has-image' : ''}`}>
-                {poemImageUrl ? (
+              <div className={`reading-card-layout ${hasPoemImage ? 'has-image' : ''}`}>
+                {hasPoemImage ? (
                   <figure className="reading-card-artwork reading-card-artwork-poem reading-card-mounted-slide" aria-hidden="true">
                     {/* eslint-disable-next-line @next/next/no-img-element -- dynamic proxied media must remain usable by the DOM export */}
                     <img
                       draggable={false}
                       src={poemImageUrl}
                       alt=""
-                      onError={() => setReadingMedia((current) => ({ ...current, poesia: null }))}
+                      onError={() => setFailedPoemImage({ date: dataExLibris, url: poemImageUrl })}
                       {...lazyImageProps}
                     />
                     <span className={`${caveat.className} author-photo-caption mounted-slide-caption`}>
@@ -2283,26 +2286,26 @@ function NotebookHomeContent({
                       <p className={`${themeClasses.textMuted} font-medium italic`}>{data.poesia.fonte}</p>
                     </div>
                   </div>
-                  {data.poesia.nota && (
-                    <div className={`reading-note ${isDark ? 'is-dark' : ''}`}>
-                      <span className="reading-note-label font-bold text-[#DE6B58] text-xs tracking-widest uppercase block mb-1">{{ IT: 'Perché questa scelta', EN: 'Why this choice', FR: 'Pourquoi ce choix', DE: 'Warum diese Wahl', ES: '¿Por qué esta elección?', PT: 'Por que esta escolha' }[lingua] || 'Why this choice'}</span>
-                      {annotated('poesia.nota', data.poesia.nota)}
-                    </div>
-                  )}
-                  {readingMedia.poesia?.sourceUrl ? (
-                    <a
-                      href={readingMedia.poesia.sourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="reading-card-credit"
-                      aria-label={getReadingMediaCreditLabel(lingua, readingMedia.poesia)}
-                    >
-                      {getReadingMediaCreditLabel(lingua, readingMedia.poesia)}
-                    </a>
-                  ) : readingMedia.poesia?.credit ? (
-                    <span className="reading-card-credit">{getReadingMediaCreditLabel(lingua, readingMedia.poesia)}</span>
-                  ) : null}
                 </div>
+                {data.poesia.nota && (
+                  <div className={`reading-note ${isDark ? 'is-dark' : ''}`}>
+                    <span className="reading-note-label font-bold text-[#DE6B58] text-xs tracking-widest uppercase block mb-1">{{ IT: 'Perché questa scelta', EN: 'Why this choice', FR: 'Pourquoi ce choix', DE: 'Warum diese Wahl', ES: '¿Por qué esta elección?', PT: 'Por que esta escolha' }[lingua] || 'Why this choice'}</span>
+                    {annotated('poesia.nota', data.poesia.nota)}
+                  </div>
+                )}
+                {readingMedia.poesia?.sourceUrl ? (
+                  <a
+                    href={readingMedia.poesia.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="reading-card-credit"
+                    aria-label={getReadingMediaCreditLabel(lingua, readingMedia.poesia)}
+                  >
+                    {getReadingMediaCreditLabel(lingua, readingMedia.poesia)}
+                  </a>
+                ) : readingMedia.poesia?.credit ? (
+                  <span className="reading-card-credit">{getReadingMediaCreditLabel(lingua, readingMedia.poesia)}</span>
+                ) : null}
               </div>
               </Card> : null}
 

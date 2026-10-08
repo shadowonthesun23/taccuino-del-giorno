@@ -9,8 +9,10 @@ import { createPoemSharePayload } from '../lib/share/poem.ts';
 import { getAvailableShareCardStyles, getDefaultShareCardStyle } from '../lib/share/card-style.ts';
 import { parseShareImageRequest } from '../lib/share/request.ts';
 import { normalizeShareReveal, SHARE_TEAR_VARIANTS } from '../lib/share/reveal.ts';
-import { shareArtworkCover } from '../lib/share/artwork.server.ts';
-import { paperTearBoundary } from '../lib/share/paper-reveal.server.ts';
+import { coverShareArtwork, shareArtworkCover, shareArtworkWindowCover } from '../lib/share/artwork.server.ts';
+import { paperTearBoundary, paperTearLipBoundary } from '../lib/share/paper-reveal.server.ts';
+import { classicPaperOpacity } from '../lib/share/paper-classic.server.ts';
+import { getPoemArtworkVeil } from '../lib/share/poem-reveal.server.ts';
 import { layoutPoemShare, renderPoemShare } from '../lib/share/render.server.ts';
 import { renderShareImageRequest } from '../lib/share/service.server.ts';
 import { paintSaintArtwork } from '../lib/share/saint-image.server.ts';
@@ -179,7 +181,7 @@ test('Every saved poem silhouette and the unsaved Editor preview use the same da
   assert.match(editor, /poem: shareReveal/u);
 });
 
-test('Poem openings are distinct and wide reveals a generous portrait while preserving every original verse', async () => {
+test('Poem openings differ across their actual height, with a generous wide photo, intact verses and the same material in both themes', async () => {
   const widths = new Set<number>();
   for (const format of ['post', 'story'] as const) {
     let narrow = 0, wide = 0;
@@ -189,20 +191,123 @@ test('Poem openings are distinct and wide reveals a generous portrait while pres
       const first = layout.firstPage!;
       widths.add(first.textWidth);
       assert.equal(layout.pages.flatMap(page => page.units).map(unit => unit.raw).join(''), payload.body);
-      const veil = { readingRight: layout.inset + first.textWidth + 24, profileWidth: layout.contentWidth * 0.6,
-        footerTop: first.frame.footerTop, top: layout.safeArea.top, date, reveal: payload.shareReveal };
+      const veil = getPoemArtworkVeil(payload, layout, first.textWidth, first.frame.footerTop, 'material');
+      assert.ok(veil.imageArea!.left > layout.inset + first.textWidth + 24);
+      assert.equal(veil.imageArea!.left + veil.imageArea!.width, layout.width);
       let exposed = 0, count = 0;
-      for (let y = layout.safeArea.top; y < first.frame.footerTop - 400; y += 8) {
-        exposed += layout.width - paperTearBoundary(y, layout.width, layout.height, veil); count++;
+      for (let y = layout.safeArea.top; y < first.frame.footerTop - 36; y += 8) {
+        exposed += Math.max(0, layout.width - paperTearLipBoundary(y, layout.width, layout.height, veil)); count++;
         assert.ok(paperTearBoundary(y, layout.width, layout.height, veil) >= layout.inset + first.textWidth + 24);
+        assert.ok(paperTearBoundary(y, layout.width, layout.height, veil) >= veil.imageArea!.left, 'Every exposed pixel is inside the covered photo window.');
       }
+      assert.equal(first.typography.bodySize, SHARE_TYPE.body, 'Illustration uses pagination, not compressed verses.');
+      const dark = await layoutPoemShare(payload, { format, theme: 'dark', cardStyle: 'material' });
+      assert.deepEqual(getPoemArtworkVeil(payload, dark, dark.firstPage!.textWidth, dark.firstPage!.frame.footerTop, 'material'), veil);
       if (variant === 'narrow-reveal') narrow = exposed / count;
       if (variant === 'wide-reveal') wide = exposed / count;
     }
-    assert.ok(wide > 400, `Wide opens over 400px of portrait in ${format}, before its footer return.`);
-    assert.ok(wide - narrow > 170, 'Wide and narrow visibly differ in the large composition.');
+    assert.ok(wide > 400, `Wide keeps over 400px of uncovered photo on average through the full reading height in ${format}, including lip/return.`);
+    assert.ok(wide - narrow > 170, 'Wide and narrow differ by over 56 preview pixels on average, including the lower sweep.');
+    assert.ok(wide / narrow > 1.7, 'Wide exposes substantially more real photo than narrow.');
   }
   assert.ok(widths.size >= 4);
+});
+
+test('Poem window pan/zoom covers square/vertical photos on both axes independently of the Tavola zoom', () => {
+  for (const [sourceWidth, sourceHeight] of [[800, 820], [600, 900]]) for (const height of [1038, 1920]) {
+    for (const focal of [0, 50, 100]) for (const imageScale of [0.75, 1, 2]) {
+      const crop = { x: focal, y: focal, zoom: 1 };
+      const cover = (patch: Record<string, number> = {}) => shareArtworkWindowCover(sourceWidth, sourceHeight, 400, height,
+        crop, normalizeShareReveal({ imageScale, ...patch }));
+      const neutral = cover();
+      assert.ok(cover({ imageOffsetX: 20 }).left < neutral.left);
+      assert.ok(cover({ imageOffsetX: -20 }).left > neutral.left);
+      assert.equal(cover({ imageOffsetX: 20 }).top, neutral.top);
+      assert.ok(cover({ imageOffsetY: 20 }).top < neutral.top);
+      assert.ok(cover({ imageOffsetY: -20 }).top > neutral.top);
+      assert.equal(cover({ imageOffsetY: 20 }).left, neutral.left);
+      for (const imageOffsetX of [-50, 50]) for (const imageOffsetY of [-50, 50]) {
+        const region = cover({ imageOffsetX, imageOffsetY });
+        assert.ok(region.left >= 0 && region.top >= 0);
+        assert.ok(region.left + region.width <= region.scaledWidth);
+        assert.ok(region.top + region.height <= region.scaledHeight);
+        assert.ok(Math.abs(region.scaledWidth / sourceWidth - region.scaledHeight / sourceHeight) <= 1 / Math.min(sourceWidth, sourceHeight));
+      }
+      assert.deepEqual(neutral, shareArtworkWindowCover(sourceWidth, sourceHeight, 400, height,
+        { ...crop, zoom: 3 }, normalizeShareReveal({ imageScale })), 'Tavola zoom does not magnify the Share a second time.');
+      assert.deepEqual(crop, { x: focal, y: focal, zoom: 1 });
+    }
+    const cover = (imageScale: number) => shareArtworkWindowCover(sourceWidth, sourceHeight, 400, height,
+      { x: 50, y: 50, zoom: 1 }, normalizeShareReveal({ imageScale }));
+    assert.ok(cover(0.75).scaledWidth < cover(1).scaledWidth && cover(1).scaledWidth < cover(2).scaledWidth);
+  }
+});
+
+test('Real poem photo windows respond to X and Y on the selected axis with no empty border at minimum scale', async () => {
+  for (const [width, height] of [[80, 82], [60, 90]]) {
+    const pixels = Buffer.alloc(width * height * 3);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const index = (y * width + x) * 3;
+      pixels[index] = 30 + Math.round(x / width * 190);
+      pixels[index + 1] = 30 + Math.round(y / height * 190); pixels[index + 2] = 140;
+    }
+    const source = await sharp(pixels, { raw: { width, height, channels: 3 } }).png().toBuffer();
+    const artwork = { imageUrl: '', credit: '', crop: { x: 50, y: 50, zoom: 3 } };
+    const area = { left: 224, top: 0, width: 136, height: 600 };
+    const render = async (patch: Record<string, number> = {}) => sharp(await coverShareArtwork(source, artwork, 360, 640,
+      { readingRight: 208, footerTop: 600, imageArea: area, reveal: normalizeShareReveal({ imageScale: 0.75, ...patch }) }))
+      .extract(area).removeAlpha().raw().toBuffer();
+    const neutral = await render(), x = await render({ imageOffsetX: 20 }), y = await render({ imageOffsetY: 20 });
+    assert.notDeepEqual(x, neutral); assert.notDeepEqual(y, neutral);
+    for (let pixel = 0; pixel < area.width * area.height; pixel++) {
+      assert.equal(x[pixel * 3 + 1], neutral[pixel * 3 + 1], 'X keeps the vertical framing unchanged.');
+      assert.equal(y[pixel * 3], neutral[pixel * 3], 'Y keeps the horizontal framing unchanged.');
+    }
+    for (const imageOffsetX of [-50, 50]) for (const imageOffsetY of [-50, 50]) {
+      const photo = await render({ imageOffsetX, imageOffsetY });
+      for (let pixel = 0; pixel < area.width * area.height; pixel++) assert.equal(photo[pixel * 3 + 2], 140, 'Even at the extremes the entire window contains source photo.');
+    }
+  }
+});
+
+test('Near-square portrait focal detail stays in the real wide opening; Classic is progressive and all verse text stays on opaque paper', async () => {
+  const sourceWidth = 80, sourceHeight = 82;
+  const pixels = Buffer.alloc(sourceWidth * sourceHeight * 3);
+  for (let y = 0; y < sourceHeight; y++) for (let x = 0; x < sourceWidth; x++) {
+    const marker = x >= 28 && x < 52 && y >= 20 && y < 44;
+    const colour = marker ? [200, 70, 50] : [40, 110, 150];
+    pixels.set(colour, (y * sourceWidth + x) * 3);
+  }
+  const source = await sharp(pixels, { raw: { width: sourceWidth, height: sourceHeight, channels: 3 } }).png().toBuffer();
+  const payload = { ...material, artwork: { ...material.artwork!, imageUrl: `data:image/png;base64,${source.toString('base64')}`,
+    crop: { x: 50, y: 50, zoom: 3 } }, shareReveal: normalizeShareReveal({ mode: 'manual', variant: 'wide-reveal' }) };
+  for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) {
+    for (const cardStyle of ['classic', 'material'] as const) {
+      const layout = await layoutPoemShare(payload, { format, theme, cardStyle, imageFormat: 'png' });
+      const first = layout.firstPage!, veil = getPoemArtworkVeil(payload, layout, first.textWidth, first.frame.footerTop, cardStyle);
+      const area = veil.imageArea!;
+      const region = shareArtworkWindowCover(sourceWidth, sourceHeight, area.width, area.height, payload.artwork.crop, payload.shareReveal);
+      const markerX = area.left + Math.round(40 / sourceWidth * region.scaledWidth - region.left);
+      const markerY = Math.round(32 / sourceHeight * region.scaledHeight - region.top);
+      assert.ok(markerX >= area.left && markerX < layout.width && markerY > layout.safeArea.top && markerY < first.frame.footerTop);
+      if (cardStyle === 'material') {
+        assert.ok(markerX - paperTearLipBoundary(markerY, layout.width, layout.height, veil) > 100,
+          'The central portrait detail is well beyond the lip/shadow, not concealed under the sheet.');
+        const painted = await sharp(Buffer.from(first.artwork.dataUrl.split(',')[1], 'base64')).removeAlpha().raw().toBuffer();
+        const index = (markerY * layout.width + markerX) * 3;
+        assert.deepEqual([...painted.subarray(index, index + 3)], [200, 70, 50], 'The focal photo detail remains unfiltered and fully exposed in either theme.');
+      } else {
+        assert.equal(classicPaperOpacity(veil.readingRight, markerY, layout.width, theme, veil), 1);
+        assert.ok(classicPaperOpacity(markerX, markerY, layout.width, theme, veil) < 0.4, 'Most of the focal portrait is visible, also in dark.');
+        const samples = Array.from({ length: 20 }, (_, index) => classicPaperOpacity(veil.readingRight + area.width * index / 20,
+          markerY, layout.width, theme, veil));
+        assert.ok(samples.every((opacity, index) => !index || opacity <= samples[index - 1]));
+        assert.ok(new Set(samples).size > 10, 'The Classic transition remains gradual, not a geometric cut.');
+      }
+      assert.equal(first.typography.bodySize, SHARE_TYPE.body);
+      assert.equal(layout.pages.flatMap(page => page.units).map(unit => unit.raw).join(''), payload.body);
+    }
+  }
 });
 
 test('Illustrated poem fits whole title/author words and keeps original verses and line breaks inside paper', async () => {
