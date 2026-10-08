@@ -20,7 +20,7 @@ function harness(enabled = true, mode = 'room') {
     exports: api,
     require: () => ({ useRef: (initial: unknown) => ({ current: refIndex++ === 0 ? tooltip : initial }), useCallback: (fn: unknown) => fn, useEffect: (fn: () => () => void) => effects.push(fn) }),
     window: { matchMedia: () => media, innerWidth: 1200, innerHeight: 800 },
-    setTimeout: (fn: () => void, delay: number) => { assert.equal(delay, 400); timers.set(1, fn); return 1; },
+    setTimeout: (fn: () => void, delay: number) => { assert.equal(delay, 300); timers.set(1, fn); return 1; },
     clearTimeout: (id: number) => timers.delete(id),
   });
   const hook = api.useMuseumArtworkTooltip(enabled, mode);
@@ -29,22 +29,27 @@ function harness(enabled = true, mode = 'room') {
   return { hook, enter, tooltip, timers, media, listeners, cleanup };
 }
 
-test('mouse hint waits 400 ms, follows smoothly above and beside the pointer, and clamps to the viewport', () => {
+test('tooltip appears after the pointer settles and stays hidden while it moves', () => {
   const h = harness();
   h.enter();
   assert.equal(h.tooltip.dataset.visible, undefined);
   assert.equal(h.tooltip.style.left, '416px');
   assert.equal(h.tooltip.style.top, '152px');
+  h.hook.move({ pointerType: 'mouse', clientX: 460, clientY: 240 } as Parameters<typeof h.hook.move>[0]);
+  assert.equal(h.tooltip.dataset.visible, undefined, 'motion hides any hint and restarts the settle delay');
+  assert.equal(h.tooltip.style.left, '476px');
+  assert.equal(h.tooltip.style.top, '192px');
   h.timers.get(1)!();
   assert.equal(h.tooltip.dataset.visible, 'true');
   h.hook.move({ pointerType: 'mouse', clientX: 510, clientY: 300 } as Parameters<typeof h.hook.move>[0]);
+  assert.equal(h.tooltip.dataset.visible, undefined, 'resumed movement hides the hint immediately');
   assert.equal(h.tooltip.style.left, '526px');
   assert.equal(h.tooltip.style.top, '252px');
-  h.hook.hide();
-  assert.equal(h.tooltip.dataset.visible, undefined);
-  h.enter('mouse', 1190, 799);
+  h.hook.move({ pointerType: 'mouse', clientX: 1190, clientY: 799 } as Parameters<typeof h.hook.move>[0]);
   assert.equal(h.tooltip.style.left, '1028px');
   assert.equal(h.tooltip.style.top, '751px');
+  h.timers.get(1)!();
+  assert.equal(h.tooltip.dataset.visible, 'true');
   h.cleanup();
 });
 test('leave or press cancels pending appearance; viewport change and cleanup hide visible hints', () => {

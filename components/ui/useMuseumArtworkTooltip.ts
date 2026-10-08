@@ -18,29 +18,24 @@ export function useMuseumArtworkTooltip(enabled: boolean, mode: string) {
     return () => { desktop.removeEventListener('change', hide); hide(); };
   }, [enabled, mode, hide]);
 
-  const move = useCallback((event: PointerEvent<HTMLDivElement>) => {
+  const settle = useCallback((event: PointerEvent<HTMLDivElement>) => {
+    hide();
     if (!enabled || event.pointerType !== 'mouse' || !window.matchMedia(DESKTOP_MUSEUM).matches) return;
     const tooltip = tooltipRef.current;
     if (!tooltip) return;
-    // Keep the pill just above and beside the pointer in viewport coordinates,
-    // independently of the artwork camera's zoom and transform.
+    // Reposition only while hidden. After 300 ms without another pointer event,
+    // reveal the pill at this settled position.
     const margin = 12;
     const gap = 16;
     const x = event.clientX + gap;
     const y = event.clientY - tooltip.offsetHeight - gap;
     tooltip.style.left = `${Math.max(margin, Math.min(x, window.innerWidth - tooltip.offsetWidth - margin))}px`;
     tooltip.style.top = `${Math.max(margin, Math.min(y, window.innerHeight - tooltip.offsetHeight - margin))}px`;
-  }, [enabled]);
-
-  const enter = useCallback((event: PointerEvent<HTMLDivElement>) => {
-    hide();
-    if (!enabled || event.pointerType !== 'mouse' || !window.matchMedia(DESKTOP_MUSEUM).matches) return;
-    move(event);
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
       if (tooltipRef.current) tooltipRef.current.dataset.visible = 'true';
-    }, 400);
-  }, [enabled, hide, move]);
+    }, 300);
+  }, [enabled, hide]);
 
-  return { tooltipRef, enter, move, hide };
+  return { tooltipRef, enter: settle, move: settle, hide };
 }
