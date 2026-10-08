@@ -91,15 +91,17 @@ export function shareArtworkWindowCover(sourceWidth: number, sourceHeight: numbe
 
 
 /** Decode/crop once; Share adjustments remain relative to the saved editorial crop. */
-export async function coverShareArtwork(bytes: Buffer, artwork: ShareArtwork, width: number, height: number, veil: PaperRevealVeil) {
+export async function coverShareArtwork(bytes: Buffer, artwork: ShareArtwork, width: number, height: number, veil: PaperRevealVeil,
+  transparentWindow = false) {
   const original = await sharp(bytes, { limitInputPixels: 40_000_000 }).rotate().toBuffer({ resolveWithObject: true });
   if (veil.imageArea) {
     const area = veil.imageArea;
     const { scaledWidth, scaledHeight, ...region } = shareArtworkWindowCover(original.info.width, original.info.height,
       area.width, area.height, artwork.crop, veil.reveal);
-    const photo = await sharp(original.data).resize(scaledWidth, scaledHeight, { fit: 'fill' })
-      .extract(region).flatten({ background: '#26221e' }).toColourspace('srgb').png().toBuffer();
-    return sharp({ create: { width, height, channels: 3, background: '#26221e' } })
+    const cropped = sharp(original.data).resize(scaledWidth, scaledHeight, { fit: 'fill' }).extract(region);
+    const photo = await (transparentWindow ? cropped : cropped.flatten({ background: '#26221e' })).toColourspace('srgb').png().toBuffer();
+    return sharp({ create: { width, height, channels: transparentWindow ? 4 : 3,
+      background: transparentWindow ? { r: 0, g: 0, b: 0, alpha: 0 } : '#26221e' } })
       .composite([{ input: photo, left: area.left, top: area.top }]).png().toBuffer();
   }
   const { scaledWidth, scaledHeight, ...region } = shareArtworkCover(original.info.width, original.info.height, width, height, artwork.crop, veil.reveal);
@@ -109,7 +111,7 @@ export async function coverShareArtwork(bytes: Buffer, artwork: ShareArtwork, wi
 
 export async function paintShareArtwork(bytes: Buffer, artwork: ShareArtwork, width: number, height: number, theme: ShareTheme,
   veil: PaperRevealVeil, style: 'classic' | 'material') {
-  const background = await coverShareArtwork(bytes, artwork, width, height, veil);
+  const background = await coverShareArtwork(bytes, artwork, width, height, veil, style === 'classic' && !!veil.imageArea);
   const png = await (style === 'classic' ? paintClassicPaper : paintPaperReveal)(background, width, height, theme, veil);
   return `data:image/png;base64,${png.toString('base64')}`;
 }

@@ -301,7 +301,10 @@ test('Near-square portrait focal detail stays in the real wide opening; Classic 
         assert.ok(classicPaperOpacity(markerX, markerY, layout.width, theme, veil) < 0.4, 'Most of the focal portrait is visible, also in dark.');
         const samples = Array.from({ length: 20 }, (_, index) => classicPaperOpacity(veil.readingRight + area.width * index / 20,
           markerY, layout.width, theme, veil));
-        assert.ok(samples.every((opacity, index) => !index || opacity <= samples[index - 1]));
+        const peak = samples.indexOf(Math.min(...samples));
+        assert.ok(peak > 0 && peak < samples.length - 1);
+        assert.ok(samples.slice(0, peak + 1).every((opacity, index) => !index || opacity <= samples[index - 1]));
+        assert.ok(samples.slice(peak).every((opacity, index) => !index || opacity >= samples[peak + index - 1]));
         assert.ok(new Set(samples).size > 10, 'The Classic transition remains gradual, not a geometric cut.');
       }
       assert.equal(first.typography.bodySize, SHARE_TYPE.body);
