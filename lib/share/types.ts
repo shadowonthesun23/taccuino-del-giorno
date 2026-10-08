@@ -1,6 +1,6 @@
 import type { ShareRevealConfig, ShareRevealSelection } from './reveal.ts';
 import type { ShareCardStyleConfig } from './card-style.ts';
-import type { QuotePortraitPosition, QuoteShareVariant } from './quote-portrait.ts';
+import type { QuotePortraitConfig, QuotePortraitPosition, QuoteShareVariant } from './quote-portrait.ts';
 
 export type ShareFormat = 'post' | 'story';
 export type ShareImageFormat = 'jpeg' | 'png';
@@ -36,6 +36,7 @@ export interface QuoteSharePayload {
   type: 'quote';
   /** Author image already resolved by the daily editorial-media hierarchy. */
   portraitImageUrl?: string;
+  portraitConfig?: QuotePortraitConfig;
   dayAuthor: string;
   quoteAuthor: string;
   quoteText: string;

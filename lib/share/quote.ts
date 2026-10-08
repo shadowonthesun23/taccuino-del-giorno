@@ -1,6 +1,7 @@
 import type { DatiTaccuino } from '../types.ts';
 import { getPublicShareUrl } from '../public-urls.ts';
 import { normalizeEditorialMediaValue } from '../editorial-media.ts';
+import { sanitizeQuotePortraitConfig } from './quote-portrait.ts';
 import { ShareLayoutError, type QuoteParagraph, type QuoteShareBlock, type QuoteShareComposition, type QuoteSharePayload, type QuoteShareRenderOptions, type QuoteShareTypography } from './types.ts';
 
 export const DEFAULT_QUOTE_COMPOSITION: QuoteShareComposition = 'editorial';
@@ -32,7 +33,7 @@ export function getQuoteShareTypography(options: QuoteShareRenderOptions): Quote
 }
 
 export function createQuoteSharePayload(
-  day: Pick<DatiTaccuino, 'autore_giorno' | 'breve_descrizione' | 'citazione'> & Pick<Partial<DatiTaccuino>, 'foto_autore_url'>,
+  day: Pick<DatiTaccuino, 'autore_giorno' | 'breve_descrizione' | 'citazione'> & Pick<Partial<DatiTaccuino>, 'foto_autore_url' | 'editorial_quote_portrait'>,
   options: { date: string; url?: string; shortBio?: string },
 ): QuoteSharePayload {
   const sameAuthor = day.autore_giorno.trim().toLocaleLowerCase('it') === day.citazione.autore.trim().toLocaleLowerCase('it');
@@ -40,12 +41,14 @@ export function createQuoteSharePayload(
     throw new ShareLayoutError('Figura del giorno e autore della citazione sono diversi: serve una biografia reale dell’autore della citazione.');
   }
   const portraitImageUrl = sameAuthor ? normalizeEditorialMediaValue(day.foto_autore_url) : '';
+  const portraitConfig = sanitizeQuotePortraitConfig(day.editorial_quote_portrait);
   return {
     type: 'quote', dayAuthor: day.autore_giorno, quoteAuthor: day.citazione.autore,
     quoteText: day.citazione.testo, quoteSource: day.citazione.fonte,
     shortBio: options.shortBio ?? getShortQuoteBio(day.breve_descrizione),
     date: options.date, url: getPublicShareUrl('quote', options.date), seal: 'editorial',
     ...(portraitImageUrl ? { portraitImageUrl } : {}),
+    ...(Object.keys(portraitConfig).length ? { portraitConfig } : {}),
   };
 }
 

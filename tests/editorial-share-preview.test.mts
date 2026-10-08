@@ -10,6 +10,7 @@ import { SHARE_FORMATS } from '../lib/share/tokens.ts';
 import type { ShareImageRequest } from '../lib/share/home.ts';
 import type { SaintSharePayload, ShareCardStyle, SharePayload } from '../lib/share/types.ts';
 import { createPoemSharePayload } from '../lib/share/poem.ts';
+import { DEV_QUOTE } from '../lib/share/dev-quote-fixture.ts';
 
 const require = createRequire(import.meta.url), ts = require('typescript') as typeof import('typescript');
 const { registerHooks } = require('node:module') as { registerHooks: (hooks: Record<string, unknown>) => void };
@@ -112,7 +113,7 @@ async function fixture(run: (api: {
   URL.revokeObjectURL = url => { revoked.push(url); };
   let current: SharePayload | undefined = initial, currentStyle = initialStyle;
   const render = (strict = false) => { hooks.index = 0; const tree = ShareRevealPreview({ payload: current, cardStyle: currentStyle,
-    contentType: current?.type === 'poem' ? 'poem' : 'saint' }); hooks.commit(strict); return tree; };
+    contentType: current?.type === 'quote' ? 'quote' : current?.type === 'poem' ? 'poem' : 'saint' }); hooks.commit(strict); return tree; };
   const tick = (ms: number) => {
     now += ms;
     for (const [id, timer] of [...timers]) if (timer.at <= now) { timers.delete(id); timer.callback(); }
@@ -151,6 +152,35 @@ test('Preview sends unsaved payload to the real Share API and displays exactly i
     assert.equal((await sharp(expected).metadata()).format, 'png');
     assert.deepEqual(payload.artwork?.crop, { x: 44, y: 21, zoom: 1.2 });
   });
+});
+
+test('Quote Editor previews the exact second PNG from the public renderer with separate Post/Story draft positions, and handles missing portraits', async () => {
+  const quote = { ...DEV_QUOTE, portraitImageUrl: `data:image/png;base64,${png.toString('base64')}`,
+    portraitConfig: { post: { imageOffsetX: 18, imageOffsetY: -7, imageScale: 1.25 }, story: { imageOffsetX: -12, imageOffsetY: 6, imageScale: 1.65 } } };
+  await fixture(async ({ requests, tick, click, render, blobs, update }) => {
+    for (const [index, format] of (['post', 'story'] as const).entries()) {
+      if (format === 'story') click('Story');
+      tick(300);
+      assert.deepEqual(requests[index].body.options, { format, theme: 'light', imageFormat: 'png', composition: 'editorial', quoteVariant: 'portrait' });
+      assert.deepEqual(requests[index].body.payload, quote);
+      const response = await handleShareImageRequest(new Request('http://localhost/api/share', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(requests[index].body),
+      }));
+      assert.equal(response.status, 200);
+      const form = await response.clone().formData(), expected = Buffer.from(await (form.get('page-2') as Blob).arrayBuffer());
+      requests[index].resolve(response); await flush();
+      const shown = blobs.get(String(image(render())!.props.src))!;
+      assert.deepEqual(Buffer.from(await shown.arrayBuffer()), expected);
+      assert.match(String(image(render())!.props.alt), /seconda slide/u);
+    }
+    update({ ...quote, portraitImageUrl: undefined }); tick(300);
+    const response = await handleShareImageRequest(new Request('http://localhost/api/share', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(requests[2].body),
+    }));
+    requests[2].resolve(response); await flush();
+    assert.match(String(image(render())!.props.alt), /senza ritratto/u);
+    assert.ok(nodes(render()).some(node => node.props.role === 'status' && /sola citazione/u.test(label(node.props.children))));
+  }, quote);
 });
 
 test('Saint and Poem previews send the selected Base/Classic/Material style explicitly through the final lossless renderer', async () => {

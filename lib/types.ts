@@ -102,6 +102,7 @@ export interface ApodData {
 }
 
 export interface DatiTaccuino {
+  editorial_quote_portrait?: import('./share/quote-portrait').QuotePortraitConfig;
   editorial_share_styles?: import('./share/card-style').EditorialShareStyles;
   editorial_share_reveals?: EditorialShareReveals;
   data?: string;

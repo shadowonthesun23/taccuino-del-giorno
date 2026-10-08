@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  getCanonicalBaseUrl, getCanonicalDayUrl, getHomeDayEntry, getHomeDayNavigationUrl,
+  getCanonicalBaseUrl, getCanonicalSiteLabel, getCanonicalDayUrl, getHomeDayEntry, getHomeDayNavigationUrl,
   getPublicDayPath, getPublicShareUrl, isoToPublicDaySlug, isValidIsoDay,
   parsePublicDayPath, publicDaySlugToIso, PUBLIC_DAY_SECTIONS,
 } from '../lib/public-urls.ts';
@@ -69,6 +69,18 @@ test('Canonical base is configurable but never accepts HTTP, local/LAN hosts, IP
   assert.equal(getCanonicalDayUrl('2026-10-05'), 'https://dayatlas.vercel.app/5-ottobre-2026');
   for (const [type, section] of [['poem', 'poesia'], ['bible', 'bibbia'], ['quote', 'citazione'], ['word', 'parola']] as const) {
     assert.equal(getPublicShareUrl(type, '2026-10-05'), `https://dayatlas.vercel.app/5-ottobre-2026/${section}`);
+  }
+});
+
+test('Printed website label uses the configured canonical base while functional sharing still points to the dated section', () => {
+  const previous = process.env.NEXT_PUBLIC_DAY_ATLAS_BASE_URL;
+  process.env.NEXT_PUBLIC_DAY_ATLAS_BASE_URL = 'https://www.dayatlas.example';
+  try {
+    assert.equal(getCanonicalSiteLabel(), 'www.dayatlas.example');
+    assert.equal(getCanonicalBaseUrl(), 'https://www.dayatlas.example');
+    assert.equal(getPublicShareUrl('quote', '2026-10-08'), 'https://www.dayatlas.example/8-ottobre-2026/citazione');
+  } finally {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_DAY_ATLAS_BASE_URL; else process.env.NEXT_PUBLIC_DAY_ATLAS_BASE_URL = previous;
   }
 });
 

@@ -23,6 +23,7 @@ registerHooks({
       'lucide-react': 'export const Download="Download",EyeOff="EyeOff",Feather="Feather",Loader2="Loader2";',
       '@/lib/fonts': 'export const garamond={className:"garamond"},janeAust={className:"jane-aust"};',
       '@/lib/constants': 'export const SITE_WATERMARK="dayatlas.vercel.app";',
+      '@/lib/public-urls': 'export const getCanonicalSiteLabel=()=>"dayatlas.vercel.app";',
       'next/server': 'export const NextResponse={json:(body,init)=>Response.json(body,init)};',
       '@supabase/supabase-js': 'export const createClient=()=>({from:(table)=>{const s=globalThis.authorExportDataTest;s.tables.push(table);const result={data:table==="contenuti_giornalieri"?s.row:null,error:null};const query={select:()=>query,eq:()=>query,single:async()=>result,maybeSingle:async()=>result};return query;}});',
       '@/lib/author-metadata': 'export const getAuthorMetadata=async(name)=>{globalThis.authorExportDataTest.metadataCalls.push(name);return {imageUrl:null,birthDate:"1713-10-05",deathDate:"1784-07-31",gender:"male"};};',

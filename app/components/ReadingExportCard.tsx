@@ -4,7 +4,7 @@ import { forwardRef, useCallback, useImperativeHandle, useRef, useState, type CS
 import { BookOpen, Download, Feather, Loader2 } from 'lucide-react';
 import type { LanguageCode } from '@/lib/types';
 import { garamond, janeAust } from '@/lib/fonts';
-import { SITE_WATERMARK } from '@/lib/constants';
+import { getCanonicalSiteLabel } from '@/lib/public-urls';
 import { t } from '@/lib/translation';
 import { DecorativeInitialText } from '@/components/ui/Typography';
 import type { EditorialMediaCrop } from '@/lib/editorial-media';
@@ -362,7 +362,7 @@ const ReadingExportCard = forwardRef<ReadingExportCardHandle, ReadingExportCardP
               {t('dayTitle', lingua)}
             </strong>
             <span className="author-social-site" style={{ fontSize: `${layout.footerUrlFontSize}px` }}>
-              {SITE_WATERMARK}
+              {getCanonicalSiteLabel()}
             </span>
           </footer>
         </div>

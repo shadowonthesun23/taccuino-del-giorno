@@ -7,7 +7,7 @@ import SceneRenderer from '@/components/scene/SceneRenderer';
 import type { SceneDraft, SceneViewport } from '@/lib/scene-draft';
 import { getSeasonalArtwork, getLocalizedSeasonalArtwork, type SeasonId, type SeasonalArtwork } from '@/lib/seasonal-artwork';
 import { useAudio } from '@/app/components/AudioProvider';
-import { SITE_WATERMARK } from '@/lib/constants';
+import { getCanonicalSiteLabel } from '@/lib/public-urls';
 import { FileDown } from 'lucide-react';
 import type { MuseumRoomExportFormat } from './museumRoomExport';
 import { getMuseumRoomPreset } from '@/lib/museum-rooms';
@@ -753,9 +753,9 @@ export default function ParallaxBackground({
           >
             <div className="museum-wall-backdrop absolute inset-0 z-0 pointer-events-none" aria-hidden="true" />
             {museumDate && (
-              <aside className="museum-room-signage" aria-label={`${museumRoomTitle}, ${SITE_WATERMARK}, ${museumDate}`}>
+              <aside className="museum-room-signage" aria-label={`${museumRoomTitle}, ${getCanonicalSiteLabel()}, ${museumDate}`}>
                 <span className="museum-room-signage-title">{museumRoomTitle}</span>
-                <span className="museum-room-signage-url">{SITE_WATERMARK}</span>
+                <span className="museum-room-signage-url">{getCanonicalSiteLabel()}</span>
                 <time dateTime={dataIso}>{museumDate}</time>
               </aside>
             )}

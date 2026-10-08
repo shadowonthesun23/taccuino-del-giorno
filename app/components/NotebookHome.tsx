@@ -64,6 +64,7 @@ import { useTheme } from './ThemeProvider';
 import type { EditorialMediaCrops, EditorialMediaOverrides } from '@/lib/editorial-media';
 import { sanitizeEditorialShareReveals } from '@/lib/share/reveal';
 import { sanitizeEditorialShareStyles } from '@/lib/share/card-style';
+import { sanitizeQuotePortraitConfig } from '@/lib/share/quote-portrait';
 import type { SceneDraft, SceneViewport } from '@/lib/scene-draft';
 import {
   DEFAULT_EDITORIAL_MEDIA_CROP,
@@ -925,9 +926,10 @@ function NotebookHomeContent({
         const remoteEditorialMediaCrops = sanitizeEditorialMediaCrops(dati.editorial_media_crops);
         const remoteShareReveals = sanitizeEditorialShareReveals(dati.editorial_share_reveals);
         const remoteShareStyles = sanitizeEditorialShareStyles(dati.editorial_share_styles);
+        const remoteQuotePortrait = sanitizeQuotePortraitConfig(dati.editorial_quote_portrait);
         const localEditorialMediaDocument = getEditorialMediaDocument(dataIso ?? oggi);
         const hasRemoteEditorialMedia = Object.keys(remoteEditorialMedia).length > 0
-          || Object.keys(remoteEditorialMediaCrops).length > 0 || Object.keys(remoteShareReveals).length > 0 || Object.keys(remoteShareStyles).length > 0;
+          || Object.keys(remoteEditorialMediaCrops).length > 0 || Object.keys(remoteShareReveals).length > 0 || Object.keys(remoteShareStyles).length > 0 || Object.keys(remoteQuotePortrait).length > 0;
         const editorialMediaForDay = hasRemoteEditorialMedia
           ? remoteEditorialMedia
           : localEditorialMediaDocument.overrides;
@@ -942,6 +944,7 @@ function NotebookHomeContent({
           ...(resolvedAuthorImage ? { foto_autore_url: resolvedAuthorImage } : {}),
           editorial_share_reveals: hasRemoteEditorialMedia ? remoteShareReveals : localEditorialMediaDocument.shareReveals ?? {},
           editorial_share_styles: hasRemoteEditorialMedia ? remoteShareStyles : localEditorialMediaDocument.shareStyles ?? {},
+          editorial_quote_portrait: hasRemoteEditorialMedia ? remoteQuotePortrait : localEditorialMediaDocument.quotePortrait ?? {},
         };
         setData(nextData); setDataOriginale(nextData); setEditorialMedia(editorialMediaForDay); setEditorialMediaCrops(editorialMediaCropsForDay); setDataSelezionata(dataIso); setLoading(false); setActiveSection(targetSection ?? 'autore'); setContentKey(k => k + 1);
         if (!usePageTurn) {

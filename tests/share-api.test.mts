@@ -13,8 +13,9 @@ import { MAX_SHARE_REQUEST_BYTES, parseShareImageRequest, readShareImageRequest,
 import { handleShareImageRequest, renderShareImageRequest } from '../lib/share/service.server.ts';
 import { ShareLayoutError, type ShareLayoutBox } from '../lib/share/types.ts';
 
-// Whole-PNG hashes include the canonical public URL, 24/26px date, Geist Mono and omitted single-page counters.
+// Whole-PNG hashes include the canonical base URL, 24/26px date, Geist Mono and omitted single-page counters.
 // Quote fixtures now lock full anniversary bios, centered Firma and single-image fitting.
+// Refreshed only after comparing 09a46a3: every decoded pixel outside the URL row is identical.
 // protectedHashes lock pixels outside the current mono metadata boxes.
 const approved = [
   {
@@ -23,12 +24,12 @@ const approved = [
     "theme": "light",
     "pages": 2,
     "hashes": [
-      "b7ae3780b7be309dd34255bfc963c16cf7aec17facb2a863a50e2a4ea348be36",
-      "9f2032ec9d4068922a73923e8cb42c7ad719210e1e36b30fd26b34203e9d8025"
+      "e49477231283aeed1773ccfefbf49d711852b97fd38c23d776b09af0ffb5fc63",
+      "a042fcffbe4dd23da19d9e8230937bb86cd02fb44526a70fda47327efc3994f5"
     ],
     "protectedHashes": [
       "9927842049e3417466535a0dbbc853d58b382887d836568bbb27ad9484eaaa68",
-      "1029c923d9f7e332aca5bc06ac0131f4047c398bd22a50ecf25ff2532b58f55c"
+      "3aa462df74ca0f70d59ac69da76b4a30c59e63f6211730512f935929bd3daae9"
     ]
   },
   {
@@ -37,12 +38,12 @@ const approved = [
     "theme": "dark",
     "pages": 2,
     "hashes": [
-      "0f35ac6510d65401ac740a024559995d9bec90ee513abb84cd9f7fecf360ce71",
-      "7aeabb5deb931acbc72510c42ab050f09514b0625dde5d37b6a2309c520a6eec"
+      "906b49634bc253b4b2c4457b3d6675f9d0d8624fda25688349b986b97f2c7734",
+      "b07f6da5bb73e754c713e04b2d2cc861e3aacd4ccc6fc297176496b7d49f391e"
     ],
     "protectedHashes": [
       "d1dd06fcdf5a00ecb121794c70fc42cfb263d3c7e6b26422538c95e9c9124a30",
-      "e79e8804ec0d65b867b2c7cfefdcf0011a6d515cedda358ad500d9b96e2990bf"
+      "3750d75b7381672c9b6424b21f89b0b8df8b49c399c01879b3c025cd906e8c52"
     ]
   },
   {
@@ -51,7 +52,7 @@ const approved = [
     "theme": "light",
     "pages": 1,
     "hashes": [
-      "cdde7ab525228da8b3e83f1f99bf157884c82472cda40e9d91421d0f6b78ca33"
+      "8a239ab94717a18002ffdf0665cf040d4a8c56a186cd1e1b5c495d9f6e1afdde"
     ],
     "protectedHashes": [
       "ec4ed821f852b2f107da83c0c5024dbf3c0e422d5a33e6bba65810b53ff47a29"
@@ -63,7 +64,7 @@ const approved = [
     "theme": "dark",
     "pages": 1,
     "hashes": [
-      "7af542c700407b2109a2ea22feb29b1cfe73ae286a367845bf074c474b0d1257"
+      "9ad4ca625497364ce42972eb95c92d4bbb150abcf1a44b5d95e065951d02c5a9"
     ],
     "protectedHashes": [
       "f22b48cb942119c88801e4a2b68277896a001e9419177d04fddae78e8d9caec1"
@@ -75,10 +76,10 @@ const approved = [
     "theme": "light",
     "pages": 4,
     "hashes": [
-      "203b1b0538d6368e740cf5be3204d83cff0f8ae2861d00d207c6f20329128202",
-      "b93600e583ce2e0b4bf700fb499be9acee4b2383d6c59b263939d88a32bdd8ce",
-      "12632cd100a11bbaf301fe7637ff5b6d8ffb21ce90e154cc5c30334342913544",
-      "be9481430da18fb23e29cd3b1dab2177f9544ca820dc27c1f02da24f10df8e25"
+      "ef0e17219c3766985eed93a29853b586806f520bfb4420f39c4a3274c6fb30d1",
+      "fb58147bfc0206dc0b6e5ba7cd114e2dbaaade8bac94a86273445af2d79b960d",
+      "7ece353897333738249700a48dd01625505d88c77f80deb8ac9cd9c0c8edd666",
+      "f5e425b245f81afdd046b58f6236827cc789c8a036aada726ec954e5a83365e6"
     ],
     "protectedHashes": [
       "da61258f3e88cba50268f31184c01a402c120c974de2c6a6ad935faea65e2b3b",
@@ -93,10 +94,10 @@ const approved = [
     "theme": "dark",
     "pages": 4,
     "hashes": [
-      "362a4f85d93305303caf51ded231a58ba6253a95ea90f17024af38f2037200fc",
-      "f4b7cd7d46d042e54add16a24367f786a47e66f14e01341816809e7fa08c6a58",
-      "b73e2189d25ffc95994b0a330421bc82be67dba0fdad568f42080728dd006a57",
-      "fecafbf9c928507d01d9eebaf9ae59d82d651abf5ddad0456db8a100c648bc65"
+      "d8a99313b78e476dd3e92d2bc3fb6b65b163acbda5c0e6379627836531813b7b",
+      "14d7bce029a95776c30b2ba751f914e2305be6d911bdaa994618cff5508caecd",
+      "cdea3106f664c0dc08ff6af171010e54a28e9cf07d6c117a465c6656dd2deeb4",
+      "327723c9d41d166a0c0684e2147247b040b41255de69e21e9073309e7edfc0e9"
     ],
     "protectedHashes": [
       "15a0237bb907b1f7f46a886f5f5f3cea432e2bfd9d8e3c0191cd6fd4a453ad25",
@@ -111,12 +112,12 @@ const approved = [
     "theme": "light",
     "pages": 3,
     "hashes": [
-      "b96369946146768ddde2bd4af13b4e5008773be96ad1f8e3a3d5752c79a90dce",
-      "9e3e7d7a148dc021e0f725211d62f38093e1b06f82ad2871411846bb7eb05f9a",
-      "7915602bda10195e4e00fcf2f85f8550a8093296393314a6b6a22b453c099c97"
+      "b874e69793aad756285da67ffaced2b08da97f1e1e7d07f83481a567247ee2ea",
+      "4dda436c27ffa7f4979dbfa416d081b711811945840fce479d85a5e9c8c87a85",
+      "13ed0a1a784f99e6f529a895778fc99246878a9ab9d5bde790bc46895996690d"
     ],
     "protectedHashes": [
-      "711e0adfe5fbf96e06bc36bd20f60320384a149e652b167a5e91fd0cf3d6aef5",
+      "1d52c28e719b14956e40524273c2060e44b6646e81756462ce30dc303072d318",
       "16d840f376c33228248cb912dd79931a49696e3ca44d8801c4f4d931440fddfc",
       "8fcd93536f6373883172675ca172cec6001716bd7ff9b508c47771a93016902c"
     ]
@@ -127,12 +128,12 @@ const approved = [
     "theme": "dark",
     "pages": 3,
     "hashes": [
-      "7fc34a86036caf885936c126e094d27276bd9d8845a654b90efdfd3cf5be4aa9",
-      "91cb03c80b99b319e2a4d039963fa96c990c490be2275aafb067cad94027a47e",
-      "f4a1ce36a027484957981db09b177e770c6ab3d1776cf6d57cfb80e11392f0ee"
+      "f6db23e7796e3a3100b6ef4714c318d263b4c15bb7635cf86e637074d778e7dc",
+      "8818b70374b761871fdfcbc665b3b02b21779b4aeebf53a8fba28fba7893e416",
+      "5bd862cfe1a745cfc267a2d74bc3b3f89881bed2be61064f4bd6f2850ba01a67"
     ],
     "protectedHashes": [
-      "6890fcc9a7b1fa0dffe00985b6d102cf3fed4bd0e0f4157b5685fb75897e669d",
+      "6cd268179336fc1ecbcabf629c9e574b14a9c893c279f1a1c7108902bff56eb4",
       "5f536937918bf54ed52d8208fa5dfa9c165e1a044f1f10ca30458393d9f0db64",
       "004497b537bf73e11d7f8e18682390a0bab6e8aed838eb15c1713756d1f624aa"
     ]
@@ -145,7 +146,7 @@ const approved = [
     "theme": "light",
     "pages": 1,
     "hashes": [
-      "50a65879c68e1b7db92b30dac374c769698b52e51daace10d8541e2aa5c233b2"
+      "f62500707effa9d1d3ce4dc62e2400898b1181b25f1132f4f7c276d54553d388"
     ],
     "protectedHashes": [
       "8384e840ef2f3edc70ac87727612274580c6f160cda953033b88b958e8ac8e4e"
@@ -159,7 +160,7 @@ const approved = [
     "theme": "dark",
     "pages": 1,
     "hashes": [
-      "d55d799597ea48f0f79f994eba6cd98a134ebaff3949931e991d308ebaafb0c2"
+      "c78aa90d2dccbfdfc9c998cfa567d08e2d0d6fd242db920fccb598fb4d1cb65c"
     ],
     "protectedHashes": [
       "d2e8d9aa76c5ace0e266ce475f0b1862e8c9ff94470ecffa1f4725b969b7f0b7"
@@ -173,7 +174,7 @@ const approved = [
     "theme": "light",
     "pages": 1,
     "hashes": [
-      "e10d9b9e10a3f24cae60bc8abb774e8251d6e3beed053267453a88e6f62573f5"
+      "2d9781afd715c83ae1b1ee0d608628e783f360649bea6e21abdc113f65ddef03"
     ],
     "protectedHashes": [
       "aa50bea3128377e3debc0d582f948f747968b5d972e907876bc04250432a37b5"
@@ -187,7 +188,7 @@ const approved = [
     "theme": "dark",
     "pages": 1,
     "hashes": [
-      "a3835b040dab088c654647fb3d912a6f962d6d08b11846b9b302205ca290f134"
+      "0bc8b651fe758b57c3bacbab1264cd501830330e7a8e367809e619999d0efcb7"
     ],
     "protectedHashes": [
       "cec592090492ef53bea6f1985ab4754c2c2ebf6ebb3c360cbe526a7dc1e8cde7"
@@ -201,7 +202,7 @@ const approved = [
     "theme": "light",
     "pages": 1,
     "hashes": [
-      "65dc38610afdbff176050cc17789f08c7119df39431cb3eb4ec101f27c609da4"
+      "3d63512e73289c1d39f9ae704ac30a59e26a368ef10682183ac3f0f1eb156b92"
     ],
     "protectedHashes": [
       "f1a26cfef7db6ca09c5bf7ce4ea29d7a18932290172feb04a91a7e7216467bd3"
@@ -215,7 +216,7 @@ const approved = [
     "theme": "dark",
     "pages": 1,
     "hashes": [
-      "531465f7bc4cebf849b8ea912f46ab282792db55c07dd2ce70d1d4ef2aa1a812"
+      "d3bcc16a9a8f1431c4a0ba11b45db0a02b1009208c0c437927131cec65704551"
     ],
     "protectedHashes": [
       "0e2bd78b2e548793b85288edf1786e04f0d4a8b99268b5a6d1a1bf382a5331df"
@@ -229,7 +230,7 @@ const approved = [
     "theme": "light",
     "pages": 1,
     "hashes": [
-      "a4424e6d2d27df37488cb4dfbaa8cae11004186775c683e6b01fb8b750e86f0f"
+      "be432f3fa01380991b50fa11206fbf3ee70821f32e186245d074e71bdf169fe1"
     ],
     "protectedHashes": [
       "2ca7cceb6c976ffeb1c29c59c1afe3c45fd385ee0c5197a75f95f4201db4c312"
@@ -243,7 +244,7 @@ const approved = [
     "theme": "dark",
     "pages": 1,
     "hashes": [
-      "c26a2af9338d1302e3ea1f825f6b803c93dfdbde400f5157ffe583a7913d2fc1"
+      "dcc46a15b9ce1695c27df9ec367e7239d049dcfc44cf3ba06edb782a85211176"
     ],
     "protectedHashes": [
       "7ce27705f3ed4d2b5549445b0b9eab2fdac188d53034a0b85f596a457d6ced4d"
@@ -257,7 +258,7 @@ const approved = [
     "theme": "light",
     "pages": 1,
     "hashes": [
-      "e41c27614a2399d341c854a470efec0431db402b7309e4111761310ff82643e0"
+      "c18aa994df9dcfbbc7d1210d49efb098aff081815efb6b85f4359d93ce6af60a"
     ],
     "protectedHashes": [
       "182ffa420901e884344ffdbd1d0a88be2ce0c80a772d428058ab27c086b922cd"
@@ -271,7 +272,7 @@ const approved = [
     "theme": "dark",
     "pages": 1,
     "hashes": [
-      "00b1f53dad5ced3b0796b8a54ecb692218d44e5b2806dcf7b2b00f18190b2fa6"
+      "8ab62bde611a48e6d12de1736c0681f3226954a02314cb984ef25b136673c8e5"
     ],
     "protectedHashes": [
       "45e0e8f7a6ec715f7bf1dc399d50c7cf34122721289e13db8a209a40ed8d1a52"
@@ -285,7 +286,7 @@ const approved = [
     "theme": "light",
     "pages": 1,
     "hashes": [
-      "4b96495a27e509c0344de87ba457edc533a6aa0ed31ed1dac35876b987e18fcf"
+      "ecfb6a7d8568ff1238d7b4652d7baf069cc99a15b96d5ecef01b492944ea00e6"
     ],
     "protectedHashes": [
       "52cd767536d7dce9de9ea0db37938dfa1bd796ac93a79d13b742bb752e371436"
@@ -299,7 +300,7 @@ const approved = [
     "theme": "dark",
     "pages": 1,
     "hashes": [
-      "6480d5bb3c33d8a1bd82d550526601fe1558c9d654e3f3713d69781651d9a9ac"
+      "10886b7516311ca38f2476c334790e1648fe4b0ba491e41391f6e3896145f315"
     ],
     "protectedHashes": [
       "4945bd57c5db1e95e6e3ccd7e2cb14d59f9145ba9b5482c65ac7411750141397"
@@ -313,7 +314,7 @@ const approved = [
     "theme": "light",
     "pages": 1,
     "hashes": [
-      "976cd667f16a94d19cf5b33d9c266dd223035b5bea5282fbf1124795867f5450"
+      "c70a843db52060d9d1e0824b66e440b3a60a6a58ed5dba7dea83cfc44f6db1d2"
     ],
     "protectedHashes": [
       "f5101cb4b0caf52ace775bccb14228c945afbcf42e1e560ead96af9a657a406f"
@@ -327,7 +328,7 @@ const approved = [
     "theme": "dark",
     "pages": 1,
     "hashes": [
-      "a6b2e73656129fb3357394a9054cd45e8e31e9c309e7e5fcf10a2f20a5d18bcd"
+      "8c32dce77dda6d247b19a053c42632a27c9e74bd8cad5a3fd24bc97bdb325f78"
     ],
     "protectedHashes": [
       "b94d3d6424c79ced3db588bb46b665f25b610a3e75bbd9c4eb6bd73ab1b30e29"
@@ -341,7 +342,7 @@ const approved = [
     "theme": "light",
     "pages": 1,
     "hashes": [
-      "81493577223d3eb0008e2da4e1730c2b1f8a9d38338362796999375954160115"
+      "45899443ee08d6c78822f5a44d35dbb6919f89f036f2da8cfd78f180b1713a54"
     ],
     "protectedHashes": [
       "99d3d920c22f2f7a3442068b71e10659e087a425367d49e91077d128344326c2"
@@ -355,7 +356,7 @@ const approved = [
     "theme": "dark",
     "pages": 1,
     "hashes": [
-      "4dac0e85c46454ca9287faa602d75c59b570d413e74bb5e9faf6b55028307d04"
+      "35a7e7aaae67857418df7c0c0f859262bea1513a87a43dfedf061bd556f596e2"
     ],
     "protectedHashes": [
       "3bed43bf3b67de61338df235966fd5c686e0eba26888bfc0bfafcbdee043dfee"
@@ -386,7 +387,7 @@ test('Request validation whitelists only Poem/Bible/Quote and explicit image opt
   for (const payload of [DEV_POEM, DEV_BIBLE, DEV_QUOTE]) {
     const options = { format: 'story', theme: 'dark', ...(payload.type === 'quote' ? { composition: 'signature' } : {}) };
     const parsed = parseShareImageRequest({ payload: { ...payload, note: 'Excluded note', injected: true }, options });
-    assert.deepEqual(parsed.options, options);
+    assert.deepEqual(parsed.options, { ...options, imageFormat: 'jpeg' });
     assert.equal('note' in parsed.payload, false);
     assert.equal('injected' in parsed.payload, false);
     assert.notEqual(parsed.payload.type, 'word');
@@ -486,7 +487,7 @@ test('Poem endpoint still provides all multipage PNGs and the client ZIP', async
   } finally { prepared.dispose(); }
 });
 
-test('All share payloads replace submitted local URLs with canonical dated sections, including PNG and manifest', async () => {
+test('Functional sharing retains canonical dated sections; printed image footers use the base URL', async () => {
   for (const payload of [DEV_POEM, DEV_BIBLE, DEV_QUOTE, DEV_WORD]) {
     const options = { format: 'post', theme: 'light', ...(payload.type === 'quote' ? { composition: 'editorial' } : {}) };
     for (const url of ['http://localhost:3000/', 'http://127.0.0.1:3000/?data=2026-01-01', 'http://192.168.1.75:3000/']) {
@@ -495,7 +496,7 @@ test('All share payloads replace submitted local URLs with canonical dated secti
       assert.ok(getShareText(parsed.payload).endsWith(parsed.payload.url));
     }
   }
-  const input: ShareImageRequest = { payload: { ...DEV_QUOTE, url: 'http://192.168.1.75:3000/' }, options: { format: 'story', theme: 'light', composition: 'editorial' } };
+  const input: ShareImageRequest = { payload: { ...DEV_QUOTE, url: 'http://192.168.1.75:3000/' }, options: { format: 'story', theme: 'light', imageFormat: 'png', composition: 'editorial' } };
   const response = await handleShareImageRequest(request(input));
   assert.equal(response.status, 200);
   const prepared = await prepareShareImages(response, input);

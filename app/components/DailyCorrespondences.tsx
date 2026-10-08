@@ -9,7 +9,8 @@ import type { SkyRegion, VisiblePlanet } from '@/lib/visible-planets';
 import { getMoonPhase } from '@/lib/astronomy';
 import { formatBookmarkDate, formatExLibrisDate, getDayOfYearInfo, getInitials } from '@/lib/date-utils';
 import { getImageLoadingProps } from '@/lib/browser-utils';
-import { OPEN_EPHEMERIS_EVENT, SITE_WATERMARK, SKY_REGION_STORAGE_KEY } from '@/lib/constants';
+import { OPEN_EPHEMERIS_EVENT, SKY_REGION_STORAGE_KEY } from '@/lib/constants';
+import { getCanonicalSiteLabel } from '@/lib/public-urls';
 import { getAuthorTeaser, sanitizeAuthorDescription } from '@/lib/author-description';
 import { getWordTitleMetrics, getWordTitleStyle } from '@/lib/word-title';
 import { hasDailyTrace } from '@/lib/manual-day';
@@ -467,7 +468,7 @@ export default function DailyCorrespondences({
           </div>
         </div>
       </article>
-      {isSocialPresentation ? <span className="social-story-watermark">{SITE_WATERMARK}</span> : null}
+      {isSocialPresentation ? <span className="social-story-watermark">{getCanonicalSiteLabel()}</span> : null}
     </section>
   );
 }

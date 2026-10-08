@@ -1,5 +1,6 @@
 import { getDayOfYearInfo, getSeason } from '../date-utils.ts';
 import { isValidIsoDate } from '../manual-day.ts';
+import { getCanonicalSiteLabel } from '../public-urls.ts';
 import type { InstagramDay } from './instagram';
 
 export const INSTAGRAM_STORY = { width: 1080, height: 1920 } as const;
@@ -67,7 +68,7 @@ export function instagramStoryContent(day: Pick<InstagramDay, 'date' | 'seasonal
     dateLabel: new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
       .format(new Date(`${day.date}T12:00:00Z`)),
     seasonLabel: `${seasons[getSeason(day.date)]} · ${count.day}/${count.total}`,
-    signature: 'Il giorno da custodire', website: 'dayatlas.vercel.app',
+    signature: 'Il giorno da custodire', website: getCanonicalSiteLabel(),
   };
 }
 

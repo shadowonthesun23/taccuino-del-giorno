@@ -11,7 +11,8 @@ import { prepareShareImages } from '../lib/share/browser.ts';
 import { parseShareImageRequest, ShareRequestError } from '../lib/share/request.ts';
 import { createShareImageResponse, renderShareImageRequest } from '../lib/share/service.server.ts';
 import { blendQuotePortraitPixels, getQuotePortraitPlacement, QuotePortraitSignature } from '../lib/share/quote-portrait-render.server.ts';
-import { getQuotePortraitSettings, normalizeQuotePortraitPosition, rememberQuotePortraitSettings } from '../lib/share/quote-portrait.ts';
+import { getQuotePortraitPosition, normalizeQuotePortraitPosition, sanitizeQuotePortraitConfig } from '../lib/share/quote-portrait.ts';
+import { preparePortraitInk } from '../lib/share/portrait-ink.server.ts';
 import { createPaperPixels } from '../lib/share/paper.server.ts';
 import { SHARE_FONTS, SHARE_PALETTES } from '../lib/share/tokens.ts';
 import type { DatiTaccuino } from '../lib/types.ts';
@@ -93,7 +94,13 @@ for (const format of ['post', 'story'] as const) for (const theme of ['light', '
     const second = result.pages[1];
     const area = second.boxes.find(box => box.name === 'portrait-area')!;
     const signature = second.boxes.find(box => box.name === 'portrait-signature')!;
+    const footer = second.boxes.find(box => box.name === 'footer')!;
     assert.ok(area.top + area.height + 35 <= signature.top);
+    assert.ok(signature.top + signature.height + 27 <= footer.top);
+    assert.ok(second.boxes.some(box => box.name === 'compact-brand-row'));
+    assert.ok(second.boxes.some(box => box.name === 'compact-metadata-row'));
+    assert.ok(second.boxes.some(box => box.name === 'url'));
+    assert.ok(second.boxes.some(box => box.name === 'seal'));
     for (const box of second.boxes.filter(box => box.name !== 'page')) {
       assert.ok(box.left >= result.layout.safeArea.left && box.left + box.width <= result.layout.width - result.layout.safeArea.right + 1);
       assert.ok(box.top >= result.layout.safeArea.top && box.top + box.height <= result.layout.height - result.layout.safeArea.bottom + 1);
@@ -175,24 +182,52 @@ test('Request validation isolates portrait options to quotes and clamps finite c
   assert.deepEqual(parsed.options.portraitPosition, { imageOffsetX: -50, imageOffsetY: 50, imageScale: 2 });
 });
 
-test('Session settings survive reopening only for the same date and author, without changing editorial media', () => {
-  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
-  const entries = new Map<string, string>();
-  Object.defineProperty(globalThis, 'window', { configurable: true, value: { sessionStorage: {
-    getItem: (key: string) => entries.get(key) ?? null, setItem: (key: string, value: string) => entries.set(key, value),
-  } } });
-  try {
-    assert.deepEqual(getQuotePortraitSettings(DEV_QUOTE.date, DEV_QUOTE.quoteAuthor), { variant: 'standard', position });
-    const saved = { variant: 'portrait' as const, position: { imageOffsetX: 12, imageOffsetY: -8, imageScale: 1.3 } };
-    rememberQuotePortraitSettings(DEV_QUOTE.date, DEV_QUOTE.quoteAuthor, saved);
-    assert.deepEqual(getQuotePortraitSettings(DEV_QUOTE.date, DEV_QUOTE.quoteAuthor), saved);
-    assert.equal(getQuotePortraitSettings('2026-10-06', DEV_QUOTE.quoteAuthor).variant, 'standard');
-    assert.equal(getQuotePortraitSettings(DEV_QUOTE.date, 'Altro autore').variant, 'standard');
-    assert.ok([...entries.keys()].every(key => key.startsWith('day-atlas-quote-portrait-v1:')));
-    for (const key of entries.keys()) entries.set(key, '{invalid');
-    assert.equal(getQuotePortraitSettings(DEV_QUOTE.date, DEV_QUOTE.quoteAuthor).variant, 'standard');
-  } finally {
-    if (descriptor) Object.defineProperty(globalThis, 'window', descriptor);
-    else Reflect.deleteProperty(globalThis, 'window');
+test('Each format automatically uses its saved editorial position; preview overrides render identical pixels', async () => {
+  const config = { post: { ...position, imageOffsetX: 12, imageScale: 1.2 }, story: { ...position, imageOffsetY: -18, imageScale: 1.35 } };
+  const payload = { ...DEV_QUOTE, portraitImageUrl: await drawing(), portraitConfig: config };
+  for (const format of ['post', 'story'] as const) {
+    const options = { format, theme: 'light' as const, composition: 'editorial' as const, quoteVariant: 'portrait' as const, imageFormat: 'png' as const };
+    const saved = await renderShareImageRequest(parseShareImageRequest({ payload, options }));
+    const explicit = await renderShareImageRequest({ payload, options: { ...options, portraitPosition: config[format] } });
+    assert.equal(saved.pages.length, 2);
+    assert.deepEqual(saved.pages[1].image, explicit.pages[1].image);
+    assert.deepEqual(getQuotePortraitPosition(config, format), config[format]);
+  }
+  assert.deepEqual(getQuotePortraitPosition(undefined, 'story'), position);
+  assert.deepEqual(sanitizeQuotePortraitConfig({ post: { imageOffsetX: 100, imageOffsetY: -100, imageScale: 9 }, square: position }),
+    { post: { imageOffsetX: 50, imageOffsetY: -50, imageScale: 2 } });
+});
+
+test('Pale grey and tinted scan stock disappears while dark features, chromatic ink and alpha survive', () => {
+  for (const stock of [[241, 241, 241], [245, 239, 228], [229, 232, 235]]) {
+    const pixels = Buffer.alloc(40 * 50 * 4);
+    for (let offset = 0; offset < pixels.length; offset += 4) pixels.set([...stock, 255], offset);
+    const eye = (20 * 40 + 20) * 4, hair = (22 * 40 + 21) * 4, colour = (25 * 40 + 20) * 4;
+    pixels.set([24, 22, 20, 255], eye); pixels.set([65, 64, 62, 120], hair); pixels.set([140, 40, 28, 255], colour);
+    // Slight stock texture connected to the outer edge should dissolve, without a geometric fade.
+    pixels.set(stock.map(channel => channel - 3).concat(255), (10 * 40) * 4);
+    const cleaned = preparePortraitInk(pixels, 40, 50);
+    assert.deepEqual(cleaned.subarray(0, 4), Buffer.from([255, 255, 255, 255]));
+    assert.ok(cleaned[(10 * 40) * 4] >= 254);
+    assert.ok(cleaned[eye] <= 30 && cleaned[hair] <= 75);
+    assert.ok(cleaned[colour] > cleaned[colour + 1] + 80, 'Coloured marks are not converted to a cartoon or grayscale.');
+    assert.equal(cleaned[hair + 3], 120);
+    assert.deepEqual(pixels.subarray(0, 3), Buffer.from(stock));
+  }
+});
+
+test('Cleaned stock exposes exact paper pixels in both themes, including the original perimeter', async () => {
+  const bytes = await sharp({ create: { width: 80, height: 100, channels: 4, background: '#efeae1' } })
+    .composite([{ input: await sharp({ create: { width: 20, height: 30, channels: 4, background: '#28241e' } }).png().toBuffer(), left: 30, top: 35 }]).png().toBuffer();
+  const payload = { ...DEV_QUOTE, portraitImageUrl: `data:image/png;base64,${bytes.toString('base64')}` };
+  for (const theme of ['light', 'dark'] as const) {
+    const result = await renderShareImageRequest({ payload, options: { format: 'post', theme, imageFormat: 'png', composition: 'editorial', quoteVariant: 'portrait' } });
+    const second = result.pages[1], area = second.boxes.find(box => box.name === 'portrait-area')!;
+    const placement = getQuotePortraitPlacement(80, 100, area);
+    const pixels = await sharp(second.image).removeAlpha().raw().toBuffer(), paper = createPaperPixels(result.layout.width, result.layout.height, theme);
+    for (const [x, y] of [[placement.left + 2, placement.top + 2], [placement.left + placement.width / 2, placement.top + 8]]) {
+      const offset = (Math.round(y) * result.layout.width + Math.round(x)) * 3;
+      assert.deepEqual(pixels.subarray(offset, offset + 3), paper.subarray(offset, offset + 3));
+    }
   }
 });

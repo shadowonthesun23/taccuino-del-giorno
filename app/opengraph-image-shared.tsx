@@ -2,6 +2,7 @@ import { ImageResponse } from 'next/og';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { t } from '@/lib/translation';
+import { getCanonicalSiteLabel } from '@/lib/public-urls';
 import type { LanguageCode } from '@/lib/types';
 
 export type OpenGraphLocale = LanguageCode;
@@ -298,7 +299,7 @@ export function renderOpenGraphImage(locale: OpenGraphLocale) {
                 letterSpacing: '0.1em',
               }}
             >
-              dayatlas.vercel.app
+              {getCanonicalSiteLabel()}
             </div>
           </div>
         </div>

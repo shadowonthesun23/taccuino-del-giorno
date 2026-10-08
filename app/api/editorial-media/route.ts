@@ -5,10 +5,12 @@ import {
   sanitizeEditorialMediaOverrides,
   getStoredEditorialShareReveals,
   getStoredEditorialShareStyles,
+  getStoredQuotePortraitConfig,
   serializeEditorialMediaCrops,
 } from '@/lib/editorial-media';
 import { sanitizeEditorialShareReveals } from '@/lib/share/reveal';
 import { sanitizeEditorialShareStyles } from '@/lib/share/card-style';
+import { sanitizeQuotePortraitConfig } from '@/lib/share/quote-portrait';
 import { getEditorAuthorization } from '@/lib/editor-auth';
 import { prepareEditorialArchivePortrait } from '@/lib/archive-portrait-server';
 
@@ -18,6 +20,7 @@ type EditorialMediaPayload = {
   crops?: unknown;
   shareReveals?: unknown;
   shareStyles?: unknown;
+  quotePortrait?: unknown;
 };
 
 const EDITORIAL_MEDIA_MUTATION_TIMEOUT_MS = 15_000;
@@ -100,7 +103,9 @@ export async function POST(request: Request) {
     ? getStoredEditorialShareReveals(previousCrops) : sanitizeEditorialShareReveals(payload.shareReveals);
   const shareStyles = payload.shareStyles === undefined
     ? getStoredEditorialShareStyles(previousCrops) : sanitizeEditorialShareStyles(payload.shareStyles);
-  const storedCrops = serializeEditorialMediaCrops(crops, shareReveals, shareStyles);
+  const quotePortrait = payload.quotePortrait === undefined
+    ? getStoredQuotePortraitConfig(previousCrops) : sanitizeQuotePortraitConfig(payload.quotePortrait);
+  const storedCrops = serializeEditorialMediaCrops(crops, shareReveals, shareStyles, quotePortrait);
 
   if (Object.keys(pendingOverrides).length === 0 && Object.keys(storedCrops).length === 0) {
     const signal = AbortSignal.timeout(EDITORIAL_MEDIA_MUTATION_TIMEOUT_MS);
@@ -119,7 +124,7 @@ export async function POST(request: Request) {
       return mutationErrorResponse('rimozione', error, signal);
     }
 
-    return NextResponse.json({ ok: true, data: dataIso, overrides: {}, crops: {}, shareReveals: {}, shareStyles: {} });
+    return NextResponse.json({ ok: true, data: dataIso, overrides: {}, crops: {}, shareReveals: {}, shareStyles: {}, quotePortrait: {} });
   }
 
   const signal = AbortSignal.timeout(EDITORIAL_MEDIA_MUTATION_TIMEOUT_MS);
@@ -142,5 +147,5 @@ export async function POST(request: Request) {
     return mutationErrorResponse('salvataggio', error, signal);
   }
 
-  return NextResponse.json({ ok: true, data: dataIso, overrides, crops, shareReveals, shareStyles });
+  return NextResponse.json({ ok: true, data: dataIso, overrides, crops, shareReveals, shareStyles, quotePortrait });
 }

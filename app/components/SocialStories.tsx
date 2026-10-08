@@ -41,7 +41,7 @@ import { getMoonPhase } from '@/lib/astronomy';
 import { formatExLibrisDate, getDayOfYearInfo, getInitials } from '@/lib/date-utils';
 import { getImageLoadingProps, proxiedImageUrl } from '@/lib/browser-utils';
 import { getVisiblePlanets, type VisiblePlanet } from '@/lib/visible-planets';
-import { SITE_WATERMARK } from '@/lib/constants';
+import { getCanonicalSiteLabel } from '@/lib/public-urls';
 import { garamond, janeAust } from '@/lib/fonts';
 import { getSocialPoemExcerpt } from '../lib/socialPoemExcerpt';
 import { MoonPhaseGlyph } from '@/components/ui/Doodles';
@@ -265,7 +265,7 @@ function StorySeal({ data, dataIso, lingua, sealColor }: Pick<SocialStoryProps, 
 }
 
 function StoryWatermark() {
-  return <span className="social-story-watermark">{SITE_WATERMARK}</span>;
+  return <span className="social-story-watermark">{getCanonicalSiteLabel()}</span>;
 }
 
 function ThingsStory(props: SocialStoryProps) {

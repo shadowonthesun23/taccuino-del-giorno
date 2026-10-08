@@ -4,7 +4,7 @@ import { forwardRef, useCallback, useImperativeHandle, useRef, useState, type CS
 import { Church, Download, EyeOff, Loader2 } from 'lucide-react';
 import type { LanguageCode } from '@/lib/types';
 import { garamond, janeAust } from '@/lib/fonts';
-import { SITE_WATERMARK } from '@/lib/constants';
+import { getCanonicalSiteLabel } from '@/lib/public-urls';
 import { t } from '@/lib/translation';
 import { clampText } from '@/app/lib/authorCardDesign';
 import {
@@ -423,7 +423,7 @@ const SaintExportCard = forwardRef<SaintExportCardHandle, SaintExportCardProps>(
               {t('dayTitle', lingua)}
             </strong>
             <span className="author-social-site" style={{ fontSize: `${layout.footerUrlFontSize}px` }}>
-              {SITE_WATERMARK}
+              {getCanonicalSiteLabel()}
             </span>
           </footer>
         </div>

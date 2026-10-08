@@ -47,6 +47,7 @@ export async function POST(request: Request) {
       && key !== 'editorial_media_crops'
       && key !== 'editorial_share_reveals'
       && key !== 'editorial_share_styles'
+      && key !== 'editorial_quote_portrait'
       && key !== 'editorial_content'
     ))
   );

@@ -12,6 +12,7 @@ import { getLocalizedSeasonalArtwork, getSeasonalArtwork, getSeasonalArtworkPost
 import { getEditorialMediaCropImageStyle, DEFAULT_EDITORIAL_MEDIA_CROP, type EditorialMediaCrop } from '@/lib/editorial-media';
 import { caveat, garamond, janeAust } from '@/lib/fonts';
 import { SITE_WATERMARK } from '@/lib/constants';
+import { getCanonicalSiteLabel } from '@/lib/public-urls';
 import { fitPostcardQuote } from '@/lib/postcard-quote-fit';
 import { downloadDailyPostcardFace, type DailyPostcardFace } from './dailyPostcardExport';
 import { useAudio } from './AudioProvider';
@@ -265,7 +266,7 @@ export function PostcardFront({
         </span>
         <span className="daily-postcard-front-brand">
           <strong className={`${janeAust.className} notebook-wordmark`}>{dayToKeep}</strong>
-          <span className="daily-postcard-front-site-url">{SITE_WATERMARK}</span>
+          <span className="daily-postcard-front-site-url">{getCanonicalSiteLabel()}</span>
         </span>
       </span>
     </div>
@@ -446,7 +447,7 @@ function PostcardBack({
       <footer className="daily-postcard-back-footer">
         <span className="daily-postcard-back-footer-exploration">
           <span>{lingua === 'IT' ? 'Ogni giorno è un luogo da esplorare.' : lingua === 'EN' ? 'Every day is a place to explore.' : copy.dayToKeep}</span>
-          <a className="daily-postcard-site-url" href={`https://${SITE_WATERMARK}`} target="_blank" rel="noopener noreferrer">{SITE_WATERMARK}</a>
+          <a className="daily-postcard-site-url" href={`https://${SITE_WATERMARK}`} target="_blank" rel="noopener noreferrer">{getCanonicalSiteLabel()}</a>
         </span>
         <strong className={`${garamond.className} daily-postcard-back-colophon`}>{copy.footerColophon}</strong>
         <span>{copy.postcardFrom} {day}° {copy.dayWord}.<em>{dateLabel}</em></span>

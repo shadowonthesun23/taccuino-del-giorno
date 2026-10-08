@@ -4,8 +4,10 @@ import sharp from 'sharp';
 import type { ShareAssets } from './assets.server.ts';
 import { prepareShareArtwork } from './artwork.server.ts';
 import { createPaperPixels } from './paper.server.ts';
-import { normalizeQuotePortraitPosition, type QuotePortraitPosition } from './quote-portrait.ts';
-import { getShareFrame, measureShareNodes } from './renderer.server.ts';
+import { getQuotePortraitPosition, normalizeQuotePortraitPosition, type QuotePortraitPosition } from './quote-portrait.ts';
+import { getShareFrame, getShareSeal, measureShareNodes } from './renderer.server.ts';
+import { ShareCompactFooter } from '../../components/share/ShareRevealFooter.ts';
+import { preparePortraitInk } from './portrait-ink.server.ts';
 import { SHARE_FONTS, SHARE_PALETTES } from './tokens.ts';
 import { ShareLayoutError, type QuoteSharePayload, type QuoteShareRenderOptions, type ShareLayoutBox, type ShareTheme } from './types.ts';
 
@@ -64,24 +66,32 @@ export async function renderQuotePortrait(payload: QuoteSharePayload, options: Q
       if (signatureHeight > 0 && signatureHeight <= 220) break;
     }
     if (fontSize < 36) throw new ShareLayoutError('La firma del ritratto non entra nello spazio disponibile.');
-    const signatureTop = frame.height - frame.safeArea.bottom - signatureHeight - 24;
+    const footer = ShareCompactFooter(payload, frame.contentWidth, options.theme, getShareSeal(assets, options), options.format);
+    const footerHeight = (await measureShareNodes([footer], frame.contentWidth, assets)).get('footer');
+    if (!footerHeight) throw new ShareLayoutError('Misura mancante del footer del ritratto.');
+    const footerTop = frame.height - frame.safeArea.bottom - footerHeight;
+    const signatureTop = footerTop - signatureHeight - 28;
     const area: PortraitArea = { left: frame.inset, top: frame.safeArea.top + 24,
       width: frame.contentWidth, height: signatureTop - frame.safeArea.top - 24 - 36 };
-    const placement = getQuotePortraitPlacement(source.info.width, source.info.height, area, options.portraitPosition);
+    const placement = getQuotePortraitPlacement(source.info.width, source.info.height, area,
+      options.portraitPosition ?? getQuotePortraitPosition(payload.portraitConfig, options.format));
     // Clip only user pan/zoom overflow; never cover the signature or Story's safe margins.
     const left = Math.max(area.left, placement.left), top = Math.max(area.top, placement.top);
     const width = Math.min(area.left + area.width, placement.left + placement.width) - left;
     const height = Math.min(area.top + area.height, placement.top + placement.height) - top;
     let paper = createPaperPixels(frame.width, frame.height, options.theme);
     if (width > 0 && height > 0) {
-      const portrait = await sharp(source.data).resize(placement.width, placement.height, { fit: 'fill' })
-        .extract({ left: left - placement.left, top: top - placement.top, width, height }).ensureAlpha().raw().toBuffer();
+      const resized = await sharp(source.data).resize(placement.width, placement.height, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
+      const cleaned = preparePortraitInk(resized, placement.width, placement.height);
+      const portrait = await sharp(cleaned, { raw: { width: placement.width, height: placement.height, channels: 4 } })
+        .extract({ left: left - placement.left, top: top - placement.top, width, height }).raw().toBuffer();
       paper = blendQuotePortraitPixels(paper, portrait, frame.width, width, height, left, top, options.theme);
     }
     const boxes: ShareLayoutBox[] = [{ name: 'portrait-area', ...area }];
     const document = h('div', { 'data-share-box': 'page', style: { display: 'flex', width: frame.width, height: frame.height } },
       h('div', { style: { display: 'flex', position: 'absolute', left: frame.inset, top: signatureTop } },
-        QuotePortraitSignature(payload.quoteAuthor, frame.contentWidth, fontSize, options.theme)));
+        QuotePortraitSignature(payload.quoteAuthor, frame.contentWidth, fontSize, options.theme)),
+      h('div', { style: { display: 'flex', position: 'absolute', left: frame.inset, top: footerTop } }, footer));
     const svg = await satori(document, { width: frame.width, height: frame.height, fonts: assets.fonts,
       onNodeDetected: node => boxes.push({ name: String(node.props['data-share-box'] ?? node.type), left: node.left, top: node.top, width: node.width, height: node.height }) });
     for (const box of boxes.filter(box => box.name !== 'page')) {

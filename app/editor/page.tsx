@@ -20,6 +20,9 @@ import SeasonalArtworkEditor from './components/SeasonalArtworkEditor';
 import MusicMomentsEditor from './components/MusicMomentsEditor';
 import ArchivePortraitPositionEditor from './components/ArchivePortraitPositionEditor';
 import { ShareRevealEditor } from './components/ShareRevealEditor';
+import { QuotePortraitEditor } from './components/QuotePortraitEditor';
+import { createHomeSharePayload } from '@/lib/share/home';
+import { sanitizeQuotePortraitConfig, type QuotePortraitConfig } from '@/lib/share/quote-portrait';
 import { createSaintSharePayload } from '@/lib/share/saint';
 import { createPoemSharePayload } from '@/lib/share/poem';
 import type { SaintArtwork } from '@/lib/saint-artwork';
@@ -267,6 +270,7 @@ export default function EditorPage() {
   const [shareReveals, setShareReveals] = useState<EditorialShareReveals>({});
   const [publishedShareReveals, setPublishedShareReveals] = useState<EditorialShareReveals>({});
   const [shareStyles, setShareStyles] = useState<EditorialShareStyles>({});
+  const [quotePortrait, setQuotePortrait] = useState<QuotePortraitConfig>({});
   const [saintImageSource, setSaintImageSource] = useState('');
   const [saintPreviewArtwork, setSaintPreviewArtwork] = useState<(SaintArtwork & { saintName: string }) | null>(null);
   const [poetPreviewMedia, setPoetPreviewMedia] = useState<{ media: ReadingMedia; poetName: string } | null>(null);
@@ -490,6 +494,7 @@ export default function EditorPage() {
     setShareReveals(localDocument.shareReveals ?? {});
     setPublishedShareReveals(localDocument.shareReveals ?? {});
     setShareStyles(localDocument.shareStyles ?? {});
+    setQuotePortrait(localDocument.quotePortrait ?? {});
     setArtworkLoading(false);
     setContentOverrides({});
     setAutomaticSaintDraft(null);
@@ -523,13 +528,15 @@ export default function EditorPage() {
             const remoteCrops = sanitizeEditorialMediaCrops(nextPreview.editorial_media_crops);
             const remoteReveals = sanitizeEditorialShareReveals(nextPreview.editorial_share_reveals);
             const remoteStyles = sanitizeEditorialShareStyles(nextPreview.editorial_share_styles);
+            const remotePortrait = sanitizeQuotePortraitConfig(nextPreview.editorial_quote_portrait);
             const localDocument = getEditorialMediaDocument(date.trim());
-            const hasRemoteMedia = Object.keys(remoteOverrides).length > 0 || Object.keys(remoteCrops).length > 0 || Object.keys(remoteReveals).length > 0 || Object.keys(remoteStyles).length > 0;
+            const hasRemoteMedia = Object.keys(remoteOverrides).length > 0 || Object.keys(remoteCrops).length > 0 || Object.keys(remoteReveals).length > 0 || Object.keys(remoteStyles).length > 0 || Object.keys(remotePortrait).length > 0;
             setMediaOverrides(hasRemoteMedia ? remoteOverrides : localDocument.overrides);
             setMediaCrops(hasRemoteMedia ? remoteCrops : localDocument.crops);
             setShareReveals(hasRemoteMedia ? remoteReveals : localDocument.shareReveals ?? {});
             setPublishedShareReveals(hasRemoteMedia ? remoteReveals : localDocument.shareReveals ?? {});
             setShareStyles(hasRemoteMedia ? remoteStyles : localDocument.shareStyles ?? {});
+            setQuotePortrait(hasRemoteMedia ? remotePortrait : localDocument.quotePortrait ?? {});
             setContentOverrides(sanitizeEditorialContentOverrides(nextPreview.editorial_content));
             setAutomaticSaintDraft(null);
           }
@@ -726,7 +733,7 @@ export default function EditorPage() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ data: date.trim(), overrides, crops,
-          ...(publishShare ? { shareReveals: reveals, shareStyles: styles } : {}) }),
+          ...(publishShare ? { shareReveals: reveals, shareStyles: styles, quotePortrait: sanitizeQuotePortraitConfig(quotePortrait) } : {}) }),
         signal: controller.signal,
       });
 
@@ -735,15 +742,16 @@ export default function EditorPage() {
         throw new Error(errorText || `Errore ${response.status}`);
       }
 
-      const result = await response.json() as { overrides?: unknown; crops?: unknown; shareReveals?: unknown; shareStyles?: unknown };
+      const result = await response.json() as { overrides?: unknown; crops?: unknown; shareReveals?: unknown; shareStyles?: unknown; quotePortrait?: unknown };
       const savedOverrides = sanitizeEditorialMediaOverrides(result.overrides ?? overrides);
       const savedCrops = sanitizeEditorialMediaCrops(result.crops ?? crops);
       const savedReveals = sanitizeEditorialShareReveals(result.shareReveals ?? previewData?.editorial_share_reveals);
       const savedStyles = sanitizeEditorialShareStyles(result.shareStyles ?? previewData?.editorial_share_styles);
-      saveEditorialMediaDocument(date.trim(), { overrides: savedOverrides, crops: savedCrops, shareReveals: savedReveals, shareStyles: savedStyles });
+      const savedPortrait = sanitizeQuotePortraitConfig(result.quotePortrait ?? previewData?.editorial_quote_portrait);
+      saveEditorialMediaDocument(date.trim(), { overrides: savedOverrides, crops: savedCrops, shareReveals: savedReveals, shareStyles: savedStyles, quotePortrait: savedPortrait });
       setMediaOverrides(savedOverrides);
       setMediaCrops(savedCrops);
-      if (publishShare) { setShareReveals(savedReveals); setShareStyles(savedStyles); }
+      if (publishShare) { setShareReveals(savedReveals); setShareStyles(savedStyles); setQuotePortrait(savedPortrait); }
       setPublishedShareReveals(savedReveals);
       return { savedOverrides, savedCrops };
     } catch (error) {
@@ -900,7 +908,7 @@ export default function EditorPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ data: date.trim(), overrides: {}, crops: {}, shareReveals: {}, shareStyles: {} }),
+        body: JSON.stringify({ data: date.trim(), overrides: {}, crops: {}, shareReveals: {}, shareStyles: {}, quotePortrait: {} }),
       });
 
       if (!response.ok) {
@@ -914,6 +922,7 @@ export default function EditorPage() {
       setShareReveals({});
       setPublishedShareReveals({});
       setShareStyles({});
+      setQuotePortrait({});
       setMediaStatus('success');
       setMediaMessage('Media e impostazioni share rimossi per questa data.');
     } catch (error) {
@@ -1238,6 +1247,10 @@ export default function EditorPage() {
     shareReveal: publishedShareReveals.saint, shareStyles: shareStyles.saint });
   const poemStyleConfig = getEditorialShareCardStyleConfig({ artwork: poemPreviewPayload?.artwork,
     shareReveal: publishedShareReveals.poem, shareStyles: shareStyles.poem });
+  const quotePreviewPayload = !previewLoading && previewData?.data === date.trim() && editorContentValue.citazione.testo.trim()
+    ? createHomeSharePayload('quote', { ...previewData, ...editorContentValue,
+      foto_autore_url: getEditorialAuthorImage(mediaOverrides, previewData.foto_autore_url),
+      editorial_quote_portrait: quotePortrait }, { date: date.trim() }) : undefined;
 
   return (
     <EditorShell
@@ -1593,10 +1606,15 @@ export default function EditorPage() {
               setMediaStatus('idle'); setMediaMessage('');
             }} />
 
+          <QuotePortraitEditor key={date} value={quotePortrait}
+            previewPayload={quotePreviewPayload?.type === 'quote' ? quotePreviewPayload : undefined}
+            disabled={mediaStatus === 'loading' || artworkLoading || previewLoading}
+            onChange={value => { setQuotePortrait(value); setMediaStatus('idle'); setMediaMessage(''); }} />
+
           <div className="editor-media-actions">
             <p>Pubblica insieme le immagini, le inquadrature della Tavola e le impostazioni share per questa data.</p>
             <div>
-              <button type="button" className="editor-media-clear" onClick={() => void handleClearMedia()} disabled={mediaStatus === 'loading' || artworkLoading || (!Object.keys(mediaOverrides).length && !Object.keys(mediaCrops).length && !Object.keys(shareReveals).length && !Object.keys(shareStyles).length)}>
+              <button type="button" className="editor-media-clear" onClick={() => void handleClearMedia()} disabled={mediaStatus === 'loading' || artworkLoading || (!Object.keys(mediaOverrides).length && !Object.keys(mediaCrops).length && !Object.keys(shareReveals).length && !Object.keys(shareStyles).length && !Object.keys(quotePortrait).length)}>
                 <RotateCcw aria-hidden="true" />
                 <span>Svuota questa data</span>
               </button>

@@ -1,5 +1,6 @@
 import { blobToDataUrl, proxiedImageUrl } from '@/lib/browser-utils';
 import { getDayOfYearInfo, getSeason } from '@/lib/date-utils';
+import { getCanonicalSiteLabel } from '@/lib/public-urls';
 import type { InstagramDay } from '@/lib/social/instagram';
 import {
   INSTAGRAM_MASTER, INSTAGRAM_SLIDE, instagramFilenames, instagramImageGeometry, instagramSlideCrops,
@@ -149,7 +150,7 @@ export function paintInstagramMaster(
   context.save();
   context.textAlign = 'right';
   fittedText(context, 'Il giorno da custodire', width - 104, 1140, 800, fonts.signature, 88);
-  fittedText(context, 'dayatlas.vercel.app', width - 104, 1218, 800, fonts.editorial, 38);
+  fittedText(context, getCanonicalSiteLabel(), width - 104, 1218, 800, fonts.editorial, 38);
   context.restore();
   context.shadowBlur = 0;
   context.shadowOffsetY = 0;

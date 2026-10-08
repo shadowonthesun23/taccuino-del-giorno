@@ -3,7 +3,7 @@
 import { useRef, useState, useCallback } from 'react';
 import { Bookmark, BookmarkCheck, Download } from 'lucide-react';
 import { garamond, janeAust, masterSignature } from '@/lib/fonts';
-import { SITE_WATERMARK } from '@/lib/constants';
+import { getCanonicalSiteLabel } from '@/lib/public-urls';
 
 
 const badgeVariants: Record<string, string> = {
@@ -254,7 +254,7 @@ export default function Card({
 
         const site = document.createElement('span');
         site.className = 'social-export-word-branding-site';
-        site.textContent = SITE_WATERMARK;
+        site.textContent = getCanonicalSiteLabel();
 
         exportSignature.append(wordmark, site);
       } else {
@@ -406,7 +406,7 @@ export default function Card({
           <div className="card-share-actions" data-export-ignore>{cardActions}</div>
         ) : cardActions}
 
-        <span className="card-export-watermark" aria-hidden="true">{SITE_WATERMARK}</span>
+        <span className="card-export-watermark" aria-hidden="true">{getCanonicalSiteLabel()}</span>
 
         {title && (
           <div className="card-section-heading flex items-center justify-start relative z-10">

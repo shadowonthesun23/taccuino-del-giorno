@@ -2,6 +2,7 @@ import { isDailyTraceStorageUrl } from './daily-trace-storage.ts';
 import { sanitizeArchivePortraitPosition, type ArchivePortraitPosition } from './archive-portrait-position.ts';
 import { sanitizeEditorialShareReveals, type EditorialShareReveals } from './share/reveal.ts';
 import { sanitizeEditorialShareStyles, type EditorialShareStyles } from './share/card-style.ts';
+import { sanitizeQuotePortraitConfig, type QuotePortraitConfig } from './share/quote-portrait.ts';
 import type { ReadingMedia } from './types.ts';
 
 export const EDITORIAL_MEDIA_STORAGE_KEY = 'taccuino-editorial-media-v1';
@@ -52,6 +53,7 @@ export interface EditorialMediaDocument {
   crops: EditorialMediaCrops;
   shareReveals?: EditorialShareReveals;
   shareStyles?: EditorialShareStyles;
+  quotePortrait?: QuotePortraitConfig;
 }
 
 type EditorialMediaStore = Record<string, EditorialMediaDocument>;
@@ -250,12 +252,18 @@ export function getStoredEditorialShareStyles(crops: unknown): EditorialShareSty
   return sanitizeEditorialShareStyles(isRecord(crops) ? crops.share_styles : undefined);
 }
 
-export function serializeEditorialMediaCrops(crops: unknown, reveals: unknown, styles?: unknown) {
+export function getStoredQuotePortraitConfig(crops: unknown): QuotePortraitConfig {
+  return sanitizeQuotePortraitConfig(isRecord(crops) ? crops.quote_portrait : undefined);
+}
+
+export function serializeEditorialMediaCrops(crops: unknown, reveals: unknown, styles?: unknown, portrait?: unknown) {
   const shareReveals = sanitizeEditorialShareReveals(reveals);
   const shareStyles = sanitizeEditorialShareStyles(styles);
+  const quotePortrait = sanitizeQuotePortraitConfig(portrait);
   return { ...sanitizeEditorialMediaCrops(crops),
     ...(Object.keys(shareReveals).length ? { share_reveals: shareReveals } : {}),
-    ...(Object.keys(shareStyles).length ? { share_styles: shareStyles } : {}) };
+    ...(Object.keys(shareStyles).length ? { share_styles: shareStyles } : {}),
+    ...(Object.keys(quotePortrait).length ? { quote_portrait: quotePortrait } : {}) };
 }
 
 function normalizeDocument(value: unknown): EditorialMediaDocument {
@@ -263,14 +271,16 @@ function normalizeDocument(value: unknown): EditorialMediaDocument {
     return { overrides: sanitizeEditorialMediaOverrides(value), crops: {} };
   }
 
-  const hasDocumentShape = 'overrides' in value || 'crops' in value || 'shareReveals' in value || 'shareStyles' in value;
+  const hasDocumentShape = 'overrides' in value || 'crops' in value || 'shareReveals' in value || 'shareStyles' in value || 'quotePortrait' in value;
   const shareReveals = sanitizeEditorialShareReveals(value.shareReveals ?? getStoredEditorialShareReveals(value.crops));
   const shareStyles = sanitizeEditorialShareStyles(value.shareStyles ?? getStoredEditorialShareStyles(value.crops));
+  const quotePortrait = sanitizeQuotePortraitConfig(value.quotePortrait ?? getStoredQuotePortraitConfig(value.crops));
   return {
     overrides: sanitizeEditorialMediaOverrides(hasDocumentShape ? value.overrides : value),
     crops: sanitizeEditorialMediaCrops(hasDocumentShape ? value.crops : {}),
     ...(Object.keys(shareReveals).length ? { shareReveals } : {}),
     ...(Object.keys(shareStyles).length ? { shareStyles } : {}),
+    ...(Object.keys(quotePortrait).length ? { quotePortrait } : {}),
   };
 }
 
@@ -311,7 +321,8 @@ export function saveEditorialMediaDocument(date: string, document: EditorialMedi
     const store = readStore();
     const normalized = normalizeDocument(document);
     if (Object.keys(normalized.overrides).length > 0 || Object.keys(normalized.crops).length > 0
-      || Object.keys(normalized.shareReveals ?? {}).length > 0 || Object.keys(normalized.shareStyles ?? {}).length > 0) {
+      || Object.keys(normalized.shareReveals ?? {}).length > 0 || Object.keys(normalized.shareStyles ?? {}).length > 0
+      || Object.keys(normalized.quotePortrait ?? {}).length > 0) {
       store[date] = normalized;
     } else {
       delete store[date];

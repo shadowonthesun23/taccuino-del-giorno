@@ -6,7 +6,7 @@ import { getAvailableShareCardStyles, normalizeShareCardStyleConfig } from './ca
 import { getPublicShareUrl } from '../public-urls.ts';
 import { normalizeEditorialMediaValue, sanitizeEditorialMediaCrop } from '../editorial-media.ts';
 import { normalizeShareReveal } from './reveal.ts';
-import { normalizeQuotePortraitPosition, type QuotePortraitPosition, type QuoteShareVariant } from './quote-portrait.ts';
+import { normalizeQuotePortraitPosition, sanitizeQuotePortraitConfig, type QuotePortraitPosition, type QuoteShareVariant } from './quote-portrait.ts';
 
 // Existing manual editorial images may contain up to 700k of encoded raster.
 export const MAX_SHARE_REQUEST_BYTES = 800_000;
@@ -99,11 +99,13 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
   } else if (data.type === 'quote') {
     // A malformed/unavailable optional portrait must not prevent the standard quote export.
     const portraitImageUrl = normalizeEditorialMediaValue(data.portraitImageUrl);
+    const portraitConfig = sanitizeQuotePortraitConfig(data.portraitConfig);
     payload = {
       ...common, type: 'quote', dayAuthor: text(data.dayAuthor, 'dayAuthor', 300),
       quoteAuthor: text(data.quoteAuthor, 'quoteAuthor', 300, true), quoteText: text(data.quoteText, 'quoteText', MAX_TEXT_LENGTH, true),
       quoteSource: text(data.quoteSource, 'quoteSource', 1_000), shortBio: text(data.shortBio, 'shortBio', 2_000),
       ...(portraitImageUrl ? { portraitImageUrl } : {}),
+      ...(Object.keys(portraitConfig).length ? { portraitConfig } : {}),
     };
   } else {
     const editorial = {

@@ -1,5 +1,6 @@
 import { createElement as h, type CSSProperties } from 'react';
 import { formatShareDate } from '../../lib/share/metadata.ts';
+import { getCanonicalBaseUrl } from '../../lib/public-urls.ts';
 import { SHARE_FONTS, SHARE_PALETTES, SHARE_SPACE, SHARE_TYPE } from '../../lib/share/tokens.ts';
 import type { ShareEditorialPayload, ShareFormat, ShareTheme } from '../../lib/share/types.ts';
 
@@ -30,7 +31,7 @@ export function ShareDocumentFooter(payload: Pick<ShareEditorialPayload, 'source
           // Keep the existing measured row height: only the date glyphs grow.
           lineHeight: `${SHARE_TYPE.metadata * SHARE_TYPE.metadataLineHeight}px`,
         } }, formatShareDate(payload.date)),
-        h('div', { 'data-share-box': 'url', style: { ...metadata, width: leftWidth } }, payload.url),
+        h('div', { 'data-share-box': 'url', style: { ...metadata, width: leftWidth } }, getCanonicalBaseUrl()),
       ),
       h('div', { 'data-share-box': 'seal', style: {
         display: 'flex', width: SHARE_SPACE.sealSize, height: SHARE_SPACE.sealSize, flexShrink: 0,

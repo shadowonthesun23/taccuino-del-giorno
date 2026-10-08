@@ -1,5 +1,6 @@
 import { createElement as h, type CSSProperties } from 'react';
 import { formatShareDate } from '../../lib/share/metadata.ts';
+import { getCanonicalBaseUrl } from '../../lib/public-urls.ts';
 import { SHARE_FONTS, SHARE_PALETTES, SHARE_SPACE, SHARE_TYPE } from '../../lib/share/tokens.ts';
 import type { ShareFormat, ShareTheme } from '../../lib/share/types.ts';
 
@@ -33,6 +34,30 @@ export function ShareRevealFooter(payload: { date: string; url: string }, width:
         h('div', { 'data-share-box': 'date', style: { ...metadata, width: brandWidth,
           fontSize: SHARE_TYPE.date[format], lineHeight: 1.15 } }, formatShareDate(payload.date))),
     ),
-    h('div', { 'data-share-box': 'url', style: { ...metadata, width } }, payload.url),
+    h('div', { 'data-share-box': 'url', style: { ...metadata, width } }, getCanonicalBaseUrl()),
+  );
+}
+
+/** Two rows of existing type and branding, with the same approved seal in a smaller viewport. */
+export function ShareCompactFooter(payload: { date: string }, width: number, theme: ShareTheme, seal: string, format: ShareFormat) {
+  const palette = SHARE_PALETTES[theme];
+  const sealSize = 112, sealWidth = sealSize * sealInk.width / sealInk.masterSize, sealHeight = sealSize * sealInk.height / sealInk.masterSize;
+  const leftWidth = width - sealWidth - 24;
+  const row: CSSProperties = { display: 'flex', width: leftWidth, alignItems: 'center', gap: 20 };
+  const metadata: CSSProperties = { display: 'flex', fontFamily: SHARE_FONTS.mono, fontSize: SHARE_TYPE.metadata,
+    lineHeight: 1.3, color: palette.muted, wordBreak: 'break-word' };
+  return h('div', { 'data-share-box': 'footer', style: { display: 'flex', flexDirection: 'column', width, gap: 16 } },
+    h('div', { style: { width, height: 1, backgroundColor: palette.rule } }),
+    h('div', { style: { display: 'flex', width, alignItems: 'center', gap: 24 } },
+      h('div', { style: { display: 'flex', flexDirection: 'column', width: leftWidth, gap: 10 } },
+        h('div', { 'data-share-box': 'compact-brand-row', style: row },
+          h('div', { style: { display: 'flex', fontFamily: SHARE_FONTS.editorial, fontSize: 35, lineHeight: 1.1, letterSpacing: 3, color: palette.ink, flexShrink: 0 } }, 'DAY ATLAS'),
+          h('div', { style: { display: 'flex', fontFamily: SHARE_FONTS.editorial, fontSize: 27, fontStyle: 'italic', lineHeight: 1.3, color: palette.ink } }, 'Il giorno da custodire')),
+        h('div', { 'data-share-box': 'compact-metadata-row', style: row },
+          h('div', { 'data-share-box': 'date', style: { ...metadata, fontSize: SHARE_TYPE.date[format], flexShrink: 0 } }, formatShareDate(payload.date)),
+          h('div', { 'data-share-box': 'url', style: metadata }, getCanonicalBaseUrl()))),
+      h('svg', { 'data-share-box': 'seal', width: sealWidth, height: sealHeight,
+        viewBox: `${sealInk.left} ${sealInk.top} ${sealInk.width} ${sealInk.height}` },
+        h('image', { href: seal, width: sealInk.masterSize, height: sealInk.masterSize }))),
   );
 }

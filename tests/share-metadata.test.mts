@@ -2,13 +2,45 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import type { CSSProperties } from 'react';
+import { Children, isValidElement, type CSSProperties, type ReactNode } from 'react';
 import satori from 'satori';
 import { ShareDocumentFooter } from '../components/share/SharePrimitives.ts';
+import { ShareCompactFooter, ShareRevealFooter } from '../components/share/ShareRevealFooter.ts';
 import { loadShareAssets } from '../lib/share/assets.server.ts';
 import { DEV_POEM } from '../lib/share/dev-fixture.ts';
 import { getShareSeal } from '../lib/share/renderer.server.ts';
 import { SHARE_FONTS, SHARE_PALETTES } from '../lib/share/tokens.ts';
+import { getCanonicalBaseUrl, getPublicShareUrl } from '../lib/public-urls.ts';
+
+function findBoxText(node: ReactNode, name: string): ReactNode {
+  if (!isValidElement<{ children?: ReactNode; 'data-share-box'?: string }>(node)) return undefined;
+  if (node.props['data-share-box'] === name) return node.props.children;
+  for (const child of Children.toArray(node.props.children)) {
+    const found = findBoxText(child, name);
+    if (found !== undefined) return found;
+  }
+}
+
+test('All image footer variants print only the configured base URL; dated functional links and copy remain unchanged', async () => {
+  const assets = await loadShareAssets(), previous = process.env.NEXT_PUBLIC_DAY_ATLAS_BASE_URL;
+  process.env.NEXT_PUBLIC_DAY_ATLAS_BASE_URL = 'https://www.dayatlas.example';
+  try {
+    for (const type of ['quote', 'poem', 'bible', 'saint', 'word'] as const) {
+      const payload = { date: DEV_POEM.date, source: '', url: getPublicShareUrl(type, DEV_POEM.date) };
+      const originalUrl = payload.url;
+      for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) {
+        for (const footer of [ShareDocumentFooter, ShareRevealFooter, ShareCompactFooter]) {
+          const node = footer(payload, 936, theme, getShareSeal(assets, { format, theme }), format);
+          assert.equal(findBoxText(node, 'url'), getCanonicalBaseUrl());
+          assert.equal(payload.url, originalUrl);
+          assert.notEqual(findBoxText(node, 'url'), payload.url);
+        }
+      }
+    }
+  } finally {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_DAY_ATLAS_BASE_URL; else process.env.NEXT_PUBLIC_DAY_ATLAS_BASE_URL = previous;
+  }
+});
 
 test('Post/Story dates render at 24/26px with embedded glyphs and the same footer geometry in Light/Dark', async () => {
   const assets = await loadShareAssets();

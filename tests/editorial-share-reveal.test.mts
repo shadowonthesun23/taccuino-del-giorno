@@ -7,13 +7,19 @@ import { getEditorialMediaDocument, saveEditorialMediaDocument, saveEditorialMed
 import { DEFAULT_SHARE_REVEAL, normalizeShareReveal, resolveShareReveal, type ShareRevealConfig } from '../lib/share/reveal.ts';
 import { createSaintSharePayload } from '../lib/share/saint.ts';
 import { getAvailableShareCardStyles, getDefaultShareCardStyle, type ShareCardStyleConfig } from '../lib/share/card-style.ts';
+import type { QuotePortraitConfig } from '../lib/share/quote-portrait.ts';
+import { parseShareImageRequest } from '../lib/share/request.ts';
+import { createQuoteSharePayload } from '../lib/share/quote.ts';
 
 const require = createRequire(import.meta.url), ts = require('typescript') as typeof import('typescript');
 const { registerHooks } = require('node:module') as { registerHooks: (hooks: Record<string, unknown>) => void };
 const root = new URL('..', import.meta.url), moduleUrl = (source: string) => `data:text/javascript,${encodeURIComponent(source)}`;
 const rows = new Map<string, Record<string, unknown>>();
 const state = { allowed: true, reads: 0, writes: [] as { table: string; document: Record<string, unknown> | null }[],
-  day: { data: '2026-10-07', autore_giorno: 'Figura', poesia: { autore: 'Poeta', fonte: 'Opera', testo: 'Primo verso\nSecondo verso', nota: '' },
+  portraitFormat: 'post',
+  day: { data: '2026-10-07', autore_giorno: 'Figura', breve_descrizione: 'Presentazione salvata.',
+    foto_autore_url: 'https://example.test/automatic.png', citazione: { autore: 'Figura', testo: 'Citazione salvata.', fonte: 'Opera' },
+    poesia: { autore: 'Poeta', fonte: 'Opera', testo: 'Primo verso\nSecondo verso', nota: '' },
     santi: [{ nome: 'Santo', ruolo: 'Ruolo', anni: '', biografia: 'Biografia salvata.' }] } };
 const client = { from(table: string) {
   let date = '', action = 'read', document: Record<string, unknown> | null = null;
@@ -50,6 +56,7 @@ registerHooks({
     };
     if (Object.hasOwn(mocks, specifier)) return next(moduleUrl(mocks[specifier]), context);
     if (specifier === 'react' && context.parentURL?.endsWith('/ShareRevealEditor.tsx')) return next(moduleUrl('export const useId=()=>"reveal-editor";export const useState=()=>[undefined,()=>{}];'), context);
+    if (specifier === 'react' && context.parentURL?.endsWith('/QuotePortraitEditor.tsx')) return next(moduleUrl('export const useId=()=>"portrait-editor";export const useState=()=>[globalThis.shareRevealEditorTest.state.portraitFormat,(value)=>{globalThis.shareRevealEditorTest.state.portraitFormat=value;}];'), context);
     if (specifier.endsWith('.module.css')) return next(moduleUrl('export default {};'), context);
     if (specifier.startsWith('@/')) return next(new URL(`${specifier.slice(2)}.ts`, root).href, context);
     if (specifier.startsWith('.') && context.parentURL?.startsWith(root.href)) {
@@ -61,7 +68,7 @@ registerHooks({
     return next(specifier, context);
   },
   load(url: string, context: unknown, next: (url: string, context: unknown) => unknown) {
-    if (!/\/ShareReveal(?:Editor|Preview)\.tsx$/u.test(url)) return next(url, context);
+    if (!/\/(?:ShareReveal(?:Editor|Preview)|QuotePortraitEditor)\.tsx$/u.test(url)) return next(url, context);
     return { format: 'module', shortCircuit: true, source: ts.transpileModule(readFileSync(new URL(url), 'utf8'), {
       compilerOptions: { module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX },
     }).outputText };
@@ -71,6 +78,7 @@ const { POST } = await import('../app/api/editorial-media/route.ts');
 const { GET } = await import('../app/api/oggi/route.ts');
 const { POST: restore } = await import('../app/api/editor/restore/route.ts');
 const { ShareRevealEditor } = await import('../app/editor/components/ShareRevealEditor.tsx');
+const { QuotePortraitEditor } = await import('../app/editor/components/QuotePortraitEditor.tsx');
 const envNames = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'] as const;
 const savedEnv = envNames.map(name => process.env[name]);
 envNames.forEach((name, index) => { process.env[name] = index ? 'test-key' : 'https://example.test'; });
@@ -144,16 +152,52 @@ test('Explicit independent Saint/Poem styles and the poet override round-trip th
   assert.deepEqual((rows.get(date)?.crops as Record<string, unknown>).share_styles, baseOnly, 'Explicit Base alone must persist without an image.');
 });
 
+test('Portrait Post/Story settings round-trip authenticated Media JSON, Home and the public Quote request independently of crop/reveal/style', async () => {
+  rows.clear();
+  const quotePortrait = { post: { imageOffsetX: 12, imageOffsetY: -7, imageScale: 1.4 },
+    story: { imageOffsetX: -21, imageOffsetY: 16, imageScale: 1.8 } };
+  const crops = { tavola_autore: { x: 19, y: 70, zoom: 1.6 } };
+  const shareStyles = { poem: { classic: true, material: false, defaultStyle: 'classic' } };
+  const response = await POST(request({ data: date, overrides: {}, crops, quotePortrait,
+    shareStyles, shareReveals: { saint: config } }));
+  assert.equal(response.status, 200); assert.deepEqual((await response.json()).quotePortrait, quotePortrait);
+  assert.deepEqual(rows.get(date)?.crops, { ...crops, share_reveals: { saint: config }, share_styles: shareStyles, quote_portrait: quotePortrait });
+  const day = await (await GET(new Request(`http://localhost/api/oggi?data=${date}`))).json();
+  assert.deepEqual(day.editorial_quote_portrait, quotePortrait);
+  const payload = createHomeSharePayload('quote', { ...day, foto_autore_url: state.day.foto_autore_url }, { date });
+  assert.equal(payload.type, 'quote');
+  if (payload.type !== 'quote') throw new Error('Expected Quote');
+  assert.equal(payload.portraitImageUrl, state.day.foto_autore_url);
+  assert.deepEqual(payload.portraitConfig, quotePortrait);
+  for (const format of ['post', 'story'] as const) {
+    const parsed = parseShareImageRequest({ payload, options: { format, theme: 'light', composition: 'editorial', quoteVariant: 'portrait' } });
+    assert.equal(parsed.payload.type, 'quote');
+    if (parsed.payload.type === 'quote') assert.deepEqual(parsed.payload.portraitConfig, quotePortrait);
+    assert.equal(parsed.options.portraitPosition, undefined, 'Public sharing uses saved settings, without a placement override.');
+  }
+  const legacy = await POST(request({ data: date, overrides: {}, crops }));
+  assert.deepEqual((await legacy.json()).quotePortrait, quotePortrait, 'Omitting portrait configuration preserves the published composition.');
+  const otherDate = '2026-10-08';
+  await POST(request({ data: otherDate, overrides: {}, crops: {}, quotePortrait: { post: quotePortrait.story } }));
+  assert.deepEqual((rows.get(date)?.crops as Record<string, unknown>).quote_portrait, quotePortrait);
+  await POST(request({ data: date, overrides: {}, crops, quotePortrait: {} }));
+  const stored = rows.get(date)?.crops as Record<string, unknown>;
+  assert.equal('quote_portrait' in stored, false); assert.deepEqual(stored.share_reveals, { saint: config });
+  assert.deepEqual(stored.share_styles, shareStyles);
+  assert.deepEqual((rows.get(otherDate)?.crops as Record<string, unknown>).quote_portrait, { post: quotePortrait.story });
+});
+
 test('Reveal writes retain Editor authorization; restore excludes share metadata from daily content', async () => {
   const writes = state.writes.length, reads = state.reads;
   state.allowed = false;
   try { assert.equal((await POST(request({ data: date, shareReveals: { saint: config } }))).status, 403); }
   finally { state.allowed = true; }
   assert.equal(state.writes.length, writes); assert.equal(state.reads, reads);
-  const response = await restore(request({ data: date, contenuto: { ...state.day, editorial_share_reveals: { saint: config }, editorial_share_styles: { poem: {} } } }));
+  const response = await restore(request({ data: date, contenuto: { ...state.day, editorial_share_reveals: { saint: config }, editorial_share_styles: { poem: {} }, editorial_quote_portrait: { post: {} } } }));
   assert.equal(response.status, 200);
   assert.equal('editorial_share_reveals' in state.writes.at(-1)!.document!, false);
   assert.equal('editorial_share_styles' in state.writes.at(-1)!.document!, false);
+  assert.equal('editorial_quote_portrait' in state.writes.at(-1)!.document!, false);
 });
 
 test('Local date documents retain reusable reveal settings, even without images, and other Media edits preserve them', () => {
@@ -169,6 +213,10 @@ test('Local date documents retain reusable reveal settings, even without images,
     assert.ok(saveEditorialMediaOverrides(date, { opera: 'https://example.test/work.jpg' }));
     assert.deepEqual(getEditorialMediaDocument(date).shareReveals, { saint: config });
     assert.deepEqual(getEditorialMediaDocument(date).shareStyles, shareStyles);
+    const quotePortrait = { story: { imageOffsetX: -12, imageOffsetY: 5, imageScale: 1.6 } };
+    assert.ok(saveEditorialMediaDocument(date, { overrides: {}, crops: {}, quotePortrait }));
+    assert.ok(saveEditorialMediaOverrides(date, { autore: 'https://example.test/figure.png' }));
+    assert.deepEqual(getEditorialMediaDocument(date).quotePortrait, quotePortrait);
     assert.deepEqual(getEditorialMediaDocument('2026-10-06'), { overrides: {}, crops: {} });
     assert.ok(saveEditorialMediaDocument(date, { overrides: {}, crops: {} }));
     assert.deepEqual(getEditorialMediaDocument(date), { overrides: {}, crops: {} });
@@ -183,6 +231,32 @@ function nodes(tree: unknown): Node[] {
   if (!tree || typeof tree !== 'object' || !('props' in tree)) return [];
   const node = tree as Node; return [node, ...nodes(node.props.children)];
 }
+test('Quote portrait controls belong to the Editor: each format updates/reset only its own position and previews the current draft', () => {
+  const original = { post: { imageOffsetX: 10, imageOffsetY: -5, imageScale: 1.2 }, story: { imageOffsetX: -20, imageOffsetY: 7, imageScale: 1.8 } };
+  let value: QuotePortraitConfig = structuredClone(original);
+  const payload = createQuoteSharePayload({ ...state.day, editorial_quote_portrait: original }, { date });
+  assert.equal(payload.type, 'quote'); if (payload.type !== 'quote') throw new Error('Expected Quote');
+  const render = () => QuotePortraitEditor({ value, previewPayload: payload, onChange: next => { value = next; } });
+  const controls = (tree: unknown) => nodes(tree).filter(node => node.type === 'input');
+  const preview = (tree: unknown) => nodes(tree).find(node => node.props.contentType === 'quote')!;
+  state.portraitFormat = 'post';
+  assert.deepEqual(controls(render()).map(node => node.props.value), [10, -5, 1.2]);
+  assert.deepEqual((preview(render()).props.payload as typeof payload).portraitConfig, value);
+  (controls(render())[0].props.onChange as (event: unknown) => void)({ target: { value: '25' } });
+  assert.equal(value.post?.imageOffsetX, 25); assert.deepEqual(value.story, original.story);
+  (preview(render()).props.onFormatChange as (format: string) => void)('story');
+  assert.deepEqual(controls(render()).map(node => node.props.value), [-20, 7, 1.8]);
+  (controls(render())[2].props.onChange as (event: unknown) => void)({ target: { value: '1.35' } });
+  assert.equal(value.story?.imageScale, 1.35); assert.equal(value.post?.imageOffsetX, 25);
+  const reset = nodes(render()).find(node => node.type === 'button')!;
+  (reset.props.onClick as () => void)(); assert.equal(value.story, undefined); assert.equal(value.post?.imageOffsetX, 25);
+  assert.deepEqual(controls(render()).map(node => node.props.value), [0, 0, 1]);
+  assert.deepEqual(payload.portraitConfig, original, 'Editing a preview cannot mutate the saved public payload.');
+  const missing = QuotePortraitEditor({ value: {}, onChange: () => {} });
+  assert.equal(nodes(missing).find(node => node.type === 'fieldset')!.props.disabled, true);
+  const dialog = readFileSync(new URL('../components/share/ShareDialog.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(dialog, /portraitPosition|QuotePortraitControls|type="range"/u);
+});
 test('Editor controls display the dated automatic variant, respect manual selection and keep all image controls independent', () => {
   const changes: ShareRevealConfig[] = [], props = { date, title: 'Condividi · Santo', hasImage: true,
     styleConfig: { classic: true, material: true, defaultStyle: 'classic' as const }, onStylesChange: () => {},

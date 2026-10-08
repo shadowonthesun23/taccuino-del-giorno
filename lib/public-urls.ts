@@ -86,6 +86,11 @@ export function getCanonicalDayUrl(date: string, section?: PublicDaySection): st
   return `${getCanonicalBaseUrl()}${getPublicDayPath(date, section)}`;
 }
 
+/** Existing watermark typography omits the scheme; navigation URLs remain independent. */
+export function getCanonicalSiteLabel(): string {
+  return getCanonicalBaseUrl().replace(/^https:\/\//u, '');
+}
+
 export function getPublicShareUrl(type: keyof typeof SHARE_DAY_SECTIONS, date: string): string {
   return getCanonicalDayUrl(date, SHARE_DAY_SECTIONS[type]);
 }
