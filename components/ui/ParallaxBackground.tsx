@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import './MuseumRoom.css';
 import { clampMuseumCamera, getMuseumCameraPose, museumCameraTransform, RESTING_MUSEUM_CAMERA, type MuseumCameraPose } from '@/lib/museum-camera';
 import SceneRenderer from '@/components/scene/SceneRenderer';
@@ -11,7 +11,8 @@ import { getCanonicalSiteLabel } from '@/lib/public-urls';
 import { FileDown } from 'lucide-react';
 import type { MuseumRoomExportFormat } from './museumRoomExport';
 import { getMuseumRoomPreset } from '@/lib/museum-rooms';
-import { getMuseumGuidedObservation } from '@/lib/museum-guided-observation';
+import { getMuseumGuidedObservation, type MuseumGuidedObservation } from '@/lib/museum-guided-observation';
+import { museumCuratorialDetailToObservation, type MuseumCuratorialDetail } from '@/lib/museum-curatorial-archive';
 import { t } from '@/lib/translation';
 import { garamond } from '@/lib/fonts';
 import { MuseumObservationIris, MuseumObservationPanel } from './MuseumGuidedObservation';
@@ -112,8 +113,8 @@ export default function ParallaxBackground({
   museumPreview?: boolean;
   homePaperSurface?: boolean;
 }) {
-  const rawArtwork = seasonalArtworkOverride ?? (season ? getSeasonalArtwork(season, dataIso) : undefined);
-  const seasonalArtwork = seasonalArtworkOverride ?? getLocalizedSeasonalArtwork(rawArtwork, language);
+  const rawArtwork = useMemo(() => seasonalArtworkOverride ?? (season ? getSeasonalArtwork(season, dataIso) : undefined), [dataIso, season, seasonalArtworkOverride]);
+  const seasonalArtwork = useMemo(() => seasonalArtworkOverride ?? getLocalizedSeasonalArtwork(rawArtwork, language), [language, rawArtwork, seasonalArtworkOverride]);
   const museumRoom = getMuseumRoomPreset(dataIso, seasonalArtwork?.id);
   const hasSeasonalReveal = Boolean(seasonalArtwork?.imageUrl);
   const { setAmbience } = useAudio();
@@ -131,6 +132,9 @@ export default function ParallaxBackground({
   const roomTriggerRef = useRef<HTMLElement | null>(null);
   const [dark, setDark] = useState(false);
   const [isArtworkSolo, setIsArtworkSolo] = useState(museumPreview && hasSeasonalReveal);
+  const [loadedMuseumObservation, setLoadedMuseumObservation] = useState<{ key: string; detail?: MuseumGuidedObservation } | null>(
+    () => museumPreview && seasonalArtwork ? { key: `${seasonalArtwork.id}\u0000${seasonalArtwork.imageUrl}`, detail: getMuseumGuidedObservation(seasonalArtwork.id, seasonalArtwork.imageUrl) } : null,
+  );
   const [isExitingSolo, setIsExitingSolo] = useState(false);
   const [museumMode, setMuseumMode] = useState<MuseumViewMode>('room');
   const isArtworkZoomed = museumMode === 'manual';
@@ -144,8 +148,14 @@ export default function ParallaxBackground({
   const suppressCameraClickRef = useRef(false);
   const prevSolo = useRef(isArtworkSolo);
   const prevSoloForTransition = useRef(isArtworkSolo);
+  const requestedMuseumObservationsRef = useRef(new Set<string>());
+  const completedMuseumObservationsRef = useRef(new Set<string>());
   const observationPanelId = useId();
-  const observationDetail = getMuseumGuidedObservation(seasonalArtwork?.id, seasonalArtwork?.imageUrl);
+  const observationKey = seasonalArtwork ? `${seasonalArtwork.id}\u0000${seasonalArtwork.imageUrl}` : '';
+  const legacyObservation = getMuseumGuidedObservation(seasonalArtwork?.id, seasonalArtwork?.imageUrl);
+  const observationDetail = isArtworkSolo
+    ? (loadedMuseumObservation?.key === observationKey ? loadedMuseumObservation.detail : undefined)
+    : legacyObservation;
   const resetCameraInteraction = useCallback(() => {
     const pointerId = cameraDragRef.current?.pointerId;
     if (pointerId !== undefined && cameraRef.current?.hasPointerCapture(pointerId)) {
@@ -176,6 +186,42 @@ export default function ParallaxBackground({
     setMode: setMuseumMode,
     resetInteraction: resetCameraInteraction,
   });
+
+  useEffect(() => {
+    const requested = requestedMuseumObservationsRef.current;
+    const completed = completedMuseumObservationsRef.current;
+    if (!isArtworkSolo || !seasonalArtwork || !observationKey
+      || completed.has(observationKey)
+      || requested.has(observationKey)) return;
+    const currentArtwork = seasonalArtwork;
+    requested.add(observationKey);
+    let cancelled = false;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 3000);
+    const fallback = legacyObservation;
+    void fetch(`/api/museum/curatorial-detail?artworkId=${encodeURIComponent(currentArtwork.id)}`, {
+      cache: 'no-store', signal: controller.signal,
+    }).then(async (response) => {
+      if (!response.ok) throw new Error('Archivio curatoriale non disponibile.');
+      const payload = await response.json() as { available?: boolean; detail?: MuseumCuratorialDetail | null };
+      const detail = payload.available
+        ? museumCuratorialDetailToObservation(payload.detail, currentArtwork.imageUrl)
+        : museumCuratorialDetailToObservation(payload.detail, currentArtwork.imageUrl) ?? fallback;
+      if (!cancelled) setLoadedMuseumObservation({ key: observationKey, detail });
+    }).catch(() => {
+      if (!cancelled) setLoadedMuseumObservation({ key: observationKey, detail: fallback });
+    }).finally(() => {
+      window.clearTimeout(timeout);
+      requested.delete(observationKey);
+      if (!cancelled) completed.add(observationKey);
+    });
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+      controller.abort();
+      requested.delete(observationKey);
+    };
+  }, [isArtworkSolo, observationKey, seasonalArtwork, legacyObservation]);
 
   useEffect(() => {
     if (!isArtworkSolo) return;

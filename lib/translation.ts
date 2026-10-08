@@ -388,6 +388,14 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
   museumObservationVisual: {
     IT: 'Osservazione visiva · sul dipinto', EN: 'Visual observation · in the painting', FR: 'Observation visuelle · sur le tableau', DE: 'Visuelle Beobachtung · im Gemälde', ES: 'Observación visual · en el cuadro', PT: 'Observação visual · na pintura'
   },
+  museumObservationTranslationMissing: {
+    IT: 'Traduzione non disponibile · testo originale in italiano',
+    EN: 'Translation unavailable · original text in Italian',
+    FR: 'Traduction indisponible · texte original en italien',
+    DE: 'Übersetzung nicht verfügbar · Originaltext auf Italienisch',
+    ES: 'Traducción no disponible · texto original en italiano',
+    PT: 'Tradução indisponível · texto original em italiano',
+  },
   museumReturnToArtwork: {
     IT: 'Torna all’opera', EN: 'Back to the artwork', FR: 'Retour à l’œuvre', DE: 'Zurück zum Kunstwerk', ES: 'Volver a la obra', PT: 'Voltar à obra'
   },

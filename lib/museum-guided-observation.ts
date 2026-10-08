@@ -7,10 +7,13 @@ export interface MuseumGuidedObservation {
   evidence: 'documented' | 'visual';
   sourceLabel: string;
   sourceUrl: string;
+  sources?: Array<{ label: string; url: string }>;
   focus: MuseumObservationFocus;
   /** Optional visual ellipse, contained in the focus bounds used by the camera. */
   irisRadii?: Pick<MuseumObservationFocus, 'radiusX' | 'radiusY'>;
-  referenceImage: { src: string; width: number; height: number; sha256: string };
+  /** Only translations authored and reviewed by a curator are exposed here. */
+  translations?: Partial<Record<'IT' | 'EN' | 'FR' | 'DE' | 'ES' | 'PT', { title?: string; note?: string }>>;
+  referenceImage: { src: string; width: number; height: number; sha256?: string };
 }
 
 /** Local prototype data. Pixel measurements were made on these actual WebPs. */

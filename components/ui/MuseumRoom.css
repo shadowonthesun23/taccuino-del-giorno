@@ -743,7 +743,8 @@
   line-height: 1.5;
   text-wrap: pretty;
 }
-.museum-observation-page .museum-observation-evidence {
+.museum-observation-page .museum-observation-evidence,
+.museum-observation-page .museum-observation-translation {
   margin: 0 0 3px;
   color: #74695d;
   font-size: 12px;

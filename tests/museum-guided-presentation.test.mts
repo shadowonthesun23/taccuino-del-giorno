@@ -12,6 +12,7 @@ import sharp from 'sharp';
 import ts from 'typescript';
 import * as camera from '../lib/museum-camera.ts';
 import * as observations from '../lib/museum-guided-observation.ts';
+import * as curatorialArchive from '../lib/museum-curatorial-archive.ts';
 import * as seasonal from '../lib/seasonal-artwork.ts';
 import * as rooms from '../lib/museum-rooms.ts';
 import * as translation from '../lib/translation.ts';
@@ -30,6 +31,7 @@ const dependencies: Record<string, unknown> = {
   '@/lib/translation': translation,
   '@/lib/museum-camera': camera,
   '@/lib/museum-guided-observation': observations,
+  '@/lib/museum-curatorial-archive': curatorialArchive,
   '@/lib/museum-rooms': rooms,
   '@/lib/seasonal-artwork': seasonal,
   '@/lib/public-urls': { getCanonicalSiteLabel: () => 'Day Atlas' },
@@ -301,7 +303,31 @@ test('the separate plate and page use all six UI languages without altering the 
     assert.equal($('.museum-observation-source').attr('href'), detail.sourceUrl);
     assert.equal($('.museum-observation-panel').attr('lang'), language.toLowerCase());
     assert.equal($('.museum-observation-note').attr('lang'), 'it');
+    assert.equal($('.museum-observation-translation').text(), language === 'IT' ? '' : translation.t('museumObservationTranslationMissing', language));
   }
+  const translatedDetail = {
+    ...detail,
+    translations: { EN: { title: 'Beside the parasol', note: 'An authored English translation.' } },
+    sources: [
+      { label: detail.sourceLabel, url: detail.sourceUrl },
+      { label: 'Second museum record', url: 'https://museum.example/second-source' },
+    ],
+  };
+  const renderPanel = (language: LanguageCode) => load(renderToStaticMarkup(React.createElement(presentation.MuseumObservationPanel, {
+    detail: translatedDetail, language, active: true, panelId: 'translated-observation',
+    panelRef: React.createRef<HTMLElement>(), headingRef: React.createRef<HTMLHeadingElement>(), onClose: () => undefined,
+  })));
+  const translatedPanel = renderPanel('EN');
+  assert.equal(translatedPanel('.museum-observation-page h3').text(), 'Beside the parasol');
+  assert.equal(translatedPanel('.museum-observation-page h3').attr('lang'), 'en');
+  assert.equal(translatedPanel('.museum-observation-note').text(), 'An authored English translation.');
+  assert.equal(translatedPanel('.museum-observation-note').attr('lang'), 'en');
+  assert.equal(translatedPanel('.museum-observation-translation').length, 0);
+  assert.deepEqual(translatedPanel('.museum-observation-source').map((_, link) => link.attribs.href).get(), [detail.sourceUrl, 'https://museum.example/second-source']);
+  const untranslatedPanel = renderPanel('FR');
+  assert.equal(untranslatedPanel('.museum-observation-page h3').text(), detail.title);
+  assert.equal(untranslatedPanel('.museum-observation-page h3').attr('lang'), 'it');
+  assert.equal(untranslatedPanel('.museum-observation-translation').text(), translation.t('museumObservationTranslationMissing', 'FR'));
   const label = declarations('.museum-gallery-room .museum-wall-label');
   const trigger = declarations('.museum-gallery-room .museum-observation-trigger');
   for (const property of ['width', 'background', 'box-shadow', 'border', 'border-radius', 'padding']) {

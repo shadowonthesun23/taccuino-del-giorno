@@ -63,6 +63,13 @@ export function MuseumObservationPanel({ detail, language, active, panelId, pane
   onClose: () => void;
 }) {
   const readingRef = useMuseumObservationScroll(active, detail.artworkId, language);
+  const translated = detail.translations?.[language];
+  const title = translated?.title ?? detail.title;
+  const note = translated?.note ?? detail.note;
+  const titleLanguage = translated?.title ? language.toLowerCase() : 'it';
+  const noteLanguage = translated?.note ? language.toLowerCase() : 'it';
+  const hasMissingTranslation = language !== 'IT' && (!translated?.title || !translated?.note);
+  const sources = detail.sources?.length ? detail.sources : [{ label: detail.sourceLabel, url: detail.sourceUrl }];
   return (
     <aside
       id={panelId}
@@ -80,14 +87,15 @@ export function MuseumObservationPanel({ detail, language, active, panelId, pane
         <div ref={readingRef} className="museum-observation-reading">
           <div className="museum-observation-content">
             <p className="museum-observation-eyebrow">{t('museumObservationEyebrow', language)}</p>
-            <h3 id={`${panelId}-title`} ref={headingRef} tabIndex={-1} lang="it">{detail.title}</h3>
-            <p className="museum-observation-note" lang="it">{detail.note}</p>
+            <h3 id={`${panelId}-title`} ref={headingRef} tabIndex={-1} lang={titleLanguage}>{title}</h3>
+            <p className="museum-observation-note" lang={noteLanguage}>{note}</p>
+            {hasMissingTranslation ? <p className="museum-observation-translation">{t('museumObservationTranslationMissing', language)}</p> : null}
             <p className="museum-observation-evidence">
               {t(detail.evidence === 'documented' ? 'museumObservationDocumented' : 'museumObservationVisual', language)}
             </p>
-            <a className="museum-observation-source" href={detail.sourceUrl} target="_blank" rel="noopener noreferrer">
-              {detail.sourceLabel} <span aria-hidden="true">↗</span>
-            </a>
+            {sources.map((source, index) => <a key={`${source.url}-${index}`} className="museum-observation-source" href={source.url} target="_blank" rel="noopener noreferrer">
+              {source.label} <span aria-hidden="true">↗</span>
+            </a>)}
             <button type="button" className="museum-observation-return" onClick={onClose}>
               <span aria-hidden="true">←</span> {t('museumReturnToArtwork', language)}
             </button>

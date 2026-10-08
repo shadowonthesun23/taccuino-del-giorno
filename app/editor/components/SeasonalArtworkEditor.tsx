@@ -20,6 +20,7 @@ import {
 import { getSeason } from '@/lib/date-utils';
 import type { SeasonalArtworkStorageAsset } from '@/lib/seasonal-artwork-storage';
 import { EditorPanelHeader } from './EditorShell';
+import { MuseumCuratorialArchive } from './MuseumCuratorialArchive';
 import styles from './SeasonalArtworkEditor.module.css';
 
 const SEASONS: Array<{ id: SeasonId; label: string; note: string }> = [
@@ -1056,6 +1057,8 @@ export default function SeasonalArtworkEditor() {
           {storageReady === false ? 'Storage non configurato' : storageReady ? 'Catalogo e Storage pronti' : 'Verifica persistenza…'}
         </div>
       </div>
+
+      <MuseumCuratorialArchive config={config} />
 
       {message ? <p className={`${styles.message} ${messageTone === 'error' ? styles.errorMessage : ''} ${messageTone === 'success' ? styles.successMessage : ''}`} role="status">{message}</p> : null}
 
