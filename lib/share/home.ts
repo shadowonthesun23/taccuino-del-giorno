@@ -9,11 +9,17 @@ import { createSaintSharePayload, type SaintShareMedia } from './saint.ts';
 import type { QuoteShareComposition, ShareCardStyle, ShareFormat, ShareImageFormat, SharePayload, ShareRenderOptions, ShareTheme } from './types.ts';
 import { sanitizeEditorialShareReveals } from './reveal.ts';
 import { sanitizeEditorialShareStyles } from './card-style.ts';
+import type { QuotePortraitPosition, QuoteShareVariant } from './quote-portrait.ts';
 
 export type HomeShareType = SharePayload['type'];
 export type ShareMode = 'image' | 'text' | 'link';
 export interface SharePreferences extends ShareRenderOptions { imageFormat?: ShareImageFormat; composition: QuoteShareComposition }
-export interface ShareImageOptions extends ShareRenderOptions { composition?: QuoteShareComposition; cardStyle?: ShareCardStyle }
+export interface ShareImageOptions extends ShareRenderOptions {
+  composition?: QuoteShareComposition;
+  cardStyle?: ShareCardStyle;
+  quoteVariant?: QuoteShareVariant;
+  portraitPosition?: QuotePortraitPosition;
+}
 export interface ShareImageRequest { payload: SharePayload; options: ShareImageOptions }
 export interface ShareImageManifest {
   type: HomeShareType;
@@ -21,6 +27,8 @@ export interface ShareImageManifest {
   theme: ShareTheme;
   composition?: QuoteShareComposition;
   imageFormat: ShareImageFormat;
+  quoteVariant?: QuoteShareVariant;
+  warning?: 'quote-portrait-unavailable';
   width: number;
   height: number;
   text: string;

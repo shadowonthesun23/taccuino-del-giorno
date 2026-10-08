@@ -97,6 +97,14 @@ button.trigger {
 .segment button { padding: 0 12px; }
 .formatControl { align-items: center; display: flex; gap: 8px; }
 .formatLabel { color: var(--share-ui-muted); font-size: 12px; }
+.portraitControls { align-items: center; display: flex; flex-direction: column; flex-shrink: 0; gap: 8px; padding: 0 16px 10px; }
+.portraitControls p { color: var(--share-ui-muted); font-size: 12px; margin: 0; text-align: center; }
+.portraitControls > div:last-child:not(.segment) { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: center; width: 100%; }
+.portraitControls label { color: var(--share-ui-muted); display: flex; flex: 1 1 110px; flex-direction: column; font-size: 12px; gap: 4px; max-width: 180px; }
+.portraitControls label span { display: flex; justify-content: space-between; gap: 8px; }
+.portraitControls output { font-variant-numeric: tabular-nums; }
+.portraitControls input { accent-color: var(--notebook-button-primary); min-height: 28px; width: 100%; }
+.portraitNotice { color: var(--share-ui-muted); font-size: 12px; margin: 0; padding: 0 16px 8px; text-align: center; }
 .imageStage { align-items: center; background: transparent; display: flex; flex: 1; justify-content: center; min-height: 0; overflow: auto; padding: 18px; }
 /* Drop shadows follow the opaque PNG, not the larger object-fit element box. */
 .previewImage { filter: drop-shadow(0 0 0.65px var(--share-preview-edge)) drop-shadow(0 2px 4px var(--share-preview-shadow)); height: 100%; max-height: 100%; object-fit: contain; width: 100%; }

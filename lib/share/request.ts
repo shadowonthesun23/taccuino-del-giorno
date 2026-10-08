@@ -6,6 +6,7 @@ import { getAvailableShareCardStyles, normalizeShareCardStyleConfig } from './ca
 import { getPublicShareUrl } from '../public-urls.ts';
 import { normalizeEditorialMediaValue, sanitizeEditorialMediaCrop } from '../editorial-media.ts';
 import { normalizeShareReveal } from './reveal.ts';
+import { normalizeQuotePortraitPosition, type QuotePortraitPosition, type QuoteShareVariant } from './quote-portrait.ts';
 
 // Existing manual editorial images may contain up to 700k of encoded raster.
 export const MAX_SHARE_REQUEST_BYTES = 800_000;
@@ -52,6 +53,18 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
   if (data.type === 'quote' ? !['editorial', 'signature'].includes(String(options.composition)) : options.composition !== undefined) {
     throw new ShareRequestError('Composizione Share non valida.');
   }
+  if (options.quoteVariant !== undefined && (data.type !== 'quote' || !['standard', 'portrait'].includes(String(options.quoteVariant)))) {
+    throw new ShareRequestError('Variante Citazione non valida.');
+  }
+  let portraitPosition: QuotePortraitPosition | undefined;
+  if (options.portraitPosition !== undefined) {
+    if (data.type !== 'quote' || options.quoteVariant !== 'portrait') throw new ShareRequestError('Posizione ritratto non valida.');
+    const position = record(options.portraitPosition);
+    if (!['imageOffsetX', 'imageOffsetY', 'imageScale'].every(field => typeof position[field] === 'number' && Number.isFinite(position[field]))) {
+      throw new ShareRequestError('Posizione ritratto non valida.');
+    }
+    portraitPosition = normalizeQuotePortraitPosition(position);
+  }
   if (options.cardStyle !== undefined && (!['saint', 'poem'].includes(String(data.type)) || !['base', 'classic', 'material'].includes(String(options.cardStyle)))) {
     throw new ShareRequestError('Stile Share non valido.');
   }
@@ -84,10 +97,13 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
       ...(data.example !== undefined ? { example: text(data.example, 'example', MAX_TEXT_LENGTH) } : {}),
     };
   } else if (data.type === 'quote') {
+    // A malformed/unavailable optional portrait must not prevent the standard quote export.
+    const portraitImageUrl = normalizeEditorialMediaValue(data.portraitImageUrl);
     payload = {
       ...common, type: 'quote', dayAuthor: text(data.dayAuthor, 'dayAuthor', 300),
       quoteAuthor: text(data.quoteAuthor, 'quoteAuthor', 300, true), quoteText: text(data.quoteText, 'quoteText', MAX_TEXT_LENGTH, true),
       quoteSource: text(data.quoteSource, 'quoteSource', 1_000), shortBio: text(data.shortBio, 'shortBio', 2_000),
+      ...(portraitImageUrl ? { portraitImageUrl } : {}),
     };
   } else {
     const editorial = {
@@ -112,6 +128,8 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
     options: { format: options.format as 'post' | 'story', theme: options.theme as 'light' | 'dark',
       imageFormat: imageFormat as 'jpeg' | 'png',
       ...(data.type === 'quote' ? { composition: options.composition as 'editorial' | 'signature' } : {}),
+      ...(data.type === 'quote' && options.quoteVariant !== undefined ? { quoteVariant: options.quoteVariant as QuoteShareVariant } : {}),
+      ...(portraitPosition ? { portraitPosition } : {}),
       ...((data.type === 'saint' || data.type === 'poem') && options.cardStyle !== undefined ? { cardStyle: options.cardStyle as ShareCardStyle } : {}) },
   };
 }

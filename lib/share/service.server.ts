@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react';
 import { BibleShareDocument } from '../../components/share/BibleShareDocument.ts';
-import { QuoteShareDocument } from '../../components/share/QuoteShareDocument.ts';
 import { WordShareDocument } from '../../components/share/WordShareDocument.ts';
 import { SaintShareDocument } from '../../components/share/SaintShareDocument.ts';
 import { layoutSaintShare } from './saint-render.server.ts';
 import { loadShareAssets } from './assets.server.ts';
 import { layoutBibleShare } from './bible-render.server.ts';
 import { getShareFilename, getShareText, withCanonicalShareUrl, type ShareImageManifest, type ShareImageRequest } from './home.ts';
-import { layoutQuoteShare } from './quote-render.server.ts';
+import { renderQuoteShare } from './quote-render.server.ts';
 import { layoutPoemShare, renderPoemPages } from './render.server.ts';
 import { renderSharePages } from './renderer.server.ts';
 import { layoutWordShare } from './word-render.server.ts';
@@ -45,18 +44,19 @@ export async function renderShareImageRequest(request: ShareImageRequest) {
       layout.artwork ? Buffer.from(layout.artwork.dataUrl.split(',')[1], 'base64') : undefined);
   }
   if (!options.composition) throw new ShareRequestError('Composizione Citazione richiesta.');
-  const layout = await layoutQuoteShare(payload, { ...options, composition: options.composition }, assets);
-  return render(layout, (page, seal) => QuoteShareDocument(payload, layout, page, seal));
+  return renderQuoteShare(payload, { ...options, composition: options.composition }, assets);
 }
 
 export async function createShareImageResponse(request: ShareImageRequest): Promise<Response> {
   request = { ...request, payload: withCanonicalShareUrl(request.payload),
     options: { ...request.options, imageFormat: request.options.imageFormat ?? 'jpeg' } };
-  const { layout, pages } = await renderShareImageRequest(request);
+  const result = await renderShareImageRequest(request);
+  const { layout, pages } = result;
   const manifest: ShareImageManifest = {
     type: request.payload.type, ...request.options, imageFormat: request.options.imageFormat ?? 'jpeg', width: layout.width, height: layout.height,
     text: getShareText(request.payload), url: request.payload.url,
     pages: pages.map(({ page }) => ({ index: page.index, field: `page-${page.index}`, filename: getShareFilename(request.payload, request.options, page.index) })),
+    ...('warning' in result && result.warning === 'quote-portrait-unavailable' ? { warning: 'quote-portrait-unavailable' as const } : {}),
   };
   const mimeType = request.options.imageFormat === 'png' ? 'image/png' : 'image/jpeg';
   // Multipart avoids a large base64 JSON response and carries only the selected image encoding.

@@ -221,7 +221,7 @@ test('Short bios preserve the first complete saved sentence, including birth and
 
 for (const composition of compositions) for (const format of formats) for (const theme of themes) {
   test(`Quote ${composition} ${format} ${theme}: saved Diderot quote, complete hierarchy, PNG, safety and transparent seal`, async () => {
-    const { layout, pages } = await renderQuoteShare(DEV_QUOTE, { composition, format, theme });
+    const { layout, pages } = await renderQuoteShare(DEV_QUOTE, { composition, format, theme, imageFormat: 'png' });
     assert.equal(pages.length, 1);
     assertIntact(layout, DEV_QUOTE);
     assertBounds(layout, pages[0].boxes, true);
@@ -406,7 +406,7 @@ test('Short quotations keep ideal typography and credits never contain a page-co
 
 test('A/B Story reserved bands contain full-bleed paper only, without content or development guides', async () => {
   for (const composition of compositions) for (const theme of themes) {
-    const { pages } = await renderQuoteShare(DEV_LONG_QUOTE, { composition, format: 'story', theme });
+    const { pages } = await renderQuoteShare(DEV_LONG_QUOTE, { composition, format: 'story', theme, imageFormat: 'png' });
     const paper = Buffer.from(SHARE_PALETTES[theme].paper.replace('#', ''), 'hex');
     for (const page of pages) for (const band of [
       { left: 0, top: 0, width: 1080, height: 250 },

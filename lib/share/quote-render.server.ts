@@ -5,6 +5,7 @@ import { loadShareAssets, type ShareAssets } from './assets.server.ts';
 import { getQuoteParagraphs, getQuoteShareTypography, quoteBlockGap, QUOTE_COMPOSITIONS } from './quote.ts';
 import { getShareFrame, getShareSeal, measureShareDocument, measureShareNodes, renderSharePages } from './renderer.server.ts';
 import { ShareLayoutError, type QuoteShareLayout, type QuoteSharePayload, type QuoteShareRenderOptions, type QuoteShareTypography } from './types.ts';
+import { renderQuotePortrait } from './quote-portrait-render.server.ts';
 
 /** Prefer the ideal size, then a modest size reduction, tighter leading, and finally tracking. */
 function* quoteTypographyCandidates(ideal: QuoteShareTypography): Generator<QuoteShareTypography> {
@@ -67,8 +68,17 @@ export async function layoutQuoteShare(
   throw new ShareLayoutError('La citazione integrale e i suoi crediti non entrano in una singola immagine entro i limiti tipografici leggibili. Nessun contenuto è stato troncato.');
 }
 
-export async function renderQuoteShare(payload: QuoteSharePayload, options: QuoteShareRenderOptions) {
-  const assets = await loadShareAssets();
+export async function renderQuoteShare(payload: QuoteSharePayload, options: QuoteShareRenderOptions, providedAssets?: ShareAssets) {
+  const assets = providedAssets ?? await loadShareAssets();
   const layout = await layoutQuoteShare(payload, options, assets);
-  return { layout, ...await renderSharePages(layout, (page, seal) => QuoteShareDocument(payload, layout, page, seal), assets) };
+  // Render the approved main slide before changing sequence metadata: its pixels stay identical.
+  const rendered = await renderSharePages(layout, (page, seal) => QuoteShareDocument(payload, layout, page, seal), assets);
+  if (options.quoteVariant !== 'portrait') return { layout, ...rendered };
+  const portrait = await renderQuotePortrait(payload, options, assets);
+  if (!portrait) return { layout, ...rendered, warning: 'quote-portrait-unavailable' as const };
+  const main = { ...layout.pages[0], total: 2 };
+  const second = { ...main, kind: 'portrait' as const, index: 2, blocks: [],
+    quoteHeight: 0, quoteCapacity: 0, creditsHeight: portrait.signatureHeight, contentHeight: portrait.signatureHeight };
+  return { layout: { ...layout, pages: [main, second] }, monoDescription: rendered.monoDescription,
+    pages: [{ ...rendered.pages[0], page: main }, { page: second, image: portrait.image, boxes: portrait.boxes }] };
 }

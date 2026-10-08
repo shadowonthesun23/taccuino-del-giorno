@@ -1,5 +1,6 @@
 import type { ShareRevealConfig, ShareRevealSelection } from './reveal.ts';
 import type { ShareCardStyleConfig } from './card-style.ts';
+import type { QuotePortraitPosition, QuoteShareVariant } from './quote-portrait.ts';
 
 export type ShareFormat = 'post' | 'story';
 export type ShareImageFormat = 'jpeg' | 'png';
@@ -33,6 +34,8 @@ export interface BibleSharePayload extends ShareEditorialPayload {
 
 export interface QuoteSharePayload {
   type: 'quote';
+  /** Author image already resolved by the daily editorial-media hierarchy. */
+  portraitImageUrl?: string;
   dayAuthor: string;
   quoteAuthor: string;
   quoteText: string;
@@ -82,6 +85,8 @@ export interface SaintSharePayload {
 export type QuoteShareComposition = 'editorial' | 'signature';
 export interface QuoteShareRenderOptions extends ShareRenderOptions {
   composition: QuoteShareComposition;
+  quoteVariant?: QuoteShareVariant;
+  portraitPosition?: QuotePortraitPosition;
 }
 
 // Other content types remain reserved.
@@ -205,8 +210,7 @@ export interface QuoteShareBlock {
 }
 
 export interface QuoteSharePage extends SharePageBase {
-  index: 1;
-  total: 1;
+  kind?: 'portrait';
   blocks: QuoteShareBlock[];
   quoteHeight: number;
   quoteCapacity: number;

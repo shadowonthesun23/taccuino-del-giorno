@@ -52,6 +52,34 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
   shareSignature: {
     IT: 'Firma', EN: 'Signature', FR: 'Signature', DE: 'Signatur', ES: 'Firma', PT: 'Assinatura',
   },
+  shareQuoteVariant: {
+    IT: 'Slide della citazione', EN: 'Quote slides', FR: 'Diapositives de la citation', DE: 'Zitatfolien', ES: 'Diapositivas de la cita', PT: 'Slides da citação',
+  },
+  shareQuoteStandard: {
+    IT: 'Standard', EN: 'Standard', FR: 'Standard', DE: 'Standard', ES: 'Estándar', PT: 'Padrão',
+  },
+  shareQuotePortrait: {
+    IT: 'Citazione + ritratto', EN: 'Quote + portrait', FR: 'Citation + portrait', DE: 'Zitat + Porträt', ES: 'Cita + retrato', PT: 'Citação + retrato',
+  },
+  shareQuotePortraitSequence: {
+    IT: 'Slide 1: citazione · Slide 2: ritratto e firma', EN: 'Slide 1: quote · Slide 2: portrait and signature',
+    FR: 'Diapositive 1 : citation · Diapositive 2 : portrait et signature', DE: 'Folie 1: Zitat · Folie 2: Porträt und Signatur',
+    ES: 'Diapositiva 1: cita · Diapositiva 2: retrato y firma', PT: 'Slide 1: citação · Slide 2: retrato e assinatura',
+  },
+  sharePortraitX: {
+    IT: 'Posizione X', EN: 'Position X', FR: 'Position X', DE: 'Position X', ES: 'Posición X', PT: 'Posição X',
+  },
+  sharePortraitY: {
+    IT: 'Posizione Y', EN: 'Position Y', FR: 'Position Y', DE: 'Position Y', ES: 'Posición Y', PT: 'Posição Y',
+  },
+  sharePortraitScale: {
+    IT: 'Scala immagine', EN: 'Image scale', FR: 'Échelle de l’image', DE: 'Bildgröße', ES: 'Escala de imagen', PT: 'Escala da imagem',
+  },
+  sharePortraitUnavailable: {
+    IT: 'Ritratto non disponibile: puoi condividere la sola citazione.', EN: 'Portrait unavailable: you can share the quote on its own.',
+    FR: 'Portrait indisponible : vous pouvez partager la citation seule.', DE: 'Porträt nicht verfügbar: Du kannst das Zitat allein teilen.',
+    ES: 'Retrato no disponible: puedes compartir solo la cita.', PT: 'Retrato indisponível: podes partilhar apenas a citação.',
+  },
   shareCopy: {
     IT: 'Copia', EN: 'Copy', FR: 'Copier', DE: 'Kopieren', ES: 'Copiar', PT: 'Copiar',
   },

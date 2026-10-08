@@ -15,6 +15,8 @@ import { formatSharePage } from '@/lib/share/metadata';
 import type { ShareCardStyle, SharePayload, ShareTheme } from '@/lib/share/types';
 import { getAvailableShareCardStyles, getDefaultShareCardStyle, resolveShareCardStyle } from '@/lib/share/card-style';
 import { ShareCardStyleControl } from './ShareCardStyleControl';
+import { getQuotePortraitSettings, normalizeQuotePortraitPosition, rememberQuotePortraitSettings, type QuotePortraitSettings } from '@/lib/share/quote-portrait';
+import { QuotePortraitControls } from './QuotePortraitControls';
 import styles from './ShareDialog.module.css';
 
 interface ShareDialogProps {
@@ -30,6 +32,9 @@ interface ShareDialogProps {
 export default function ShareDialog({ id, payload, initialPreferences, homeTheme, lingua, triggerRef, onClose }: ShareDialogProps) {
   const [mode, setMode] = useState<ShareMode>('image');
   const [preferences, setPreferences] = useState(initialPreferences);
+  const [quotePortrait, setQuotePortrait] = useState<QuotePortraitSettings>(() => payload.type === 'quote'
+    ? getQuotePortraitSettings(payload.date, payload.quoteAuthor)
+    : { variant: 'standard', position: normalizeQuotePortraitPosition() });
   const supportsCardStyle = payload.type === 'saint' || payload.type === 'poem';
   const [cardStyle, setCardStyle] = useState<ShareCardStyle>(() => supportsCardStyle ? getDefaultShareCardStyle(payload) : 'base');
   const selectedStyle = supportsCardStyle ? resolveShareCardStyle(payload, cardStyle) : undefined;
@@ -43,7 +48,11 @@ export default function ShareDialog({ id, payload, initialPreferences, homeTheme
   const closeTimer = useRef<number | undefined>(undefined);
   const pointerStartedOutside = useRef(false);
   const titleId = useId();
-  const request = useMemo(() => ({ payload, options: getShareImageOptions(payload.type, preferences, selectedStyle) }), [payload, preferences, selectedStyle]);
+  const request = useMemo(() => ({ payload, options: {
+    ...getShareImageOptions(payload.type, preferences, selectedStyle),
+    ...(payload.type === 'quote' && quotePortrait.variant === 'portrait'
+      ? { quoteVariant: 'portrait' as const, portraitPosition: quotePortrait.position } : {}),
+  } }), [payload, preferences, selectedStyle, quotePortrait]);
   const key = useMemo(() => `${JSON.stringify(request)}:${attempt}`, [request, attempt]);
   const document = render?.key === key ? render.document : undefined;
   const error = render?.key === key ? render.error : undefined;
@@ -73,15 +82,26 @@ export default function ShareDialog({ id, payload, initialPreferences, homeTheme
   useEffect(() => {
     const controller = new AbortController();
     let ownedDocument: PreparedShareImages | undefined;
-    fetchShareImages(request, controller.signal).then(prepared => {
+    const prepare = () => fetchShareImages(request, controller.signal).then(prepared => {
       if (controller.signal.aborted) { prepared.dispose(); return; }
       ownedDocument = prepared;
       setRender({ key, document: prepared });
     }).catch((failure: unknown) => {
       if (!controller.signal.aborted) setRender({ key, error: failure instanceof Error ? failure.message : t('sharePreviewError', lingua) });
     });
-    return () => { controller.abort(); ownedDocument?.dispose(); };
+    // Sliders update immediately; render only once they settle, cancelling stale requests.
+    const timer = window.setTimeout(prepare, request.options.quoteVariant === 'portrait' ? 220 : 0);
+    return () => { window.clearTimeout(timer); controller.abort(); ownedDocument?.dispose(); };
   }, [request, key, lingua]);
+
+  function changeQuotePortrait(next: QuotePortraitSettings) {
+    if (payload.type !== 'quote') return;
+    const value = { ...next, position: normalizeQuotePortraitPosition(next.position) };
+    rememberQuotePortraitSettings(payload.date, payload.quoteAuthor, value);
+    setQuotePortrait(value);
+    setPageIndex(value.variant === 'portrait' ? 1 : 0);
+    setStatus('');
+  }
 
   function changePreference(next: Partial<SharePreferences>) {
     if (Object.entries(next).every(([name, value]) => preferences[name as keyof SharePreferences] === value)) return;
@@ -157,6 +177,10 @@ export default function ShareDialog({ id, payload, initialPreferences, homeTheme
               <button type="button" aria-pressed={preferences.composition === 'signature'} onClick={() => changePreference({ composition: 'signature' })}>{t('shareSignature', lingua)}</button>
             </div>}
           </div>
+          {payload.type === 'quote' && <QuotePortraitControls settings={quotePortrait} lingua={lingua}
+            className={styles.portraitControls} segmentClassName={styles.segment} onChange={changeQuotePortrait} />}
+          {document?.manifest.warning === 'quote-portrait-unavailable'
+            && <p className={styles.portraitNotice} role="status">{t('sharePortraitUnavailable', lingua)}</p>}
           <div className={styles.imageStage} aria-busy={!document && !error}>
             {page && document ? <Image src={page.src} width={document.manifest.width} height={document.manifest.height} unoptimized
               alt={document.pages.length > 1 ? `${title} · ${formatSharePage(page.index, document.pages.length)}` : title} className={styles.previewImage} />

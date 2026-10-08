@@ -22,7 +22,8 @@ export async function prepareShareImages(response: Response, request: ShareImage
   const manifest = JSON.parse(raw) as ShareImageManifest;
   if (!manifest.pages?.length || manifest.type !== request.payload.type || manifest.format !== request.options.format
     || manifest.imageFormat !== (request.options.imageFormat ?? 'jpeg')
-    || manifest.theme !== request.options.theme || manifest.composition !== request.options.composition) {
+    || manifest.theme !== request.options.theme || manifest.composition !== request.options.composition
+    || manifest.quoteVariant !== request.options.quoteVariant) {
     throw new Error('Risposta Share non coerente con le opzioni selezionate.');
   }
   const mimeType = manifest.imageFormat === 'png' ? 'image/png' : 'image/jpeg';
