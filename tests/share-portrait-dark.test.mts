@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import sharp from 'sharp';
-import { blendDarkPortraitPixels, getDarkPortraitBounds, prepareDarkPortraitSlide, DARK_SLIDE_ROTATION } from '../lib/share/portrait-dark.server.ts';
+import { blendDarkPortraitPixels, getDarkPortraitBounds, prepareDarkPortraitMount, prepareDarkPortraitSlide, DARK_SLIDE_ROTATION } from '../lib/share/portrait-dark.server.ts';
 import { normalizeQuotePortraitDarkPreset, QUOTE_PORTRAIT_DARK_PRESETS, sanitizeQuotePortraitConfig } from '../lib/share/quote-portrait.ts';
 import { createPaperPixels } from '../lib/share/paper.server.ts';
 import { renderShareImageRequest } from '../lib/share/service.server.ts';
@@ -57,6 +57,33 @@ test('Diapositiva keeps original colours in an ivory mount with real tilt and re
   const clear = await sharp({ create: { width: 320, height: 420, channels: 4, background: '#00000000' } }).png().toBuffer();
   const transparent = await prepareDarkPortraitSlide(clear, 320, 420);
   assert.ok(transparent.pixels[center] > 210 && transparent.pixels[center + 3] === 255, 'Transparent photo pixels reveal the ivory mount.');
+});
+
+test('Diapositiva has a subtle inset, gently eased physical corners and an elegant deeper lower border', async () => {
+  for (const [width, height] of [[320, 420], [720, 540]]) {
+    const original = await sharp({ create: { width, height, channels: 4, background: '#f0eee8' } }).png().toBuffer();
+    const mount = await prepareDarkPortraitMount(original, width, height);
+    const at = (x: number, y: number) => (y * mount.width + x) * 4;
+    const centerX = mount.border + Math.floor(width / 2), centerY = mount.border + Math.floor(height / 2);
+    const center = at(centerX, centerY);
+    assert.deepEqual(mount.pixels.subarray(center, center + 4), Buffer.from([240, 238, 232, 255]), 'Photo interior stays original.');
+    const top = mount.pixels[at(centerX, mount.border)];
+    assert.ok(top < 237 && top >= 228, 'Inset should darken the opening by only a few values.');
+    assert.equal(mount.pixels[at(centerX, mount.border + 20)], 240, 'Inset fades near the edge rather than washing the photo.');
+    assert.ok(mount.pixels[at(centerX, mount.border + height - 1)] > top, 'Delicate directional depth, stronger along the upper edge.');
+    assert.ok(mount.bottom > mount.border * 1.7 && mount.bottom < mount.border * 2, 'Lower border is visibly higher without an exaggerated Polaroid band.');
+    assert.equal(mount.width - width, mount.border * 2);
+    assert.equal(mount.height - height, mount.border + mount.bottom);
+    assert.ok(mount.radius <= mount.border * 0.25 && mount.radius < Math.min(width, height) * 0.012);
+    for (const [x, y, inwardX, inwardY] of [[0, 0, mount.radius, mount.radius],
+      [mount.width - 1, 0, mount.width - 1 - mount.radius, mount.radius],
+      [0, mount.height - 1, mount.radius, mount.height - 1 - mount.radius],
+      [mount.width - 1, mount.height - 1, mount.width - 1 - mount.radius, mount.height - 1 - mount.radius]]) {
+      assert.equal(mount.pixels[at(x, y) + 3], 0, 'Physical corner is eased.');
+      assert.equal(mount.pixels[at(inwardX, inwardY) + 3], 255, 'Rounding remains confined to the corner.');
+    }
+    assert.equal(mount.pixels[at(0, centerY) + 3], 255, 'Straight edges stay opaque.');
+  }
 });
 
 test('Only Normal and Diapositiva persist and all previous editorial values map safely to Normal', () => {
