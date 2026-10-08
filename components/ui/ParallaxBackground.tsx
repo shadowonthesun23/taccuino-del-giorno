@@ -299,7 +299,7 @@ export default function ParallaxBackground({
     ? 'brightness(0.52) saturate(0.42) contrast(0.72)'
     : 'saturate(0.72) brightness(1.04) contrast(0.94)';
   const langKey = (language as 'IT' | 'EN' | 'FR' | 'DE' | 'ES' | 'PT') || 'EN';
-  const { tooltipRef: artworkTooltipRef, enter: showArtworkTooltip, hide: hideArtworkTooltip } = useMuseumArtworkTooltip(museumRoomRef,
+  const { tooltipRef: artworkTooltipRef, enter: showArtworkTooltip, move: moveArtworkTooltip, hide: hideArtworkTooltip } = useMuseumArtworkTooltip(
     isArtworkSolo && !isGuidedObservationActive && !isGuidedObservationTransitioning && !isDraggingCamera, museumMode);
   const seasonalCaptionLabel = CAPTION_TRANSLATIONS.accessibilityLabel[langKey] || CAPTION_TRANSLATIONS.accessibilityLabel.EN;
   const seasonalCaptionHint = CAPTION_TRANSLATIONS.hint[langKey] || CAPTION_TRANSLATIONS.hint.EN;
@@ -856,7 +856,7 @@ export default function ParallaxBackground({
                     aria-pressed={isArtworkZoomed || isGuidedObservationActive}
                     className={`museum-frame-inner relative outline-none focus-visible:ring-2 focus-visible:ring-[#DE6B58] frame-style-photographic`}
                   >
-                    <div className="museum-painting-surface" onPointerEnter={showArtworkTooltip} onPointerLeave={hideArtworkTooltip} onPointerDown={hideArtworkTooltip}>
+                    <div className="museum-painting-surface" onPointerEnter={showArtworkTooltip} onPointerMove={moveArtworkTooltip} onPointerLeave={hideArtworkTooltip} onPointerDown={hideArtworkTooltip}>
                       <img
                         ref={museumPaintingRef}
                         src={seasonalArtwork.imageUrl}

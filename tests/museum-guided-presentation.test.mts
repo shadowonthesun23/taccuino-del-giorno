@@ -100,7 +100,13 @@ test('guided plaque hierarchy and the independent manual zoom hint are localized
   const plaque = declarations('.museum-gallery-room .museum-observation-trigger');
   assert.equal(plaque['white-space'], 'normal');
   assert.equal(plaque.transition, 'background-color 220ms ease, color 220ms ease');
-  assert.equal(declarations('.museum-artwork-tooltip')['pointer-events'], 'none');
+  const tooltipStyle = declarations('.museum-artwork-tooltip');
+  assert.equal(tooltipStyle.position, 'fixed');
+  assert.equal(tooltipStyle['pointer-events'], 'none');
+  assert.equal(tooltipStyle['border-radius'], '999px');
+  assert.equal(tooltipStyle.background, 'rgb(250 246 235 / 0.78)');
+  assert.equal(tooltipStyle['text-align'], 'center');
+  assert.match(tooltipStyle.transition, /left 90ms ease-out, top 90ms ease-out/);
   let visibleRule: postcss.Rule | undefined;
   sheet.walkRules(rule => { if (rule.selector.includes('.museum-artwork-tooltip[data-visible')) visibleRule = rule; });
   assert.ok(visibleRule?.selector.includes(":not([data-museum-mode='guided']):not(.is-export-clone)"));

@@ -19,30 +19,32 @@ function harness(enabled = true, mode = 'room') {
   runInNewContext(code, {
     exports: api,
     require: () => ({ useRef: (initial: unknown) => ({ current: refIndex++ === 0 ? tooltip : initial }), useCallback: (fn: unknown) => fn, useEffect: (fn: () => () => void) => effects.push(fn) }),
-    window: { matchMedia: () => media },
+    window: { matchMedia: () => media, innerWidth: 1200, innerHeight: 800 },
     setTimeout: (fn: () => void, delay: number) => { assert.equal(delay, 400); timers.set(1, fn); return 1; },
     clearTimeout: (id: number) => timers.delete(id),
   });
-  const room = { clientWidth: 1200, clientHeight: 800, getBoundingClientRect: () => ({ left: 20, top: 10, width: 1200, height: 800 }) };
-  const hook = api.useMuseumArtworkTooltip({ current: room } as Parameters<typeof api.useMuseumArtworkTooltip>[0], enabled, mode);
+  const hook = api.useMuseumArtworkTooltip(enabled, mode);
   const cleanup = effects[0]();
   const enter = (pointerType = 'mouse', clientX = 400, clientY = 200) => hook.enter({ pointerType, clientX, clientY } as Parameters<typeof hook.enter>[0]);
   return { hook, enter, tooltip, timers, media, listeners, cleanup };
 }
 
-test('mouse hint waits 400 ms, stays at its entry point and clamps inside the room', () => {
+test('mouse hint waits 400 ms, follows smoothly above and beside the pointer, and clamps to the viewport', () => {
   const h = harness();
   h.enter();
   assert.equal(h.tooltip.dataset.visible, undefined);
-  assert.equal(h.tooltip.style.left, '392px');
-  assert.equal(h.tooltip.style.top, '208px');
+  assert.equal(h.tooltip.style.left, '416px');
+  assert.equal(h.tooltip.style.top, '152px');
   h.timers.get(1)!();
   assert.equal(h.tooltip.dataset.visible, 'true');
+  h.hook.move({ pointerType: 'mouse', clientX: 510, clientY: 300 } as Parameters<typeof h.hook.move>[0]);
+  assert.equal(h.tooltip.style.left, '526px');
+  assert.equal(h.tooltip.style.top, '252px');
   h.hook.hide();
   assert.equal(h.tooltip.dataset.visible, undefined);
-  h.enter('mouse', 1210, 799);
-  assert.equal(h.tooltip.style.left, '1024px');
-  assert.equal(h.tooltip.style.top, '752px');
+  h.enter('mouse', 1190, 799);
+  assert.equal(h.tooltip.style.left, '1028px');
+  assert.equal(h.tooltip.style.top, '751px');
   h.cleanup();
 });
 test('leave or press cancels pending appearance; viewport change and cleanup hide visible hints', () => {

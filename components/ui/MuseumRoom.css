@@ -616,22 +616,25 @@
 .museum-gallery-room .museum-observation-trigger[aria-disabled='true'] { cursor: default; }
 
 .museum-artwork-tooltip {
-  position: absolute;
+  position: fixed;
   z-index: 44;
-  max-width: min(210px, calc(100% - 32px));
-  padding: 6px 9px;
-  border: 1px solid rgb(244 234 213 / 0.15);
-  border-radius: 2px;
-  background: rgb(24 25 23 / 0.86);
-  color: #f4ead5;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  max-width: min(210px, calc(100vw - 24px));
+  padding: 6px 13px;
+  border: 1px solid rgb(104 82 57 / 0.13);
+  border-radius: 999px;
+  background: rgb(250 246 235 / 0.78);
+  color: rgb(74 58 43 / 0.94);
+  box-shadow: 0 2px 9px rgb(52 42 31 / 0.09);
+  -webkit-backdrop-filter: blur(7px) saturate(0.88);
+  backdrop-filter: blur(7px) saturate(0.88);
   font-family: var(--font-im-fell-double-pica), Georgia, serif;
   font-size: 12px;
   line-height: 1.35;
+  text-align: center;
   pointer-events: none;
   visibility: hidden;
   opacity: 0;
-  transition: opacity 180ms ease;
+  transition: left 90ms ease-out, top 90ms ease-out, opacity 180ms ease;
 }
 @media (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   .museum-gallery-room.is-open:not([data-museum-mode='guided']):not(.is-export-clone) .museum-artwork-tooltip[data-visible='true'] {
