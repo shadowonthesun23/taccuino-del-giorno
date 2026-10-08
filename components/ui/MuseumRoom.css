@@ -604,9 +604,10 @@
 }
 .museum-observation-panel.is-active { visibility: visible; pointer-events: auto; transition-delay: 0s; }
 .museum-observation-page {
-  max-height: min(calc(100svh - 128px), var(--museum-observation-page-max-height, 100svh));
-  padding: 27px 27px 19px;
-  overflow-y: auto;
+  --museum-observation-reading-height: min(calc(100svh - 128px), var(--museum-observation-page-max-height, 100svh));
+  position: relative;
+  max-height: var(--museum-observation-reading-height);
+  overflow: hidden;
   border: 1px solid rgb(72 57 42 / 0.17);
   border-right: 0;
   border-radius: 3px 0 0 3px;
@@ -620,6 +621,43 @@
   transform: translateX(calc(100% + 48px));
   transition: opacity 450ms ease-out, transform 450ms cubic-bezier(0.4, 0, 0.2, 1);
 }
+.museum-observation-reading {
+  max-height: calc(var(--museum-observation-reading-height) - 2px);
+  padding: 27px 27px 19px;
+  overflow-y: auto;
+}
+.museum-observation-scroll-fade {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  height: 28px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+.museum-observation-scroll-fade.is-top {
+  top: 0;
+  background: linear-gradient(to bottom, rgb(243 237 227 / 0.95), rgb(243 237 227 / 0));
+}
+.museum-observation-scroll-fade.is-bottom {
+  bottom: 0;
+  background: linear-gradient(to top, rgb(243 237 227 / 0.95), rgb(243 237 227 / 0));
+}
+.museum-observation-scroll-hint {
+  position: absolute;
+  z-index: 3;
+  right: 10px;
+  bottom: 10px;
+  color: #74695d;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+.museum-observation-page[data-scroll-position='start'] .museum-observation-scroll-fade.is-bottom,
+.museum-observation-page[data-scroll-position='middle'] .museum-observation-scroll-fade,
+.museum-observation-page[data-scroll-position='end'] .museum-observation-scroll-fade.is-top { opacity: 1; }
+.museum-observation-page[data-scroll-position='start'] .museum-observation-scroll-hint { opacity: 0.65; }
 .museum-observation-panel.is-active .museum-observation-page {
   opacity: 1;
   transform: translateX(0);

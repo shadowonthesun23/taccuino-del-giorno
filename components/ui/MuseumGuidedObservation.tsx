@@ -3,9 +3,11 @@ import { garamond } from '@/lib/fonts';
 import type { MuseumGuidedObservation } from '@/lib/museum-guided-observation';
 import { t } from '@/lib/translation';
 import type { LanguageCode } from '@/lib/types';
+import { useMuseumObservationScroll } from './useMuseumObservationScroll';
 
 export function MuseumObservationIris({ detail, active }: { detail: MuseumGuidedObservation; active: boolean }) {
-  const { focusX, focusY, radiusX, radiusY } = detail.focus;
+  const { focusX, focusY } = detail.focus;
+  const { radiusX, radiusY } = detail.irisRadii ?? detail.focus;
   const id = useId().replaceAll(':', '');
   const gradientId = `museum-iris-gradient-${id}`;
   const maskId = `museum-iris-mask-${id}`;
@@ -27,8 +29,9 @@ export function MuseumObservationIris({ detail, active }: { detail: MuseumGuided
           gradientTransform={`translate(${focusX} ${focusY}) scale(${radiusX} ${radiusY})`}
         >
           <stop offset="62%" stopColor="white" stopOpacity="0" />
-          <stop offset="74%" stopColor="white" stopOpacity="0.15" />
-          <stop offset="90%" stopColor="white" stopOpacity="0.7" />
+          <stop offset="72%" stopColor="white" stopOpacity="0.16" />
+          <stop offset="81%" stopColor="white" stopOpacity="0.5" />
+          <stop offset="90%" stopColor="white" stopOpacity="0.84" />
           <stop offset="100%" stopColor="white" stopOpacity="1" />
         </radialGradient>
         <mask id={maskId} maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="1" height="1" style={{ maskType: 'alpha' }}>
@@ -51,6 +54,7 @@ export function MuseumObservationPanel({ detail, language, active, panelId, pane
   headingRef: RefObject<HTMLHeadingElement | null>;
   onClose: () => void;
 }) {
+  const readingRef = useMuseumObservationScroll(active, detail.artworkId, language);
   return (
     <aside
       id={panelId}
@@ -65,18 +69,27 @@ export function MuseumObservationPanel({ detail, language, active, panelId, pane
       onPointerDown={event => event.stopPropagation()}
     >
       <div className="museum-observation-page">
-        <p className="museum-observation-eyebrow">{t('museumObservationEyebrow', language)}</p>
-        <h3 id={`${panelId}-title`} ref={headingRef} tabIndex={-1} lang="it">{detail.title}</h3>
-        <p className="museum-observation-note" lang="it">{detail.note}</p>
-        <p className="museum-observation-evidence">
-          {t(detail.evidence === 'documented' ? 'museumObservationDocumented' : 'museumObservationVisual', language)}
-        </p>
-        <a className="museum-observation-source" href={detail.sourceUrl} target="_blank" rel="noopener noreferrer">
-          {detail.sourceLabel} <span aria-hidden="true">↗</span>
-        </a>
-        <button type="button" className="museum-observation-return" onClick={onClose}>
-          <span aria-hidden="true">←</span> {t('museumReturnToArtwork', language)}
-        </button>
+        <div ref={readingRef} className="museum-observation-reading">
+          <div className="museum-observation-content">
+            <p className="museum-observation-eyebrow">{t('museumObservationEyebrow', language)}</p>
+            <h3 id={`${panelId}-title`} ref={headingRef} tabIndex={-1} lang="it">{detail.title}</h3>
+            <p className="museum-observation-note" lang="it">{detail.note}</p>
+            <p className="museum-observation-evidence">
+              {t(detail.evidence === 'documented' ? 'museumObservationDocumented' : 'museumObservationVisual', language)}
+            </p>
+            <a className="museum-observation-source" href={detail.sourceUrl} target="_blank" rel="noopener noreferrer">
+              {detail.sourceLabel} <span aria-hidden="true">↗</span>
+            </a>
+            <button type="button" className="museum-observation-return" onClick={onClose}>
+              <span aria-hidden="true">←</span> {t('museumReturnToArtwork', language)}
+            </button>
+          </div>
+        </div>
+        <span aria-hidden="true" className="museum-observation-scroll-fade is-top" />
+        <span aria-hidden="true" className="museum-observation-scroll-fade is-bottom" />
+        <svg aria-hidden="true" focusable="false" className="museum-observation-scroll-hint" width="10" height="7" viewBox="0 0 10 7">
+          <path d="M1 1.5 5 5.5 9 1.5" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </div>
     </aside>
   );

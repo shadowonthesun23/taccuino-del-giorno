@@ -63,6 +63,7 @@ export function useMuseumGuidedObservation({
     const imageRect = image.getBoundingClientRect();
     const panelRect = panel.getBoundingClientRect();
     const paper = panel.querySelector<HTMLElement>('.museum-observation-page');
+    const reading = paper?.querySelector<HTMLElement>('.museum-observation-reading');
     const exhibit = image.closest<HTMLElement>('.museum-main-exhibit');
     const label = exhibit?.querySelector<HTMLElement>('.museum-wall-label');
     if (!label || !triggerRef.current) return null;
@@ -74,7 +75,7 @@ export function useMuseumGuidedObservation({
     );
     if (!wallImage || roomScale <= 0) return null;
     const paperHeight = Math.min(room.clientHeight - 128, paper
-      ? paper.scrollHeight + paper.offsetHeight - paper.clientHeight : panelRect.height / roomScale);
+      ? (reading ?? paper).scrollHeight + paper.offsetHeight - paper.clientHeight : panelRect.height / roomScale);
     const page = {
       x: (panelRect.left - roomRect.left) / roomScale,
       // Placement is recomputed below, so a stale top after resize cannot

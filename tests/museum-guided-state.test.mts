@@ -93,7 +93,7 @@ function harness() {
   const panelStyles = new Map<string, string>();
   const panel = {
     style: { setProperty: (key: string, value: string) => panelStyles.set(key, value) },
-    querySelector: () => ({ scrollHeight: 458, offsetHeight: 460, clientHeight: 458 }),
+    querySelector: () => ({ scrollHeight: 458, offsetHeight: 460, clientHeight: 458, querySelector: () => ({ scrollHeight: 458 }) }),
     getBoundingClientRect: () => ({ left: 1040, top: Number.parseFloat(panelStyles.get('--museum-observation-page-center-y') ?? '450') - 230, width: 368, height: 460 }),
   };
   const labelRect = (index: number) => {

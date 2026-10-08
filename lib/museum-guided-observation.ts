@@ -8,6 +8,8 @@ export interface MuseumGuidedObservation {
   sourceLabel: string;
   sourceUrl: string;
   focus: MuseumObservationFocus;
+  /** Optional visual ellipse, contained in the focus bounds used by the camera. */
+  irisRadii?: Pick<MuseumObservationFocus, 'radiusX' | 'radiusY'>;
   referenceImage: { src: string; width: number; height: number; sha256: string };
 }
 
@@ -21,6 +23,7 @@ export const MUSEUM_GUIDED_OBSERVATIONS: Readonly<Record<string, MuseumGuidedObs
     sourceLabel: 'National Gallery of Art',
     sourceUrl: 'https://www.nga.gov/artworks/157922-gathering-autumn-flowers',
     focus: { focusX: 1540 / 2400, focusY: 990 / 1307, radiusX: 400 / 2400, radiusY: 290 / 1307 },
+    irisRadii: { radiusX: 330 / 2400, radiusY: 290 / 1307 },
     referenceImage: {
       src: '/images/seasonal/chase-gathering-autumn-flowers.webp', width: 2400, height: 1307,
       sha256: '2f6c0e4935973755843361cfc8deecdad2895409c222e3952ec61cd2f8623887',

@@ -47,6 +47,7 @@ function execute(code: string, extra: Record<string, unknown> = {}) {
   } });
   return api;
 }
+dependencies['./useMuseumObservationScroll'] = execute(compile('../components/ui/useMuseumObservationScroll.ts'));
 const presentation = execute(compile('../components/ui/MuseumGuidedObservation.tsx')) as typeof Presentation;
 const roomCode = compile('../components/ui/ParallaxBackground.tsx');
 function renderRoom(language: LanguageCode, active: boolean, available = true) {
@@ -78,8 +79,9 @@ test('the real SVG mask preserves central pixels and progressively attenuates th
   for (const detail of Object.values(observations.MUSEUM_GUIDED_OBSERVATIONS)) {
     const markup = renderToStaticMarkup(React.createElement(presentation.MuseumObservationIris, { detail, active: true }));
     const $ = load(markup, { xml: true });
+    const radii = detail.irisRadii ?? detail.focus;
     assert.equal($('svg').attr('preserveAspectRatio'), 'none');
-    assert.equal($('radialGradient').attr('gradientTransform'), `translate(${detail.focus.focusX} ${detail.focus.focusY}) scale(${detail.focus.radiusX} ${detail.focus.radiusY})`);
+    assert.equal($('radialGradient').attr('gradientTransform'), `translate(${detail.focus.focusX} ${detail.focus.focusY}) scale(${radii.radiusX} ${radii.radiusY})`);
     const width = 1024, height = Math.round(width * detail.referenceImage.height / detail.referenceImage.width);
     for (const tuning of [irisStyle['--museum-iris-strength'], '0.35', '0.45', 'native']) {
       const strength = tuning === 'native' ? $('.museum-observation-iris-shade').attr('fill-opacity')! : tuning;
@@ -91,7 +93,8 @@ test('the real SVG mask preserves central pixels and progressively attenuates th
       if (tuning !== 'native') svg = svg.replace('</defs>', `</defs><style>.museum-observation-iris-shade {fill-opacity: ${alpha};}</style>`);
       const { data, info } = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
       const pixel = (x: number, y: number) => [...data.subarray((Math.round(y) * info.width + Math.round(x)) * 4, (Math.round(y) * info.width + Math.round(x)) * 4 + 4)];
-      const { focusX, focusY, radiusX } = detail.focus;
+      const { focusX, focusY } = detail.focus;
+      const { radiusX, radiusY } = radii;
       assert.equal(pixel(focusX * width, focusY * height)[3], 0, 'original central colours remain untouched');
       assert.equal(pixel((focusX + radiusX * 0.5) * width, focusY * height)[3], 0);
       const outer = pixel(0, 0);
@@ -99,7 +102,32 @@ test('the real SVG mask preserves central pixels and progressively attenuates th
       assert.ok(Math.abs(outer[3] / 255 - Number(strength)) < 0.01, 'effective external attenuation');
       const feather = [0.65, 0.74, 0.82, 0.90, 1.05].map(radius => pixel((focusX + radiusX * radius) * width, focusY * height)[3]);
       assert.ok(feather.every((value, index) => index === 0 || value > feather[index - 1]), 'wide, progressive radial edge');
+      // Interpolate pixel centres to avoid testing a different radial distance
+      // on each side of the ellipse due to rounding to whole raster pixels.
+      const alphaAt = (x: number, y: number) => {
+        const left = Math.floor(x - 0.5), top = Math.floor(y - 0.5);
+        const dx = x - 0.5 - left, dy = y - 0.5 - top;
+        return pixel(left, top)[3] * (1 - dx) * (1 - dy) + pixel(left + 1, top)[3] * dx * (1 - dy)
+          + pixel(left, top + 1)[3] * (1 - dx) * dy + pixel(left + 1, top + 1)[3] * dx * dy;
+      };
+      const contour = Array.from({ length: 12 }, (_, index) => {
+        const angle = index * Math.PI / 6;
+        return alphaAt((focusX + radiusX * 0.81 * Math.cos(angle)) * width, (focusY + radiusY * 0.81 * Math.sin(angle)) * height);
+      });
+      assert.ok(Math.max(...contour) - Math.min(...contour) <= 2, `uniform elliptical contour ${detail.artworkId} ${strength}: ${contour.join(', ')}`);
     }
+  }
+});
+
+test('the visual ellipse is slightly horizontal for Chase and leaves the camera focus bounds unchanged', () => {
+  const chase = observations.MUSEUM_GUIDED_OBSERVATIONS['chase-gathering-autumn-flowers'];
+  assert.deepEqual(chase.focus, { focusX: 1540 / 2400, focusY: 990 / 1307, radiusX: 400 / 2400, radiusY: 290 / 1307 });
+  const radii = chase.irisRadii!;
+  const ratio = radii.radiusX * chase.referenceImage.width / (radii.radiusY * chase.referenceImage.height);
+  assert.ok(ratio > 1.1 && ratio < 1.2);
+  for (const detail of Object.values(observations.MUSEUM_GUIDED_OBSERVATIONS)) {
+    const iris = detail.irisRadii ?? detail.focus;
+    assert.ok(iris.radiusX <= detail.focus.radiusX && iris.radiusY <= detail.focus.radiusY);
   }
 });
 
@@ -200,10 +228,30 @@ test('the page has stable edge-aligned bounds while the paper slides completely 
   assert.equal(panel.transform, 'translateY(-50%)');
   assert.equal(page.transform, 'translateX(calc(100% + 48px))');
   assert.equal(page['border-radius'], '3px 0 0 3px');
-  assert.equal(page['overflow-y'], 'auto');
+  assert.equal(page.overflow, 'hidden');
+  assert.equal(declarations('.museum-observation-reading')['overflow-y'], 'auto');
   assert.equal(page.background.toLowerCase(), '#f3ede3');
   assert.ok(Number(panel['z-index']) > Number(declarations('.museum-gallery-room .museum-wall-label')['z-index'] ?? 20));
   assert.equal(declarations('.museum-observation-panel.is-active .museum-observation-page').transform, 'translateX(0)');
   // A transform on the panel itself would corrupt its measurements while hidden.
   assert.equal(declarations('.museum-observation-panel.is-active').transform, undefined);
+});
+
+test('scroll fades stay inside the exported-away paper and the chevron occupies the reading gutter', () => {
+  const $ = renderRoom('IT', true);
+  const page = $('.museum-observation-page');
+  assert.equal(page.find('> .museum-observation-scroll-fade').length, 2);
+  assert.equal(page.find('> .museum-observation-scroll-hint').length, 1);
+  assert.equal(page.find('.museum-observation-content .museum-observation-scroll-hint').length, 0);
+  assert.equal(page.find('.museum-observation-note').closest('.museum-observation-reading').length, 1);
+  page.find('.museum-observation-scroll-fade, .museum-observation-scroll-hint').each((_, node) => {
+    assert.equal($(node).attr('aria-hidden'), 'true');
+    assert.equal($(node).closest('[data-export-ignore]').hasClass('museum-observation-panel'), true);
+  });
+  assert.equal(declarations('.museum-observation-page[data-scroll-position=\'start\'] .museum-observation-scroll-fade.is-bottom').opacity, '1');
+  assert.equal(declarations('.museum-observation-page[data-scroll-position=\'middle\'] .museum-observation-scroll-fade').opacity, '1');
+  assert.equal(declarations('.museum-observation-page[data-scroll-position=\'end\'] .museum-observation-scroll-fade.is-top').opacity, '1');
+  const hint = declarations('.museum-observation-scroll-hint');
+  assert.equal(hint['pointer-events'], 'none');
+  assert.ok(Number.parseFloat(hint.right) + Number(page.find('.museum-observation-scroll-hint').attr('width')) < 27, 'indicator is outside the text column');
 });
