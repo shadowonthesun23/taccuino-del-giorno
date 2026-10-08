@@ -6,29 +6,37 @@ import ParallaxBackground from '@/components/ui/ParallaxBackground';
 import { garamond, janeAust } from '@/lib/fonts';
 import { t } from '@/lib/translation';
 import type { LanguageCode } from '@/lib/types';
+import { getRomeDateIso } from '@/lib/date-utils';
+import { isValidIsoDay } from '@/lib/public-urls';
+import { getLoadingDateLabel } from '@/lib/loading-date';
 
-const getLoadingDateLabel = (language: LanguageCode) =>
-  new Intl.DateTimeFormat(language === 'IT' ? 'it-IT' : 'en-GB', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Europe/Rome',
-  }).format(new Date());
-
-export default function LoadingNotebook({ isDark, lingua = 'IT' }: { isDark: boolean; lingua?: LanguageCode }) {
+export default function LoadingNotebook({ isDark, lingua = 'IT', requestedDate }: {
+  isDark: boolean;
+  lingua?: LanguageCode;
+  // undefined: URL not resolved yet; null: the live day in Rome.
+  requestedDate: string | null | undefined;
+}) {
   const [currentStep, setCurrentStep] = useState(0);
   const [fadeState, setFadeState] = useState<'fade-in' | 'fade-out'>('fade-in');
   // The homepage is prerendered by Next.js. Computing the date in the initial
   // state would bake the build-time date into the online preload.
-  const [dateLabel, setDateLabel] = useState('');
+  const [todayIso, setTodayIso] = useState('');
+  const explicitDate = isValidIsoDay(requestedDate) ? requestedDate : null;
+  const displayDate = explicitDate ?? (requestedDate === undefined ? '' : todayIso);
+  const dateLabel = displayDate ? getLoadingDateLabel(displayDate, lingua) : '';
 
   useEffect(() => {
-    const updateDateLabel = () => setDateLabel(getLoadingDateLabel(lingua));
-
-    updateDateLabel();
-    const dateTimer = window.setInterval(updateDateLabel, 60_000);
-    return () => window.clearInterval(dateTimer);
-  }, [lingua]);
+    if (requestedDate === undefined || explicitDate) return;
+    const updateDate = () => setTodayIso(getRomeDateIso());
+    updateDate();
+    // Only the live day follows Italian midnight, including after tab suspension.
+    const dateTimer = window.setInterval(updateDate, 1000);
+    document.addEventListener('visibilitychange', updateDate);
+    return () => {
+      window.clearInterval(dateTimer);
+      document.removeEventListener('visibilitychange', updateDate);
+    };
+  }, [requestedDate, explicitDate]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -50,7 +58,7 @@ export default function LoadingNotebook({ isDark, lingua = 'IT' }: { isDark: boo
 
   return (
     <ParallaxBackground>
-      <div className={`min-h-screen bg-transparent ${garamond.className} flex items-center justify-center px-5 py-10`}>
+      <div className={`loading-notebook-viewport bg-transparent ${garamond.className}`}>
         <section
           aria-live="polite"
           aria-label={t('preparingNotebookAria', lingua)}
@@ -58,6 +66,8 @@ export default function LoadingNotebook({ isDark, lingua = 'IT' }: { isDark: boo
         >
           <div className="loading-notebook-content">
             <div className="loading-notebook-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="loading-brand-logo" src="/brand/day-atlas-lockup-writers-blood.svg" alt="Day Atlas" width={1539.942} height={300.208} />
               <p className="loading-date-line" aria-hidden={!dateLabel}>{dateLabel || '\u00a0'}</p>
               <h1 className={`${janeAust.className} jane-aust-wordmark notebook-wordmark`}>
                 {t('dayTitle', lingua)}

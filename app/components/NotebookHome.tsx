@@ -490,7 +490,7 @@ function NotebookHomeContent({
   const [archiveHasOpened, setArchiveHasOpened] = useState(false);
   const [archiveVisibleCount, setArchiveVisibleCount] = useState(ARCHIVE_BATCH_SIZE);
   const [dataSelezionata, setDataSelezionata] = useState<string | null>(null);
-  const [requestedDate, setRequestedDate] = useState<string | null>(null);
+  const [requestedDate, setRequestedDate] = useState<string | null | undefined>(initialDay?.date);
   const [lingua, setLingua] = useState<LanguageCode>(initialLang);
   const [traducendo, setTraducendo] = useState(false);
   const [erroreTraduzioni, setErroreTraduzioni] = useState<string | null>(null);
@@ -896,7 +896,7 @@ function NotebookHomeContent({
   const caricaGiorno = (dataIso: string | null, usePageTurn = false, targetSection?: string) => {
     const requestId = ++latestDayRequestId;
     pendingDayArrival.current = { requestId, anchor: targetSection };
-    setRequestedDate(dataIso ?? getRomeDateIso());
+    setRequestedDate(dataIso);
     if (usePageTurn) {
       setIsPreloadExiting(false);
       setIsTurningPage(true);
@@ -1112,13 +1112,14 @@ function NotebookHomeContent({
 
   useEffect(() => {
     let mountedTimer: number | undefined;
+    const entry = getHomeDayEntry(window.location.href, initialDay);
+    setRequestedDate(entry.date);
     if (typeof window !== 'undefined') {
       mountedTimer = window.setTimeout(() => {
         setIsMounted(true);
       }, 0);
     }
     const loadTimer = window.setTimeout(() => {
-      const entry = getHomeDayEntry(window.location.href, initialDay);
       caricaGiorno(entry.date, false, entry.anchor);
       fetch('/api/archivio')
         .then(res => res.ok ? res.json() : [])
@@ -1532,7 +1533,7 @@ function NotebookHomeContent({
       className={`loading-screen-overlay ${isPreloadExiting ? 'is-exiting' : ''}`}
       aria-hidden={isPreloadExiting || undefined}
     >
-      <LoadingNotebook isDark={isDark} lingua={lingua} />
+      <LoadingNotebook isDark={isDark} lingua={lingua} requestedDate={requestedDate} />
     </div>
   ) : null;
 
