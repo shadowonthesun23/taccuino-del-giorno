@@ -156,7 +156,9 @@ test('Preview sends unsaved payload to the real Share API and displays exactly i
 
 test('Quote Editor previews the exact second PNG from the public renderer with separate Post/Story draft positions, and handles missing portraits', async () => {
   const quote = { ...DEV_QUOTE, portraitImageUrl: `data:image/png;base64,${png.toString('base64')}`,
-    portraitConfig: { post: { imageOffsetX: 18, imageOffsetY: -7, imageScale: 1.25 }, story: { imageOffsetX: -12, imageOffsetY: 6, imageScale: 1.65 } } };
+    portraitConfig: { post: { imageOffsetX: 18, imageOffsetY: -7, imageScale: 1.25 }, story: { imageOffsetX: -12, imageOffsetY: 6, imageScale: 1.65 },
+      signature: { mode: 'uploaded' as const, imageUrl: `data:image/png;base64,${png.toString('base64')}`,
+        positions: { post: { imageOffsetX: 10, imageOffsetY: -4, imageScale: 1.2 }, story: { imageOffsetX: -8, imageOffsetY: 16, imageScale: 1.4 } } } } };
   await fixture(async ({ requests, tick, click, render, blobs, update }) => {
     for (const [index, format] of (['post', 'story'] as const).entries()) {
       if (format === 'story') click('Story');

@@ -44,3 +44,15 @@ export function preparePortraitInk(pixels: Buffer, width: number, height: number
   }
   return output;
 }
+
+/** Visible ink, excluding white/transparent scan margins; never changes the drawing. */
+export function getPortraitInkBounds(pixels: Buffer, width: number, height: number) {
+  let left = width, top = height, right = -1, bottom = -1;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const offset = (y * width + x) * 4;
+    const coverage = pixels[offset + 3] / 255 * (1 - (pixels[offset] * 0.2126 + pixels[offset + 1] * 0.7152 + pixels[offset + 2] * 0.0722) / 255);
+    if (coverage < 0.045) continue;
+    left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+  }
+  return right < left ? undefined : { left, top, width: right - left + 1, height: bottom - top + 1 };
+}

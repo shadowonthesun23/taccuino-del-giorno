@@ -4,10 +4,10 @@ import sharp from 'sharp';
 import type { ShareAssets } from './assets.server.ts';
 import { prepareShareArtwork } from './artwork.server.ts';
 import { createPaperPixels } from './paper.server.ts';
-import { getQuotePortraitPosition, normalizeQuotePortraitPosition, type QuotePortraitPosition } from './quote-portrait.ts';
+import { getQuotePortraitPosition, getQuoteSignaturePosition, normalizeQuotePortraitPosition, sanitizeQuotePortraitConfig, type QuotePortraitConfig, type QuotePortraitPosition } from './quote-portrait.ts';
 import { getShareFrame, getShareSeal, measureShareNodes } from './renderer.server.ts';
 import { ShareCompactFooter } from '../../components/share/ShareRevealFooter.ts';
-import { preparePortraitInk } from './portrait-ink.server.ts';
+import { getPortraitInkBounds, preparePortraitInk } from './portrait-ink.server.ts';
 import { SHARE_FONTS, SHARE_PALETTES } from './tokens.ts';
 import { ShareLayoutError, type QuoteSharePayload, type QuoteShareRenderOptions, type ShareLayoutBox, type ShareTheme } from './types.ts';
 
@@ -51,12 +51,33 @@ export function QuotePortraitSignature(name: string, width: number, fontSize: nu
   } }, name);
 }
 
+async function prepareUploadedSignature(config: QuotePortraitConfig, options: QuoteShareRenderOptions, width: number) {
+  if (config.signature?.mode !== 'uploaded' || !config.signature.imageUrl) return undefined;
+  const prepared = await prepareShareArtwork({ imageUrl: config.signature.imageUrl, credit: '', crop: { x: 50, y: 50, zoom: 1 } }, 'Quote signature');
+  if (!prepared) return undefined;
+  try {
+    const source = await sharp(prepared.bytes, { limitInputPixels: 40_000_000 }).rotate().toColourspace('srgb').ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const clean = preparePortraitInk(source.data, source.info.width, source.info.height);
+    const ink = getPortraitInkBounds(clean, source.info.width, source.info.height);
+    if (!ink) return undefined;
+    const position = getQuoteSignaturePosition(config, options.format);
+    const image = await sharp(clean, { raw: { width: source.info.width, height: source.info.height, channels: 4 } })
+      .extract(ink).resize({ width: Math.round(width * 0.46 * position.imageScale),
+        height: Math.round((options.format === 'story' ? 110 : 100) * position.imageScale), fit: 'inside' })
+      .raw().toBuffer({ resolveWithObject: true });
+    return { pixels: image.data, width: image.info.width, height: image.info.height, position };
+  } catch {
+    return undefined; // An unusable signature must never remove the portrait or the Jane Austen fallback.
+  }
+}
+
 export async function renderQuotePortrait(payload: QuoteSharePayload, options: QuoteShareRenderOptions, assets: ShareAssets) {
   if (!payload.portraitImageUrl || payload.dayAuthor.trim().toLocaleLowerCase('it') !== payload.quoteAuthor.trim().toLocaleLowerCase('it')) return undefined;
   const prepared = await prepareShareArtwork({ imageUrl: payload.portraitImageUrl, credit: '', crop: { x: 50, y: 50, zoom: 1 } }, 'Quote portrait');
   if (!prepared) return undefined;
   try {
     const frame = getShareFrame(options);
+    const config = sanitizeQuotePortraitConfig(payload.portraitConfig);
     const source = await sharp(prepared.bytes, { limitInputPixels: 40_000_000 }).rotate().toColourspace('srgb').ensureAlpha().toBuffer({ resolveWithObject: true });
     let fontSize = options.format === 'story' ? 76 : 72;
     let signatureHeight = 0;
@@ -66,30 +87,49 @@ export async function renderQuotePortrait(payload: QuoteSharePayload, options: Q
       if (signatureHeight > 0 && signatureHeight <= 220) break;
     }
     if (fontSize < 36) throw new ShareLayoutError('La firma del ritratto non entra nello spazio disponibile.');
+    const uploaded = await prepareUploadedSignature(config, options, frame.contentWidth);
+    if (uploaded) signatureHeight = uploaded.height;
     const footer = ShareCompactFooter(payload, frame.contentWidth, options.theme, getShareSeal(assets, options), options.format);
     const footerHeight = (await measureShareNodes([footer], frame.contentWidth, assets)).get('footer');
     if (!footerHeight) throw new ShareLayoutError('Misura mancante del footer del ritratto.');
     const footerTop = frame.height - frame.safeArea.bottom - footerHeight;
-    const signatureTop = footerTop - signatureHeight - 28;
+    const signatureGap = 24, footerGap = 64;
+    const maxSignatureTop = footerTop - signatureHeight - footerGap;
     const area: PortraitArea = { left: frame.inset, top: frame.safeArea.top + 24,
-      width: frame.contentWidth, height: signatureTop - frame.safeArea.top - 24 - 36 };
+      width: frame.contentWidth, height: maxSignatureTop - frame.safeArea.top - 24 - signatureGap - (uploaded ? 40 : 0) };
     const placement = getQuotePortraitPlacement(source.info.width, source.info.height, area,
-      options.portraitPosition ?? getQuotePortraitPosition(payload.portraitConfig, options.format));
+      options.portraitPosition ?? getQuotePortraitPosition(config, options.format));
     // Clip only user pan/zoom overflow; never cover the signature or Story's safe margins.
     const left = Math.max(area.left, placement.left), top = Math.max(area.top, placement.top);
     const width = Math.min(area.left + area.width, placement.left + placement.width) - left;
     const height = Math.min(area.top + area.height, placement.top + placement.height) - top;
     let paper = createPaperPixels(frame.width, frame.height, options.theme);
+    let portraitInk: ShareLayoutBox | undefined;
     if (width > 0 && height > 0) {
       const resized = await sharp(source.data).resize(placement.width, placement.height, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
       const cleaned = preparePortraitInk(resized, placement.width, placement.height);
       const portrait = await sharp(cleaned, { raw: { width: placement.width, height: placement.height, channels: 4 } })
         .extract({ left: left - placement.left, top: top - placement.top, width, height }).raw().toBuffer();
       paper = blendQuotePortraitPixels(paper, portrait, frame.width, width, height, left, top, options.theme);
+      const ink = getPortraitInkBounds(portrait, width, height);
+      if (ink) portraitInk = { name: 'portrait-ink', ...ink, left: left + ink.left, top: top + ink.top };
     }
-    const boxes: ShareLayoutBox[] = [{ name: 'portrait-area', ...area }];
+    const portraitBottom = portraitInk ? portraitInk.top + portraitInk.height
+      : Math.max(area.top, Math.min(area.top + area.height, placement.top + placement.height));
+    // Follow the drawing's visible ink, rather than its scan margins or the footer.
+    const gap = uploaded ? Math.max(12, signatureGap + uploaded.position.imageOffsetY * 0.8) : signatureGap;
+    const signatureTop = Math.min(maxSignatureTop, portraitBottom + gap);
+    const boxes: ShareLayoutBox[] = [{ name: 'portrait-area', ...area }, ...(portraitInk ? [portraitInk] : [])];
+    if (uploaded) {
+      const signatureLeft = Math.round(Math.max(area.left, Math.min(area.left + area.width - uploaded.width,
+        area.left + (area.width - uploaded.width) / 2 + area.width * uploaded.position.imageOffsetX / 100)));
+      const signatureY = Math.round(signatureTop);
+      paper = blendQuotePortraitPixels(paper, uploaded.pixels, frame.width, uploaded.width, uploaded.height, signatureLeft, signatureY, options.theme);
+      boxes.push({ name: 'portrait-signature', left: signatureLeft, top: signatureY, width: uploaded.width, height: uploaded.height },
+        { name: 'uploaded-signature', left: signatureLeft, top: signatureY, width: uploaded.width, height: uploaded.height });
+    }
     const document = h('div', { 'data-share-box': 'page', style: { display: 'flex', width: frame.width, height: frame.height } },
-      h('div', { style: { display: 'flex', position: 'absolute', left: frame.inset, top: signatureTop } },
+      uploaded ? null : h('div', { style: { display: 'flex', position: 'absolute', left: frame.inset, top: signatureTop } },
         QuotePortraitSignature(payload.quoteAuthor, frame.contentWidth, fontSize, options.theme)),
       h('div', { style: { display: 'flex', position: 'absolute', left: frame.inset, top: footerTop } }, footer));
     const svg = await satori(document, { width: frame.width, height: frame.height, fonts: assets.fonts,

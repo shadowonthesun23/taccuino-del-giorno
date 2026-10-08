@@ -17,6 +17,7 @@ const root = new URL('..', import.meta.url), moduleUrl = (source: string) => `da
 const rows = new Map<string, Record<string, unknown>>();
 const state = { allowed: true, reads: 0, writes: [] as { table: string; document: Record<string, unknown> | null }[],
   portraitFormat: 'post',
+  signatureUploadError: false, signatureUploads: [] as unknown[], uploadRef: { current: 0 }, uploadCleanup: () => {},
   day: { data: '2026-10-07', autore_giorno: 'Figura', breve_descrizione: 'Presentazione salvata.',
     foto_autore_url: 'https://example.test/automatic.png', citazione: { autore: 'Figura', testo: 'Citazione salvata.', fonte: 'Opera' },
     poesia: { autore: 'Poeta', fonte: 'Opera', testo: 'Primo verso\nSecondo verso', nota: '' },
@@ -53,10 +54,11 @@ registerHooks({
       '@/lib/editor-auth': 'export const getEditorAuthorization=async()=>globalThis.shareRevealEditorTest.state.allowed?{ok:true,userId:"test"}:{ok:false,status:403,message:"Accesso negato"};',
       '@/lib/archive-portrait-server': 'export const prepareEditorialArchivePortrait=async(_date,_author,_client,overrides)=>overrides;',
       '@/lib/author-metadata': 'export const getAuthorMetadata=async()=>({imageUrl:null,birthDate:null,deathDate:null,gender:null});',
+      '@/lib/editorial-image-upload': 'export const POET_IMAGE_TYPES=["image/png","image/jpeg","image/webp"];export const readEditorialImageFile=async(file,types,options)=>{const s=globalThis.shareRevealEditorTest.state;s.signatureUploads.push({file,types,options});if(s.signatureUploadError)throw new Error("Firma non valida");return "data:image/png;base64,AA==";};',
     };
     if (Object.hasOwn(mocks, specifier)) return next(moduleUrl(mocks[specifier]), context);
     if (specifier === 'react' && context.parentURL?.endsWith('/ShareRevealEditor.tsx')) return next(moduleUrl('export const useId=()=>"reveal-editor";export const useState=()=>[undefined,()=>{}];'), context);
-    if (specifier === 'react' && context.parentURL?.endsWith('/QuotePortraitEditor.tsx')) return next(moduleUrl('export const useId=()=>"portrait-editor";export const useState=()=>[globalThis.shareRevealEditorTest.state.portraitFormat,(value)=>{globalThis.shareRevealEditorTest.state.portraitFormat=value;}];'), context);
+    if (specifier === 'react' && context.parentURL?.endsWith('/QuotePortraitEditor.tsx')) return next(moduleUrl('export const useId=()=>"portrait-editor";export const useState=(initial)=>initial==="post"?[globalThis.shareRevealEditorTest.state.portraitFormat,(value)=>{globalThis.shareRevealEditorTest.state.portraitFormat=value;}]:[initial,()=>{}];export const useRef=()=>globalThis.shareRevealEditorTest.state.uploadRef;export const useEffect=(setup)=>{globalThis.shareRevealEditorTest.state.uploadCleanup=setup();};'), context);
     if (specifier.endsWith('.module.css')) return next(moduleUrl('export default {};'), context);
     if (specifier.startsWith('@/')) return next(new URL(`${specifier.slice(2)}.ts`, root).href, context);
     if (specifier.startsWith('.') && context.parentURL?.startsWith(root.href)) {
@@ -154,8 +156,9 @@ test('Explicit independent Saint/Poem styles and the poet override round-trip th
 
 test('Portrait Post/Story settings round-trip authenticated Media JSON, Home and the public Quote request independently of crop/reveal/style', async () => {
   rows.clear();
-  const quotePortrait = { post: { imageOffsetX: 12, imageOffsetY: -7, imageScale: 1.4 },
-    story: { imageOffsetX: -21, imageOffsetY: 16, imageScale: 1.8 } };
+  const quotePortrait: QuotePortraitConfig = { post: { imageOffsetX: 12, imageOffsetY: -7, imageScale: 1.4 },
+    story: { imageOffsetX: -21, imageOffsetY: 16, imageScale: 1.8 }, signature: { mode: 'uploaded', imageUrl: 'data:image/png;base64,AA==',
+      positions: { post: { imageOffsetX: 5, imageOffsetY: -8, imageScale: 1.2 }, story: { imageOffsetX: -12, imageOffsetY: 14, imageScale: 1.6 } } } };
   const crops = { tavola_autore: { x: 19, y: 70, zoom: 1.6 } };
   const shareStyles = { poem: { classic: true, material: false, defaultStyle: 'classic' } };
   const response = await POST(request({ data: date, overrides: {}, crops, quotePortrait,
@@ -213,7 +216,8 @@ test('Local date documents retain reusable reveal settings, even without images,
     assert.ok(saveEditorialMediaOverrides(date, { opera: 'https://example.test/work.jpg' }));
     assert.deepEqual(getEditorialMediaDocument(date).shareReveals, { saint: config });
     assert.deepEqual(getEditorialMediaDocument(date).shareStyles, shareStyles);
-    const quotePortrait = { story: { imageOffsetX: -12, imageOffsetY: 5, imageScale: 1.6 } };
+    const quotePortrait: QuotePortraitConfig = { story: { imageOffsetX: -12, imageOffsetY: 5, imageScale: 1.6 },
+      signature: { mode: 'uploaded', imageUrl: 'data:image/png;base64,AA==' } };
     assert.ok(saveEditorialMediaDocument(date, { overrides: {}, crops: {}, quotePortrait }));
     assert.ok(saveEditorialMediaOverrides(date, { autore: 'https://example.test/figure.png' }));
     assert.deepEqual(getEditorialMediaDocument(date).quotePortrait, quotePortrait);
@@ -256,6 +260,44 @@ test('Quote portrait controls belong to the Editor: each format updates/reset on
   assert.equal(nodes(missing).find(node => node.type === 'fieldset')!.props.disabled, true);
   const dialog = readFileSync(new URL('../components/share/ShareDialog.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(dialog, /portraitPosition|QuotePortraitControls|type="range"/u);
+});
+
+test('Editor signature selection/upload/position/removal preserve the portrait and the other format, with typographic fallback after an invalid upload', async () => {
+  let value: QuotePortraitConfig = { post: { imageOffsetX: 10, imageOffsetY: -5, imageScale: 1.2 } };
+  const original = structuredClone(value), payload = createQuoteSharePayload(state.day, { date });
+  state.portraitFormat = 'post'; state.signatureUploadError = false; state.signatureUploads = [];
+  const render = () => QuotePortraitEditor({ value, previewPayload: payload, onChange: next => { value = next; } });
+  const control = (id: string) => nodes(render()).find(node => node.props.id === `portrait-editor-${id}`)!;
+  (control('signature-mode').props.onChange as (event: unknown) => void)({ target: { value: 'uploaded' } });
+  const event = { target: { files: [{ type: 'image/png' }], value: 'signature.png' } };
+  (control('signature-file').props.onChange as (event: unknown) => void)(event);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.equal(event.target.value, ''); assert.equal(value.signature?.imageUrl, 'data:image/png;base64,AA==');
+  assert.deepEqual((state.signatureUploads[0] as { options: unknown }).options, { preserveTransparency: true, maxDimension: 1200, maxDataUrlLength: 200_000 });
+  for (const [field, amount] of [['imageOffsetX', '17'], ['imageOffsetY', '12'], ['imageScale', '1.4']]) {
+    (control(`signature-${field}`).props.onChange as (event: unknown) => void)({ target: { value: amount } });
+  }
+  assert.deepEqual(value.signature?.positions?.post, { imageOffsetX: 17, imageOffsetY: 12, imageScale: 1.4 });
+  state.portraitFormat = 'story';
+  (control('signature-imageOffsetX').props.onChange as (event: unknown) => void)({ target: { value: '-21' } });
+  assert.equal(value.signature?.positions?.story?.imageOffsetX, -21);
+  assert.equal(value.signature?.positions?.post?.imageOffsetX, 17); assert.deepEqual(value.post, original.post);
+  const preview = nodes(render()).find(node => node.props.contentType === 'quote')!;
+  assert.deepEqual((preview.props.payload as typeof payload).portraitConfig, value);
+  const remove = nodes(render()).find(node => node.props.children === 'Rimuovi la firma caricata')!;
+  (remove.props.onClick as () => void)();
+  assert.equal(value.signature?.mode, 'typographic'); assert.equal(value.signature?.imageUrl, undefined);
+  (control('signature-mode').props.onChange as (event: unknown) => void)({ target: { value: 'uploaded' } });
+  state.signatureUploadError = true;
+  (control('signature-file').props.onChange as (event: unknown) => void)(event);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.equal(value.signature?.mode, 'typographic'); assert.equal(value.signature?.imageUrl, undefined);
+  assert.deepEqual(value.post, original.post); state.signatureUploadError = false;
+  (control('signature-mode').props.onChange as (event: unknown) => void)({ target: { value: 'uploaded' } });
+  (control('signature-file').props.onChange as (event: unknown) => void)(event);
+  state.uploadCleanup(); // A changed date unmounts this keyed Editor component.
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.equal(value.signature?.imageUrl, undefined, 'A late upload cannot write into the newly selected date.');
 });
 test('Editor controls display the dated automatic variant, respect manual selection and keep all image controls independent', () => {
   const changes: ShareRevealConfig[] = [], props = { date, title: 'Condividi · Santo', hasImage: true,

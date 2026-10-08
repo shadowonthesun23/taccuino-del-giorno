@@ -6,10 +6,11 @@ import { getAvailableShareCardStyles, normalizeShareCardStyleConfig } from './ca
 import { getPublicShareUrl } from '../public-urls.ts';
 import { normalizeEditorialMediaValue, sanitizeEditorialMediaCrop } from '../editorial-media.ts';
 import { normalizeShareReveal } from './reveal.ts';
-import { normalizeQuotePortraitPosition, sanitizeQuotePortraitConfig, type QuotePortraitPosition, type QuoteShareVariant } from './quote-portrait.ts';
+import { normalizeQuotePortraitPosition, QUOTE_SIGNATURE_MAX_DATA_URL_LENGTH, sanitizeQuotePortraitConfig, type QuotePortraitPosition, type QuoteShareVariant } from './quote-portrait.ts';
 
 // Existing manual editorial images may contain up to 700k of encoded raster.
 export const MAX_SHARE_REQUEST_BYTES = 800_000;
+const MAX_QUOTE_PORTRAIT_REQUEST_BYTES = MAX_SHARE_REQUEST_BYTES + QUOTE_SIGNATURE_MAX_DATA_URL_LENGTH;
 const MAX_TEXT_LENGTH = 16_000;
 
 export class ShareRequestError extends Error {
@@ -144,7 +145,8 @@ export async function readShareImageRequest(request: Request): Promise<ShareImag
   if (!isSameOriginRequest(origin, request.url, request.headers) || request.headers.get('sec-fetch-site') === 'cross-site') {
     throw new ShareRequestError('Origine Share non consentita.', 403);
   }
-  if (Number(request.headers.get('content-length')) > MAX_SHARE_REQUEST_BYTES) throw new ShareRequestError('Contenuto Share troppo grande.', 413);
+  const claimedLength = Number(request.headers.get('content-length'));
+  if (claimedLength > MAX_QUOTE_PORTRAIT_REQUEST_BYTES) throw new ShareRequestError('Contenuto Share troppo grande.', 413);
   const reader = request.body?.getReader();
   if (!reader) throw new ShareRequestError('Richiesta Share vuota.');
   const chunks: Uint8Array[] = [];
@@ -154,7 +156,7 @@ export async function readShareImageRequest(request: Request): Promise<ShareImag
       const chunk = await reader.read();
       if (chunk.done) break;
       length += chunk.value.byteLength;
-      if (length > MAX_SHARE_REQUEST_BYTES) {
+      if (length > MAX_QUOTE_PORTRAIT_REQUEST_BYTES) {
         await reader.cancel();
         throw new ShareRequestError('Contenuto Share troppo grande.', 413);
       }
@@ -164,7 +166,16 @@ export async function readShareImageRequest(request: Request): Promise<ShareImag
   const bytes = new Uint8Array(length);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
-  let value: unknown;
-  try { value = JSON.parse(new TextDecoder().decode(bytes)); } catch { throw new ShareRequestError('JSON Share non valido.'); }
-  return parseShareImageRequest(value);
+  const exceedsStandardLimit = Math.max(length, claimedLength) > MAX_SHARE_REQUEST_BYTES;
+  let parsed: ShareImageRequest;
+  try { parsed = parseShareImageRequest(JSON.parse(new TextDecoder().decode(bytes))); }
+  catch (error) {
+    if (exceedsStandardLimit) throw new ShareRequestError('Contenuto Share troppo grande.', 413);
+    if (error instanceof ShareRequestError) throw error;
+    throw new ShareRequestError('JSON Share non valido.');
+  }
+  // Published Quote payloads carry the bounded signature even when sharing slide 1 alone.
+  if (exceedsStandardLimit && !(parsed.payload.type === 'quote'
+    && parsed.payload.portraitConfig?.signature?.imageUrl)) throw new ShareRequestError('Contenuto Share troppo grande.', 413);
+  return parsed;
 }

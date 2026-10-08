@@ -8,10 +8,10 @@ import { DEV_QUOTE } from '../lib/share/dev-quote-fixture.ts';
 import { DEV_BIBLE } from '../lib/share/dev-bible-fixture.ts';
 import { DEV_POEM } from '../lib/share/dev-fixture.ts';
 import { prepareShareImages } from '../lib/share/browser.ts';
-import { parseShareImageRequest, ShareRequestError } from '../lib/share/request.ts';
+import { MAX_SHARE_REQUEST_BYTES, parseShareImageRequest, readShareImageRequest, ShareRequestError } from '../lib/share/request.ts';
 import { createShareImageResponse, renderShareImageRequest } from '../lib/share/service.server.ts';
 import { blendQuotePortraitPixels, getQuotePortraitPlacement, QuotePortraitSignature } from '../lib/share/quote-portrait-render.server.ts';
-import { getQuotePortraitPosition, normalizeQuotePortraitPosition, sanitizeQuotePortraitConfig } from '../lib/share/quote-portrait.ts';
+import { getQuotePortraitPosition, getQuoteSignaturePosition, normalizeQuotePortraitPosition, QUOTE_SIGNATURE_MAX_DATA_URL_LENGTH, sanitizeQuotePortraitConfig } from '../lib/share/quote-portrait.ts';
 import { preparePortraitInk } from '../lib/share/portrait-ink.server.ts';
 import { createPaperPixels } from '../lib/share/paper.server.ts';
 import { SHARE_FONTS, SHARE_PALETTES } from '../lib/share/tokens.ts';
@@ -25,6 +25,102 @@ async function drawing(colour = '#201810') {
     .png().toBuffer();
   return `data:image/png;base64,${image.toString('base64')}`;
 }
+
+async function signatureImage() {
+  const stroke = await sharp({ create: { width: 220, height: 24, channels: 4, background: '#201810' } }).png().toBuffer();
+  const downstroke = await sharp({ create: { width: 24, height: 60, channels: 4, background: '#201810' } }).png().toBuffer();
+  const bytes = await sharp({ create: { width: 400, height: 160, channels: 4, background: '#ffffff00' } })
+    .composite([{ input: stroke, left: 80, top: 55 }, { input: downstroke, left: 80, top: 55 }]).png().toBuffer();
+  return `data:image/png;base64,${bytes.toString('base64')}`;
+}
+
+test('Post and Story signatures follow actual drawing bounds, including wide scans with large white margins', async () => {
+  for (const format of ['post', 'story'] as const) {
+    const bytes = await sharp({ create: { width: 700, height: 400, channels: 4, background: '#f2efe8' } })
+      .composite([{ input: await sharp({ create: { width: 140, height: 120, channels: 4, background: '#302920' } }).png().toBuffer(), left: 280, top: 110 }]).png().toBuffer();
+    const result = await renderShareImageRequest({ payload: { ...DEV_QUOTE, portraitImageUrl: `data:image/png;base64,${bytes.toString('base64')}` },
+      options: { format, theme: 'light', imageFormat: 'png', composition: 'editorial', quoteVariant: 'portrait' } });
+    assert.equal(result.pages.length, 2);
+    const boxes = result.pages[1].boxes, ink = boxes.find(box => box.name === 'portrait-ink')!;
+    const signature = boxes.find(box => box.name === 'portrait-signature')!, footer = boxes.find(box => box.name === 'footer')!;
+    assert.equal(signature.top - ink.top - ink.height, 24);
+    assert.ok(footer.top - signature.top - signature.height > 150, 'A small drawing cannot leave its signature anchored to the footer.');
+  }
+});
+
+for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) {
+  test(`Uploaded signature ${format}/${theme} replaces Jane Austen, respects alpha, moves on both axes/scales, and preserves slide 1/footer`, async () => {
+    const payload = { ...DEV_QUOTE, portraitImageUrl: await drawing() };
+    const options = { format, theme, imageFormat: 'png' as const, composition: 'editorial' as const, quoteVariant: 'portrait' as const };
+    const typed = await renderShareImageRequest({ payload, options });
+    const imageUrl = await signatureImage();
+    const render = (settings = position) => renderShareImageRequest({ payload: { ...payload,
+      portraitConfig: { signature: { mode: 'uploaded', imageUrl, positions: { [format]: settings } } } }, options });
+    const uploaded = await render();
+    assert.equal(uploaded.pages.length, 2);
+    assert.deepEqual(uploaded.pages[0].image, typed.pages[0].image);
+    assert.notDeepEqual(uploaded.pages[1].image, typed.pages[1].image);
+    const boxes = uploaded.pages[1].boxes, sig = boxes.find(box => box.name === 'uploaded-signature')!;
+    const ink = boxes.find(box => box.name === 'portrait-ink')!, footer = boxes.find(box => box.name === 'footer')!;
+    assert.ok(sig.top - ink.top - ink.height >= 23 && sig.top - ink.top - ink.height <= 25);
+    const pixels = await sharp(uploaded.pages[1].image).removeAlpha().raw().toBuffer();
+    const paper = createPaperPixels(uploaded.layout.width, uploaded.layout.height, theme);
+    const stroke = (Math.round(sig.top + sig.height * 0.15) * uploaded.layout.width + Math.round(sig.left + sig.width / 2)) * 3;
+    assert.ok(theme === 'light' ? pixels[stroke] < paper[stroke] - 100 : pixels[stroke] > paper[stroke] + 100);
+    const transparent = (Math.round(sig.top + sig.height * 0.8) * uploaded.layout.width + Math.round(sig.left + sig.width * 0.8)) * 3;
+    assert.deepEqual(pixels.subarray(transparent, transparent + 3), paper.subarray(transparent, transparent + 3), 'Transparent spaces inside the signature expose the original paper.');
+    const region = { left: Math.floor(footer.left), top: Math.floor(footer.top), width: Math.floor(footer.width), height: Math.floor(footer.height) };
+    assert.deepEqual(await sharp(uploaded.pages[1].image).extract(region).raw().toBuffer(), await sharp(typed.pages[1].image).extract(region).raw().toBuffer());
+    for (const next of [{ ...position, imageOffsetX: 18 }, { ...position, imageOffsetY: 15 }, { ...position, imageScale: 1.4 },
+      { imageOffsetX: 50, imageOffsetY: 50, imageScale: 2 }]) {
+      const result = await render(next), signature = result.pages[1].boxes.find(box => box.name === 'uploaded-signature')!;
+      assert.notDeepEqual(result.pages[1].image, uploaded.pages[1].image);
+      assert.deepEqual(result.pages[0].image, uploaded.pages[0].image);
+      assert.ok(signature.left >= result.layout.safeArea.left);
+      assert.ok(signature.left + signature.width <= result.layout.width - result.layout.safeArea.right + 1);
+      assert.ok(signature.top + signature.height + 63 <= footer.top);
+      assert.deepEqual(await sharp(result.pages[1].image).extract(region).raw().toBuffer(), await sharp(typed.pages[1].image).extract(region).raw().toBuffer());
+    }
+  });
+}
+
+test('Missing, removed, empty, corrupt and blocked uploaded signatures fall back to the exact Jane Austen second slide', async () => {
+  const transparent = await sharp({ create: { width: 40, height: 20, channels: 4, background: '#ffffff00' } }).png().toBuffer();
+  const payload = { ...DEV_QUOTE, portraitImageUrl: await drawing() };
+  for (const format of ['post', 'story'] as const) {
+    const options = { format, theme: 'light' as const, imageFormat: 'png' as const, composition: 'editorial' as const, quoteVariant: 'portrait' as const };
+    const typed = await renderShareImageRequest({ payload, options });
+    for (const imageUrl of [undefined, '', 'data:image/png;base64,Y29ycnVwdA==', 'https://127.0.0.1/private.png', `data:image/png;base64,${transparent.toString('base64')}`]) {
+      const result = await renderShareImageRequest({ payload: { ...payload, portraitConfig: { signature: { mode: 'uploaded', imageUrl } } }, options });
+      assert.equal(result.pages.length, 2);
+      assert.deepEqual(result.pages[1].image, typed.pages[1].image);
+    }
+    const retained = await renderShareImageRequest({ payload: { ...payload, portraitConfig: { signature: { mode: 'typographic', imageUrl: await signatureImage() } } }, options });
+    assert.deepEqual(retained.pages[1].image, typed.pages[1].image);
+  }
+});
+
+test('Signature sanitization bounds each format, drops unsafe/oversized files and retains legacy portrait configuration', () => {
+  const config = sanitizeQuotePortraitConfig({ post: position, signature: { mode: 'uploaded', imageUrl: 'javascript:alert(1)',
+    positions: { story: { imageOffsetX: 999, imageOffsetY: -999, imageScale: 99 }, square: position }, injected: true } });
+  assert.deepEqual(config, { post: position, signature: { mode: 'uploaded', positions: { story: { imageOffsetX: 50, imageOffsetY: -50, imageScale: 2 } } } });
+  assert.deepEqual(getQuoteSignaturePosition(config, 'post'), position);
+  assert.equal(sanitizeQuotePortraitConfig({ signature: { mode: 'uploaded', imageUrl: 'data:image/png;base64,' + 'A'.repeat(QUOTE_SIGNATURE_MAX_DATA_URL_LENGTH) } }).signature?.imageUrl, undefined);
+});
+
+test('Quote requests can carry the bounded saved signature in either variant; other shares keep their existing limit', async () => {
+  const portraitImageUrl = 'data:image/png;base64,' + 'A'.repeat(650_000), imageUrl = 'data:image/png;base64,' + 'A'.repeat(170_000);
+  const input = { payload: { ...DEV_QUOTE, portraitImageUrl, portraitConfig: { signature: { mode: 'uploaded', imageUrl } } },
+    options: { format: 'story', theme: 'light', composition: 'editorial', quoteVariant: 'portrait' } };
+  const request = (value: unknown) => new Request('http://localhost/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) });
+  assert.ok(Buffer.byteLength(JSON.stringify(input)) > MAX_SHARE_REQUEST_BYTES);
+  assert.equal((await readShareImageRequest(request(input))).payload.type, 'quote');
+  assert.equal((await readShareImageRequest(request({ ...input, options: { ...input.options, quoteVariant: 'standard' } }))).payload.type, 'quote');
+  for (const value of [{ ...input, payload: { ...input.payload, portraitConfig: { signature: { mode: 'uploaded', imageUrl: undefined } }, extra: 'A'.repeat(160_000) } },
+    { payload: { ...DEV_POEM, extra: 'A'.repeat(810_000) }, options: { format: 'post', theme: 'light' } }]) {
+    await assert.rejects(readShareImageRequest(request(value)), (error: unknown) => error instanceof ShareRequestError && error.status === 413);
+  }
+});
 
 test('Quote uses the already resolved editorial author image; a different quote identity never inherits it', async () => {
   const automatic = await drawing('#606060'), override = await drawing();
@@ -95,8 +191,9 @@ for (const format of ['post', 'story'] as const) for (const theme of ['light', '
     const area = second.boxes.find(box => box.name === 'portrait-area')!;
     const signature = second.boxes.find(box => box.name === 'portrait-signature')!;
     const footer = second.boxes.find(box => box.name === 'footer')!;
-    assert.ok(area.top + area.height + 35 <= signature.top);
-    assert.ok(signature.top + signature.height + 27 <= footer.top);
+    const inkBounds = second.boxes.find(box => box.name === 'portrait-ink')!;
+    assert.equal(signature.top - inkBounds.top - inkBounds.height, 24);
+    assert.ok(signature.top + signature.height + 63 <= footer.top);
     assert.ok(second.boxes.some(box => box.name === 'compact-brand-row'));
     assert.ok(second.boxes.some(box => box.name === 'compact-metadata-row'));
     assert.ok(second.boxes.some(box => box.name === 'url'));
@@ -116,7 +213,7 @@ for (const format of ['post', 'story'] as const) for (const theme of ['light', '
   });
 }
 
-test('Every position control changes final exported pixels; extreme pan/scale keeps the signature intact', async () => {
+test('Every portrait control changes exported pixels; signature follows visible ink and extreme pan/scale preserves the footer', async () => {
   const payload = { ...DEV_QUOTE, portraitImageUrl: await drawing() };
   const options = { format: 'story' as const, theme: 'light' as const, imageFormat: 'png' as const, composition: 'editorial' as const, quoteVariant: 'portrait' as const };
   const base = await renderShareImageRequest({ payload, options: { ...options, portraitPosition: position } });
@@ -126,8 +223,11 @@ test('Every position control changes final exported pixels; extreme pan/scale ke
     assert.equal(result.pages.length, 2);
     assert.notDeepEqual(result.pages[1].image, base.pages[1].image);
     assert.deepEqual(result.pages[0].image, base.pages[0].image);
-    const signature = base.pages[1].boxes.find(box => box.name === 'portrait-signature')!;
-    const region = { left: Math.floor(signature.left), top: Math.floor(signature.top), width: Math.floor(signature.width), height: Math.floor(signature.height) };
+    const ink = result.pages[1].boxes.find(box => box.name === 'portrait-ink')!;
+    const signature = result.pages[1].boxes.find(box => box.name === 'portrait-signature')!;
+    assert.equal(signature.top - ink.top - ink.height, 24);
+    const footer = base.pages[1].boxes.find(box => box.name === 'footer')!;
+    const region = { left: Math.floor(footer.left), top: Math.floor(footer.top), width: Math.floor(footer.width), height: Math.floor(footer.height) };
     assert.deepEqual(await sharp(result.pages[1].image).extract(region).raw().toBuffer(), await sharp(base.pages[1].image).extract(region).raw().toBuffer());
   }
 });
@@ -153,7 +253,8 @@ test('Missing, corrupt, blocked and failed images fall back to the exact standar
 
 for (const imageFormat of ['jpeg', 'png'] as const) {
   test(`Multipart ${imageFormat} roundtrip prepares both slides for native share and a ZIP download`, async () => {
-    const input: ShareImageRequest = { payload: { ...DEV_QUOTE, portraitImageUrl: await drawing() },
+    const input: ShareImageRequest = { payload: { ...DEV_QUOTE, portraitImageUrl: await drawing(),
+      portraitConfig: { signature: { mode: 'uploaded', imageUrl: await signatureImage() } } },
       options: { format: 'post', theme: 'light', imageFormat, composition: 'editorial', quoteVariant: 'portrait', portraitPosition: position } };
     const prepared = await prepareShareImages(await createShareImageResponse(parseShareImageRequest(input)), input);
     try {
