@@ -86,11 +86,13 @@ for (const format of ['post', 'story'] as const) for (const theme of ['light', '
 
 test('Missing, removed, empty, corrupt and blocked uploaded signatures fall back to the exact Jane Austen second slide', async () => {
   const transparent = await sharp({ create: { width: 40, height: 20, channels: 4, background: '#ffffff00' } }).png().toBuffer();
+  const white = await sharp({ create: { width: 40, height: 20, channels: 3, background: '#efeae1' } }).jpeg().toBuffer();
   const payload = { ...DEV_QUOTE, portraitImageUrl: await drawing() };
   for (const format of ['post', 'story'] as const) {
     const options = { format, theme: 'light' as const, imageFormat: 'png' as const, composition: 'editorial' as const, quoteVariant: 'portrait' as const };
     const typed = await renderShareImageRequest({ payload, options });
-    for (const imageUrl of [undefined, '', 'data:image/png;base64,Y29ycnVwdA==', 'https://127.0.0.1/private.png', `data:image/png;base64,${transparent.toString('base64')}`]) {
+    for (const imageUrl of [undefined, '', 'data:image/png;base64,Y29ycnVwdA==', 'data:image/jpeg;base64,Y29ycnVwdA==',
+      'https://127.0.0.1/private.png', `data:image/png;base64,${transparent.toString('base64')}`, `data:image/jpeg;base64,${white.toString('base64')}`]) {
       const result = await renderShareImageRequest({ payload: { ...payload, portraitConfig: { signature: { mode: 'uploaded', imageUrl } } }, options });
       assert.equal(result.pages.length, 2);
       assert.deepEqual(result.pages[1].image, typed.pages[1].image);
@@ -209,7 +211,7 @@ for (const format of ['post', 'story'] as const) for (const theme of ['light', '
     const white = sample(placement.left + placement.width * 0.15, placement.top + placement.height * 0.15);
     assert.deepEqual(pixels.subarray(white, white + 3), paper.subarray(white, white + 3));
     const ink = sample(placement.left + placement.width / 2, placement.top + placement.height * 0.4);
-    assert.ok(theme === 'light' ? pixels[ink] < paper[ink] - 100 : pixels[ink] > paper[ink] + 100);
+    assert.ok(theme === 'light' ? pixels[ink] < paper[ink] - 100 : pixels[ink] > paper[ink] + 60 && pixels[ink] < paper[ink] + 100);
   });
 }
 

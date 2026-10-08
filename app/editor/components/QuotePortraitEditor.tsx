@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
-import { getQuotePortraitPosition, getQuoteSignaturePosition, normalizeQuotePortraitPosition, QUOTE_PORTRAIT_LIMITS, QUOTE_SIGNATURE_MAX_DATA_URL_LENGTH, type QuotePortraitConfig } from '@/lib/share/quote-portrait';
+import { getQuotePortraitPosition, getQuoteSignaturePosition, normalizeQuotePortraitBlendMode, normalizeQuotePortraitPosition, QUOTE_PORTRAIT_LIMITS, QUOTE_SIGNATURE_MAX_DATA_URL_LENGTH, type QuotePortraitConfig } from '@/lib/share/quote-portrait';
 import { POET_IMAGE_TYPES, readEditorialImageFile } from '@/lib/editorial-image-upload';
 import type { QuoteSharePayload, ShareFormat } from '@/lib/share/types';
 import { ShareRevealPreview } from './ShareRevealPreview';
@@ -57,6 +57,15 @@ export function QuotePortraitEditor({ value, previewPayload, onChange, disabled 
             </label>;
           })}
         </fieldset>
+        <label className={styles.blendControl} htmlFor={`${id}-blend-mode`}>Fusione del ritratto · Post e Story
+          <select id={`${id}-blend-mode`} disabled={controlsDisabled || !hasImage} value={normalizeQuotePortraitBlendMode(value.blendMode)}
+            aria-describedby={`${id}-blend-hint`} onChange={event => onChange({ ...value, blendMode: normalizeQuotePortraitBlendMode(event.target.value) })}>
+            <option value="multiply">Moltiplica</option>
+            <option value="normal">Normale</option>
+            <option value="darken">Scurisci</option>
+          </select>
+        </label>
+        <p id={`${id}-blend-hint`} className={styles.hint}>Moltiplica integra il disegno nella carta, con un inchiostro più tenue in dark. Normale conserva i colori del disegno; Scurisci mantiene solo i segni più scuri della carta.</p>
         <button type="button" className={styles.reset} disabled={controlsDisabled || !value[format]}
           onClick={() => { const next = { ...value }; delete next[format]; onChange(next); }}>Centra il ritratto · {format === 'post' ? 'Post' : 'Story'}</button>
         {!hasImage && <p className={styles.hint}>Serve il ritratto della figura associata alla citazione. In sua assenza viene esportata la sola citazione.</p>}
@@ -70,9 +79,11 @@ export function QuotePortraitEditor({ value, previewPayload, onChange, disabled 
             </select>
           </label>
           {signatureMode === 'uploaded' && <>
-            <label htmlFor={`${id}-signature-file`}>Carica la firma · preferibilmente PNG trasparente
-              <input id={`${id}-signature-file`} type="file" accept="image/png,image/jpeg,image/webp" onChange={event => void uploadSignature(event)} />
+            <label htmlFor={`${id}-signature-file`}>Carica la firma
+              <input className={styles.signatureFile} id={`${id}-signature-file`} type="file" accept="image/png,image/jpeg,image/webp"
+                aria-describedby={`${id}-signature-help`} onChange={event => void uploadSignature(event)} />
             </label>
+            <p id={`${id}-signature-help`} className={styles.hint}>PNG trasparente, JPG o WebP. Il fondo chiaro viene neutralizzato nell’anteprima e nell’export.</p>
             {value.signature?.imageUrl ? <>
               {(['imageOffsetX', 'imageOffsetY', 'imageScale'] as const).map(field => {
                 const scale = field === 'imageScale', amount = `${Math.round(signaturePosition[field] * (scale ? 100 : 1))}%`;

@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import type { ShareAssets } from './assets.server.ts';
 import { prepareShareArtwork } from './artwork.server.ts';
 import { createPaperPixels } from './paper.server.ts';
-import { getQuotePortraitPosition, getQuoteSignaturePosition, normalizeQuotePortraitPosition, sanitizeQuotePortraitConfig, type QuotePortraitConfig, type QuotePortraitPosition } from './quote-portrait.ts';
+import { getQuotePortraitPosition, getQuoteSignaturePosition, normalizeQuotePortraitBlendMode, normalizeQuotePortraitPosition, sanitizeQuotePortraitConfig, type QuotePortraitBlendMode, type QuotePortraitConfig, type QuotePortraitPosition } from './quote-portrait.ts';
 import { getShareFrame, getShareSeal, measureShareNodes } from './renderer.server.ts';
 import { ShareCompactFooter } from '../../components/share/ShareRevealFooter.ts';
 import { getPortraitInkBounds, preparePortraitInk } from './portrait-ink.server.ts';
@@ -23,20 +23,32 @@ export function getQuotePortraitPlacement(sourceWidth: number, sourceHeight: num
     top: Math.round(area.top + (area.height - height) / 2 + area.height * position.imageOffsetY / 100) };
 }
 
-/** Raster multiply with source alpha. White leaves every original paper pixel intact.
- * Dark paper uses the same drawing coverage with ivory ink, so dark strokes stay readable. */
+/** White/transparent stock always exposes the paper. An explicit preset applies only
+ * to the portrait; omitting it preserves the approved signature compositing. */
 export function blendQuotePortraitPixels(paper: Buffer, portrait: Buffer, width: number, portraitWidth: number,
-  portraitHeight: number, left: number, top: number, theme: ShareTheme): Buffer {
+  portraitHeight: number, left: number, top: number, theme: ShareTheme, preset?: QuotePortraitBlendMode): Buffer {
   const output = Buffer.from(paper);
   const ink = Buffer.from(SHARE_PALETTES.dark.ink.slice(1), 'hex');
+  const muted = Buffer.from(SHARE_PALETTES.dark.muted.slice(1), 'hex');
   for (let y = 0; y < portraitHeight; y++) for (let x = 0; x < portraitWidth; x++) {
     const source = (y * portraitWidth + x) * 4, target = ((top + y) * width + left + x) * 3;
     const alpha = portrait[source + 3] / 255;
     const coverage = alpha * (1 - (portrait[source] * 0.2126 + portrait[source + 1] * 0.7152 + portrait[source + 2] * 0.0722) / 255);
+    // Knock out pale stock for source-over/darken as well as multiply. Dark and
+    // coloured strokes keep their original alpha; no rectangular edge mask.
+    const opacity = Math.min(alpha, coverage / 0.16);
     for (let channel = 0; channel < 3; channel++) {
-      output[target + channel] = Math.round(theme === 'light'
-        ? paper[target + channel] * (1 - alpha + alpha * portrait[source + channel] / 255)
-        : paper[target + channel] + (ink[channel] - paper[target + channel]) * coverage);
+      const background = paper[target + channel], colour = portrait[source + channel];
+      let result: number;
+      if (!preset) result = theme === 'light' ? background * (1 - alpha + alpha * colour / 255)
+        : background + (ink[channel] - background) * coverage;
+      else if (preset === 'multiply') {
+        // Keep light multiply exact. On dark paper use restrained warm pigment
+        // instead of turning dense strokes into full-bright ivory plates.
+        result = theme === 'light' ? background * (1 - alpha + alpha * colour / 255)
+          : background + (muted[channel] - background) * coverage * 0.62;
+      } else result = background + ((preset === 'darken' ? Math.min(background, colour) : colour) - background) * opacity;
+      output[target + channel] = Math.round(result);
     }
   }
   return output;
@@ -110,7 +122,7 @@ export async function renderQuotePortrait(payload: QuoteSharePayload, options: Q
       const cleaned = preparePortraitInk(resized, placement.width, placement.height);
       const portrait = await sharp(cleaned, { raw: { width: placement.width, height: placement.height, channels: 4 } })
         .extract({ left: left - placement.left, top: top - placement.top, width, height }).raw().toBuffer();
-      paper = blendQuotePortraitPixels(paper, portrait, frame.width, width, height, left, top, options.theme);
+      paper = blendQuotePortraitPixels(paper, portrait, frame.width, width, height, left, top, options.theme, normalizeQuotePortraitBlendMode(config.blendMode));
       const ink = getPortraitInkBounds(portrait, width, height);
       if (ink) portraitInk = { name: 'portrait-ink', ...ink, left: left + ink.left, top: top + ink.top };
     }

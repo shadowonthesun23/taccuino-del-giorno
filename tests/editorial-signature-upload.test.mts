@@ -29,13 +29,15 @@ test('The reused Editor upload pipeline keeps a transparent PNG canvas for signa
   try {
     const file = { type: 'image/png' } as File;
     const options = { preserveTransparency: true, maxDimension: 1200, maxDataUrlLength: QUOTE_SIGNATURE_MAX_DATA_URL_LENGTH };
-    assert.equal(await readEditorialImageFile(file, POET_IMAGE_TYPES, options), 'data:image/png;base64,AA==');
+    for (const type of ['image/png', 'image/jpeg', 'image/webp']) {
+      assert.equal(await readEditorialImageFile({ type } as File, POET_IMAGE_TYPES, options), 'data:image/png;base64,AA==');
+    }
     assert.equal(calls.fill, 0, 'Signatures must never be flattened onto the old cream JPEG background.');
     assert.equal(calls.width, 1200); assert.equal(calls.height, 400);
     assert.deepEqual(calls.encodings[0], { format: 'image/png', quality: undefined });
     assert.equal(await readEditorialImageFile(file), 'data:image/jpeg;base64,AA==');
     assert.equal(calls.fill, 1); assert.equal(calls.width, 1400);
-    assert.deepEqual(calls.encodings[1], { format: 'image/jpeg', quality: 0.78 });
+    assert.deepEqual(calls.encodings[3], { format: 'image/jpeg', quality: 0.78 });
     broken = true;
     await assert.rejects(readEditorialImageFile(file, POET_IMAGE_TYPES, options), /anteprima/u);
     broken = false; huge = true;

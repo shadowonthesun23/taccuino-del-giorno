@@ -59,7 +59,7 @@ registerHooks({
     if (Object.hasOwn(mocks, specifier)) return next(moduleUrl(mocks[specifier]), context);
     if (specifier === 'react' && context.parentURL?.endsWith('/ShareRevealEditor.tsx')) return next(moduleUrl('export const useId=()=>"reveal-editor";export const useState=()=>[undefined,()=>{}];'), context);
     if (specifier === 'react' && context.parentURL?.endsWith('/QuotePortraitEditor.tsx')) return next(moduleUrl('export const useId=()=>"portrait-editor";export const useState=(initial)=>initial==="post"?[globalThis.shareRevealEditorTest.state.portraitFormat,(value)=>{globalThis.shareRevealEditorTest.state.portraitFormat=value;}]:[initial,()=>{}];export const useRef=()=>globalThis.shareRevealEditorTest.state.uploadRef;export const useEffect=(setup)=>{globalThis.shareRevealEditorTest.state.uploadCleanup=setup();};'), context);
-    if (specifier.endsWith('.module.css')) return next(moduleUrl('export default {};'), context);
+    if (specifier.endsWith('.module.css')) return next(moduleUrl('export default {signatureFile:"signatureFile"};'), context);
     if (specifier.startsWith('@/')) return next(new URL(`${specifier.slice(2)}.ts`, root).href, context);
     if (specifier.startsWith('.') && context.parentURL?.startsWith(root.href)) {
       for (const extension of ['.ts', '.tsx']) {
@@ -156,7 +156,7 @@ test('Explicit independent Saint/Poem styles and the poet override round-trip th
 
 test('Portrait Post/Story settings round-trip authenticated Media JSON, Home and the public Quote request independently of crop/reveal/style', async () => {
   rows.clear();
-  const quotePortrait: QuotePortraitConfig = { post: { imageOffsetX: 12, imageOffsetY: -7, imageScale: 1.4 },
+  const quotePortrait: QuotePortraitConfig = { blendMode: 'darken', post: { imageOffsetX: 12, imageOffsetY: -7, imageScale: 1.4 },
     story: { imageOffsetX: -21, imageOffsetY: 16, imageScale: 1.8 }, signature: { mode: 'uploaded', imageUrl: 'data:image/png;base64,AA==',
       positions: { post: { imageOffsetX: 5, imageOffsetY: -8, imageScale: 1.2 }, story: { imageOffsetX: -12, imageOffsetY: 14, imageScale: 1.6 } } } };
   const crops = { tavola_autore: { x: 19, y: 70, zoom: 1.6 } };
@@ -216,7 +216,7 @@ test('Local date documents retain reusable reveal settings, even without images,
     assert.ok(saveEditorialMediaOverrides(date, { opera: 'https://example.test/work.jpg' }));
     assert.deepEqual(getEditorialMediaDocument(date).shareReveals, { saint: config });
     assert.deepEqual(getEditorialMediaDocument(date).shareStyles, shareStyles);
-    const quotePortrait: QuotePortraitConfig = { story: { imageOffsetX: -12, imageOffsetY: 5, imageScale: 1.6 },
+    const quotePortrait: QuotePortraitConfig = { blendMode: 'normal', story: { imageOffsetX: -12, imageOffsetY: 5, imageScale: 1.6 },
       signature: { mode: 'uploaded', imageUrl: 'data:image/png;base64,AA==' } };
     assert.ok(saveEditorialMediaDocument(date, { overrides: {}, crops: {}, quotePortrait }));
     assert.ok(saveEditorialMediaOverrides(date, { autore: 'https://example.test/figure.png' }));
@@ -252,14 +252,40 @@ test('Quote portrait controls belong to the Editor: each format updates/reset on
   assert.deepEqual(controls(render()).map(node => node.props.value), [-20, 7, 1.8]);
   (controls(render())[2].props.onChange as (event: unknown) => void)({ target: { value: '1.35' } });
   assert.equal(value.story?.imageScale, 1.35); assert.equal(value.post?.imageOffsetX, 25);
+  const blend = () => nodes(render()).find(node => node.props.id === 'portrait-editor-blend-mode')!;
+  assert.equal(blend().props.value, 'multiply');
+  (blend().props.onChange as (event: unknown) => void)({ target: { value: 'darken' } });
+  assert.equal(value.blendMode, 'darken');
+  assert.deepEqual(value.story, { ...original.story, imageScale: 1.35 });
+  assert.deepEqual((preview(render()).props.payload as typeof payload).portraitConfig, value);
   const reset = nodes(render()).find(node => node.type === 'button')!;
   (reset.props.onClick as () => void)(); assert.equal(value.story, undefined); assert.equal(value.post?.imageOffsetX, 25);
+  assert.equal(value.blendMode, 'darken', 'Resetting one portrait position cannot reset the shared blend.');
   assert.deepEqual(controls(render()).map(node => node.props.value), [0, 0, 1]);
   assert.deepEqual(payload.portraitConfig, original, 'Editing a preview cannot mutate the saved public payload.');
   const missing = QuotePortraitEditor({ value: {}, onChange: () => {} });
   assert.equal(nodes(missing).find(node => node.type === 'fieldset')!.props.disabled, true);
   const dialog = readFileSync(new URL('../components/share/ShareDialog.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(dialog, /portraitPosition|QuotePortraitControls|type="range"/u);
+  assert.doesNotMatch(dialog, /portraitPosition|QuotePortraitControls|blendMode|signature-file|type="range"/u);
+});
+
+test('Signature upload keeps a labelled native keyboard-focusable file input with button, hover, focus and disabled styling', () => {
+  const tree = QuotePortraitEditor({ value: { signature: { mode: 'uploaded' } }, onChange: () => {}, disabled: true });
+  const input = nodes(tree).find(node => node.props.id === 'portrait-editor-signature-file')!;
+  assert.equal(input.type, 'input'); assert.equal(input.props.type, 'file');
+  assert.equal(input.props.accept, 'image/png,image/jpeg,image/webp');
+  assert.equal(input.props.className, 'signatureFile');
+  assert.equal(input.props.hidden, undefined); assert.equal(input.props.tabIndex, undefined);
+  assert.ok(nodes(tree).some(node => node.type === 'label' && node.props.htmlFor === input.props.id));
+  assert.ok(nodes(tree).some(node => node.props.id === input.props['aria-describedby']));
+  const fieldset = nodes(tree).find(node => node.type === 'fieldset' && nodes(node).includes(input))!;
+  assert.equal(fieldset.props.disabled, true, 'Native file input inherits the disabled fieldset.');
+  const css = readFileSync(new URL('../app/editor/components/shareRevealEditor.module.css', import.meta.url), 'utf8');
+  assert.match(css, /\.signatureFile::file-selector-button\s*\{[^}]*min-height:\s*44px;[^}]*background:[^}]*border:/u);
+  assert.match(css, /\.signatureFile:enabled::file-selector-button:hover/u);
+  assert.match(css, /\.signatureFile:focus-visible::file-selector-button/u);
+  assert.match(css, /\.panel :is\(select, input, button\):focus-visible\s*\{[^}]*outline: 2px/u);
+  assert.match(css, /\.signatureFile:disabled::file-selector-button/u);
 });
 
 test('Editor signature selection/upload/position/removal preserve the portrait and the other format, with typographic fallback after an invalid upload', async () => {

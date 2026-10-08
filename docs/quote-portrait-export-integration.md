@@ -8,6 +8,7 @@ La configurazione usa la colonna JSON esistente `editorial_media_overrides.crops
 
 ```json
 {
+  "blendMode": "multiply",
   "post": { "imageOffsetX": 12, "imageOffsetY": -7, "imageScale": 1.4 },
   "story": { "imageOffsetX": -21, "imageOffsetY": 16, "imageScale": 1.8 }
 }
@@ -25,11 +26,23 @@ La configurazione aggiunge `signature` nello stesso oggetto `quote_portrait`: `m
 
 Una firma assente, rimossa, non decodificabile, vuota o non recuperabile ripristina automaticamente il nome in Jane Austen, conservando il ritratto. L’anteprima mostra la stessa seconda slide generata per l’export. La prima slide e il footer sono invariati rispetto al commit approvato `d15275b`.
 
+## Upload firma e fusione del ritratto
+
+Il controllo di upload resta un file input nativo, con etichetta e testo di aiuto associati. Il pulsante nativo ha fondo, bordo, area minima di 44 px e stati hover, focus e disabilitato coerenti con il pannello. Conserva l’accesso da tastiera e accetta PNG, JPEG/JPG e WebP. Le firme non trasparenti riusano la pulizia del fondo chiaro già presente nel renderer; anche i JPEG/WebP con carta leggermente colorata espongono la texture originale tra i tratti. Firme vuote o corrotte mantengono il fallback Jane Austen.
+
+“Fusione del ritratto · Post e Story” offre tre modalità, salvate in `quote_portrait.blendMode` per la giornata. Il valore è condiviso dai due formati, senza modificare le rispettive posizioni:
+
+- **Moltiplica** (`multiply`), default anche per giornate senza impostazione: conserva esattamente il rendering light. In dark usa il tono caldo attenuato della palette, con contrasto massimo inferiore alla metà del precedente inchiostro avorio; mantiene la gradazione dei tratti.
+- **Normale** (`normal`): compositing con i colori originali e alpha, neutralizzando il fondo chiaro prima di sovrapporre il disegno.
+- **Scurisci** (`darken`): conserva soltanto i segni più scuri della carta, con la stessa neutralizzazione del fondo. In dark rimane un trattamento scuro, senza inversione in avorio.
+
+Valori mancanti o non riconosciuti ricadono su Moltiplica. La modalità riguarda soltanto il ritratto: firma, footer, impaginazione, X/Y/Scala e prima slide conservano il comportamento approvato. L’anteprima continua a usare il medesimo renderer dell’export, senza controlli aggiunti alla finestra Condividi.
+
 ## Rendering e fallback
 
 Il ritratto resta quello già risolto per la giornata, con priorità all’override editoriale e controllo dell’identità dell’autore. La prima slide mantiene il rendering esistente, con la sola modifica globale dell’URL stampato.
 
-Prima del compositing, il renderer stima il fondo chiaro da campioni del perimetro, corregge il colore della carta dello scan e neutralizza progressivamente le alte luci. Una ricerca delle aree chiare connesse ai bordi rafforza la pulizia del fondo. Conserva alpha e tratti scuri/colorati; non introduce sfocature, maschere geometriche o vignette. Applica poi il multiply raster sulla carta chiara; in dark mantiene la copertura del disegno usando l’inchiostro avorio già previsto.
+Prima del compositing, il renderer stima il fondo chiaro da campioni del perimetro, corregge il colore della carta dello scan e neutralizza progressivamente le alte luci. Una ricerca delle aree chiare connesse ai bordi rafforza la pulizia del fondo. Conserva alpha e tratti scuri/colorati; non introduce sfocature, maschere geometriche o vignette. Applica poi la fusione selezionata; per Moltiplica in dark mantiene la copertura del disegno con un inchiostro caldo più tenue. La firma caricata conserva il compositing approvato.
 
 Firma in Jane Austen e footer compatto su due righe, con marchio, data, URL principale e sigillo. Posizione, firma e footer rispettano le aree sicure Post/Story. L’anteprima usa la seconda PNG del medesimo endpoint che genera i download; JPEG e PNG usano la stessa elaborazione.
 
@@ -55,6 +68,13 @@ I footer raster usano `getCanonicalBaseUrl()`. I watermark DOM/canvas che già o
 - Build di produzione, typecheck, lint dei file modificati e `git diff --check` riusciti.
 - Nessun controllo visivo browser o dispositivo, come richiesto; nessuna scrittura sul database reale.
 
+## Verifiche dell’integrazione upload e fusione
+
+- **181/181 test pertinenti**: input nativo con etichetta, stili del pulsante e focus; PNG/JPEG/WebP, fondo chiaro, alpha e fallback; metodi di fusione distinti, default e sanitizzazione; persistenza autorizzata con database simulato, isolamento delle date e conservazione delle posizioni; anteprima/export identici per tutte le modalità in Post/Story e Light/Dark.
+- Confronto raster con `99d4f9d`: prima slide, geometria, firma e footer invariati nei quattro casi formato/tema. In light l’intera seconda slide è identica; in dark cambia soltanto l’inchiostro del ritratto.
+- Typecheck, build di produzione, lint mirato e `git diff --check` riusciti.
+- Nessun controllo visivo browser o dispositivo: aspetto finale del pulsante e resa editoriale dark da verificare personalmente dall’utente, come concordato. Nessuna scrittura sul database reale.
+
 ## File interessati
 
 - [app/api/editor/restore/route.ts](/Users/antonello/Progetti/taccuino-del-giorno/app/api/editor/restore/route.ts)
@@ -69,6 +89,7 @@ I footer raster usano `getCanonicalBaseUrl()`. I watermark DOM/canvas che già o
 - [app/components/SaintExportCard.tsx](/Users/antonello/Progetti/taccuino-del-giorno/app/components/SaintExportCard.tsx)
 - [app/components/SocialStories.tsx](/Users/antonello/Progetti/taccuino-del-giorno/app/components/SocialStories.tsx)
 - [app/editor/components/QuotePortraitEditor.tsx](/Users/antonello/Progetti/taccuino-del-giorno/app/editor/components/QuotePortraitEditor.tsx)
+- [app/editor/components/shareRevealEditor.module.css](/Users/antonello/Progetti/taccuino-del-giorno/app/editor/components/shareRevealEditor.module.css)
 - [app/editor/components/ShareRevealPreview.tsx](/Users/antonello/Progetti/taccuino-del-giorno/app/editor/components/ShareRevealPreview.tsx)
 - [app/editor/page.tsx](/Users/antonello/Progetti/taccuino-del-giorno/app/editor/page.tsx)
 - [app/opengraph-image-shared.tsx](/Users/antonello/Progetti/taccuino-del-giorno/app/opengraph-image-shared.tsx)
@@ -98,5 +119,6 @@ I footer raster usano `getCanonicalBaseUrl()`. I watermark DOM/canvas che già o
 - [tests/share-api.test.mts](/Users/antonello/Progetti/taccuino-del-giorno/tests/share-api.test.mts)
 - [tests/share-metadata.test.mts](/Users/antonello/Progetti/taccuino-del-giorno/tests/share-metadata.test.mts)
 - [tests/share-quote-portrait.test.mts](/Users/antonello/Progetti/taccuino-del-giorno/tests/share-quote-portrait.test.mts)
+- [tests/share-portrait-blend.test.mts](/Users/antonello/Progetti/taccuino-del-giorno/tests/share-portrait-blend.test.mts)
 
 Questo documento completa il resoconto dei file modificati. Commit e stato remoto sono riportati nella risposta finale.

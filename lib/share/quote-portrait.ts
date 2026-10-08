@@ -3,8 +3,11 @@ import type { ShareFormat } from './types.ts';
 import { normalizeEditorialMediaValue } from '../editorial-media.ts';
 
 export type QuoteShareVariant = 'standard' | 'portrait';
+export const QUOTE_PORTRAIT_BLEND_MODES = ['multiply', 'normal', 'darken'] as const;
+export type QuotePortraitBlendMode = typeof QUOTE_PORTRAIT_BLEND_MODES[number];
 export type QuotePortraitPosition = Pick<ShareRevealConfig, 'imageOffsetX' | 'imageOffsetY' | 'imageScale'>;
 export interface QuotePortraitConfig extends Partial<Record<ShareFormat, QuotePortraitPosition>> {
+  blendMode?: QuotePortraitBlendMode;
   signature?: {
     mode: 'typographic' | 'uploaded';
     imageUrl?: string;
@@ -13,6 +16,10 @@ export interface QuotePortraitConfig extends Partial<Record<ShareFormat, QuotePo
 }
 export const QUOTE_PORTRAIT_LIMITS = SHARE_REVEAL_IMAGE_LIMITS;
 export const QUOTE_SIGNATURE_MAX_DATA_URL_LENGTH = 200_000;
+
+export function normalizeQuotePortraitBlendMode(value: unknown): QuotePortraitBlendMode {
+  return QUOTE_PORTRAIT_BLEND_MODES.includes(value as QuotePortraitBlendMode) ? value as QuotePortraitBlendMode : 'multiply';
+}
 
 /** Same pan/scale controls as the existing illustrated exports; independent values. */
 export function normalizeQuotePortraitPosition(value?: unknown): QuotePortraitPosition {
@@ -28,8 +35,12 @@ export function sanitizeQuotePortraitConfig(value: unknown): QuotePortraitConfig
     const position = config[format];
     return !!position && typeof position === 'object' && !Array.isArray(position);
   }).map(format => [format, normalizeQuotePortraitPosition(config[format])]));
+  const portrait: QuotePortraitConfig = { ...positions,
+    ...(QUOTE_PORTRAIT_BLEND_MODES.includes(config.blendMode as QuotePortraitBlendMode)
+      ? { blendMode: normalizeQuotePortraitBlendMode(config.blendMode) } : {}),
+  };
   const signature = config.signature;
-  if (!signature || typeof signature !== 'object' || Array.isArray(signature)) return positions;
+  if (!signature || typeof signature !== 'object' || Array.isArray(signature)) return portrait;
   const data = signature as Record<string, unknown>;
   const imageUrl = normalizeEditorialMediaValue(data.imageUrl);
   const signaturePositions = data.positions && typeof data.positions === 'object' && !Array.isArray(data.positions)
@@ -37,7 +48,7 @@ export function sanitizeQuotePortraitConfig(value: unknown): QuotePortraitConfig
       const position = (data.positions as Record<string, unknown>)[format];
       return !!position && typeof position === 'object' && !Array.isArray(position);
     }).map(format => [format, normalizeQuotePortraitPosition((data.positions as Record<string, unknown>)[format])])) : {};
-  return { ...positions, signature: {
+  return { ...portrait, signature: {
     mode: data.mode === 'uploaded' ? 'uploaded' : 'typographic',
     ...(imageUrl && imageUrl.length <= QUOTE_SIGNATURE_MAX_DATA_URL_LENGTH ? { imageUrl } : {}),
     ...(Object.keys(signaturePositions).length ? { positions: signaturePositions } : {}),

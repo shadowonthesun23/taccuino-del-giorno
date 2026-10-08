@@ -11,6 +11,7 @@ import type { ShareImageRequest } from '../lib/share/home.ts';
 import type { SaintSharePayload, ShareCardStyle, SharePayload } from '../lib/share/types.ts';
 import { createPoemSharePayload } from '../lib/share/poem.ts';
 import { DEV_QUOTE } from '../lib/share/dev-quote-fixture.ts';
+import { QUOTE_PORTRAIT_BLEND_MODES } from '../lib/share/quote-portrait.ts';
 
 const require = createRequire(import.meta.url), ts = require('typescript') as typeof import('typescript');
 const { registerHooks } = require('node:module') as { registerHooks: (hooks: Record<string, unknown>) => void };
@@ -154,32 +155,35 @@ test('Preview sends unsaved payload to the real Share API and displays exactly i
   });
 });
 
-test('Quote Editor previews the exact second PNG from the public renderer with separate Post/Story draft positions, and handles missing portraits', async () => {
+test('Quote Editor previews the exact second PNG for all portrait blend modes, Post/Story and Light/Dark, and handles missing portraits', async () => {
   const quote = { ...DEV_QUOTE, portraitImageUrl: `data:image/png;base64,${png.toString('base64')}`,
-    portraitConfig: { post: { imageOffsetX: 18, imageOffsetY: -7, imageScale: 1.25 }, story: { imageOffsetX: -12, imageOffsetY: 6, imageScale: 1.65 },
+    portraitConfig: { blendMode: 'darken' as const, post: { imageOffsetX: 18, imageOffsetY: -7, imageScale: 1.25 }, story: { imageOffsetX: -12, imageOffsetY: 6, imageScale: 1.65 },
       signature: { mode: 'uploaded' as const, imageUrl: `data:image/png;base64,${png.toString('base64')}`,
         positions: { post: { imageOffsetX: 10, imageOffsetY: -4, imageScale: 1.2 }, story: { imageOffsetX: -8, imageOffsetY: 16, imageScale: 1.4 } } } } };
   await fixture(async ({ requests, tick, click, render, blobs, update }) => {
-    for (const [index, format] of (['post', 'story'] as const).entries()) {
-      if (format === 'story') click('Story');
+    for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) for (const blendMode of QUOTE_PORTRAIT_BLEND_MODES) {
+      const configured = { ...quote, portraitConfig: { ...quote.portraitConfig, blendMode } };
+      update(configured); click(format === 'post' ? 'Post' : 'Story'); click(theme === 'light' ? 'Light' : 'Dark');
       tick(300);
-      assert.deepEqual(requests[index].body.options, { format, theme: 'light', imageFormat: 'png', composition: 'editorial', quoteVariant: 'portrait' });
-      assert.deepEqual(requests[index].body.payload, quote);
+      const pending = requests.at(-1)!;
+      assert.deepEqual(pending.body.options, { format, theme, imageFormat: 'png', composition: 'editorial', quoteVariant: 'portrait' });
+      assert.deepEqual(pending.body.payload, configured);
       const response = await handleShareImageRequest(new Request('http://localhost/api/share', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(requests[index].body),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pending.body),
       }));
       assert.equal(response.status, 200);
       const form = await response.clone().formData(), expected = Buffer.from(await (form.get('page-2') as Blob).arrayBuffer());
-      requests[index].resolve(response); await flush();
+      pending.resolve(response); await flush();
       const shown = blobs.get(String(image(render())!.props.src))!;
       assert.deepEqual(Buffer.from(await shown.arrayBuffer()), expected);
       assert.match(String(image(render())!.props.alt), /seconda slide/u);
     }
     update({ ...quote, portraitImageUrl: undefined }); tick(300);
+    const pending = requests.at(-1)!;
     const response = await handleShareImageRequest(new Request('http://localhost/api/share', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(requests[2].body),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pending.body),
     }));
-    requests[2].resolve(response); await flush();
+    pending.resolve(response); await flush();
     assert.match(String(image(render())!.props.alt), /senza ritratto/u);
     assert.ok(nodes(render()).some(node => node.props.role === 'status' && /sola citazione/u.test(label(node.props.children))));
   }, quote);
