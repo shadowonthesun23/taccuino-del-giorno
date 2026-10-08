@@ -169,6 +169,7 @@ function prepareExportClone(source: HTMLElement, width: number, height: number) 
   clone.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
   clone.querySelectorAll('[data-export-ignore]').forEach((node) => node.remove());
   clone.classList.remove('is-close', 'is-exiting');
+  clone.removeAttribute('data-museum-mode');
   clone.classList.add('is-open', 'is-export-clone');
   clone.removeAttribute('inert');
   clone.setAttribute('aria-hidden', 'true');
@@ -186,7 +187,7 @@ function prepareExportClone(source: HTMLElement, width: number, height: number) 
 
   const camera = clone.querySelector<HTMLElement>('.museum-camera');
   if (!camera) throw new Error('Camera della stanza museale non trovata.');
-  camera.classList.remove('is-dragging');
+  camera.classList.remove('is-dragging', 'is-guided-transition');
   camera.style.transform = museumCameraTransform(RESTING_MUSEUM_CAMERA);
   camera.style.transition = 'none';
   camera.style.willChange = 'auto';

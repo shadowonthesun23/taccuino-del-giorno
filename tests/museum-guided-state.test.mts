@@ -1,0 +1,220 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
+import * as camera from '../lib/museum-camera.ts';
+import * as guidedCamera from '../lib/museum-guided-camera.ts';
+import { MUSEUM_GUIDED_OBSERVATIONS } from '../lib/museum-guided-observation.ts';
+import type { useMuseumGuidedObservation } from '../components/ui/useMuseumGuidedObservation.ts';
+
+const detail = MUSEUM_GUIDED_OBSERVATIONS['chase-gathering-autumn-flowers'];
+const source = readFileSync(new URL('../components/ui/useMuseumGuidedObservation.ts', import.meta.url), 'utf8');
+const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+type Effect = { deps: unknown[]; cleanup?: () => void };
+
+/** Execute real handlers/effect cleanups with controllable geometry and time.
+ * This checks state and focus, and makes no browser or aesthetic assertions. */
+function harness() {
+  let cursor = 0, nextId = 0;
+  const slots = new Map<number, unknown>();
+  const effects = new Map<number, Effect>();
+  const frames = new Map<number, () => void>();
+  const timers = new Map<number, { callback: () => void; duration: number }>();
+  const observers = new Set<{ callback: () => void }>();
+  const mediaListeners = new Set<() => void>();
+  const imageListeners = new Map<string, Set<() => void>>();
+  const focus: string[] = [];
+  const state = {
+    width: 1440, height: 900, desktop: true, reduced: false, roomOpen: true,
+    imageSrc: detail.referenceImage.src, naturalWidth: 2400, naturalHeight: 1307,
+    rendered: { scale: 1, x: 0, y: 0 }, pose: { scale: 1, x: 0, y: 0 }, mode: 'room', resets: 0,
+  };
+  const same = (left: unknown[], right: unknown[]) => left.length === right.length && right.every((value, i) => Object.is(value, left[i]));
+  const react = {
+    useState(initial: unknown) {
+      const index = cursor++;
+      if (!slots.has(index)) {
+        const cell = { value: initial, set: (next: unknown) => { cell.value = typeof next === 'function' ? next(cell.value) : next; } };
+        slots.set(index, cell);
+      }
+      const cell = slots.get(index) as { value: unknown; set: (next: unknown) => void };
+      return [cell.value, cell.set];
+    },
+    useRef(initial: unknown) {
+      const index = cursor++;
+      if (!slots.has(index)) slots.set(index, { current: initial });
+      return slots.get(index);
+    },
+    useCallback(callback: unknown, deps: unknown[]) {
+      const index = cursor++;
+      const previous = slots.get(index) as { callback: unknown; deps: unknown[] } | undefined;
+      if (!previous || !same(previous.deps, deps)) slots.set(index, { callback, deps });
+      return (slots.get(index) as { callback: unknown }).callback;
+    },
+    useEffect(setup: () => void | (() => void), deps: unknown[]) {
+      const index = cursor++;
+      const previous = effects.get(index);
+      if (previous && same(previous.deps, deps)) return;
+      previous?.cleanup?.();
+      const cleanup = setup();
+      effects.set(index, { deps, cleanup: typeof cleanup === 'function' ? cleanup : undefined });
+    },
+  };
+  const api = {} as { useMuseumGuidedObservation: typeof useMuseumGuidedObservation };
+  runInNewContext(code, {
+    exports: api,
+    require: (name: string) => {
+      if (name === 'react') return react;
+      if (name === '@/lib/museum-camera') return camera;
+      if (name === '@/lib/museum-guided-camera') return guidedCamera;
+      throw new Error(`Unexpected observation dependency: ${name}`);
+    },
+    requestAnimationFrame: (callback: () => void) => { frames.set(++nextId, callback); return nextId; },
+    cancelAnimationFrame: (id: number) => frames.delete(id),
+    setTimeout: (callback: () => void, duration: number) => { timers.set(++nextId, { callback, duration }); return nextId; },
+    clearTimeout: (id: number) => timers.delete(id),
+    window: { matchMedia: (query: string) => ({
+      get matches() { return query.includes('prefers-reduced-motion') ? state.reduced : state.desktop && state.width >= 1100 && state.height >= 600; },
+      addEventListener: (_: string, callback: () => void) => mediaListeners.add(callback),
+      removeEventListener: (_: string, callback: () => void) => mediaListeners.delete(callback),
+    }) },
+    ResizeObserver: class {
+      entry: { callback: () => void };
+      constructor(callback: () => void) { this.entry = { callback }; observers.add(this.entry); }
+      observe() { /* Geometry is supplied explicitly below. */ }
+      disconnect() { observers.delete(this.entry); }
+    },
+  });
+  const focusNode = (name: string) => ({ focus: () => { focus.push(name); } });
+  const panel = { getBoundingClientRect: () => ({ left: 1040, top: 220, width: 368, height: 460 }) };
+  const painting = {
+    get naturalWidth() { return state.naturalWidth; }, get naturalHeight() { return state.naturalHeight; },
+    getAttribute: () => state.imageSrc,
+    getBoundingClientRect: () => ({ left: 270 * state.rendered.scale + state.rendered.x, top: 140 * state.rendered.scale + state.rendered.y, width: 900 * state.rendered.scale, height: 490 * state.rendered.scale }),
+    closest: () => focusNode('frame'),
+    addEventListener: (name: string, callback: () => void) => { if (!imageListeners.has(name)) imageListeners.set(name, new Set()); imageListeners.get(name)!.add(callback); },
+    removeEventListener: (name: string, callback: () => void) => imageListeners.get(name)?.delete(callback),
+  };
+  const props = {
+    detail, roomOpen: true,
+    roomRef: { current: { get clientWidth() { return state.width; }, get clientHeight() { return state.height; }, getBoundingClientRect: () => ({ left: 0, top: 0, width: state.width, height: state.height }) } },
+    cameraRef: { current: { get offsetWidth() { return state.width; }, getBoundingClientRect: () => ({ left: state.rendered.x, top: state.rendered.y, width: state.width * state.rendered.scale, height: state.height * state.rendered.scale }) } },
+    imageRef: { current: painting }, exitRef: { current: focusNode('exit') },
+    setCameraPose: (next: camera.MuseumCameraPose | ((previous: camera.MuseumCameraPose) => camera.MuseumCameraPose)) => { state.pose = typeof next === 'function' ? next(state.pose) : next; },
+    setMode: (next: string) => { state.mode = next; },
+    resetInteraction: () => { state.resets += 1; },
+  };
+  const render = () => {
+    cursor = 0;
+    props.roomOpen = state.roomOpen;
+    const result = api.useMuseumGuidedObservation(props as unknown as Parameters<typeof useMuseumGuidedObservation>[0]);
+    result.triggerRef.current = focusNode('trigger') as unknown as HTMLButtonElement;
+    result.headingRef.current = focusNode('heading') as unknown as HTMLHeadingElement;
+    result.panelRef.current = panel as unknown as HTMLElement;
+    return result;
+  };
+  const flushFrames = () => { const batch = [...frames.values()]; frames.clear(); batch.forEach(callback => callback()); };
+  render(); flushFrames();
+  return {
+    state, focus, timers, frames, observers, mediaListeners, imageListeners, render, flushFrames,
+    resize: () => observers.forEach(observer => observer.callback()),
+    finishReturn: () => { const batch = [...timers.values()]; timers.clear(); batch.forEach(timer => timer.callback()); },
+    unmount: () => effects.forEach(effect => effect.cleanup?.()),
+  };
+}
+
+test('activation from a manually moved camera coordinates guided mode, pose and focus', () => {
+  const h = harness();
+  h.state.rendered = { scale: 2.4, x: -700, y: -230 };
+  h.state.mode = 'manual';
+  assert.equal(h.render().available, true);
+  h.render().begin();
+  assert.equal(h.state.mode, 'guided');
+  assert.equal(h.render().active, true);
+  const expected = guidedCamera.getMuseumGuidedObservationPose({ width: 1440, height: 900, image: { x: 270, y: 140, width: 900, height: 490 }, focus: detail.focus, panel: { x: 1040, y: 220, width: 368, height: 460 } });
+  assert.deepEqual(h.state.pose, expected);
+  h.flushFrames();
+  assert.equal(h.focus.at(-1), 'heading');
+  assert.equal(h.frames.size, 0, 'no animation update loop');
+  h.unmount();
+});
+
+test('return restores the exact room pose, fades the observation and gives focus back', () => {
+  const h = harness();
+  h.render().begin(); h.render(); h.flushFrames();
+  h.render().close();
+  assert.equal(h.state.mode, 'room');
+  assert.deepEqual(h.state.pose, camera.RESTING_MUSEUM_CAMERA);
+  assert.equal(h.render().active, false);
+  assert.equal(h.render().phase, 'returning');
+  assert.equal([...h.timers.values()][0].duration, 1000);
+  h.flushFrames();
+  assert.equal(h.focus.at(-1), 'trigger');
+  h.finishReturn();
+  assert.equal(h.render().transitioning, false);
+  h.unmount();
+});
+
+test('reopening during the return cancels stale timers without duplicating observers', () => {
+  const h = harness();
+  h.render().begin(); h.render().close();
+  assert.equal(h.timers.size, 1);
+  h.render().begin(); h.flushFrames();
+  assert.equal(h.timers.size, 0);
+  assert.equal(h.render().active, true);
+  assert.equal(h.observers.size, 1);
+  assert.equal(h.mediaListeners.size, 1);
+  assert.equal(h.focus.at(-1), 'heading');
+  h.unmount();
+});
+
+test('reduced motion returns immediately with no pending return animation', () => {
+  const h = harness();
+  h.state.reduced = true;
+  h.render().begin(); h.render().close();
+  assert.equal(h.render().phase, 'idle');
+  assert.equal(h.state.mode, 'room');
+  assert.deepEqual(h.state.pose, camera.RESTING_MUSEUM_CAMERA);
+  assert.equal(h.timers.size, 0);
+  h.flushFrames();
+  assert.equal(h.focus.at(-1), 'trigger');
+  h.unmount();
+});
+
+test('a narrow resize dismisses the observation while keeping the museum open', () => {
+  const h = harness();
+  h.render().begin(); h.flushFrames();
+  h.state.width = 1000;
+  h.resize(); h.flushFrames(); h.render(); h.flushFrames();
+  assert.equal(h.render().available, false);
+  assert.equal(h.render().active, false);
+  assert.equal(h.state.roomOpen, true);
+  assert.equal(h.state.mode, 'room');
+  assert.equal(h.focus.at(-1), 'exit');
+  h.unmount();
+});
+
+test('a replaced or undecoded image cannot activate coordinates from a different master', () => {
+  const h = harness();
+  h.state.imageSrc = '/replacement.webp';
+  h.render().begin();
+  assert.equal(h.render().available, false);
+  assert.equal(h.state.mode, 'room');
+  h.state.imageSrc = detail.referenceImage.src;
+  h.state.naturalWidth = 0;
+  h.render().begin();
+  assert.equal(h.render().active, false);
+  h.unmount();
+});
+
+test('unmount cleans pending focus, timers, image events and geometry subscriptions', () => {
+  const h = harness();
+  h.render().begin(); h.render().close();
+  h.unmount();
+  assert.equal(h.timers.size, 0);
+  assert.equal(h.frames.size, 0);
+  assert.equal(h.observers.size, 0);
+  assert.equal(h.mediaListeners.size, 0);
+  for (const listeners of h.imageListeners.values()) assert.equal(listeners.size, 0);
+});
