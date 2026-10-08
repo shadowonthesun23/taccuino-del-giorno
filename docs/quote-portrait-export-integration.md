@@ -9,7 +9,7 @@ La configurazione usa la colonna JSON esistente `editorial_media_overrides.crops
 ```json
 {
   "blendMode": "multiply",
-  "darkPreset": "auto",
+  "darkPreset": "normal",
   "post": { "imageOffsetX": 12, "imageOffsetY": -7, "imageScale": 1.4 },
   "story": { "imageOffsetX": -21, "imageOffsetY": 16, "imageScale": 1.8 }
 }
@@ -41,16 +41,20 @@ Valori mancanti o non riconosciuti ricadono su Moltiplica in light. La modalità
 
 ## Pipeline dedicata al ritratto dark
 
-Il dark sceglie un trattamento indipendente da `blendMode`, salvato nello stesso oggetto editoriale come `quote_portrait.darkPreset`. La scelta vale per Post e Story. Giorni senza un preset, o con valori non validi, usano **Automatico dark**. Le posizioni, la firma e il footer restano unici; non sono stati aggiunti slider o un secondo sistema compositivo.
+Il dark sceglie un trattamento indipendente da `blendMode`, salvato nello stesso oggetto editoriale come `quote_portrait.darkPreset`. La scelta vale per Post e Story. Giorni senza un preset, o con valori non validi, usano **Normale**, il nuovo default più conservativo. Le posizioni, la firma e il footer restano unici; non sono stati aggiunti slider o un secondo sistema compositivo.
 
-- **Automatico dark** (`auto`): adatta il contrasto ai segni presenti e bilancia linee e ombre uniformi.
-- **Disegno chiaro** (`chalk`): rafforza i tratti e conserva una velatura leggera delle forme.
-- **Incisione morbida** (`engraving`): segni più tenui e ombre ridotte.
-- **Contorni** (`contours`): linee locali essenziali, senza velatura delle campiture.
+- **Normale** (`normal`): conserva colori e ordine dei toni della sorgente, comprimendoli nella gamma calda della carta scura; nessuna estrazione di contorni.
+- **Disegno chiaro** (`chalk`): trasferimento monocromatico caldo, con curva tonale non lineare adattata alla densità dei segni.
+- **Incisione morbida** (`engraving`): base monocromatica leggermente ammorbidita e approfondimento locale dei tratti scuri. Non usa gradienti assoluti, che illuminerebbero entrambi i lati del contorno.
+- **Automatico dark** (`auto`): sceglie Normale per sorgenti colorate o con ombre dense, Disegno chiaro per matita tenue, Incisione morbida per gli altri disegni. Può quindi coincidere con un preset manuale: non è una quarta intensità.
 
-Dopo la pulizia comune dello scan, il modulo `portrait-dark.server.ts` misura il contrasto locale a due scale e i gradienti del disegno. Il guadagno si adatta alla distribuzione dei dettagli, con un limite per la matita tenue; le ampie campiture nere ricevono soltanto una velatura controllata. I segni risultanti vengono depositati tramite alpha con il pigmento caldo chiaro della palette dark, lasciando trasparente il fondo. La preparazione precede il crop di X/Y/Scala, per evitare contorni artificiali lungo la finestra di ritaglio. I limiti geometrici continuano a essere misurati sul disegno originale, quindi la composizione non cambia al variare del preset.
+Dopo la pulizia comune dello scan, il modulo `portrait-dark.server.ts` distingue il fondo chiaro connesso al perimetro dalle alte luci racchiuse nel disegno. Il fondo esterno diventa trasparente, mentre le zone chiare interne al volto restano presenti: eliminarle lasciava vuoti scuri e favoriva l’aspetto radiografico. Una lieve attenuazione verso l’interno evita aloni esterni, senza maschere geometriche. La preparazione precede il crop di X/Y/Scala; i limiti geometrici continuano a essere misurati sul disegno originale, quindi la composizione non cambia al variare del preset.
 
-Il trattamento è una sintesi raster della struttura presente nell’immagine. Campiture uniformi e colore fotografico vengono intenzionalmente attenuati in dark; scansioni sfocate o prive di dettagli limitano i tratti recuperabili. I test verificano linee, matita chiara, ombre dense, alpha e limiti tonali su un ritratto illustrato deterministico. La resa estetica sui ritratti editoriali reali resta da verificare personalmente, come concordato.
+L’ipotesi dell’inversione controllata è implementata in Disegno chiaro come densità `D = 1 − luminanza`, normalizzata sul percentile 95 dei segni e poi ribilanciata con `1 − √D` nella gamma calda. L’output conserva l’ordine positivo dei toni: occhi e capelli originali scuri restano più scuri delle alte luci del volto. Questa curva cambia la distribuzione dei mezzi toni, non soltanto la luminosità dell’output precedente. Normale evita questo trattamento artistico; Incisione morbida aggiunge una risposta spaziale distinta.
+
+La segmentazione segue i segni esistenti: un contorno aperto può lasciare una zona chiara collegata al fondo e quindi trasparente; la trasparenza originale dei PNG resta rispettata. Non viene ricostruito semanticamente il volto e non vengono inventati tratti. I test misurano ordine tonale positivo, colore, curva dei mezzi toni, dettaglio locale e adattamento alla sorgente. Confermano la correzione tecnica dei casi critici sintetici, **non dimostrano un miglioramento estetico universale sui ritratti reali**. Come concordato, tale valutazione resta all’utente, senza test visivi browser. Il default Normale è la scelta prudente perché conserva più struttura della sorgente.
+
+**Retrocompatibilità:** Contorni è rimosso dal selettore e dall’enum editoriale. Il vecchio valore `contours` viene normalizzato in `normal` nella lettura pubblica, nel payload di condivisione e nei salvataggi editoriali successivi. Gli altri identificativi salvati restano validi; il trattamento viene aggiornato. Nessuna migrazione SQL o scrittura massiva.
 
 ## Rendering e fallback
 
@@ -89,13 +93,21 @@ I footer raster usano `getCanonicalBaseUrl()`. I watermark DOM/canvas che già o
 - Typecheck, build di produzione, lint mirato e `git diff --check` riusciti.
 - Nessun controllo visivo browser o dispositivo: aspetto finale del pulsante e resa editoriale dark da verificare personalmente dall’utente, come concordato. Nessuna scrittura sul database reale.
 
-## Verifiche della pipeline dark dedicata
+## Verifiche della pipeline dark dedicata precedente (339da89)
 
 - **185/185 test pertinenti**: separazione Light/Dark, default e sanitizzazione, persistenza nello stesso JSON con database simulato, quattro preset distinti su un ritratto illustrato, alpha/fondo chiaro, matita tenue, tratti sottili e campiture nere. Nei casi critici testati i segni restano leggibili, i neri uniformi non diventano masse luminose e i pixel del ritratto non scuriscono la carta.
 - Anteprima/export identici per ogni preset dark e blend light, nei due formati; PNG/JPEG verificati.
 - Confronto con `cc929a9` su **24 configurazioni** (tre blend, due formati, due temi, firma tipografica/caricata): prima slide, geometria, firma e footer identici; tutte le seconde slide light identiche byte per byte.
 - Typecheck, build di produzione, lint mirato e `git diff --check` riusciti.
 - Nessun test visivo browser o dispositivo; nessuna scrittura sul database reale.
+
+## Verifiche della razionalizzazione dark
+
+- **188/188 test pertinenti**, typecheck, build di produzione, lint mirato e `git diff --check` riusciti.
+- Tre trattamenti manuali distinti verificati su campioni multitonali e colorati: conservazione cromatica, curva non lineare e risposta locale; selezione automatica verificata su tre tipi di sorgente.
+- Normale disponibile e persistente nello stesso JSON; Contorni assente dalla UI, con migrazione sicura verificata attraverso Home, richiesta pubblica e salvataggio editoriale con database simulato.
+- Confronto con `339da89` su **24 configurazioni**: prima slide, geometria, firma tipografica/caricata e footer identici; tutte le seconde slide light identiche byte per byte.
+- L’anteprima riceve gli stessi PNG del renderer export per tutti i preset, Post e Story. Nessun controllo aggiunto alla finestra Condividi.
 
 ## File interessati
 

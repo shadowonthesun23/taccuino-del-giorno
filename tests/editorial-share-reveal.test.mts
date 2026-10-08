@@ -156,7 +156,7 @@ test('Explicit independent Saint/Poem styles and the poet override round-trip th
 
 test('Portrait Post/Story settings round-trip authenticated Media JSON, Home and the public Quote request independently of crop/reveal/style', async () => {
   rows.clear();
-  const quotePortrait: QuotePortraitConfig = { blendMode: 'darken', darkPreset: 'engraving', post: { imageOffsetX: 12, imageOffsetY: -7, imageScale: 1.4 },
+  const quotePortrait: QuotePortraitConfig = { blendMode: 'darken', darkPreset: 'normal', post: { imageOffsetX: 12, imageOffsetY: -7, imageScale: 1.4 },
     story: { imageOffsetX: -21, imageOffsetY: 16, imageScale: 1.8 }, signature: { mode: 'uploaded', imageUrl: 'data:image/png;base64,AA==',
       positions: { post: { imageOffsetX: 5, imageOffsetY: -8, imageScale: 1.2 }, story: { imageOffsetX: -12, imageOffsetY: 14, imageScale: 1.6 } } } };
   const crops = { tavola_autore: { x: 19, y: 70, zoom: 1.6 } };
@@ -188,6 +188,23 @@ test('Portrait Post/Story settings round-trip authenticated Media JSON, Home and
   assert.equal('quote_portrait' in stored, false); assert.deepEqual(stored.share_reveals, { saint: config });
   assert.deepEqual(stored.share_styles, shareStyles);
   assert.deepEqual((rows.get(otherDate)?.crops as Record<string, unknown>).quote_portrait, { post: quotePortrait.story });
+});
+
+test('Legacy Contours migrates safely through published Home data, public requests and the existing editorial save', async () => {
+  rows.clear();
+  const composition = { post: { imageOffsetX: 8, imageOffsetY: -9, imageScale: 1.3 }, signature: { mode: 'typographic' } };
+  rows.set(date, { data: date, overrides: {}, crops: { quote_portrait: { ...composition, darkPreset: 'contours' } } });
+  const day = await (await GET(new Request(`http://localhost/api/oggi?data=${date}`))).json();
+  assert.deepEqual(day.editorial_quote_portrait, { ...composition, darkPreset: 'normal' });
+  const payload = createHomeSharePayload('quote', { ...day, foto_autore_url: state.day.foto_autore_url }, { date });
+  for (const format of ['post', 'story'] as const) {
+    const parsed = parseShareImageRequest({ payload, options: { format, theme: 'dark', composition: 'editorial', quoteVariant: 'portrait' } });
+    assert.equal(parsed.payload.type, 'quote');
+    if (parsed.payload.type === 'quote') assert.equal(parsed.payload.portraitConfig?.darkPreset, 'normal');
+  }
+  const response = await POST(request({ data: date, overrides: {}, crops: {} }));
+  assert.deepEqual((await response.json()).quotePortrait, { ...composition, darkPreset: 'normal' });
+  assert.deepEqual((rows.get(date)?.crops as Record<string, unknown>).quote_portrait, { ...composition, darkPreset: 'normal' });
 });
 
 test('Reveal writes retain Editor authorization; restore excludes share metadata from daily content', async () => {
@@ -257,15 +274,19 @@ test('Quote portrait controls belong to the Editor: each format updates/reset on
   (blend().props.onChange as (event: unknown) => void)({ target: { value: 'darken' } });
   assert.equal(value.blendMode, 'darken');
   const dark = () => nodes(render()).find(node => node.props.id === 'portrait-editor-dark-preset')!;
-  assert.equal(dark().props.value, 'auto');
-  (dark().props.onChange as (event: unknown) => void)({ target: { value: 'contours' } });
-  assert.equal(value.darkPreset, 'contours'); assert.equal(value.blendMode, 'darken');
+  assert.equal(dark().props.value, 'normal');
+  const darkOptions = nodes(dark()).filter(node => node.type === 'option').map(node => node.props.value);
+  assert.deepEqual(darkOptions, ['normal', 'chalk', 'engraving', 'auto']);
+  const legacyEditor = QuotePortraitEditor({ value: { ...value, darkPreset: 'contours' as never }, previewPayload: payload, onChange: () => {} });
+  assert.equal(nodes(legacyEditor).find(node => node.props.id === 'portrait-editor-dark-preset')!.props.value, 'normal');
+  (dark().props.onChange as (event: unknown) => void)({ target: { value: 'engraving' } });
+  assert.equal(value.darkPreset, 'engraving'); assert.equal(value.blendMode, 'darken');
   assert.deepEqual(value.story, { ...original.story, imageScale: 1.35 });
   assert.deepEqual((preview(render()).props.payload as typeof payload).portraitConfig, value);
   const reset = nodes(render()).find(node => node.type === 'button')!;
   (reset.props.onClick as () => void)(); assert.equal(value.story, undefined); assert.equal(value.post?.imageOffsetX, 25);
   assert.equal(value.blendMode, 'darken', 'Resetting one portrait position cannot reset the shared blend.');
-  assert.equal(value.darkPreset, 'contours');
+  assert.equal(value.darkPreset, 'engraving');
   assert.deepEqual(controls(render()).map(node => node.props.value), [0, 0, 1]);
   assert.deepEqual(payload.portraitConfig, original, 'Editing a preview cannot mutate the saved public payload.');
   const missing = QuotePortraitEditor({ value: {}, onChange: () => {} });
