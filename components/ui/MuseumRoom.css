@@ -94,7 +94,8 @@
   outline-offset: -1px;
 }
 
-.museum-gallery-room .museum-wall-label {
+.museum-gallery-room .museum-wall-label,
+.museum-gallery-room .museum-observation-trigger {
   display: block;
   position: relative;
   isolation: isolate;
@@ -131,7 +132,8 @@
 .museum-gallery-room .museum-main-exhibit:not([data-label-placement='right']) .museum-wall-label {
   margin-top: 18px;
 }
-.museum-gallery-room .museum-wall-label::before {
+.museum-gallery-room .museum-wall-label::before,
+.museum-gallery-room .museum-observation-trigger::before {
   position: absolute;
   inset: 0;
   z-index: 0;
@@ -144,7 +146,8 @@
   content: '';
   pointer-events: none;
 }
-.museum-gallery-room .museum-wall-label::after {
+.museum-gallery-room .museum-wall-label::after,
+.museum-gallery-room .museum-observation-trigger::after {
   position: absolute;
   inset: 0;
   z-index: 2;
@@ -157,7 +160,8 @@
   opacity: 0.8;
   pointer-events: none;
 }
-.museum-gallery-room .museum-wall-label > :not(.museum-label-mount) {
+.museum-gallery-room .museum-wall-label > :not(.museum-label-mount),
+.museum-gallery-room .museum-observation-trigger > :not(.museum-label-mount) {
   position: relative;
   z-index: 1;
 }
@@ -531,16 +535,19 @@
 }
 
 .museum-observation-iris {
+  /* One tuning value, including the feather: the original 3.5%/9.5% stops
+     made most of the edge imperceptible even when the overlay was active. */
+  --museum-iris-strength: 0.24;
   position: absolute;
   inset: 0;
   z-index: 1;
   pointer-events: none;
   background: radial-gradient(
     ellipse var(--iris-radius-x) var(--iris-radius-y) at var(--iris-x) var(--iris-y),
-    transparent 0% 70%,
-    rgb(0 0 0 / 0.035) 82%,
-    rgb(0 0 0 / 0.095) 93%,
-    rgb(0 0 0 / 0.15) 100%
+    transparent 0% 68%,
+    rgb(0 0 0 / calc(var(--museum-iris-strength) * 0.35)) 80%,
+    rgb(0 0 0 / calc(var(--museum-iris-strength) * 0.8)) 92%,
+    rgb(0 0 0 / var(--museum-iris-strength)) 100%
   );
   opacity: 0;
   transition: opacity 1000ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -550,52 +557,48 @@
 .museum-gallery-room .museum-observation-trigger {
   position: absolute;
   z-index: 21;
-  top: calc(100% + 4px);
+  top: calc(100% + 10px);
   left: 50%;
-  display: inline-flex;
-  width: max-content;
-  max-width: 184px;
-  min-height: 40px;
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr);
+  min-height: 44px;
   align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 8px 9px;
-  border: 1px solid rgb(247 244 236 / 0.09);
-  border-radius: 2px;
-  background: rgb(18 20 19 / 0.28);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.13);
-  color: rgb(247 244 236 / 0.9);
+  gap: 6px;
   font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-synthesis: none;
+  font-weight: 400;
   font-size: 12px;
   line-height: 1.25;
-  text-shadow: 0 1px 1px rgb(0 0 0 / 0.38);
+  white-space: normal;
+  overflow-wrap: normal;
   transform: translateX(-50%);
   cursor: pointer;
   transition: background-color 160ms ease, color 160ms ease;
 }
 .museum-gallery-room .museum-main-exhibit[data-label-placement='right'] .museum-observation-trigger {
-  top: calc(var(--museum-label-top) + var(--museum-label-height) / 2 + 8px);
+  top: calc(var(--museum-label-top) + var(--museum-label-height) / 2 + 10px);
   left: var(--museum-label-left);
   transform: none;
 }
-.museum-observation-trigger span { opacity: 0.65; }
-.museum-gallery-room .museum-observation-trigger:hover { background-color: rgb(18 20 19 / 0.4); color: #fffaf0; }
+.museum-observation-arrow { opacity: 0.65; }
+.museum-observation-action { text-wrap: balance; }
+.museum-gallery-room .museum-observation-trigger:hover { background-color: rgb(18 20 19 / 0.08); color: #fffaf0; }
 .museum-gallery-room .museum-observation-trigger:focus-visible { outline: 2px solid #f4ead5; outline-offset: 4px; }
 .museum-gallery-room[data-museum-mode='guided'] .museum-observation-trigger { visibility: hidden; pointer-events: none; }
 
-/* A stationary page beside the moving room. The outer bounds remain measurable
-   while hidden; only the paper inside them moves those few entrance pixels. */
+/* Measure the final, stationary page bounds even when hidden. Only the paper
+   slides beyond the viewport; this keeps the camera composition stable. */
 .museum-observation-panel {
   position: absolute;
   z-index: 45;
   top: 50%;
-  right: clamp(24px, 2.2vw, 44px);
-  width: clamp(320px, 25.5vw, 380px);
+  right: 0;
+  width: clamp(340px, 25.5vw, 380px);
   transform: translateY(-50%);
   visibility: hidden;
   pointer-events: none;
   color-scheme: light;
-  transition: visibility 0s linear 280ms;
+  transition: visibility 0s linear 450ms;
 }
 .museum-observation-panel.is-active { visibility: visible; pointer-events: auto; transition-delay: 0s; }
 .museum-observation-page {
@@ -603,21 +606,22 @@
   padding: 27px 27px 19px;
   overflow-y: auto;
   border: 1px solid rgb(72 57 42 / 0.17);
-  border-radius: 3px;
+  border-right: 0;
+  border-radius: 3px 0 0 3px;
   background: #F3EDE3;
-  box-shadow: 0 2px 5px rgb(0 0 0 / 0.07), 0 15px 42px rgb(0 0 0 / 0.19);
+  box-shadow: -4px 2px 8px rgb(0 0 0 / 0.07), -16px 6px 40px -12px rgb(0 0 0 / 0.21);
   color: #2d2722;
   font-family: var(--font-im-fell-double-pica), Georgia, serif;
   font-synthesis: none;
   font-weight: 400;
   opacity: 0;
-  transform: translateX(6px);
-  transition: opacity 280ms ease-out, transform 280ms ease-out;
+  transform: translateX(calc(100% + 48px));
+  transition: opacity 450ms ease-out, transform 450ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 .museum-observation-panel.is-active .museum-observation-page {
   opacity: 1;
   transform: translateX(0);
-  transition: opacity 650ms ease-out 200ms, transform 650ms ease-out 200ms;
+  transition: opacity 550ms ease-out 200ms, transform 550ms cubic-bezier(0.22, 1, 0.36, 1) 200ms;
 }
 .museum-observation-page .museum-observation-eyebrow {
   margin: 0 0 14px;

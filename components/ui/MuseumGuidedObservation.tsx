@@ -1,6 +1,8 @@
 import type { CSSProperties, RefObject } from 'react';
 import { garamond } from '@/lib/fonts';
 import type { MuseumGuidedObservation } from '@/lib/museum-guided-observation';
+import { t } from '@/lib/translation';
+import type { LanguageCode } from '@/lib/types';
 
 export function MuseumObservationIris({ detail, active }: { detail: MuseumGuidedObservation; active: boolean }) {
   const { focusX, focusY, radiusX, radiusY } = detail.focus;
@@ -19,8 +21,9 @@ export function MuseumObservationIris({ detail, active }: { detail: MuseumGuided
   );
 }
 
-export function MuseumObservationPanel({ detail, active, panelId, panelRef, headingRef, onClose }: {
+export function MuseumObservationPanel({ detail, language, active, panelId, panelRef, headingRef, onClose }: {
   detail: MuseumGuidedObservation;
+  language: LanguageCode;
   active: boolean;
   panelId: string;
   panelRef: RefObject<HTMLElement | null>;
@@ -32,6 +35,7 @@ export function MuseumObservationPanel({ detail, active, panelId, panelRef, head
       id={panelId}
       ref={panelRef}
       data-export-ignore
+      lang={language.toLowerCase()}
       aria-labelledby={`${panelId}-title`}
       aria-hidden={!active}
       inert={!active}
@@ -40,16 +44,18 @@ export function MuseumObservationPanel({ detail, active, panelId, panelRef, head
       onPointerDown={event => event.stopPropagation()}
     >
       <div className="museum-observation-page">
-        <p className="museum-observation-eyebrow">Nel particolare</p>
-        <h3 id={`${panelId}-title`} ref={headingRef} tabIndex={-1}>{detail.title}</h3>
-        <p className="museum-observation-note">{detail.note}</p>
+        <p className="museum-observation-eyebrow">{t('museumObservationEyebrow', language)}</p>
+        <h3 id={`${panelId}-title`} ref={headingRef} tabIndex={-1} lang="it">{detail.title}</h3>
+        <p className="museum-observation-note" lang="it">{detail.note}</p>
         <p className="museum-observation-evidence">
-          {detail.evidence === 'documented' ? 'Nota documentata · fonte museale' : 'Osservazione visiva · sul dipinto'}
+          {t(detail.evidence === 'documented' ? 'museumObservationDocumented' : 'museumObservationVisual', language)}
         </p>
         <a className="museum-observation-source" href={detail.sourceUrl} target="_blank" rel="noopener noreferrer">
           {detail.sourceLabel} <span aria-hidden="true">↗</span>
         </a>
-        <button type="button" className="museum-observation-return" onClick={onClose}>← Torna all’opera</button>
+        <button type="button" className="museum-observation-return" onClick={onClose}>
+          <span aria-hidden="true">←</span> {t('museumReturnToArtwork', language)}
+        </button>
       </div>
     </aside>
   );

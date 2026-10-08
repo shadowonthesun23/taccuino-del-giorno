@@ -12,6 +12,7 @@ import { FileDown } from 'lucide-react';
 import type { MuseumRoomExportFormat } from './museumRoomExport';
 import { getMuseumRoomPreset } from '@/lib/museum-rooms';
 import { getMuseumGuidedObservation } from '@/lib/museum-guided-observation';
+import { t } from '@/lib/translation';
 import { garamond } from '@/lib/fonts';
 import { MuseumObservationIris, MuseumObservationPanel } from './MuseumGuidedObservation';
 import { useMuseumGuidedObservation, type MuseumViewMode } from './useMuseumGuidedObservation';
@@ -789,6 +790,7 @@ export default function ParallaxBackground({
           {observationDetail ? (
             <MuseumObservationPanel
               detail={observationDetail}
+              language={langKey}
               active={isGuidedObservationActive}
               panelId={observationPanelId}
               panelRef={observationPanelRef}
@@ -840,7 +842,7 @@ export default function ParallaxBackground({
                     }}
                     role="button"
                     tabIndex={isArtworkSolo ? 0 : -1}
-                    aria-label={`${seasonalArtwork.title} — ${isGuidedObservationActive ? 'Torna all’opera' : language === 'IT' ? (isArtworkZoomed ? 'Riduci' : 'Osserva da vicino') : (isArtworkZoomed ? 'Zoom out' : 'Look closer')}`}
+                    aria-label={`${seasonalArtwork.title} — ${isGuidedObservationActive ? t('museumReturnToArtwork', langKey) : language === 'IT' ? (isArtworkZoomed ? 'Riduci' : 'Osserva da vicino') : (isArtworkZoomed ? 'Zoom out' : 'Look closer')}`}
                     aria-pressed={isArtworkZoomed || isGuidedObservationActive}
                     className={`museum-frame-inner relative outline-none focus-visible:ring-2 focus-visible:ring-[#DE6B58] frame-style-photographic`}
                   >
@@ -906,7 +908,10 @@ export default function ParallaxBackground({
                       tabIndex={isArtworkSolo && !isGuidedObservationActive ? 0 : -1}
                       onClick={event => { event.stopPropagation(); beginGuidedObservation(); }}
                     >
-                      Osserva un dettaglio <span aria-hidden="true">→</span>
+                      <span className="museum-label-mount left" aria-hidden="true" />
+                      <span className="museum-label-mount right" aria-hidden="true" />
+                      <span className="museum-observation-arrow" aria-hidden="true">←</span>
+                      <span className="museum-observation-action">{t('museumObserveDetail', langKey)}</span>
                     </button>
                   ) : null}
                 </div>

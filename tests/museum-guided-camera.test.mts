@@ -8,7 +8,7 @@ const base = {
   width: 1440, height: 900,
   image: { x: 270, y: 140, width: 900, height: 490 },
   focus: MUSEUM_GUIDED_OBSERVATIONS['chase-gathering-autumn-flowers'].focus,
-  panel: { x: 1040, y: 220, width: 368, height: 460 },
+  panel: { x: 1072, y: 220, width: 368, height: 460 },
 };
 const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 0.000001, `${actual} ≈ ${expected}`);
 
@@ -47,20 +47,20 @@ test('page width and location participate in the framing calculation', () => {
 });
 
 test('all three measured image formats retain the iris in the free area across desktop sizes', () => {
-  const viewports = [[1100, 650], [1280, 720], [1440, 900], [1728, 1117], [1920, 1080], [2560, 1440]];
+  const viewports = [[1100, 600], [1100, 650], [1280, 720], [1440, 900], [1728, 1117], [1920, 1080], [2560, 1440]];
   for (const [width, height] of viewports) {
     for (const detail of Object.values(MUSEUM_GUIDED_OBSERVATIONS)) {
       const rail = Math.min(36, Math.max(20, width * 0.026));
       const ratio = detail.referenceImage.width / detail.referenceImage.height;
       const imageHeight = Math.min(height * 0.82 - 230, (width * 0.68 - rail * 2) / ratio);
       const imageWidth = imageHeight * ratio;
-      const panelWidth = Math.min(380, Math.max(320, width * 0.255));
-      const panelMargin = Math.max(24, Math.min(44, width * 0.022));
+      const panelWidth = Math.min(380, Math.max(340, width * 0.255));
+      const panelHeight = Math.min(480, height - 128);
       assertComposition({
         width, height,
         image: { x: (width - imageWidth) / 2, y: height * 0.41 + 19 - imageHeight / 2, width: imageWidth, height: imageHeight },
         focus: detail.focus,
-        panel: { x: width - panelWidth - panelMargin, y: (height - 480) / 2, width: panelWidth, height: 480 },
+        panel: { x: width - panelWidth, y: (height - panelHeight) / 2, width: panelWidth, height: panelHeight },
       });
     }
   }

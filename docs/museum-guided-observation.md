@@ -1,6 +1,7 @@
-# Museo — prototipo di osservazione guidata
+# Museo — prototipo e rifinitura dell’osservazione guidata
 
 Prototipo desktop locale sul branch `feature/museum-guided-observation`, derivato da `origin/main` al commit `14cf650fca467daa6416ca5576932f54087196c4`.
+La rifinitura prosegue dal commit locale `f34570b`, senza riscriverlo o aggiornare il branch da `main`.
 
 Worktree: `/Users/antonello/.codex/worktrees/museum-guided-observation/taccuino-del-giorno`.
 Il checkout originale `/Users/antonello/Progetti/taccuino-del-giorno` conserva la modifica locale a `tests/daily-trace-media.test.mts`. Nessun merge, push, deploy, modifica di produzione o chiamata generativa fa parte di questo prototipo. Nessuna dipendenza aggiunta.
@@ -20,7 +21,7 @@ Le dipendenze del lockfile sono installate nel worktree. `.env.local`, ignorato 
 | 7 ottobre 2026 | Millet — Haystacks: Autumn | [Apri il 7 ottobre](http://localhost:3001/?data=2026-10-07) |
 | 8 ottobre 2026 | Chase — Gathering Autumn Flowers | [Apri l’8 ottobre](http://localhost:3001/?data=2026-10-08) |
 
-Aprire il Museo tramite la didascalia dell’opera stagionale della Home, poi scegliere **Osserva un dettaglio** accanto alla targhetta. Il collegamento della targhetta al museo rimane un’azione separata.
+Aprire il Museo tramite la didascalia dell’opera stagionale della Home, poi scegliere **← Osserva un dettaglio** sulla seconda targhetta. Il collegamento della targhetta principale al museo rimane un’azione separata.
 
 Per aprire direttamente la sola sala usando la modalità di anteprima già esistente:
 
@@ -34,15 +35,25 @@ L’anteprima esistente nasconde già Download e l’uscita alla Home: usare le 
 
 ## Composizione e interazioni
 
-L’azione è disponibile solo con puntatore fine, hover, viewport almeno 1100 × 600 e una composizione geometricamente valida. La larghezza della pagina varia fra 320 e 380 px; vengono misurati anche la sua posizione, l’immagine effettiva e la camera renderizzata. Se il dettaglio non può essere contenuto nell’area libera a sinistra, l’azione non viene mostrata. Immagini sostitutive con lo stesso ID richiedono dati propri: il prototipo controlla anche percorso e dimensioni naturali del WebP.
+L’azione è disponibile solo con puntatore fine, hover, viewport almeno 1100 × 600 e una composizione geometricamente valida. La larghezza della pagina varia fra 340 e 380 px e il suo bordo destro coincide con quello della sala/viewport. Vengono misurati la sua posizione finale, l’immagine effettiva e la camera renderizzata. Se il dettaglio non può essere contenuto nell’area libera a sinistra, l’azione non viene mostrata. Immagini sostitutive con lo stesso ID richiedono dati propri: il prototipo controlla anche percorso e dimensioni naturali del WebP.
 
 La camera esistente muove sempre sala, cornice, immagine e targhetta insieme. Il nuovo calcolo lavora nelle coordinate della parete, recuperate dalla trasformazione corrente: avvio da zoom manuale o trascinamento senza riposizionamento istantaneo. L’approccio dura 1000 ms e usa accelerazione/decelerazione dolci; l’ingrandimento è dinamico, fra 1,2 e 3,2, con un limite aggiuntivo per conservare il contesto pittorico.
 
-L’iride è un solo overlay della dimensione dell’immagine, con centro e raggi normalizzati. Il centro è trasparente, il margine è progressivo e l’esterno riceve un’attenuazione nera neutra del 15%. Nessun raster duplicato, filtro, desaturazione o alterazione dei file originali. L’overlay ignora gli eventi del puntatore e segue la stessa camera durante il trascinamento.
+L’iride è un solo overlay della dimensione dell’immagine, con centro e raggi normalizzati invariati. Il centro è trasparente fino al 68% del raggio; il margine è progressivo e l’esterno riceve un’attenuazione nera neutra del 24%. Il parametro `--museum-iris-strength: 0.24` in `MuseumRoom.css` regola insieme tutti gli stop: impostare `0.20` o `0.25` per le prove estetiche. Nessun raster duplicato, filtro, desaturazione o alterazione dei file originali. L’overlay ignora gli eventi del puntatore e segue la stessa camera durante il trascinamento.
 
-La pagina sta fuori dalla camera: carta `#F3EDE3`, testo caldo, IM Fell Regular e titolo IM Fell Italic già caricati dal progetto. Compare con 200 ms di ritardo e 6 px di movimento. I contenuti restano integralmente leggibili, anche con scorrimento della pagina nelle viewport più basse. Le note del prototipo sono in italiano.
+La pagina sta fuori dalla camera: carta `#F3EDE3`, testo caldo, IM Fell Regular e titolo IM Fell Italic già caricati dal progetto. La carta parte interamente oltre il bordo destro, con 48 px aggiuntivi per l’ombra, ed entra in 550 ms dopo un ritardo di 200 ms. In uscita scorre nuovamente a destra e si dissolve in 450 ms. L’ombra è proiettata prevalentemente a sinistra, i due angoli sinistri sono appena arrotondati e il lato destro è privo di interstizio con la parete. Il contenitore esterno non scorre: conserva il rettangolo finale misurato dal calcolo della camera, anche quando la carta è nascosta. Il livello della pagina copre opacamente la targhetta della parete se questa vi passa dietro. I contenuti restano integralmente leggibili, anche con scorrimento interno nelle viewport più basse.
+
+La seconda targhetta riutilizza larghezza, finitura, riflessi, ombre e viti della prima, con altezza adattiva più contenuta. La freccia precede il testo, il testo può andare su due righe e il focus rimane visibile. Comando, eyebrow, indicazione del tipo di nota e ritorno sono localizzati tramite `t()`/`lib/translation.ts` in IT, EN, FR, DE, ES e PT. Titoli, note curatorali e fonti restano esattamente quelli del prototipo; titolo e nota conservano `lang="it"` anche quando l’interfaccia usa un’altra lingua.
 
 Gli stati principali sono `room`, `manual` e `guided`; la dissolvenza di ritorno ha una fase dedicata. **Torna all’opera**, clic sul quadro o primo Escape chiudono l’osservazione e ripristinano esattamente `{ scale: 1, x: 0, y: 0 }`. Il successivo Escape mantiene la normale uscita dal Museo. Il titolo della pagina riceve il focus all’apertura; il ritorno restituisce il focus all’azione, oppure all’uscita/frame se la viewport non è più adatta. Reduced motion elimina le transizioni e il timer di ritorno. Listener, observer, timer e richieste di focus vengono rimossi all’uscita dalla sala/unmount; nella sala normale resta il controllo della geometria necessario per mostrare l’azione.
+
+## Diagnosi tecnica dell’iride
+
+L’analisi del codice, del CSS compilato e del rendering React eseguito in Node conferma che l’overlay è montato accanto all’immagine dentro la cornice, riceve lo stesso stato attivo della pagina e conserva `opacity: 1` dopo la fine dell’approccio. L’immagine non ha un livello che lo copra: l’overlay ha `z-index: 1`, mentre la cornice crea il contesto superiore. `inset: 0` copre la scatola interna senza le rotaie del bordo; centro e raggi sono riferiti alle dimensioni dell’immagine. La sintassi dell’ellisse con due raggi percentuali è valida secondo [CSS Images](https://drafts.csswg.org/css-images-3/#radial-gradients) e viene interpretata correttamente dal parser Lightning CSS già installato. Si tratta di un gradiente di sfondo, quindi non dipende da prefissi di `mask-image` o da una composizione di maschere.
+
+Il problema individuato nel codice è la debole progressione dell’attenuazione: il vecchio bordo arrivava solo al 3,5% all’82% del raggio, al 9,5% al 93% e al massimo al 15% fuori dall’ellisse. Nella maggior parte della fascia di transizione la differenza rimaneva sotto il 10%. La nuova curva mantiene il centro trasparente e passa progressivamente per 8,4%, 19,2% e 24%, con un unico parametro di intensità. La curva troppo tenue è la causa probabile della mancata percezione nel test dell’utente; l’analisi senza browser non può escludere un problema di compositing specifico della sua sessione. Non è stata riprodotta o dichiarata verificata visivamente l’invisibilità.
+
+Il motore della camera, il suo hook, durata/easing dell’approccio, i tre dettagli e il percorso di esportazione non cambiano nella rifinitura. Il rettangolo misurato della pagina cambia posizione e larghezza: il calcolo esistente continua a lasciare l’intera ellisse a sinistra della pagina, con il margine di sicurezza già previsto.
 
 ## Particolari verificati sulle immagini del progetto
 
@@ -75,9 +86,11 @@ Pagina, iride e pulsante hanno `data-export-ignore` e vengono rimossi dal clone.
 - `components/ui/museumRoomExport.ts` — eliminazione dello stato guidato nel clone.
 - `lib/museum-guided-camera.ts` — recupero delle coordinate e calcolo deterministico della camera.
 - `lib/museum-guided-observation.ts` — tre note, fonti, coordinate e identità dei master.
+- `lib/translation.ts` — sole cinque nuove etichette dell’interfaccia nelle sei lingue.
 - `tests/museum-guided-camera.test.mts` — composizione, limiti, viewport e trasformazioni pregresse.
 - `tests/museum-guided-observation.test.mts` — date, immagini, dati curatorali e sostituzioni.
 - `tests/museum-guided-state.test.mts` — stati, focus, interruzioni, reduced motion e cleanup.
+- `tests/museum-guided-presentation.test.mts` — rendering React effettivo, gradiente risolto e letto dal parser CSS, collegamento dello stato, localizzazione, separazione dei sistemi di coordinate e ingombro stabile della pagina; nessun browser.
 - `tests/museum-room-export.test.mts` — normalizzazione effettiva del clone e preservazione della vista live.
 - `docs/museum-guided-observation.md` — questa guida.
 
@@ -86,18 +99,18 @@ Pagina, iride e pulsante hanno `data-export-ignore` e vengono rimossi dal clone.
 ```sh
 ./node_modules/.bin/tsc --noEmit --incremental false
 npm run build
-node --test tests/museum-camera.test.mts tests/museum-guided-camera.test.mts tests/museum-guided-observation.test.mts tests/museum-guided-state.test.mts tests/museum-room-export.test.mts tests/seasonal-artwork.test.mts tests/audio-config.test.mts
+node --test tests/museum-camera.test.mts tests/museum-guided-camera.test.mts tests/museum-guided-observation.test.mts tests/museum-guided-state.test.mts tests/museum-guided-presentation.test.mts tests/museum-room-export.test.mts tests/seasonal-artwork.test.mts tests/audio-config.test.mts
 git diff --check
 ```
 
-Esito finale: typecheck, build, 41/41 test pertinenti e `git diff --check` superati. Il lint dei nuovi moduli e test è pulito. In `ParallaxBackground.tsx` restano un errore `set-state-in-effect` e un warning `<img>` già presenti in `origin/main`; verificati anche sul sorgente di base, senza modificare la logica estranea. La build emette i warning esistenti di Node (`module.register`) e delle due librerie libvips/Sharp, e si conclude correttamente.
+Il prototipo iniziale ha superato typecheck, build e 41/41 test pertinenti. La rifinitura ha superato typecheck, build, 45/45 test pertinenti e `git diff --check`: aggiunge quattro verifiche di presentazione e aggiorna la matrice geometrica alla pagina sul bordo destro, includendo la soglia 1100 × 600 per tutte e tre le opere. Il lint dei moduli e test modificati è pulito, eccetto in `ParallaxBackground.tsx`: restano un errore `set-state-in-effect` e un warning `<img>` identici per regola, gravità e riga sorgente al commit `f34570b`. La logica estranea non viene modificata. Il confronto dei selettori/declarazioni CSS conferma che targhetta principale, cornice e parete mantengono gli stili del prototipo. I warning esistenti di Node e delle due librerie libvips/Sharp non impediscono la build e non richiedono cambiamenti di dipendenze.
 
 Nessuna verifica visiva automatizzata eseguita. Le prove geometriche non costituiscono una valutazione estetica del risultato renderizzato.
 
 ## Prova manuale su localhost
 
-1. Provare le tre giornate a 1440 × 900, 1280 × 720 e 1100 × 650; poi restringere sotto 1100 px. Controllare posizione della targhetta, discrezione dell’azione e assenza dell’azione quando lo spazio non basta.
-2. Avviare l’osservazione dalla sala e da zoom manuale/trascinamento. Verificare continuità del movimento, centro dell’iride e leggibilità della pagina; il dettaglio deve restare a sinistra della pagina alla fine dell’approccio.
+1. Provare le tre giornate a 1440 × 900, 1280 × 720 e 1100 × 600/650; poi restringere sotto 1100 px. Controllare che le due targhette condividano larghezza e finitura; provare le sei lingue e verificare l’a capo completo del comando. L’azione deve essere assente quando lo spazio non basta.
+2. Avviare l’osservazione dalla sala e da zoom manuale/trascinamento. Verificare continuità del movimento, centro dell’iride e sua persistenza dopo l’approccio; il dettaglio deve restare a sinistra della pagina. La pagina deve entrare interamente dal bordo destro, senza fascia di parete accanto al suo bordo e senza targhetta visibile attraverso la carta. Valutare la curva del 24% anche sui particolari più scuri di Millet e Arcimboldo, e se necessario regolare solo `--museum-iris-strength`.
 3. Trascinare la camera durante l’osservazione: cornice, dipinto e iride devono restare agganciati. Tornare all’opera, riaprire prima della fine del ritorno e verificare che la sala torni alla composizione iniziale.
 4. Usare Tab, Invio/Spazio ed Escape; controllare il focus all’apertura e al ritorno e il comportamento dei link. Provare anche reduced motion e light/dark.
 5. Scaricare JPEG e PNG anche durante l’approccio/ritorno: composizione standard, nessuna pagina/iride/azione e vista live intatta.
