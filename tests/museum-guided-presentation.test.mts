@@ -50,9 +50,9 @@ function execute(code: string, extra: Record<string, unknown> = {}) {
 dependencies['./useMuseumObservationScroll'] = execute(compile('../components/ui/useMuseumObservationScroll.ts'));
 const presentation = execute(compile('../components/ui/MuseumGuidedObservation.tsx')) as typeof Presentation;
 const roomCode = compile('../components/ui/ParallaxBackground.tsx');
-function renderRoom(language: LanguageCode, active: boolean, available = true) {
+function renderRoom(language: LanguageCode, active: boolean, available = true, pose = camera.RESTING_MUSEUM_CAMERA) {
   const api = execute(roomCode, {
-    react: { ...React, useState: (initial: unknown) => React.useState(initial === 'room' && active ? 'guided' : initial) },
+    react: { ...React, useState: (initial: unknown) => React.useState(initial === camera.RESTING_MUSEUM_CAMERA ? pose : initial === 'room' && active ? 'guided' : initial) },
     './MuseumGuidedObservation': presentation,
     './useMuseumGuidedObservation': { useMuseumGuidedObservation: () => ({
       available, active, transitioning: active,
@@ -75,6 +75,41 @@ function declarations(selector: string) {
   return result;
 }
 const irisStyle = declarations('.museum-observation-iris');
+test('guided room focus filters only the environmental layers, with a compensated blur and desktop/export guards', () => {
+  const targets = ['museum-wall-backdrop', 'museum-bench-foreground', 'museum-room-signage'];
+  const rules: postcss.Rule[] = [];
+  sheet.walkRules(rule => {
+    if (rule.nodes.some(node => node.type === 'decl' && node.prop === 'filter') && rule.selector.includes("data-museum-mode='guided'")) rules.push(rule);
+  });
+  assert.equal(rules.length, 1);
+  const rule = rules[0];
+  assert.equal(rule.parent?.type, 'atrule');
+  assert.equal((rule.parent as postcss.AtRule).params, '(min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine)');
+  assert.deepEqual(rule.selectors, targets.map(target => `.museum-gallery-room[data-museum-mode='guided']:not(.is-export-clone) .${target}`));
+  const filter = (rule.nodes.find(node => node.type === 'decl' && node.prop === 'filter') as postcss.Declaration).value;
+  assert.match(filter, /brightness\(0\.38\)/);
+  assert.match(filter, /saturate\(0\.72\)/);
+  for (const scale of [1.2, 2.5, 3.2]) {
+    const $ = renderRoom('IT', true, true, { scale, x: -200, y: -100 });
+    const style = postcss.parse(`.camera { ${$('.museum-camera').attr('style')} }`);
+    let blur = '';
+    style.walkDecls('--museum-guided-room-blur', declaration => { blur = declaration.value; });
+    assert.ok(Math.abs(Number.parseFloat(blur) * scale - 4) < 0.001);
+    transform({ filename: 'room-focus.css', code: Buffer.from(`.room { filter: ${filter.replace('var(--museum-guided-room-blur, 4px)', blur)}; }`), errorRecovery: false });
+    for (const target of targets) {
+      assert.equal($(`.${target}`).length, 1);
+      assert.equal($(`.${target}`).closest('.museum-camera').length, 1);
+      assert.equal($(`.${target}`).find('.museum-frame-image, .museum-wall-label, .museum-observation-trigger, .museum-observation-panel').length, 0);
+    }
+    assert.equal($('.museum-observation-panel').closest('.museum-camera').length, 0);
+    assert.equal($('.museum-observation-trigger').length, 1);
+    assert.equal($('.museum-observation-iris.is-active').length, 1, 'existing painting focus preserved');
+  }
+  for (const selector of rule.selectors) {
+    assert.equal(renderRoom('IT', false)(selector).length, 0, 'normal room receives no guided filter');
+  }
+});
+
 test('the focal vignette preserves central colours and gently reduces exterior brightness, chroma and contrast', async () => {
   for (const detail of Object.values(observations.MUSEUM_GUIDED_OBSERVATIONS)) {
     const markup = renderToStaticMarkup(React.createElement(presentation.MuseumObservationIris, { detail, active: true }));

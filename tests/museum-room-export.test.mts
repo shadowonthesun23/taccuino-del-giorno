@@ -72,7 +72,8 @@ function room(mode: string, transform: string) {
   const trigger = new Element('trigger', 'museum-observation-trigger');
   for (const node of [iris, panel, trigger]) node.setAttribute('data-export-ignore', '');
   frame.add(image, iris);
-  wallCamera.add(frame, label, trigger);
+  wallCamera.style['--museum-guided-room-blur'] = '2.22px';
+  wallCamera.add(new Element('wall-floor', 'museum-wall-backdrop'), new Element('bench', 'museum-bench-foreground'), new Element('signage', 'museum-room-signage'), frame, label, trigger);
   root.add(wallCamera, panel);
   return root;
 }
@@ -95,6 +96,10 @@ test('export during manual, guided or reversing motion always normalizes only th
     assert.equal(clone.classes.has('is-close'), false);
     assert.equal(clone.classes.has('is-open'), true);
     assert.equal(clone.classes.has('is-export-clone'), true);
+    for (const target of ['museum-wall-backdrop', 'museum-bench-foreground', 'museum-room-signage']) {
+      assert.ok(clone.querySelector(`.${target}`), 'standard environmental layer retained');
+      assert.equal(clone.querySelector(`.${target}`)?.style.filter, undefined, 'guided filter is not baked into inline styles');
+    }
     assert.equal(clone.querySelector('.museum-observation-panel'), null);
     assert.equal(clone.querySelector('.museum-observation-iris'), null);
     assert.equal(clone.querySelector('.museum-observation-trigger'), null);

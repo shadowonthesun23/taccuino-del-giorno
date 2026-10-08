@@ -1,7 +1,7 @@
 # Museo — prototipo e rifinitura dell’osservazione guidata
 
 Prototipo desktop locale sul branch `feature/museum-guided-observation`, derivato da `origin/main` al commit `14cf650fca467daa6416ca5576932f54087196c4`.
-La rifinitura prosegue dai commit locali `f34570b`, `8605df9`, `cef64e7` e `6bdbee5`, senza riscriverli o aggiornare il branch da `main`.
+La rifinitura prosegue dai commit locali `f34570b`, `8605df9`, `cef64e7`, `6bdbee5` e `689ec36`, senza riscriverli o aggiornare il branch da `main`.
 
 Worktree: `/Users/antonello/.codex/worktrees/museum-guided-observation/taccuino-del-giorno`.
 Il checkout originale `/Users/antonello/Progetti/taccuino-del-giorno` conserva la modifica locale a `tests/daily-trace-media.test.mts`. Nessun merge, push, deploy, modifica di produzione o chiamata generativa fa parte di questo prototipo. Nessuna dipendenza aggiunta.
@@ -38,6 +38,16 @@ L’anteprima esistente nasconde già Download e l’uscita alla Home: usare le 
 L’azione è disponibile solo con puntatore fine, hover, viewport almeno 1100 × 600 e una composizione geometricamente valida. La larghezza della pagina varia fra 340 e 380 px e il suo bordo destro coincide con quello della sala/viewport. Vengono misurati immagine, camera, altezza naturale della pagina e le due targhette. Se il dettaglio non può essere contenuto nell’area libera a sinistra o manca uno spazio leggibile per la pagina, la targhetta resta sulla parete ma il comando non è attivabile. I breakpoint desktop già esistenti continuano a nascondere l’interfaccia guidata su mobile. Immagini sostitutive con lo stesso ID richiedono dati propri: il prototipo controlla anche percorso e dimensioni naturali del WebP.
 
 La camera esistente muove sempre sala, cornice, immagine e targhetta insieme. Il nuovo calcolo lavora nelle coordinate della parete, recuperate dalla trasformazione corrente: avvio da zoom manuale o trascinamento senza riposizionamento istantaneo. L’approccio dura 1000 ms e usa accelerazione/decelerazione dolci; l’ingrandimento è dinamico, fra 1,2 e 3,2, con un limite aggiuntivo per conservare il contesto pittorico.
+
+### Focalizzazione marcata della stanza
+
+La prova corrente agisce soprattutto sul contesto esterno al dipinto. La struttura esistente separa già `.museum-wall-backdrop` (fotografia di parete e pavimento, con i suoi livelli di luce), `.museum-bench-foreground` e `.museum-room-signage` da quadro, cornice e targhette. Il pannello curatoriale è fuori dalla camera. Non serve un nuovo contenitore né duplicare la stanza: i filtri vengono applicati direttamente e soltanto ai tre layer ambientali.
+
+In modalità `guided` ricevono `saturate(0.72) contrast(0.95) brightness(0.38)` e un blur di circa 4 px sullo schermo. Il raggio locale è `4 / cameraPose.scale`, passato come variabile CSS della camera; non ci sono listener o cicli aggiuntivi. Sulla parete il valore di brightness normale è 0,93: il passaggio a 0,38 è una riduzione marcata, non un incremento dell’iride. I filtri entrano/escono in 1000 ms con la stessa curva dolce dell’approccio. Reduced motion mantiene l’effetto statico ed elimina la transizione.
+
+Quadro, cornice, targhetta principale, azione fisica e pagina non appartengono ai layer filtrati: restano nitidi. L’iride interna al dipinto di `689ec36` resta invariata. L’effetto ambientale usa lo stesso controllo desktop di almeno 1100 × 600, hover e puntatore fine; sala normale e zoom manuale mantengono i filtri preesistenti. Il selettore esclude esplicitamente `.is-export-clone`; il clone rimuove già `data-museum-mode`, quindi esporta la stanza standard senza blur o oscuramento guidato.
+
+### Iride e pagina
 
 L’iride è un solo SVG sopra l’immagine, dentro un contenitore che coincide con la superficie pittorica e isola il suo livello dalla cornice. Centri e ingombri usati dalla camera sono invariati. Per Chase i soli raggi visivi restano 330 × 290 px sul master: un’ellisse leggermente orizzontale, con rapporto 1,14. Il parametro opzionale `irisRadii` nel modulo dati resta interno all’ingombro della camera; Millet e Arcimboldo mantengono i propri raggi. La maschera resta trasparente fino al 62% del raggio. La nuova caduta focale continua oltre l’ellisse: distanza/alpha 0,78/0,16, 1/0,52, 1,35/0,8, 1,9/0,94 e 2,6/1. Le distanze sono multipli dei raggi esistenti, non nuove coordinate. Questa coda ampia sostituisce il precedente massimo già raggiunto al bordo dell’ellisse e mantiene più graduale l’arretramento del quadro lontano dal dettaglio.
 
@@ -85,7 +95,7 @@ Fonti consultate l’8 ottobre 2026. Catalogo, assegnazioni, immagini e preset d
 
 ## Esportazione
 
-Pagina, iride e pulsante hanno `data-export-ignore` e vengono rimossi dal clone. Il clone perde anche il modo guidato e la sua classe di transizione; la camera viene normalizzata come già previsto dall’export standard. JPEG/PNG mantengono dimensioni, font, targhetta, cornice, panchina e sfondo della sala. Il download non cambia la camera live. I test verificano il clone durante zoom manuale, osservazione e ritorno in corso; il rendering/download reale resta da provare manualmente.
+Pagina, iride e pulsante hanno `data-export-ignore` e vengono rimossi dal clone. Il clone perde anche il modo guidato e la sua classe di transizione; la camera viene normalizzata come già previsto dall’export standard. I filtri ambientali sono regole CSS del solo modo guidato ed escludono i clone, non stili inline da ripulire. JPEG/PNG mantengono dimensioni, font, targhetta, cornice, panchina e sfondo della sala. Il download non cambia la camera live. I test verificano il clone durante zoom manuale, osservazione e ritorno in corso, includendo la permanenza dei tre layer ambientali senza filtri inline; il rendering/download reale resta da provare manualmente.
 
 ## File del prototipo
 
@@ -125,10 +135,13 @@ La rifinitura di ellisse e scroll ha superato typecheck, build, 60/60 test perti
 
 La micro-rifinitura verso la vignettatura focale ha superato gli stessi controlli e 60/60 test, aggiornando i test di presentazione esistenti per verificare anche la coda esterna e la miscela neutra. Camera, pagina, targhette, dati, export e breakpoint non sono modificati.
 
+La prova marcata sulla stanza ha superato typecheck, build, 61/61 test pertinenti e `git diff --check`. Il nuovo test verifica selettori dei layer, esclusione di quadro/pagina/targhette, raggio compensato a tre ingrandimenti, filtro CSS valido e guardie desktop/export. Il test del clone conserva anche parete/pavimento, panca e segnaletica. Il lint dei test modificati è pulito; in `ParallaxBackground.tsx` restano soltanto l’errore `set-state-in-effect` e il warning `<img>` identici per regola, gravità e riga sorgente a `689ec36`.
+
 ## Prova manuale su localhost
 
 1. Provare le tre giornate a 1440 × 900, 1280 × 720 e 1100 × 600/650; poi restringere sotto 1100 px. Controllare che le due targhette condividano larghezza e finitura; provare le sei lingue e verificare l’a capo completo del comando. Sul desktop la targhetta deve restare presente anche quando lo spazio non basta, con comando non attivabile. Sotto i breakpoint l’interfaccia guidata resta nascosta come prima.
 2. Avviare l’osservazione dalla sala e da zoom manuale/trascinamento. Verificare continuità del movimento, centro dell’iride e sua persistenza dopo l’approccio; il dettaglio deve restare a sinistra della pagina. La targhetta non deve dissolversi o essere rimossa: può uscire dall’inquadratura solo con la camera. La pagina deve entrare dal bordo destro sopra o sotto le targhette, riducendo l’altezza e consentendo lo scorrimento se necessario. Valutare la coda focale ampia, l’attenuazione massima del 44% e la velatura neutra del 4% anche sui particolari più scuri di Millet e Arcimboldo. I due parametri CSS permettono prove estetiche indipendenti senza cambiare la camera.
+   La prova principale corrente è l’arretramento della stanza: verificare calo di luce immediatamente riconoscibile e blur ambientale di circa 4 px, con quadro, cornice, targhette e pagina nitidi. Alla chiusura la sala deve recuperare progressivamente il proprio aspetto, senza salti. Valutare la resa sulle cinque ambientazioni e durante il trascinamento.
    Per Chase valutare l’ellisse più raccolta su bambina e parasole. Quando la pagina è scrollabile, verificare fade inferiore e chevron all’inizio, entrambi i fade durante la lettura e soltanto quello superiore in fondo. Controllare che nessun indicatore compaia quando il contenuto entra interamente e che il chevron resti fuori dal testo.
 3. Trascinare la camera durante l’osservazione: cornice, dipinto e iride devono restare agganciati. Tornare all’opera, riaprire prima della fine del ritorno e verificare che la sala torni alla composizione iniziale.
 4. Usare Tab, Invio/Spazio ed Escape; controllare il focus all’apertura e al ritorno e il comportamento dei link. Provare anche reduced motion e light/dark.

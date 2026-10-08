@@ -803,7 +803,11 @@ export default function ParallaxBackground({
           <div
             ref={cameraRef}
             className={`museum-camera ${isGuidedObservationTransitioning ? 'is-guided-transition' : ''} ${isDraggingCamera ? 'is-dragging' : ''}`}
-            style={{ transform: museumCameraTransform(cameraPose) }}
+            style={{
+              transform: museumCameraTransform(cameraPose),
+              // Compensate camera magnification: approximately 4 screen pixels.
+              '--museum-guided-room-blur': `${4 / cameraPose.scale}px`,
+            } as React.CSSProperties}
             onPointerDown={startCameraDrag}
             onPointerMove={moveCamera}
             onPointerUp={endCameraDrag}

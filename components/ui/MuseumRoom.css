@@ -540,6 +540,21 @@
   transition: transform 1000ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* The room's photographic shell, bench and secondary signage are already
+   separate from the exhibit. Filter these layers, never the shared camera. */
+@media (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .museum-gallery-room .museum-wall-backdrop,
+  .museum-gallery-room .museum-bench-foreground,
+  .museum-gallery-room .museum-room-signage {
+    transition: filter 1000ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .museum-gallery-room[data-museum-mode='guided']:not(.is-export-clone) .museum-wall-backdrop,
+  .museum-gallery-room[data-museum-mode='guided']:not(.is-export-clone) .museum-bench-foreground,
+  .museum-gallery-room[data-museum-mode='guided']:not(.is-export-clone) .museum-room-signage {
+    filter: saturate(0.72) contrast(0.95) brightness(0.38) blur(var(--museum-guided-room-blur, 4px));
+  }
+}
+
 .museum-observation-iris {
   --museum-iris-strength: 0.44;
   --museum-iris-neutral-strength: 0.04;
