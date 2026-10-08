@@ -539,7 +539,7 @@ test('active traces and suggestions stay independent', () => {
   assert.ok(dailyTraceSuggestionsRouteSource.includes('searchDailyTraceCandidates({'));
   assert.ok(dailyTraceSuggestionsRouteSource.includes('author: effectiveContent.autore_giorno'));
   assert.ok(dailyTraceSuggestionsSource.includes('void loadSuggestions();'));
-  assert.ok(dailyTraceSuggestionsSource.includes('La Traccia attiva resta pubblicata.'));
+  assert.ok(dailyTraceSuggestionsSource.includes('La Traccia selezionata è già pronta. Puoi cercare alternative solo se vuoi sostituirla.'));
   assert.doesNotMatch(dailyTraceSuggestionsSource, /setCandidates\(\[\]\)/u);
   assert.ok(dailyTraceSuggestionsSource.includes('Aggiorna alternative'));
   assert.ok(editorContentPanelSource.includes('<DailyTraceSuggestions\n              key={[date, value.autore_giorno, value.avvenimenti.join'));

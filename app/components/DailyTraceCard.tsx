@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { ExternalLink, FileText } from 'lucide-react';
 import type { DailyTrace, LanguageCode } from '@/lib/types';
 import { getRenderableImageUrl } from '@/lib/editorial-media';
-import { formatExLibrisDate } from '@/lib/date-utils';
 import { t } from '@/lib/translation';
 import { janeAust } from '@/lib/fonts';
 import type { DailyAnnotation } from '@/lib/annotations';
@@ -62,8 +61,6 @@ export default function DailyTraceCard({
       icon={FileText}
       isDark={isDark}
       className="daily-trace-card scroll-mt-28 md:col-span-2"
-      filename={`traccia-${dateIso}`}
-      exportDate={formatExLibrisDate(dateIso)}
       isSaved={isSaved}
       onToggleSaved={onToggleSaved}
     >
