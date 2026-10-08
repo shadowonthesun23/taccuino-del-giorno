@@ -140,11 +140,11 @@ test('live-day effect follows midnight and tab resumption, and cleans up its tim
   }
 });
 
-test('explicit historical SSR is stable and preserves the original logo and composition', () => {
+test('explicit historical SSR keeps the editorial header, centered title and lower group', () => {
   const html = renderToStaticMarkup(React.createElement(module.exports.default, { isDark: true, requestedDate: '2026-10-05' }));
   assert.match(html, /5 ottobre 2026/);
   assert.match(html, /src="\/brand\/day-atlas-lockup-writers-blood.svg"/);
   assert.equal((html.match(/loading-pen-line line-/g) ?? []).length, 4);
-  const elements = ['loading-brand-logo', 'loading-date-line', '<h1', 'loading-composition-mark', 'loading-writing-stack', 'loading-step-text'];
+  const elements = ['loading-notebook-header', 'loading-date-line', 'loading-brand-logo', 'loading-notebook-title', '<h1', 'loading-notebook-footer', 'loading-composition-mark', 'loading-writing-stack', 'loading-step-text'];
   for (let i = 1; i < elements.length; i++) assert.ok(html.indexOf(elements[i - 1]) < html.indexOf(elements[i]));
 });

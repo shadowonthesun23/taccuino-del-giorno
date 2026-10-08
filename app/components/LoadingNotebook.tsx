@@ -65,31 +65,36 @@ export default function LoadingNotebook({ isDark, lingua = 'IT', requestedDate }
           className={`loading-notebook-paper ${isDark ? 'is-dark' : ''}`}
         >
           <div className="loading-notebook-content">
-            <div className="loading-notebook-center">
+            <header className="loading-notebook-header">
+              <p className="loading-date-line" aria-hidden={!dateLabel}>{dateLabel || '\u00a0'}</p>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img className="loading-brand-logo" src="/brand/day-atlas-lockup-writers-blood.svg" alt="Day Atlas" width={1539.942} height={300.208} />
-              <p className="loading-date-line" aria-hidden={!dateLabel}>{dateLabel || '\u00a0'}</p>
+            </header>
+
+            <div className="loading-notebook-title">
               <h1 className={`${janeAust.className} jane-aust-wordmark notebook-wordmark`}>
                 {t('dayTitle', lingua)}
               </h1>
             </div>
 
-            <div className="loading-composition-mark" aria-hidden="true">
-              <span className="loading-mark-rule loading-mark-rule-top" />
-              <Feather className="loading-feather-icon" />
-              <span className="loading-mark-rule loading-mark-rule-bottom" />
-            </div>
+            <div className="loading-notebook-footer">
+              <div className="loading-composition-mark" aria-hidden="true">
+                <span className="loading-mark-rule loading-mark-rule-top" />
+                <Feather className="loading-feather-icon" />
+                <span className="loading-mark-rule loading-mark-rule-bottom" />
+              </div>
 
-            <div className="loading-writing-stack" aria-hidden="true">
-              <span className="loading-pen-line line-one" />
-              <span className="loading-pen-line line-two" />
-              <span className="loading-pen-line line-three" />
-              <span className="loading-pen-line line-four" />
-            </div>
+              <div className="loading-writing-stack" aria-hidden="true">
+                <span className="loading-pen-line line-one" />
+                <span className="loading-pen-line line-two" />
+                <span className="loading-pen-line line-three" />
+                <span className="loading-pen-line line-four" />
+              </div>
 
-            <p className={`loading-step-text ${fadeState}`} aria-live="polite">
-              {t(steps[currentStep], lingua)}
-            </p>
+              <p className={`loading-step-text ${fadeState}`} aria-live="polite">
+                {t(steps[currentStep], lingua)}
+              </p>
+            </div>
           </div>
         </section>
       </div>
