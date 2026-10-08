@@ -75,7 +75,7 @@ function declarations(selector: string) {
   return result;
 }
 const irisStyle = declarations('.museum-observation-iris');
-test('the real SVG mask preserves central pixels and progressively attenuates the exterior on all three image formats', async () => {
+test('the focal vignette preserves central colours and gently reduces exterior brightness, chroma and contrast', async () => {
   for (const detail of Object.values(observations.MUSEUM_GUIDED_OBSERVATIONS)) {
     const markup = renderToStaticMarkup(React.createElement(presentation.MuseumObservationIris, { detail, active: true }));
     const $ = load(markup, { xml: true });
@@ -85,12 +85,14 @@ test('the real SVG mask preserves central pixels and progressively attenuates th
     const width = 1024, height = Math.round(width * detail.referenceImage.height / detail.referenceImage.width);
     for (const tuning of [irisStyle['--museum-iris-strength'], '0.35', '0.45', 'native']) {
       const strength = tuning === 'native' ? $('.museum-observation-iris-shade').attr('fill-opacity')! : tuning;
+      const neutralStrength = tuning === 'native' ? $('.museum-observation-iris-neutral').attr('fill-opacity')! : irisStyle['--museum-iris-neutral-strength'];
       const alpha = declarations('.museum-observation-iris-shade')['fill-opacity'].replace('var(--museum-iris-strength)', strength);
+      const neutralAlpha = declarations('.museum-observation-iris-neutral')['fill-opacity'].replace('var(--museum-iris-neutral-strength)', neutralStrength);
       // Resolve the CSS variable for the native SVG rasterizer, which is not a
       // browser. Render only the mask: no source artwork is read or modified.
-      transform({ filename: 'iris-strength.css', code: Buffer.from(`.shade { fill-opacity: ${alpha}; }`), errorRecovery: false });
+      transform({ filename: 'iris-strength.css', code: Buffer.from(`.shade { fill-opacity: ${alpha}; } .neutral { fill-opacity: ${neutralAlpha}; }`), errorRecovery: false });
       let svg = markup.replace('<svg ', `<svg width="${width}" height="${height}" `);
-      if (tuning !== 'native') svg = svg.replace('</defs>', `</defs><style>.museum-observation-iris-shade {fill-opacity: ${alpha};}</style>`);
+      if (tuning !== 'native') svg = svg.replace('</defs>', `</defs><style>.museum-observation-iris-shade {fill-opacity: ${alpha};}.museum-observation-iris-neutral {fill-opacity: ${neutralAlpha};}</style>`);
       const { data, info } = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
       const pixel = (x: number, y: number) => [...data.subarray((Math.round(y) * info.width + Math.round(x)) * 4, (Math.round(y) * info.width + Math.round(x)) * 4 + 4)];
       const { focusX, focusY } = detail.focus;
@@ -98,9 +100,22 @@ test('the real SVG mask preserves central pixels and progressively attenuates th
       assert.equal(pixel(focusX * width, focusY * height)[3], 0, 'original central colours remain untouched');
       assert.equal(pixel((focusX + radiusX * 0.5) * width, focusY * height)[3], 0);
       const outer = pixel(0, 0);
-      assert.deepEqual(outer.slice(0, 3), [0, 0, 0], 'neutral shade');
-      assert.ok(Math.abs(outer[3] / 255 - Number(strength)) < 0.01, 'effective external attenuation');
-      const feather = [0.65, 0.74, 0.82, 0.90, 1.05].map(radius => pixel((focusX + radiusX * radius) * width, focusY * height)[3]);
+      const retained = (1 - Number(neutralStrength)) * (1 - Number(strength));
+      assert.ok(Math.abs(outer[3] / 255 - (1 - retained)) < 0.01, 'effective combined external attenuation');
+      assert.equal(outer[0], outer[1]); assert.equal(outer[1], outer[2], 'neutral mixture, no colour cast');
+      const background = { r: 200, g: 80, b: 40 };
+      const painted = await sharp(Buffer.from(svg)).flatten({ background }).ensureAlpha().raw().toBuffer();
+      const paintedPixel = (x: number, y: number) => [...painted.subarray((Math.round(y) * width + Math.round(x)) * 4, (Math.round(y) * width + Math.round(x)) * 4 + 3)];
+      assert.deepEqual(paintedPixel(focusX * width, focusY * height), Object.values(background), 'central colour remains original');
+      const exterior = paintedPixel(0, 0);
+      const lift = 96 * Number(neutralStrength) * (1 - Number(strength));
+      // Allow two levels for 8-bit premultiplication and flattening rounding.
+      Object.values(background).forEach((value, index) => assert.ok(Math.abs(exterior[index] - (value * retained + lift)) <= 2,
+        `${detail.artworkId} ${strength}: ${exterior.join(', ')}; expected channel ${index}: ${value * retained + lift}`));
+      const saturation = (exterior[0] - exterior[2]) / exterior[0];
+      assert.ok(saturation < 0.8 && saturation > 0.75, 'very slight exterior desaturation');
+      assert.ok((exterior[0] - exterior[2]) / 160 < 1 - Number(strength), 'small contrast reduction in addition to shade');
+      const feather = [0.65, 0.74, 0.82, 0.90, 1.05, 1.5, 2].map(radius => pixel((focusX + radiusX * radius) * width, focusY * height)[3]);
       assert.ok(feather.every((value, index) => index === 0 || value > feather[index - 1]), 'wide, progressive radial edge');
       // Interpolate pixel centres to avoid testing a different radial distance
       // on each side of the ellipse due to rounding to whole raster pixels.
@@ -142,6 +157,10 @@ test('multiple iris instances have independent mask references and a native inte
     const shade = $(node).find('.museum-observation-iris-shade');
     assert.equal(shade.attr('mask'), `url(#${$(node).find('mask').attr('id')})`);
     assert.ok(Number(shade.attr('fill-opacity')) >= 0.35 && Number(shade.attr('fill-opacity')) <= 0.45);
+    const neutral = $(node).find('.museum-observation-iris-neutral');
+    assert.equal(neutral.attr('mask'), shade.attr('mask'));
+    assert.equal(neutral.attr('fill'), '#606060');
+    assert.ok(Number(neutral.attr('fill-opacity')) > 0 && Number(neutral.attr('fill-opacity')) <= 0.05);
   });
 });
 

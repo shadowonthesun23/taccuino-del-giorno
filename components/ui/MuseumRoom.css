@@ -541,7 +541,8 @@
 }
 
 .museum-observation-iris {
-  --museum-iris-strength: 0.4;
+  --museum-iris-strength: 0.44;
+  --museum-iris-neutral-strength: 0.04;
   position: absolute;
   inset: 0;
   display: block;
@@ -555,6 +556,7 @@
 }
 .museum-observation-iris.is-active { opacity: 1; }
 .museum-observation-iris-shade { fill-opacity: var(--museum-iris-strength); }
+.museum-observation-iris-neutral { fill-opacity: var(--museum-iris-neutral-strength); }
 
 .museum-gallery-room .museum-observation-trigger {
   position: absolute;

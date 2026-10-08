@@ -5,6 +5,17 @@ import { t } from '@/lib/translation';
 import type { LanguageCode } from '@/lib/types';
 import { useMuseumObservationScroll } from './useMuseumObservationScroll';
 
+// Distances are multiples of the existing focal ellipse, not new coordinates.
+// The long tail lets the painting recede without tracing the ellipse's edge.
+const focalFalloff = [
+  { radius: 0.62, alpha: 0 },
+  { radius: 0.78, alpha: 0.16 },
+  { radius: 1, alpha: 0.52 },
+  { radius: 1.35, alpha: 0.8 },
+  { radius: 1.9, alpha: 0.94 },
+  { radius: 2.6, alpha: 1 },
+];
+
 export function MuseumObservationIris({ detail, active }: { detail: MuseumGuidedObservation; active: boolean }) {
   const { focusX, focusY } = detail.focus;
   const { radiusX, radiusY } = detail.irisRadii ?? detail.focus;
@@ -25,22 +36,19 @@ export function MuseumObservationIris({ detail, active }: { detail: MuseumGuided
         <radialGradient
           id={gradientId}
           gradientUnits="userSpaceOnUse"
-          cx="0" cy="0" r="1"
+          cx="0" cy="0" r="2.6"
           gradientTransform={`translate(${focusX} ${focusY}) scale(${radiusX} ${radiusY})`}
         >
-          <stop offset="62%" stopColor="white" stopOpacity="0" />
-          <stop offset="72%" stopColor="white" stopOpacity="0.16" />
-          <stop offset="81%" stopColor="white" stopOpacity="0.5" />
-          <stop offset="90%" stopColor="white" stopOpacity="0.84" />
-          <stop offset="100%" stopColor="white" stopOpacity="1" />
+          {focalFalloff.map(({ radius, alpha }) => <stop key={radius} offset={radius / 2.6} stopColor="white" stopOpacity={alpha} />)}
         </radialGradient>
         <mask id={maskId} maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="1" height="1" style={{ maskType: 'alpha' }}>
           <rect width="1" height="1" fill={`url(#${gradientId})`} />
         </mask>
       </defs>
-      {/* The presentation attribute is a native SVG fallback. CSS controls the
-          tunable intensity; the mask never filters or duplicates the artwork. */}
-      <rect className="museum-observation-iris-shade" width="1" height="1" fill="black" fillOpacity="0.4" mask={`url(#${maskId})`} />
+      {/* A very small neutral mix reduces outer chroma/contrast before shading.
+          Both layers share the transparent centre and need no artwork filter. */}
+      <rect className="museum-observation-iris-neutral" width="1" height="1" fill="#606060" fillOpacity="0.04" mask={`url(#${maskId})`} />
+      <rect className="museum-observation-iris-shade" width="1" height="1" fill="black" fillOpacity="0.44" mask={`url(#${maskId})`} />
     </svg>
   );
 }
