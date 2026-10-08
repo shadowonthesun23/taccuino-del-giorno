@@ -9,6 +9,7 @@ La configurazione usa la colonna JSON esistente `editorial_media_overrides.crops
 ```json
 {
   "blendMode": "multiply",
+  "darkPreset": "auto",
   "post": { "imageOffsetX": 12, "imageOffsetY": -7, "imageScale": 1.4 },
   "story": { "imageOffsetX": -21, "imageOffsetY": 16, "imageScale": 1.8 }
 }
@@ -30,19 +31,32 @@ Una firma assente, rimossa, non decodificabile, vuota o non recuperabile riprist
 
 Il controllo di upload resta un file input nativo, con etichetta e testo di aiuto associati. Il pulsante nativo ha fondo, bordo, area minima di 44 px e stati hover, focus e disabilitato coerenti con il pannello. Conserva l’accesso da tastiera e accetta PNG, JPEG/JPG e WebP. Le firme non trasparenti riusano la pulizia del fondo chiaro già presente nel renderer; anche i JPEG/WebP con carta leggermente colorata espongono la texture originale tra i tratti. Firme vuote o corrotte mantengono il fallback Jane Austen.
 
-“Fusione del ritratto · Post e Story” offre tre modalità, salvate in `quote_portrait.blendMode` per la giornata. Il valore è condiviso dai due formati, senza modificare le rispettive posizioni:
+“Fusione del ritratto · Light” offre tre modalità, salvate in `quote_portrait.blendMode` per la giornata. Il valore è condiviso dai due formati, senza modificare le rispettive posizioni:
 
-- **Moltiplica** (`multiply`), default anche per giornate senza impostazione: conserva esattamente il rendering light. In dark usa il tono caldo attenuato della palette, con contrasto massimo inferiore alla metà del precedente inchiostro avorio; mantiene la gradazione dei tratti.
+- **Moltiplica** (`multiply`), default light anche per giornate senza impostazione: conserva esattamente il rendering chiaro approvato.
 - **Normale** (`normal`): compositing con i colori originali e alpha, neutralizzando il fondo chiaro prima di sovrapporre il disegno.
-- **Scurisci** (`darken`): conserva soltanto i segni più scuri della carta, con la stessa neutralizzazione del fondo. In dark rimane un trattamento scuro, senza inversione in avorio.
+- **Scurisci** (`darken`): conserva soltanto i segni più scuri della carta, con la stessa neutralizzazione del fondo.
 
-Valori mancanti o non riconosciuti ricadono su Moltiplica. La modalità riguarda soltanto il ritratto: firma, footer, impaginazione, X/Y/Scala e prima slide conservano il comportamento approvato. L’anteprima continua a usare il medesimo renderer dell’export, senza controlli aggiunti alla finestra Condividi.
+Valori mancanti o non riconosciuti ricadono su Moltiplica in light. La modalità riguarda soltanto il ritratto: firma, footer, impaginazione, X/Y/Scala e prima slide conservano il comportamento approvato. L’anteprima continua a usare il medesimo renderer dell’export, senza controlli aggiunti alla finestra Condividi.
+
+## Pipeline dedicata al ritratto dark
+
+Il dark sceglie un trattamento indipendente da `blendMode`, salvato nello stesso oggetto editoriale come `quote_portrait.darkPreset`. La scelta vale per Post e Story. Giorni senza un preset, o con valori non validi, usano **Automatico dark**. Le posizioni, la firma e il footer restano unici; non sono stati aggiunti slider o un secondo sistema compositivo.
+
+- **Automatico dark** (`auto`): adatta il contrasto ai segni presenti e bilancia linee e ombre uniformi.
+- **Disegno chiaro** (`chalk`): rafforza i tratti e conserva una velatura leggera delle forme.
+- **Incisione morbida** (`engraving`): segni più tenui e ombre ridotte.
+- **Contorni** (`contours`): linee locali essenziali, senza velatura delle campiture.
+
+Dopo la pulizia comune dello scan, il modulo `portrait-dark.server.ts` misura il contrasto locale a due scale e i gradienti del disegno. Il guadagno si adatta alla distribuzione dei dettagli, con un limite per la matita tenue; le ampie campiture nere ricevono soltanto una velatura controllata. I segni risultanti vengono depositati tramite alpha con il pigmento caldo chiaro della palette dark, lasciando trasparente il fondo. La preparazione precede il crop di X/Y/Scala, per evitare contorni artificiali lungo la finestra di ritaglio. I limiti geometrici continuano a essere misurati sul disegno originale, quindi la composizione non cambia al variare del preset.
+
+Il trattamento è una sintesi raster della struttura presente nell’immagine. Campiture uniformi e colore fotografico vengono intenzionalmente attenuati in dark; scansioni sfocate o prive di dettagli limitano i tratti recuperabili. I test verificano linee, matita chiara, ombre dense, alpha e limiti tonali su un ritratto illustrato deterministico. La resa estetica sui ritratti editoriali reali resta da verificare personalmente, come concordato.
 
 ## Rendering e fallback
 
 Il ritratto resta quello già risolto per la giornata, con priorità all’override editoriale e controllo dell’identità dell’autore. La prima slide mantiene il rendering esistente, con la sola modifica globale dell’URL stampato.
 
-Prima del compositing, il renderer stima il fondo chiaro da campioni del perimetro, corregge il colore della carta dello scan e neutralizza progressivamente le alte luci. Una ricerca delle aree chiare connesse ai bordi rafforza la pulizia del fondo. Conserva alpha e tratti scuri/colorati; non introduce sfocature, maschere geometriche o vignette. Applica poi la fusione selezionata; per Moltiplica in dark mantiene la copertura del disegno con un inchiostro caldo più tenue. La firma caricata conserva il compositing approvato.
+Prima del compositing, il renderer stima il fondo chiaro da campioni del perimetro, corregge il colore della carta dello scan e neutralizza progressivamente le alte luci. Una ricerca delle aree chiare connesse ai bordi rafforza la pulizia del fondo. Questa preparazione conserva alpha e tratti scuri/colorati e non introduce maschere geometriche o vignette. In light applica poi la fusione approvata; soltanto il ritratto dark attraversa la nuova pipeline locale. La firma caricata conserva il compositing approvato.
 
 Firma in Jane Austen e footer compatto su due righe, con marchio, data, URL principale e sigillo. Posizione, firma e footer rispettano le aree sicure Post/Story. L’anteprima usa la seconda PNG del medesimo endpoint che genera i download; JPEG e PNG usano la stessa elaborazione.
 
@@ -75,6 +89,14 @@ I footer raster usano `getCanonicalBaseUrl()`. I watermark DOM/canvas che già o
 - Typecheck, build di produzione, lint mirato e `git diff --check` riusciti.
 - Nessun controllo visivo browser o dispositivo: aspetto finale del pulsante e resa editoriale dark da verificare personalmente dall’utente, come concordato. Nessuna scrittura sul database reale.
 
+## Verifiche della pipeline dark dedicata
+
+- **185/185 test pertinenti**: separazione Light/Dark, default e sanitizzazione, persistenza nello stesso JSON con database simulato, quattro preset distinti su un ritratto illustrato, alpha/fondo chiaro, matita tenue, tratti sottili e campiture nere. Nei casi critici testati i segni restano leggibili, i neri uniformi non diventano masse luminose e i pixel del ritratto non scuriscono la carta.
+- Anteprima/export identici per ogni preset dark e blend light, nei due formati; PNG/JPEG verificati.
+- Confronto con `cc929a9` su **24 configurazioni** (tre blend, due formati, due temi, firma tipografica/caricata): prima slide, geometria, firma e footer identici; tutte le seconde slide light identiche byte per byte.
+- Typecheck, build di produzione, lint mirato e `git diff --check` riusciti.
+- Nessun test visivo browser o dispositivo; nessuna scrittura sul database reale.
+
 ## File interessati
 
 - [app/api/editor/restore/route.ts](/Users/antonello/Progetti/taccuino-del-giorno/app/api/editor/restore/route.ts)
@@ -104,6 +126,7 @@ I footer raster usano `getCanonicalBaseUrl()`. I watermark DOM/canvas che già o
 - [lib/editorial-image-upload.ts](/Users/antonello/Progetti/taccuino-del-giorno/lib/editorial-image-upload.ts)
 - [lib/public-urls.ts](/Users/antonello/Progetti/taccuino-del-giorno/lib/public-urls.ts)
 - [lib/share/portrait-ink.server.ts](/Users/antonello/Progetti/taccuino-del-giorno/lib/share/portrait-ink.server.ts)
+- [lib/share/portrait-dark.server.ts](/Users/antonello/Progetti/taccuino-del-giorno/lib/share/portrait-dark.server.ts)
 - [lib/share/quote-portrait-render.server.ts](/Users/antonello/Progetti/taccuino-del-giorno/lib/share/quote-portrait-render.server.ts)
 - [lib/share/quote-portrait.ts](/Users/antonello/Progetti/taccuino-del-giorno/lib/share/quote-portrait.ts)
 - [lib/share/quote.ts](/Users/antonello/Progetti/taccuino-del-giorno/lib/share/quote.ts)
@@ -120,5 +143,6 @@ I footer raster usano `getCanonicalBaseUrl()`. I watermark DOM/canvas che già o
 - [tests/share-metadata.test.mts](/Users/antonello/Progetti/taccuino-del-giorno/tests/share-metadata.test.mts)
 - [tests/share-quote-portrait.test.mts](/Users/antonello/Progetti/taccuino-del-giorno/tests/share-quote-portrait.test.mts)
 - [tests/share-portrait-blend.test.mts](/Users/antonello/Progetti/taccuino-del-giorno/tests/share-portrait-blend.test.mts)
+- [tests/share-portrait-dark.test.mts](/Users/antonello/Progetti/taccuino-del-giorno/tests/share-portrait-dark.test.mts)
 
 Questo documento completa il resoconto dei file modificati. Commit e stato remoto sono riportati nella risposta finale.

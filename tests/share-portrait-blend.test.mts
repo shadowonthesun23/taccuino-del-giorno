@@ -11,10 +11,10 @@ import type { ShareLayoutBox } from '../lib/share/types.ts';
 const uri = (bytes: Buffer, type = 'png') => `data:image/${type};base64,${bytes.toString('base64')}`;
 const region = (box: ShareLayoutBox) => ({ left: Math.floor(box.left), top: Math.floor(box.top), width: Math.floor(box.width), height: Math.floor(box.height) });
 
-test('Portrait presets implement multiply, source-over and darken, preserve alpha/paper and soften only dark portrait multiply', () => {
+test('Light portrait presets implement multiply, source-over and darken and preserve alpha/paper', () => {
   const source = Buffer.from([255, 255, 255, 255, 64, 128, 250, 255, 0, 0, 0, 0]);
-  for (const theme of ['light', 'dark'] as const) {
-    const paper = Buffer.from(theme === 'light' ? [244, 240, 230] : [38, 34, 30]);
+  for (const theme of ['light'] as const) {
+    const paper = Buffer.from([244, 240, 230]);
     const base = Buffer.concat([paper, paper, paper]);
     const results = QUOTE_PORTRAIT_BLEND_MODES.map(mode => blendQuotePortraitPixels(base, source, 3, 3, 1, 0, 0, theme, mode));
     for (const result of results) {
@@ -22,17 +22,9 @@ test('Portrait presets implement multiply, source-over and darken, preserve alph
     }
     assert.notDeepEqual(results[0], results[1]); assert.notDeepEqual(results[1], results[2]);
     assert.deepEqual(results[1].subarray(3, 6), Buffer.from([64, 128, 250]));
-    assert.deepEqual(results[2].subarray(3, 6), theme === 'light' ? Buffer.from([64, 128, 230]) : paper);
-    if (theme === 'light') assert.deepEqual(results[0], blendQuotePortraitPixels(base, source, 3, 3, 1, 0, 0, theme));
+    assert.deepEqual(results[2].subarray(3, 6), Buffer.from([64, 128, 230]));
+    assert.deepEqual(results[0], blendQuotePortraitPixels(base, source, 3, 3, 1, 0, 0, theme));
     assert.deepEqual(base, Buffer.concat([paper, paper, paper]), 'Compositing cannot mutate the paper texture.');
-  }
-  const paper = Buffer.from([38, 34, 30]), black = Buffer.from([0, 0, 0, 255]), grey = Buffer.from([128, 128, 128, 255]);
-  const soft = blendQuotePortraitPixels(paper, black, 1, 1, 1, 0, 0, 'dark', 'multiply');
-  const half = blendQuotePortraitPixels(paper, grey, 1, 1, 1, 0, 0, 'dark', 'multiply');
-  const legacy = blendQuotePortraitPixels(paper, black, 1, 1, 1, 0, 0, 'dark');
-  for (let channel = 0; channel < 3; channel++) {
-    assert.ok(soft[channel] - paper[channel] < (legacy[channel] - paper[channel]) * 0.5, 'Portraits cannot become full-bright ivory plates.');
-    assert.ok(half[channel] > paper[channel] && half[channel] < soft[channel], 'Midtones retain their ordering.');
   }
   assert.equal(normalizeQuotePortraitBlendMode(undefined), 'multiply');
   assert.equal(normalizeQuotePortraitBlendMode('screen'), 'multiply');
@@ -48,7 +40,7 @@ async function portrait() {
 }
 
 for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) {
-  test(`Saved portrait blend modes ${format}/${theme} produce distinct pixels while preserving slide 1, all positions, signature and footer`, async () => {
+  test(`Light blend settings ${format}/${theme} preserve slide 1/positions/signature/footer and cannot affect the dedicated dark rendering`, async () => {
     const payload = { ...DEV_QUOTE, portraitImageUrl: await portrait(),
       portraitConfig: { [format]: { imageOffsetX: 10, imageOffsetY: -6, imageScale: 1.2 } } };
     const options = { format, theme, imageFormat: 'png' as const, composition: 'editorial' as const, quoteVariant: 'portrait' as const };
@@ -65,7 +57,11 @@ for (const format of ['post', 'story'] as const) for (const theme of ['light', '
       }
       images.push(result.pages[1].image);
     }
-    assert.notDeepEqual(images[0], images[1]); assert.notDeepEqual(images[1], images[2]); assert.notDeepEqual(images[0], images[2]);
+    if (theme === 'light') {
+      assert.notDeepEqual(images[0], images[1]); assert.notDeepEqual(images[1], images[2]); assert.notDeepEqual(images[0], images[2]);
+    } else {
+      assert.deepEqual(images[0], images[1]); assert.deepEqual(images[1], images[2]);
+    }
   });
 }
 

@@ -211,7 +211,8 @@ for (const format of ['post', 'story'] as const) for (const theme of ['light', '
     const white = sample(placement.left + placement.width * 0.15, placement.top + placement.height * 0.15);
     assert.deepEqual(pixels.subarray(white, white + 3), paper.subarray(white, white + 3));
     const ink = sample(placement.left + placement.width / 2, placement.top + placement.height * 0.4);
-    assert.ok(theme === 'light' ? pixels[ink] < paper[ink] - 100 : pixels[ink] > paper[ink] + 60 && pixels[ink] < paper[ink] + 100);
+    assert.ok(theme === 'light' ? pixels[ink] < paper[ink] - 100 : pixels[ink] > paper[ink] && pixels[ink] < paper[ink] + 25,
+      'A broad solid fill becomes a restrained dark wash, not a bright negative plate.');
   });
 }
 

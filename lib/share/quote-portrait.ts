@@ -5,9 +5,12 @@ import { normalizeEditorialMediaValue } from '../editorial-media.ts';
 export type QuoteShareVariant = 'standard' | 'portrait';
 export const QUOTE_PORTRAIT_BLEND_MODES = ['multiply', 'normal', 'darken'] as const;
 export type QuotePortraitBlendMode = typeof QUOTE_PORTRAIT_BLEND_MODES[number];
+export const QUOTE_PORTRAIT_DARK_PRESETS = ['auto', 'chalk', 'engraving', 'contours'] as const;
+export type QuotePortraitDarkPreset = typeof QUOTE_PORTRAIT_DARK_PRESETS[number];
 export type QuotePortraitPosition = Pick<ShareRevealConfig, 'imageOffsetX' | 'imageOffsetY' | 'imageScale'>;
 export interface QuotePortraitConfig extends Partial<Record<ShareFormat, QuotePortraitPosition>> {
   blendMode?: QuotePortraitBlendMode;
+  darkPreset?: QuotePortraitDarkPreset;
   signature?: {
     mode: 'typographic' | 'uploaded';
     imageUrl?: string;
@@ -19,6 +22,9 @@ export const QUOTE_SIGNATURE_MAX_DATA_URL_LENGTH = 200_000;
 
 export function normalizeQuotePortraitBlendMode(value: unknown): QuotePortraitBlendMode {
   return QUOTE_PORTRAIT_BLEND_MODES.includes(value as QuotePortraitBlendMode) ? value as QuotePortraitBlendMode : 'multiply';
+}
+export function normalizeQuotePortraitDarkPreset(value: unknown): QuotePortraitDarkPreset {
+  return QUOTE_PORTRAIT_DARK_PRESETS.includes(value as QuotePortraitDarkPreset) ? value as QuotePortraitDarkPreset : 'auto';
 }
 
 /** Same pan/scale controls as the existing illustrated exports; independent values. */
@@ -38,6 +44,8 @@ export function sanitizeQuotePortraitConfig(value: unknown): QuotePortraitConfig
   const portrait: QuotePortraitConfig = { ...positions,
     ...(QUOTE_PORTRAIT_BLEND_MODES.includes(config.blendMode as QuotePortraitBlendMode)
       ? { blendMode: normalizeQuotePortraitBlendMode(config.blendMode) } : {}),
+    ...(QUOTE_PORTRAIT_DARK_PRESETS.includes(config.darkPreset as QuotePortraitDarkPreset)
+      ? { darkPreset: normalizeQuotePortraitDarkPreset(config.darkPreset) } : {}),
   };
   const signature = config.signature;
   if (!signature || typeof signature !== 'object' || Array.isArray(signature)) return portrait;

@@ -156,7 +156,7 @@ test('Explicit independent Saint/Poem styles and the poet override round-trip th
 
 test('Portrait Post/Story settings round-trip authenticated Media JSON, Home and the public Quote request independently of crop/reveal/style', async () => {
   rows.clear();
-  const quotePortrait: QuotePortraitConfig = { blendMode: 'darken', post: { imageOffsetX: 12, imageOffsetY: -7, imageScale: 1.4 },
+  const quotePortrait: QuotePortraitConfig = { blendMode: 'darken', darkPreset: 'engraving', post: { imageOffsetX: 12, imageOffsetY: -7, imageScale: 1.4 },
     story: { imageOffsetX: -21, imageOffsetY: 16, imageScale: 1.8 }, signature: { mode: 'uploaded', imageUrl: 'data:image/png;base64,AA==',
       positions: { post: { imageOffsetX: 5, imageOffsetY: -8, imageScale: 1.2 }, story: { imageOffsetX: -12, imageOffsetY: 14, imageScale: 1.6 } } } };
   const crops = { tavola_autore: { x: 19, y: 70, zoom: 1.6 } };
@@ -216,7 +216,7 @@ test('Local date documents retain reusable reveal settings, even without images,
     assert.ok(saveEditorialMediaOverrides(date, { opera: 'https://example.test/work.jpg' }));
     assert.deepEqual(getEditorialMediaDocument(date).shareReveals, { saint: config });
     assert.deepEqual(getEditorialMediaDocument(date).shareStyles, shareStyles);
-    const quotePortrait: QuotePortraitConfig = { blendMode: 'normal', story: { imageOffsetX: -12, imageOffsetY: 5, imageScale: 1.6 },
+    const quotePortrait: QuotePortraitConfig = { blendMode: 'normal', darkPreset: 'chalk', story: { imageOffsetX: -12, imageOffsetY: 5, imageScale: 1.6 },
       signature: { mode: 'uploaded', imageUrl: 'data:image/png;base64,AA==' } };
     assert.ok(saveEditorialMediaDocument(date, { overrides: {}, crops: {}, quotePortrait }));
     assert.ok(saveEditorialMediaOverrides(date, { autore: 'https://example.test/figure.png' }));
@@ -256,17 +256,22 @@ test('Quote portrait controls belong to the Editor: each format updates/reset on
   assert.equal(blend().props.value, 'multiply');
   (blend().props.onChange as (event: unknown) => void)({ target: { value: 'darken' } });
   assert.equal(value.blendMode, 'darken');
+  const dark = () => nodes(render()).find(node => node.props.id === 'portrait-editor-dark-preset')!;
+  assert.equal(dark().props.value, 'auto');
+  (dark().props.onChange as (event: unknown) => void)({ target: { value: 'contours' } });
+  assert.equal(value.darkPreset, 'contours'); assert.equal(value.blendMode, 'darken');
   assert.deepEqual(value.story, { ...original.story, imageScale: 1.35 });
   assert.deepEqual((preview(render()).props.payload as typeof payload).portraitConfig, value);
   const reset = nodes(render()).find(node => node.type === 'button')!;
   (reset.props.onClick as () => void)(); assert.equal(value.story, undefined); assert.equal(value.post?.imageOffsetX, 25);
   assert.equal(value.blendMode, 'darken', 'Resetting one portrait position cannot reset the shared blend.');
+  assert.equal(value.darkPreset, 'contours');
   assert.deepEqual(controls(render()).map(node => node.props.value), [0, 0, 1]);
   assert.deepEqual(payload.portraitConfig, original, 'Editing a preview cannot mutate the saved public payload.');
   const missing = QuotePortraitEditor({ value: {}, onChange: () => {} });
   assert.equal(nodes(missing).find(node => node.type === 'fieldset')!.props.disabled, true);
   const dialog = readFileSync(new URL('../components/share/ShareDialog.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(dialog, /portraitPosition|QuotePortraitControls|blendMode|signature-file|type="range"/u);
+  assert.doesNotMatch(dialog, /portraitPosition|QuotePortraitControls|blendMode|darkPreset|signature-file|type="range"/u);
 });
 
 test('Signature upload keeps a labelled native keyboard-focusable file input with button, hover, focus and disabled styling', () => {

@@ -11,7 +11,7 @@ import type { ShareImageRequest } from '../lib/share/home.ts';
 import type { SaintSharePayload, ShareCardStyle, SharePayload } from '../lib/share/types.ts';
 import { createPoemSharePayload } from '../lib/share/poem.ts';
 import { DEV_QUOTE } from '../lib/share/dev-quote-fixture.ts';
-import { QUOTE_PORTRAIT_BLEND_MODES } from '../lib/share/quote-portrait.ts';
+import { QUOTE_PORTRAIT_BLEND_MODES, QUOTE_PORTRAIT_DARK_PRESETS } from '../lib/share/quote-portrait.ts';
 
 const require = createRequire(import.meta.url), ts = require('typescript') as typeof import('typescript');
 const { registerHooks } = require('node:module') as { registerHooks: (hooks: Record<string, unknown>) => void };
@@ -155,28 +155,33 @@ test('Preview sends unsaved payload to the real Share API and displays exactly i
   });
 });
 
-test('Quote Editor previews the exact second PNG for all portrait blend modes, Post/Story and Light/Dark, and handles missing portraits', async () => {
+test('Quote Editor previews the exact second PNG for Light blends and dedicated Dark presets, Post/Story, and handles missing portraits', async () => {
   const quote = { ...DEV_QUOTE, portraitImageUrl: `data:image/png;base64,${png.toString('base64')}`,
     portraitConfig: { blendMode: 'darken' as const, post: { imageOffsetX: 18, imageOffsetY: -7, imageScale: 1.25 }, story: { imageOffsetX: -12, imageOffsetY: 6, imageScale: 1.65 },
       signature: { mode: 'uploaded' as const, imageUrl: `data:image/png;base64,${png.toString('base64')}`,
         positions: { post: { imageOffsetX: 10, imageOffsetY: -4, imageScale: 1.2 }, story: { imageOffsetX: -8, imageOffsetY: 16, imageScale: 1.4 } } } } };
   await fixture(async ({ requests, tick, click, render, blobs, update }) => {
-    for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) for (const blendMode of QUOTE_PORTRAIT_BLEND_MODES) {
-      const configured = { ...quote, portraitConfig: { ...quote.portraitConfig, blendMode } };
-      update(configured); click(format === 'post' ? 'Post' : 'Story'); click(theme === 'light' ? 'Light' : 'Dark');
-      tick(300);
-      const pending = requests.at(-1)!;
-      assert.deepEqual(pending.body.options, { format, theme, imageFormat: 'png', composition: 'editorial', quoteVariant: 'portrait' });
-      assert.deepEqual(pending.body.payload, configured);
-      const response = await handleShareImageRequest(new Request('http://localhost/api/share', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pending.body),
-      }));
-      assert.equal(response.status, 200);
-      const form = await response.clone().formData(), expected = Buffer.from(await (form.get('page-2') as Blob).arrayBuffer());
-      pending.resolve(response); await flush();
-      const shown = blobs.get(String(image(render())!.props.src))!;
-      assert.deepEqual(Buffer.from(await shown.arrayBuffer()), expected);
-      assert.match(String(image(render())!.props.alt), /seconda slide/u);
+    for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) {
+      const treatments = theme === 'light'
+        ? QUOTE_PORTRAIT_BLEND_MODES.map(blendMode => ({ blendMode, darkPreset: 'auto' as const }))
+        : QUOTE_PORTRAIT_DARK_PRESETS.map(darkPreset => ({ blendMode: 'darken' as const, darkPreset }));
+      for (const treatment of treatments) {
+        const configured = { ...quote, portraitConfig: { ...quote.portraitConfig, ...treatment } };
+        update(configured); click(format === 'post' ? 'Post' : 'Story'); click(theme === 'light' ? 'Light' : 'Dark');
+        tick(300);
+        const pending = requests.at(-1)!;
+        assert.deepEqual(pending.body.options, { format, theme, imageFormat: 'png', composition: 'editorial', quoteVariant: 'portrait' });
+        assert.deepEqual(pending.body.payload, configured);
+        const response = await handleShareImageRequest(new Request('http://localhost/api/share', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pending.body),
+        }));
+        assert.equal(response.status, 200);
+        const form = await response.clone().formData(), expected = Buffer.from(await (form.get('page-2') as Blob).arrayBuffer());
+        pending.resolve(response); await flush();
+        const shown = blobs.get(String(image(render())!.props.src))!;
+        assert.deepEqual(Buffer.from(await shown.arrayBuffer()), expected);
+        assert.match(String(image(render())!.props.alt), /seconda slide/u);
+      }
     }
     update({ ...quote, portraitImageUrl: undefined }); tick(300);
     const pending = requests.at(-1)!;

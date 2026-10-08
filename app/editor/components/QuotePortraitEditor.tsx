@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
-import { getQuotePortraitPosition, getQuoteSignaturePosition, normalizeQuotePortraitBlendMode, normalizeQuotePortraitPosition, QUOTE_PORTRAIT_LIMITS, QUOTE_SIGNATURE_MAX_DATA_URL_LENGTH, type QuotePortraitConfig } from '@/lib/share/quote-portrait';
+import { getQuotePortraitPosition, getQuoteSignaturePosition, normalizeQuotePortraitBlendMode, normalizeQuotePortraitDarkPreset, normalizeQuotePortraitPosition, QUOTE_PORTRAIT_LIMITS, QUOTE_SIGNATURE_MAX_DATA_URL_LENGTH, type QuotePortraitConfig } from '@/lib/share/quote-portrait';
 import { POET_IMAGE_TYPES, readEditorialImageFile } from '@/lib/editorial-image-upload';
 import type { QuoteSharePayload, ShareFormat } from '@/lib/share/types';
 import { ShareRevealPreview } from './ShareRevealPreview';
@@ -57,7 +57,7 @@ export function QuotePortraitEditor({ value, previewPayload, onChange, disabled 
             </label>;
           })}
         </fieldset>
-        <label className={styles.blendControl} htmlFor={`${id}-blend-mode`}>Fusione del ritratto · Post e Story
+        <label className={styles.blendControl} htmlFor={`${id}-blend-mode`}>Fusione del ritratto · Light
           <select id={`${id}-blend-mode`} disabled={controlsDisabled || !hasImage} value={normalizeQuotePortraitBlendMode(value.blendMode)}
             aria-describedby={`${id}-blend-hint`} onChange={event => onChange({ ...value, blendMode: normalizeQuotePortraitBlendMode(event.target.value) })}>
             <option value="multiply">Moltiplica</option>
@@ -65,7 +65,17 @@ export function QuotePortraitEditor({ value, previewPayload, onChange, disabled 
             <option value="darken">Scurisci</option>
           </select>
         </label>
-        <p id={`${id}-blend-hint`} className={styles.hint}>Moltiplica integra il disegno nella carta, con un inchiostro più tenue in dark. Normale conserva i colori del disegno; Scurisci mantiene solo i segni più scuri della carta.</p>
+        <p id={`${id}-blend-hint`} className={styles.hint}>In Light: Moltiplica integra il disegno nella carta; Normale conserva i colori; Scurisci mantiene i segni più scuri della carta.</p>
+        <label className={styles.blendControl} htmlFor={`${id}-dark-preset`}>Trattamento del ritratto · Dark
+          <select id={`${id}-dark-preset`} disabled={controlsDisabled || !hasImage} value={normalizeQuotePortraitDarkPreset(value.darkPreset)}
+            aria-describedby={`${id}-dark-hint`} onChange={event => onChange({ ...value, darkPreset: normalizeQuotePortraitDarkPreset(event.target.value) })}>
+            <option value="auto">Automatico dark · consigliato</option>
+            <option value="chalk">Disegno chiaro</option>
+            <option value="engraving">Incisione morbida</option>
+            <option value="contours">Contorni</option>
+          </select>
+        </label>
+        <p id={`${id}-dark-hint`} className={styles.hint}>Segni chiari su carta scura. Automatico bilancia tratti e ombre; Disegno chiaro rafforza i dettagli; Incisione morbida li attenua; Contorni conserva le linee essenziali. Il preset vale per Post e Story.</p>
         <button type="button" className={styles.reset} disabled={controlsDisabled || !value[format]}
           onClick={() => { const next = { ...value }; delete next[format]; onChange(next); }}>Centra il ritratto · {format === 'post' ? 'Post' : 'Story'}</button>
         {!hasImage && <p className={styles.hint}>Serve il ritratto della figura associata alla citazione. In sua assenza viene esportata la sola citazione.</p>}
