@@ -258,7 +258,7 @@ export default function AuthorWorksDialog({
               {collection.authorName}
             </h2>
             {collection.subtitle ? (
-              <p id="author-works-subtitle" className={`${styles.subtitle} ${janeAust.className}`}>
+              <p id="author-works-subtitle" className={`${styles.subtitle} ${garamond.className}`}>
                 {collection.subtitle}
               </p>
             ) : null}

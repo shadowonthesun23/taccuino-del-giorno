@@ -1675,7 +1675,7 @@ function NotebookHomeContent({
   return (
     <>
       {loadingScreen}
-      <ParallaxBackground season={season} dataIso={dataExLibris} seasonalArtworkOverride={seasonalArtwork} showEspresso captionClassName={garamond.className} language={lingua} sealColor={currentSealColor} sceneDraft={sceneDraft} sceneViewport={sceneViewport} forceSeasonalArtwork={editorSeasonalPreview} editorHideContent={editorTavolaPreview && editorTavolaContentsHidden} museumPreview={editorMuseumPreview}>
+      <ParallaxBackground season={season} dataIso={dataExLibris} seasonalArtworkOverride={seasonalArtwork} showEspresso captionClassName={garamond.className} language={lingua} sealColor={currentSealColor} sceneDraft={sceneDraft} sceneViewport={sceneViewport} forceSeasonalArtwork={editorSeasonalPreview} editorHideContent={editorTavolaPreview && editorTavolaContentsHidden} museumPreview={editorMuseumPreview} homePaperSurface>
       <HomeMusicSync tracks={data.music_tracks} date={dataExLibris} />
       <div
         ref={journalMaterialRef}

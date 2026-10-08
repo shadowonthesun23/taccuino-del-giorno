@@ -119,7 +119,7 @@
 .header { padding-right: 58px; text-align: start; }
 .kicker { color: #756353; font-size: 0.72rem; letter-spacing: 0.18em; margin: 0 0 8px; text-transform: uppercase; }
 .title { color: #211b17; font-size: clamp(2.25rem, 3.7vw, 3.35rem); font-weight: 400; letter-spacing: -0.018em; line-height: 1.08; margin: 0; text-wrap: balance; }
-.subtitle { color: #786154; font-size: clamp(1.35rem, 2vw, 1.85rem); line-height: 1.15; margin: 4px 0 0; max-width: 680px; text-wrap: balance; }
+.subtitle { color: #786154; font-size: clamp(1.12rem, 1.55vw, 1.42rem); font-style: italic; line-height: 1.38; margin: 11px 0 0; max-width: 62ch; overflow-wrap: break-word; text-wrap: balance; }
 
 .main {
   align-items: start;
@@ -248,7 +248,7 @@
   .header { padding-right: 40px; }
   .kicker { font-size: 0.65rem; margin-bottom: 10px; }
   .title { font-size: clamp(2rem, 9vw, 2.75rem); overflow-wrap: break-word; }
-  .subtitle { font-size: clamp(1.35rem, 6.2vw, 1.8rem); margin-top: 6px; }
+  .subtitle { font-size: clamp(1.05rem, 4.3vw, 1.2rem); line-height: 1.42; margin-top: 9px; }
   .main { display: flex; flex-direction: column; gap: 27px; margin: 29px auto 33px; }
   .coverStage { align-self: center; width: 100%; }
   .cover { max-width: 208px; }

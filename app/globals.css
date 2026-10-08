@@ -988,6 +988,23 @@ body {
   z-index: 0;
 }
 
+/* Prova locale Home light: disattiva i due livelli globali mantenendo intatti
+   gli stili originali sopra, così il confronto è reversibile rimuovendo questo override. */
+html:not(.dark):not([data-theme="dark"]) .journal-material::before,
+html:not(.dark):not([data-theme="dark"]) .journal-material::after {
+  display: none;
+}
+
+/* Fondo uniforme della sola Home light, incluso il canvas esposto dal rimbalzo. */
+html:not(.dark):not([data-theme="dark"]):has(.journal-material),
+html:not(.dark):not([data-theme="dark"]):has(.journal-material) body {
+  background-color: #F3EDE3 !important;
+}
+
+html:not(.dark):not([data-theme="dark"]):has(.journal-material) body {
+  background-image: none !important;
+}
+
 .journal-material-spring {
   --journal-material-wash: rgba(203, 216, 180, 0.18);
   --journal-light-color: rgba(255, 239, 190, 0.26);

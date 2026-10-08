@@ -89,6 +89,7 @@ export default function ParallaxBackground({
   sceneViewport,
   editorHideContent = false,
   museumPreview = false,
+  homePaperSurface = false,
 }: {
   children: React.ReactNode;
   season?: SeasonId;
@@ -103,6 +104,7 @@ export default function ParallaxBackground({
   forceSeasonalArtwork?: boolean;
   editorHideContent?: boolean;
   museumPreview?: boolean;
+  homePaperSurface?: boolean;
 }) {
   const rawArtwork = seasonalArtworkOverride ?? (season ? getSeasonalArtwork(season, dataIso) : undefined);
   const seasonalArtwork = seasonalArtworkOverride ?? getLocalizedSeasonalArtwork(rawArtwork, language);
@@ -240,7 +242,7 @@ export default function ParallaxBackground({
     setIsDraggingCamera(false);
   };
 
-  const bgColor = dark ? '#171614' : '#F8F6F0';
+  const bgColor = dark ? '#171614' : homePaperSurface ? '#F3EDE3' : '#F8F6F0';
   const imageOpacity = dark ? 0.102 : 0.13;
   const imageFilter = dark
     ? 'brightness(0.52) saturate(0.42) contrast(0.72)'
