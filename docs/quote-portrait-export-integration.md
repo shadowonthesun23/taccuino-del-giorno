@@ -39,28 +39,28 @@ Il controllo di upload resta un file input nativo, con etichetta e testo di aiut
 
 Valori mancanti o non riconosciuti ricadono su Moltiplica in light. La modalità riguarda soltanto il ritratto: firma, footer, impaginazione, X/Y/Scala e prima slide conservano il comportamento approvato. L’anteprima continua a usare il medesimo renderer dell’export, senza controlli aggiunti alla finestra Condividi.
 
-## Pipeline dedicata al ritratto dark
+## Ritratto dark dalla foto originale
 
 Il dark sceglie un trattamento indipendente da `blendMode`, salvato nello stesso oggetto editoriale come `quote_portrait.darkPreset`. La scelta vale per Post e Story. Giorni senza un preset, o con valori non validi, usano **Normale**, il nuovo default più conservativo. Le posizioni, la firma e il footer restano unici; non sono stati aggiunti slider o un secondo sistema compositivo.
 
-- **Normale** (`normal`): conserva colori e ordine dei toni della sorgente, comprimendoli nella gamma calda della carta scura; nessuna estrazione di contorni.
-- **Disegno chiaro** (`chalk`): trasferimento monocromatico caldo, con curva tonale non lineare adattata alla densità dei segni.
-- **Incisione morbida** (`engraving`): base monocromatica leggermente ammorbidita e approfondimento locale dei tratti scuri. Non usa gradienti assoluti, che illuminerebbero entrambi i lati del contorno.
-- **Automatico dark** (`auto`): sceglie Normale per sorgenti colorate o con ombre dense, Disegno chiaro per matita tenue, Incisione morbida per gli altri disegni. Può quindi coincidere con un preset manuale: non è una quarta intensità.
+- **Normale** (`normal`, default): compositing source-over dell’immagine originale, senza filtri. Un pixel opaco mantiene esattamente il suo RGB; un pixel trasparente conserva la carta.
+- **Fusione morbida** (`soft`): stessi colori originali, opacità complessiva dell’82%.
+- **Fusione con la carta** (`paper`): 82% dei colori originali più 18% di fusione soft-light con i pixel reali della carta, conservando l’alpha originale.
+- **Fusione profonda** (`deep`): 72% dei colori originali più 28% di fusione multiply con la carta, opacità complessiva del 94%. La componente originale resta prevalente.
 
-Dopo la pulizia comune dello scan, il modulo `portrait-dark.server.ts` distingue il fondo chiaro connesso al perimetro dalle alte luci racchiuse nel disegno. Il fondo esterno diventa trasparente, mentre le zone chiare interne al volto restano presenti: eliminarle lasciava vuoti scuri e favoriva l’aspetto radiografico. Una lieve attenuazione verso l’interno evita aloni esterni, senza maschere geometriche. La preparazione precede il crop di X/Y/Scala; i limiti geometrici continuano a essere misurati sul disegno originale, quindi la composizione non cambia al variare del preset.
+Il renderer dark parte dall’immagine editoriale già risolta per la giornata: normale decodifica, orientamento EXIF, conversione sRGB e ridimensionamento/crop approvati. Non chiama `preparePortraitInk` per il ritratto dark e non riceve pixel puliti dal renderer light. Il modulo `portrait-dark.server.ts` esegue soltanto il compositing sopra la carta. Sono eliminate rimozione dei bianchi, maschere del fondo, inversioni, curve adattive, incisioni ed estrazione dei contorni.
 
-L’ipotesi dell’inversione controllata è implementata in Disegno chiaro come densità `D = 1 − luminanza`, normalizzata sul percentile 95 dei segni e poi ribilanciata con `1 − √D` nella gamma calda. L’output conserva l’ordine positivo dei toni: occhi e capelli originali scuri restano più scuri delle alte luci del volto. Questa curva cambia la distribuzione dei mezzi toni, non soltanto la luminosità dell’output precedente. Normale evita questo trattamento artistico; Incisione morbida aggiunge una risposta spaziale distinta.
+La foto conserva anche il proprio fondo bianco o colorato: è una conseguenza intenzionale della nuova decisione editoriale. Un PNG già trasparente resta trasparente. Tutte le fusioni mantengono l’ordine positivo dei toni e i colori della sorgente; nessun preset trasforma gli occhi in segni chiari o rimuove le alte luci del volto.
 
-La segmentazione segue i segni esistenti: un contorno aperto può lasciare una zona chiara collegata al fondo e quindi trasparente; la trasparenza originale dei PNG resta rispettata. Non viene ricostruito semanticamente il volto e non vengono inventati tratti. I test misurano ordine tonale positivo, colore, curva dei mezzi toni, dettaglio locale e adattamento alla sorgente. Confermano la correzione tecnica dei casi critici sintetici, **non dimostrano un miglioramento estetico universale sui ritratti reali**. Come concordato, tale valutazione resta all’utente, senza test visivi browser. Il default Normale è la scelta prudente perché conserva più struttura della sorgente.
+X/Y/Scala, area disponibile, firme e footer conservano il sistema approvato. L’unico adattamento geometrico dark necessario riguarda il riferimento del distacco firma: i 24 px ora seguono il bordo visibile della foto, misurato sull’alpha originale, anziché i soli segni dopo la pulizia dei margini. Altrimenti la firma chiara potrebbe sovrapporsi al fondo bianco originale della foto. Font, upload, posizioni configurabili, fallback e separazione minima dal footer non cambiano. Il light continua a seguire i tratti visibili e resta identico.
 
-**Retrocompatibilità:** Contorni è rimosso dal selettore e dall’enum editoriale. Il vecchio valore `contours` viene normalizzato in `normal` nella lettura pubblica, nel payload di condivisione e nei salvataggi editoriali successivi. Gli altri identificativi salvati restano validi; il trattamento viene aggiornato. Nessuna migrazione SQL o scrittura massiva.
+**Retrocompatibilità:** `normal → normal`, `contours → normal`, `auto → normal`, `chalk → soft`, `engraving → paper`. La mappatura vale per lettura, richiesta pubblica, documenti locali e salvataggi editoriali successivi. Valori sconosciuti ricadono sul default Normale. Nessuna migrazione SQL o scrittura massiva.
 
 ## Rendering e fallback
 
 Il ritratto resta quello già risolto per la giornata, con priorità all’override editoriale e controllo dell’identità dell’autore. La prima slide mantiene il rendering esistente, con la sola modifica globale dell’URL stampato.
 
-Prima del compositing, il renderer stima il fondo chiaro da campioni del perimetro, corregge il colore della carta dello scan e neutralizza progressivamente le alte luci. Una ricerca delle aree chiare connesse ai bordi rafforza la pulizia del fondo. Questa preparazione conserva alpha e tratti scuri/colorati e non introduce maschere geometriche o vignette. In light applica poi la fusione approvata; soltanto il ritratto dark attraversa la nuova pipeline locale. La firma caricata conserva il compositing approvato.
+Soltanto per il ritratto light, il renderer stima il fondo chiaro da campioni del perimetro, corregge il colore della carta dello scan e neutralizza progressivamente le alte luci. Una ricerca delle aree chiare connesse ai bordi rafforza la pulizia del fondo. Questa preparazione conserva alpha e tratti scuri/colorati e non introduce maschere geometriche o vignette. Il ritratto dark compone invece i pixel originali. La firma caricata conserva la preparazione e il compositing approvati.
 
 Firma in Jane Austen e footer compatto su due righe, con marchio, data, URL principale e sigillo. Posizione, firma e footer rispettano le aree sicure Post/Story. L’anteprima usa la seconda PNG del medesimo endpoint che genera i download; JPEG e PNG usano la stessa elaborazione.
 
@@ -101,13 +101,22 @@ I footer raster usano `getCanonicalBaseUrl()`. I watermark DOM/canvas che già o
 - Typecheck, build di produzione, lint mirato e `git diff --check` riusciti.
 - Nessun test visivo browser o dispositivo; nessuna scrittura sul database reale.
 
-## Verifiche della razionalizzazione dark
+## Verifiche della razionalizzazione dark precedente (5192be6)
 
 - **188/188 test pertinenti**, typecheck, build di produzione, lint mirato e `git diff --check` riusciti.
 - Tre trattamenti manuali distinti verificati su campioni multitonali e colorati: conservazione cromatica, curva non lineare e risposta locale; selezione automatica verificata su tre tipi di sorgente.
 - Normale disponibile e persistente nello stesso JSON; Contorni assente dalla UI, con migrazione sicura verificata attraverso Home, richiesta pubblica e salvataggio editoriale con database simulato.
 - Confronto con `339da89` su **24 configurazioni**: prima slide, geometria, firma tipografica/caricata e footer identici; tutte le seconde slide light identiche byte per byte.
 - L’anteprima riceve gli stessi PNG del renderer export per tutti i preset, Post e Story. Nessun controllo aggiunto alla finestra Condividi.
+
+## Revisione dark definitiva: verifica tecnica
+
+- **188/188 test pertinenti**, typecheck, build di produzione, lint mirato e `git diff --check` riusciti.
+- Quattro preset dalla sorgente originale; Normale conserva esattamente RGB opachi, colori, neri e bianchi. Alpha parziale e trasparenza verificati; gli altri preset conservano l’ordine tonale positivo.
+- JPEG originale e sfondo chiaro/colorato verificati negli export Post e Story; differenze fra opacità, soft-light e multiply moderate misurate sui pixel.
+- Tutti i vecchi preset mappati nel JSON editoriale esistente, con Home, richiesta pubblica e salvataggio verificati su database simulato.
+- Confronto con `5192be6` su **24 configurazioni**: prima slide, area del ritratto e footer identici; light interamente identico byte per byte, inclusa geometria. In dark il distacco firma segue la foto originale per evitare sovrapposizioni.
+- Anteprima/export usano lo stesso renderer nei due formati, per tutti e quattro i preset. Nessun test visivo browser o dispositivo; la verifica estetica finale resta all’utente. Nessuna scrittura sul database reale.
 
 ## File interessati
 

@@ -5,7 +5,7 @@ import type { ShareAssets } from './assets.server.ts';
 import { prepareShareArtwork } from './artwork.server.ts';
 import { createPaperPixels } from './paper.server.ts';
 import { getQuotePortraitPosition, getQuoteSignaturePosition, normalizeQuotePortraitBlendMode, normalizeQuotePortraitDarkPreset, normalizeQuotePortraitPosition, sanitizeQuotePortraitConfig, type QuotePortraitBlendMode, type QuotePortraitConfig, type QuotePortraitPosition } from './quote-portrait.ts';
-import { blendDarkPortraitInk, prepareDarkPortraitInk } from './portrait-dark.server.ts';
+import { blendDarkPortraitPixels, getDarkPortraitBounds } from './portrait-dark.server.ts';
 import { getShareFrame, getShareSeal, measureShareNodes } from './renderer.server.ts';
 import { ShareCompactFooter } from '../../components/share/ShareRevealFooter.ts';
 import { getPortraitInkBounds, preparePortraitInk } from './portrait-ink.server.ts';
@@ -114,21 +114,18 @@ export async function renderQuotePortrait(payload: QuoteSharePayload, options: Q
     let portraitInk: ShareLayoutBox | undefined;
     if (width > 0 && height > 0) {
       const resized = await sharp(source.data).resize(placement.width, placement.height, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
-      const cleaned = preparePortraitInk(resized, placement.width, placement.height);
-      const portrait = await sharp(cleaned, { raw: { width: placement.width, height: placement.height, channels: 4 } })
+      const portraitPixels = options.theme === 'dark' ? resized : preparePortraitInk(resized, placement.width, placement.height);
+      const portrait = await sharp(portraitPixels, { raw: { width: placement.width, height: placement.height, channels: 4 } })
         .extract({ left: left - placement.left, top: top - placement.top, width, height }).raw().toBuffer();
       if (options.theme === 'dark') {
-        const darkInk = await prepareDarkPortraitInk(cleaned, placement.width, placement.height, normalizeQuotePortraitDarkPreset(config.darkPreset));
-        const croppedInk = await sharp(darkInk, { raw: { width: placement.width, height: placement.height, channels: 4 } })
-          .extract({ left: left - placement.left, top: top - placement.top, width, height }).raw().toBuffer();
-        paper = blendDarkPortraitInk(paper, croppedInk, frame.width, width, height, left, top);
+        paper = blendDarkPortraitPixels(paper, portrait, frame.width, width, height, left, top, normalizeQuotePortraitDarkPreset(config.darkPreset));
       } else paper = blendQuotePortraitPixels(paper, portrait, frame.width, width, height, left, top, 'light', normalizeQuotePortraitBlendMode(config.blendMode));
-      const ink = getPortraitInkBounds(portrait, width, height);
+      const ink = options.theme === 'dark' ? getDarkPortraitBounds(portrait, width, height) : getPortraitInkBounds(portrait, width, height);
       if (ink) portraitInk = { name: 'portrait-ink', ...ink, left: left + ink.left, top: top + ink.top };
     }
     const portraitBottom = portraitInk ? portraitInk.top + portraitInk.height
       : Math.max(area.top, Math.min(area.top + area.height, placement.top + placement.height));
-    // Follow the drawing's visible ink, rather than its scan margins or the footer.
+    // Follow visible ink in Light, original photo/alpha in Dark, with the same gap.
     const gap = uploaded ? Math.max(12, signatureGap + uploaded.position.imageOffsetY * 0.8) : signatureGap;
     const signatureTop = Math.min(maxSignatureTop, portraitBottom + gap);
     const boxes: ShareLayoutBox[] = [{ name: 'portrait-area', ...area }, ...(portraitInk ? [portraitInk] : [])];

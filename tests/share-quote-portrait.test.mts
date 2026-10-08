@@ -177,7 +177,7 @@ test('Portrait signature contains only the exact author in local Jane Austen, ce
 });
 
 for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) {
-  test(`Two-slide ${format}/${theme}: first slide is byte-identical, white disappears, signature and portrait stay in safe areas`, async () => {
+  test(`Two-slide ${format}/${theme}: first slide is byte-identical, source stock follows the theme and composition stays in safe areas`, async () => {
     const portraitImageUrl = await drawing();
     const options = { format, theme, imageFormat: 'png' as const, composition: 'signature' as const };
     const payload = { ...DEV_QUOTE, portraitImageUrl };
@@ -209,10 +209,10 @@ for (const format of ['post', 'story'] as const) for (const theme of ['light', '
     const placement = getQuotePortraitPlacement(200, 280, area, position);
     const sample = (x: number, y: number) => (Math.round(y) * info.width + Math.round(x)) * 3;
     const white = sample(placement.left + placement.width * 0.15, placement.top + placement.height * 0.15);
-    assert.deepEqual(pixels.subarray(white, white + 3), paper.subarray(white, white + 3));
+    assert.deepEqual(pixels.subarray(white, white + 3), theme === 'light' ? paper.subarray(white, white + 3) : Buffer.from([255, 255, 255]));
     const ink = sample(placement.left + placement.width / 2, placement.top + placement.height * 0.4);
-    assert.ok(theme === 'light' ? pixels[ink] < paper[ink] - 100 : pixels[ink] > paper[ink] && pixels[ink] < paper[ink] + 80,
-      'A broad solid fill keeps a restrained positive tone on dark paper.');
+    assert.ok(theme === 'light' ? pixels[ink] < paper[ink] - 100 : pixels[ink] === 32,
+      'Dark Normal keeps original pixels while Light integrates the drawing in paper.');
   });
 }
 
@@ -320,7 +320,7 @@ test('Pale grey and tinted scan stock disappears while dark features, chromatic 
   }
 });
 
-test('Cleaned stock exposes exact paper pixels in both themes, including the original perimeter', async () => {
+test('Light removes scan stock while Dark Normal preserves the original stock, including its perimeter', async () => {
   const bytes = await sharp({ create: { width: 80, height: 100, channels: 4, background: '#efeae1' } })
     .composite([{ input: await sharp({ create: { width: 20, height: 30, channels: 4, background: '#28241e' } }).png().toBuffer(), left: 30, top: 35 }]).png().toBuffer();
   const payload = { ...DEV_QUOTE, portraitImageUrl: `data:image/png;base64,${bytes.toString('base64')}` };
@@ -331,7 +331,7 @@ test('Cleaned stock exposes exact paper pixels in both themes, including the ori
     const pixels = await sharp(second.image).removeAlpha().raw().toBuffer(), paper = createPaperPixels(result.layout.width, result.layout.height, theme);
     for (const [x, y] of [[placement.left + 2, placement.top + 2], [placement.left + placement.width / 2, placement.top + 8]]) {
       const offset = (Math.round(y) * result.layout.width + Math.round(x)) * 3;
-      assert.deepEqual(pixels.subarray(offset, offset + 3), paper.subarray(offset, offset + 3));
+      assert.deepEqual(pixels.subarray(offset, offset + 3), theme === 'light' ? paper.subarray(offset, offset + 3) : Buffer.from([239, 234, 225]));
     }
   }
 });

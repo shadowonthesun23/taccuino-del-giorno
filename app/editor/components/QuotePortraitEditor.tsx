@@ -70,12 +70,12 @@ export function QuotePortraitEditor({ value, previewPayload, onChange, disabled 
           <select id={`${id}-dark-preset`} disabled={controlsDisabled || !hasImage} value={normalizeQuotePortraitDarkPreset(value.darkPreset)}
             aria-describedby={`${id}-dark-hint`} onChange={event => onChange({ ...value, darkPreset: normalizeQuotePortraitDarkPreset(event.target.value) })}>
             <option value="normal">Normale · consigliato</option>
-            <option value="chalk">Disegno chiaro</option>
-            <option value="engraving">Incisione morbida</option>
-            <option value="auto">Automatico dark</option>
+            <option value="soft">Fusione morbida</option>
+            <option value="paper">Fusione con la carta</option>
+            <option value="deep">Fusione profonda</option>
           </select>
         </label>
-        <p id={`${id}-dark-hint`} className={styles.hint}>Normale conserva colori e toni del ritratto. Disegno chiaro trasferisce i toni in gesso caldo; Incisione morbida lavora sui dettagli locali. Automatico sceglie in base a colore, ombre e tratti. Il preset vale per Post e Story.</p>
+        <p id={`${id}-dark-hint`} className={styles.hint}>In Dark tutti gli stili partono dalla foto originale, conservando anche il fondo dell’immagine. Normale la mostra senza filtri; le fusioni la integrano gradualmente nella carta. Il preset vale per Post e Story.</p>
         <button type="button" className={styles.reset} disabled={controlsDisabled || !value[format]}
           onClick={() => { const next = { ...value }; delete next[format]; onChange(next); }}>Centra il ritratto · {format === 'post' ? 'Post' : 'Story'}</button>
         {!hasImage && <p className={styles.hint}>Serve il ritratto della figura associata alla citazione. In sua assenza viene esportata la sola citazione.</p>}

@@ -5,8 +5,11 @@ import { normalizeEditorialMediaValue } from '../editorial-media.ts';
 export type QuoteShareVariant = 'standard' | 'portrait';
 export const QUOTE_PORTRAIT_BLEND_MODES = ['multiply', 'normal', 'darken'] as const;
 export type QuotePortraitBlendMode = typeof QUOTE_PORTRAIT_BLEND_MODES[number];
-export const QUOTE_PORTRAIT_DARK_PRESETS = ['normal', 'chalk', 'engraving', 'auto'] as const;
+export const QUOTE_PORTRAIT_DARK_PRESETS = ['normal', 'soft', 'paper', 'deep'] as const;
 export type QuotePortraitDarkPreset = typeof QUOTE_PORTRAIT_DARK_PRESETS[number];
+const LEGACY_DARK_PRESETS: Record<string, QuotePortraitDarkPreset> = {
+  contours: 'normal', auto: 'normal', chalk: 'soft', engraving: 'paper',
+};
 export type QuotePortraitPosition = Pick<ShareRevealConfig, 'imageOffsetX' | 'imageOffsetY' | 'imageScale'>;
 export interface QuotePortraitConfig extends Partial<Record<ShareFormat, QuotePortraitPosition>> {
   blendMode?: QuotePortraitBlendMode;
@@ -24,7 +27,7 @@ export function normalizeQuotePortraitBlendMode(value: unknown): QuotePortraitBl
   return QUOTE_PORTRAIT_BLEND_MODES.includes(value as QuotePortraitBlendMode) ? value as QuotePortraitBlendMode : 'multiply';
 }
 export function normalizeQuotePortraitDarkPreset(value: unknown): QuotePortraitDarkPreset {
-  // Includes the retired "contours" value: old compositions safely use Normal.
+  if (typeof value === 'string' && Object.hasOwn(LEGACY_DARK_PRESETS, value)) return LEGACY_DARK_PRESETS[value];
   return QUOTE_PORTRAIT_DARK_PRESETS.includes(value as QuotePortraitDarkPreset) ? value as QuotePortraitDarkPreset : 'normal';
 }
 
@@ -45,7 +48,8 @@ export function sanitizeQuotePortraitConfig(value: unknown): QuotePortraitConfig
   const portrait: QuotePortraitConfig = { ...positions,
     ...(QUOTE_PORTRAIT_BLEND_MODES.includes(config.blendMode as QuotePortraitBlendMode)
       ? { blendMode: normalizeQuotePortraitBlendMode(config.blendMode) } : {}),
-    ...(QUOTE_PORTRAIT_DARK_PRESETS.includes(config.darkPreset as QuotePortraitDarkPreset) || config.darkPreset === 'contours'
+    ...(QUOTE_PORTRAIT_DARK_PRESETS.includes(config.darkPreset as QuotePortraitDarkPreset)
+      || typeof config.darkPreset === 'string' && Object.hasOwn(LEGACY_DARK_PRESETS, config.darkPreset)
       ? { darkPreset: normalizeQuotePortraitDarkPreset(config.darkPreset) } : {}),
   };
   const signature = config.signature;

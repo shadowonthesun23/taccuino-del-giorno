@@ -163,7 +163,7 @@ test('Quote Editor previews the exact second PNG for Light blends and dedicated 
   await fixture(async ({ requests, tick, click, render, blobs, update }) => {
     for (const format of ['post', 'story'] as const) for (const theme of ['light', 'dark'] as const) {
       const treatments = theme === 'light'
-        ? QUOTE_PORTRAIT_BLEND_MODES.map(blendMode => ({ blendMode, darkPreset: 'auto' as const }))
+        ? QUOTE_PORTRAIT_BLEND_MODES.map(blendMode => ({ blendMode, darkPreset: 'normal' as const }))
         : QUOTE_PORTRAIT_DARK_PRESETS.map(darkPreset => ({ blendMode: 'darken' as const, darkPreset }));
       for (const treatment of treatments) {
         const configured = { ...quote, portraitConfig: { ...quote.portraitConfig, ...treatment } };
