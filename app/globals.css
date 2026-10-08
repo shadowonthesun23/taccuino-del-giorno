@@ -13986,7 +13986,7 @@ body.museum-room-open :is(
   backdrop-filter: blur(16px) saturate(0.9);
   display: flex;
   justify-content: space-between;
-  min-height: 21rem;
+  min-height: 23.5rem;
   box-sizing: border-box;
   flex-direction: column;
   padding: 1.25rem clamp(1.25rem, 5vw, 2.5rem);
@@ -14043,7 +14043,7 @@ body.museum-room-open :is(
 
 .loading-notebook-paper .loading-date-line {
   color: #674931;
-  font-size: 2rem;
+  font-size: 1.6875rem;
   font-style: normal;
   font-weight: 400;
   letter-spacing: 0.01em;
