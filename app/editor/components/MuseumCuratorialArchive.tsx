@@ -100,7 +100,7 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
         if (cancelled) return;
         const loaded = Array.isArray(payload.records) ? payload.records : [];
         setRecords(loaded);
-        setPersistedRecords(loaded);
+        setPersistedRecords(loaded.filter((record) => record.origin !== 'legacy'));
         setAvailable(payload.available === true);
         setCatalogReady(payload.catalogReady === true);
         setInvalidRecordCount(payload.invalidRecords ?? 0);
@@ -119,6 +119,8 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
     return counts;
   }, [records]);
   const withDetails = catalog.filter((artwork) => recordCounts.has(artwork.id)).length;
+  const savedArtworks = new Set(persistedRecords.map((record) => record.artworkId)).size;
+  const demoArtworks = catalog.filter((artwork) => records.some((record) => record.artworkId === artwork.id && record.origin === 'legacy')).length;
   const needsReview = invalidRecordCount + records.filter((record) => record.status === 'review'
     || catalog.some((artwork) => artwork.id === record.artworkId && isStale(record, artwork))).length;
 
@@ -146,11 +148,11 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
     }
     try {
       const input = JSON.parse(importText) as unknown;
-      return { result: validateMuseumCuratorialImport(input, catalog, records) };
+      return { result: validateMuseumCuratorialImport(input, catalog, persistedRecords) };
     } catch {
       return { result: { details: [], errors: [], warnings: [], newCount: 0, updateCount: 0, unchangedCount: 0, changeCount: 0 }, message: 'Il testo non è JSON valido.' };
     }
-  }, [catalog, importText, records]);
+  }, [catalog, importText, persistedRecords]);
 
   const editPreview = useMemo(() => {
     if (!selectedArtwork || !selectedDetail) return null;
@@ -181,7 +183,7 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
     if (!response.ok || !payload) throw new Error('Rilettura dell’archivio non riuscita.');
     const loaded = payload.records ?? [];
     setRecords(loaded);
-    setPersistedRecords(loaded);
+    setPersistedRecords(loaded.filter((record) => record.origin !== 'legacy'));
     setAvailable(payload.available === true);
     setCatalogReady(payload.catalogReady === true);
     setInvalidRecordCount(payload.invalidRecords ?? 0);
@@ -234,7 +236,7 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
   const confirmImport = async () => {
     const preview = parsedPreview?.result;
     if (!preview || preview.errors.length || !available || !catalogReady || !preview.changeCount) return;
-    const existingById = new Map(records.map((record) => [record.id, record]));
+    const existingById = new Map(persistedRecords.map((record) => [record.id, record]));
     const details = preview.details.filter((detail) => {
       const prior = existingById.get(detail.id);
       return !prior || !sameMuseumCuratorialContent(prior, detail);
@@ -283,7 +285,7 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
         <span className={styles.summaryCopy}>
           <span className={styles.kicker}>EDITOR STAGIONI</span>
           <strong>Archivio curatoriale</strong>
-          <small>{catalog.length} opere · {withDetails} con approfondimenti · {Math.max(0, catalog.length - withDetails)} senza</small>
+          <small>{catalog.length} opere · {savedArtworks} con dati salvati · {demoArtworks} con esempio locale · {Math.max(0, catalog.length - withDetails)} senza</small>
         </span>
         <span className={styles.summaryAside}>{needsReview ? `${needsReview} da verificare` : 'Gestione e importazione JSON'}</span>
       </summary>
@@ -295,15 +297,17 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
           {available && catalogReady ? <strong>Salvataggio attivo</strong> : <strong>Anteprima disponibile · salvataggio disabilitato</strong>}
         </div>
 
-        <section className={styles.importPanel} aria-labelledby="museum-curatorial-import-title">
-          <div className={styles.sectionHeading}>
-            <div><span className={styles.kicker}>BUNDLE JSON · SCHEMA {MUSEUM_CURATORIAL_SCHEMA_VERSION}</span><h3 id="museum-curatorial-import-title">Importa JSON</h3></div>
-            <label className={styles.fileButton}>Scegli file .json<input type="file" accept="application/json,.json" onChange={(event) => void receiveFile(event)} /></label>
-          </div>
-          <p className={styles.sectionNote}>Puoi incollare un record o un gruppo di opere. Il catalogo non viene duplicato nel file; l’importazione non elimina i record assenti dal bundle.</p>
-          <label className={styles.visuallyHidden} htmlFor="museum-curatorial-json">Testo JSON da validare e importare</label>
-          <textarea id="museum-curatorial-json" className={styles.jsonInput} value={importText} onChange={(event) => setImportText(event.target.value)} placeholder={'{\n  "schemaVersion": 1,\n  "details": []\n}'} spellCheck={false} />
-          {parsedPreview ? (
+        <details className={styles.importPanel}>
+          <summary className={styles.importSummary}><span className={styles.kicker}>BUNDLE JSON · SCHEMA {MUSEUM_CURATORIAL_SCHEMA_VERSION}</span><strong id="museum-curatorial-import-title">Importa JSON</strong></summary>
+          <div className={styles.importContent}>
+            <div className={styles.sectionHeading}>
+              <span className={styles.sectionNote}>Verifica il bundle prima di confermare.</span>
+              <label className={styles.fileButton}>Scegli file .json<input type="file" accept="application/json,.json" onChange={(event) => void receiveFile(event)} /></label>
+            </div>
+            <p className={styles.sectionNote}>Puoi incollare un record o un gruppo di opere. Il catalogo non viene duplicato nel file; l’importazione non elimina i record assenti dal bundle.</p>
+            <label className={styles.visuallyHidden} htmlFor="museum-curatorial-json">Testo JSON da validare e importare</label>
+            <textarea id="museum-curatorial-json" className={styles.jsonInput} value={importText} onChange={(event) => setImportText(event.target.value)} placeholder={'{\n  "schemaVersion": 1,\n  "details": []\n}'} spellCheck={false} />
+            {parsedPreview ? (
             <div className={styles.preview} aria-live="polite">
               <div className={styles.previewCounts}>
                 <span><strong>{parsedPreview.result.details.length}</strong> validi</span>
@@ -322,8 +326,9 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
                 onClick={() => void confirmImport()}
               >{busy ? 'Salvataggio…' : `Conferma importazione · ${parsedPreview.result.changeCount} modifiche`}</button>
             </div>
-          ) : null}
-        </section>
+            ) : null}
+          </div>
+        </details>
 
         <div className={styles.archiveTools}>
           <div className={styles.sectionHeading}>
@@ -354,7 +359,7 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
             {selectedArtwork ? (
               <section className={styles.detailEditor} aria-label={`Archivio curatoriale per ${selectedArtwork.title}`}>
                 <div className={styles.artworkMeta}><strong>{selectedArtwork.title}</strong><span>{selectedArtwork.artist} · {selectedArtwork.year || 'data non indicata'}</span></div>
-                {selectedRecords.length ? <div className={styles.detailTabs} aria-label="Approfondimenti dell’opera">{selectedRecords.map((record, index) => <button type="button" key={record.id} className={record.id === selectedDetail?.id ? styles.detailTabActive : styles.detailTab} onClick={() => setSelectedDetailId(record.id)}>{record.title || `Dettaglio ${index + 1}`}<small>{STATUS_LABELS[record.status]}</small></button>)}</div> : <p className={styles.emptyState}>Quest’opera non ha ancora approfondimenti.</p>}
+                {selectedRecords.length ? <div className={styles.detailTabs} aria-label="Approfondimenti dell’opera">{selectedRecords.map((record, index) => <button type="button" key={record.id} className={record.id === selectedDetail?.id ? styles.detailTabActive : styles.detailTab} onClick={() => setSelectedDetailId(record.id)}>{record.title || `Dettaglio ${index + 1}`}<small>{!persistedRecords.some((saved) => saved.id === record.id) ? record.origin === 'legacy' ? 'Dimostrativo locale · non salvato' : 'Bozza locale · non salvata' : record.status === 'published' && record.isPrimary && !isStale(record, selectedArtwork) ? 'Pubblicato nel Museo' : `Salvato · ${STATUS_LABELS[record.status]}`}</small></button>)}</div> : <p className={styles.emptyState}>Quest’opera non ha ancora approfondimenti.</p>}
                 {!selectedDetail ? <button type="button" className={styles.secondaryButton} onClick={addDetail}>Crea una bozza curatoriale</button> : (
                   <>
                     <div className={styles.previewImageFrame}>
@@ -382,13 +387,16 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
                       </div>
                       <label><span>Classe del contenuto</span><select value={selectedDetail.contentClass} onChange={(event) => updateSelected({ contentClass: event.target.value as MuseumCuratorialDetail['contentClass'] })}><option value="documented">Documentato</option><option value="descriptive">Descrittivo</option><option value="insufficient_sources">Fonti insufficienti · non pubblicabile</option></select></label>
                       <label className={styles.primaryToggle}><input type="checkbox" checked={selectedDetail.isPrimary} onChange={(event) => updateSelected({ isPrimary: event.target.checked })} /><span>Dettaglio principale per quest’opera</span></label>
-                      <div className={styles.fieldPair}>
-                        {(['focusX', 'focusY', 'radiusX', 'radiusY'] as const).map((key) => <label key={key}><span>{key}</span><input type="number" min={key.startsWith('radius') ? 0.001 : 0} max={key.startsWith('radius') ? 0.5 : 1} step="0.001" value={selectedDetail.focus[key]} onChange={(event) => updateSelected({ focus: { ...selectedDetail.focus, [key]: Number(event.target.value) } })} /></label>)}
-                      </div>
-                      <div className={styles.fieldPair}>
-                        <label><span>Raggio iride X (facoltativo)</span><input type="number" min="0.001" max="0.5" step="0.001" value={selectedDetail.irisRadii?.radiusX ?? ''} onChange={(event) => updateSelected({ irisRadii: event.target.value ? { ...(selectedDetail.irisRadii ?? { radiusX: 0.1, radiusY: 0.1 }), radiusX: Number(event.target.value) } : undefined })} /></label>
-                        <label><span>Raggio iride Y (facoltativo)</span><input type="number" min="0.001" max="0.5" step="0.001" value={selectedDetail.irisRadii?.radiusY ?? ''} onChange={(event) => updateSelected({ irisRadii: event.target.value ? { ...(selectedDetail.irisRadii ?? { radiusX: 0.1, radiusY: 0.1 }), radiusY: Number(event.target.value) } : undefined })} /></label>
-                      </div>
+                      <details className={styles.preciseFields}>
+                        <summary>Regolazioni precise</summary>
+                        <div className={styles.fieldPair}>
+                          {(['focusX', 'focusY', 'radiusX', 'radiusY'] as const).map((key) => <label key={key}><span>{key}</span><input type="number" min={key.startsWith('radius') ? 0.001 : 0} max={key.startsWith('radius') ? 0.5 : 1} step="0.001" value={Number(selectedDetail.focus[key].toFixed(3))} onChange={(event) => updateSelected({ focus: { ...selectedDetail.focus, [key]: Number(event.target.value) } })} /></label>)}
+                        </div>
+                        <div className={styles.fieldPair}>
+                          <label><span>Raggio iride X (facoltativo)</span><input type="number" min="0.001" max="0.5" step="0.001" value={selectedDetail.irisRadii ? Number(selectedDetail.irisRadii.radiusX.toFixed(3)) : ''} onChange={(event) => updateSelected({ irisRadii: event.target.value ? { ...(selectedDetail.irisRadii ?? { radiusX: 0.1, radiusY: 0.1 }), radiusX: Number(event.target.value) } : undefined })} /></label>
+                          <label><span>Raggio iride Y (facoltativo)</span><input type="number" min="0.001" max="0.5" step="0.001" value={selectedDetail.irisRadii ? Number(selectedDetail.irisRadii.radiusY.toFixed(3)) : ''} onChange={(event) => updateSelected({ irisRadii: event.target.value ? { ...(selectedDetail.irisRadii ?? { radiusX: 0.1, radiusY: 0.1 }), radiusY: Number(event.target.value) } : undefined })} /></label>
+                        </div>
+                      </details>
                       <details className={styles.translationFields}>
                         <summary>Traduzioni curate · IT / EN / FR / DE / ES / PT</summary>
                         <p>Non vengono generate automaticamente. Se una lingua manca, il Museo indica che il testo è in italiano.</p>

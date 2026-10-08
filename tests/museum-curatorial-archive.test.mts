@@ -10,6 +10,7 @@ import {
   museumCuratorialDetailsToBundle,
   sameMuseumCuratorialContent,
   validateMuseumCuratorialImport,
+  withMuseumCuratorialPrototypes,
   type MuseumCuratorialDetail,
 } from '../lib/museum-curatorial-archive.ts';
 import { MUSEUM_GUIDED_OBSERVATIONS } from '../lib/museum-guided-observation.ts';
@@ -59,6 +60,20 @@ test('re-import is idempotent by stable UUID, and edits are counted as updates',
   const orderedTranslationsA = { ...first.details[0]!, translations: { EN: { title: 'Title' }, FR: { note: 'Note' } } };
   const orderedTranslationsB = { ...first.details[0]!, translations: { FR: { note: 'Note' }, EN: { title: 'Title' } } };
   assert.equal(sameMuseumCuratorialContent(orderedTranslationsA, orderedTranslationsB), true);
+});
+
+test('local prototypes do not count as saved updates and disappear per artwork after saving', () => {
+  const fresh = validateMuseumCuratorialImport(example, catalog, []);
+  const saved = [fresh.details[0]!];
+  assert.equal(validateMuseumCuratorialImport(example, catalog, []).newCount, 3);
+  assert.equal(validateMuseumCuratorialImport(example, catalog, saved).newCount, 2);
+  assert.equal(validateMuseumCuratorialImport(example, catalog, saved).unchangedCount, 1);
+  const visible = withMuseumCuratorialPrototypes(saved);
+  assert.equal(visible.length, 3);
+  assert.equal(visible.filter((detail) => detail.artworkId === saved[0]!.artworkId).length, 1);
+  assert.equal(visible.filter((detail) => detail.origin === 'legacy').length, 2);
+  const draft = { ...saved[0]!, status: 'draft' as const };
+  assert.equal(withMuseumCuratorialPrototypes([draft]).find((detail) => detail.artworkId === draft.artworkId)?.status, 'draft');
 });
 
 test('one import supports several details on one work and a group spanning works', () => {
@@ -209,7 +224,9 @@ test('the Museum route serves the matching local demo note if its table has not 
   const api = {} as Record<string, (...args: never[]) => unknown>;
   const query = {
     select() { return this; }, eq() { return this; },
-    maybeSingle: async () => ({ data: null, error: new Error('relation does not exist') }),
+    then(resolve: (value: unknown) => unknown, reject: (error: unknown) => unknown) {
+      return Promise.resolve({ data: null, error: new Error('relation does not exist') }).then(resolve, reject);
+    },
   };
   const dependencies: Record<string, unknown> = {
     'next/server': { NextResponse: { json: (value: unknown, init?: ResponseInit) => new Response(JSON.stringify(value), init) } },
@@ -228,6 +245,94 @@ test('the Museum route serves the matching local demo note if its table has not 
   const noPrototype = await (api.GET as (request: Request) => Promise<Response>)(new Request('https://local.test/api/museum/curatorial-detail?artworkId=botticelli-primavera'));
   const emptyPayload = await noPrototype.json() as { detail: unknown };
   assert.equal(emptyPayload.detail, null);
+});
+
+test('isolated Editor route mock distinguishes prototypes, saved rows, re-imports and write protection', async () => {
+  const source = readFileSync(new URL('../app/api/editor/museum-curatorial-details/route.ts', import.meta.url), 'utf8');
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
+  const api = {} as Record<string, (...args: never[]) => unknown>;
+  const actor = '00000000-0000-4000-8000-000000000100';
+  let authorized = true;
+  let rows: Array<Record<string, unknown>> = [];
+  let rpcCalls = 0;
+  const table = {
+    select() { return this; },
+    order: async () => ({ data: rows, error: null }),
+    then(resolve: (value: unknown) => unknown, reject: (error: unknown) => unknown) {
+      return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
+    },
+  };
+  const dependencies: Record<string, unknown> = {
+    'next/server': { NextResponse: { json: (value: unknown, init?: ResponseInit) => new Response(JSON.stringify(value), init) } },
+    '@/lib/editor-auth': { getEditorAuthorization: async () => authorized
+      ? ({ ok: true, userId: actor }) : ({ ok: false, status: 401, message: 'Unauthorized' }) },
+    '@/lib/museum-curatorial-archive': await import('../lib/museum-curatorial-archive.ts'),
+    '@/lib/seasonal-artwork': await import('../lib/seasonal-artwork.ts'),
+    '@/lib/seasonal-artwork-server': { readSeasonalArtworkConfig: async () => ({ config: EMPTY_SEASONAL_ARTWORK_CONFIG, storageReady: true }) },
+    '@/lib/supabase/admin': { createAdminClient: () => ({
+      from: () => table,
+      rpc: async (_name: string, args: { p_rows: Array<Record<string, unknown>> }) => {
+        rpcCalls += 1;
+        rows = [...rows.filter((row) => !args.p_rows.some((incoming) => incoming.id === row.id)), ...args.p_rows];
+        return { data: args.p_rows, error: null };
+      },
+    }) },
+  };
+  runInNewContext(code, { exports: api, Response, URL, require: (name: string) => dependencies[name] });
+  const url = 'https://local.test/api/editor/museum-curatorial-details';
+  const get = async () => (await (api.GET as (request: Request) => Promise<Response>)(new Request(url))).json() as Promise<{ records: MuseumCuratorialDetail[] }>;
+  const write = async (method: 'POST' | 'PUT', body: unknown) => (api[method] as (request: Request) => Promise<Response>)(new Request(url, {
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  }));
+  assert.equal((await get()).records.filter((record) => record.origin === 'legacy').length, 3);
+  assert.equal((await write('POST', example)).status, 200);
+  assert.equal(rows.length, 3);
+  assert.equal((await get()).records.filter((record) => record.origin === 'legacy').length, 0);
+  assert.equal((await write('POST', example)).status, 200);
+  assert.equal(rows.length, 3);
+  const edited = structuredClone(example) as { schemaVersion: number; details: MuseumCuratorialDetail[] };
+  edited.details[0]!.note += ' Revisione di prova.';
+  assert.equal((await write('PUT', { schemaVersion: 1, details: [edited.details[0]] })).status, 200);
+  assert.equal((await get()).records.find((record) => record.id === edited.details[0]!.id)?.note, edited.details[0]!.note);
+  const conflict = { ...edited.details[0]!, id: '00000000-0000-4000-8000-000000000004', title: 'Secondo principale' };
+  assert.equal((await write('POST', { schemaVersion: 1, details: [conflict] })).status, 400);
+  assert.equal(rows.length, 3);
+  authorized = false;
+  assert.equal((await write('POST', example)).status, 401);
+  assert.equal(rpcCalls, 3);
+});
+
+test('Museum route uses the prototype only for an artwork with no saved rows', async () => {
+  const source = readFileSync(new URL('../app/api/museum/curatorial-detail/route.ts', import.meta.url), 'utf8');
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
+  const api = {} as Record<string, (...args: never[]) => unknown>;
+  let rows: Array<Record<string, unknown>> = [];
+  const table = {
+    select() { return this; }, eq() { return this; },
+    then(resolve: (value: unknown) => unknown, reject: (error: unknown) => unknown) {
+      return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
+    },
+  };
+  const dependencies: Record<string, unknown> = {
+    'next/server': { NextResponse: { json: (value: unknown, init?: ResponseInit) => new Response(JSON.stringify(value), init) } },
+    '@/lib/museum-curatorial-archive': await import('../lib/museum-curatorial-archive.ts'),
+    '@/lib/museum-guided-observation': await import('../lib/museum-guided-observation.ts'),
+    '@/lib/seasonal-artwork': { getSeasonalArtworkById },
+    '@/lib/seasonal-artwork-server': { readSeasonalArtworkConfig: async () => ({ config: EMPTY_SEASONAL_ARTWORK_CONFIG, storageReady: true }) },
+    '@/lib/supabase/admin': { createAdminClient: () => ({ from: () => table }) },
+  };
+  runInNewContext(code, { exports: api, Response, URL, require: (name: string) => dependencies[name] });
+  const get = async () => {
+    const response = await (api.GET as (request: Request) => Promise<Response>)(new Request('https://local.test/api/museum/curatorial-detail?artworkId=chase-gathering-autumn-flowers'));
+    return response.json() as Promise<{ available: boolean; detail: MuseumCuratorialDetail | null }>;
+  };
+  assert.equal((await get()).detail?.origin, 'legacy');
+  const saved = validateMuseumCuratorialImport(example, catalog, []).details[0]!;
+  rows = [museumCuratorialDetailToDatabase({ ...saved, status: 'draft' }, '00000000-0000-4000-8000-000000000100')];
+  assert.equal((await get()).detail, null);
+  rows = [museumCuratorialDetailToDatabase(saved, '00000000-0000-4000-8000-000000000100')];
+  assert.equal((await get()).detail?.origin, 'json');
+  assert.equal((await get()).available, true);
 });
 
 test('the migration keeps the catalog singular and protects one active primary with RLS and one RPC', () => {

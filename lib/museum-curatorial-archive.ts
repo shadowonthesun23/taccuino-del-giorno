@@ -78,6 +78,12 @@ export function getLegacyMuseumCuratorialDetails(): MuseumCuratorialDetail[] {
   }));
 }
 
+/** Saved rows own an artwork; a prototype is shown only until its first saved row exists. */
+export function withMuseumCuratorialPrototypes(saved: readonly MuseumCuratorialDetail[]): MuseumCuratorialDetail[] {
+  const savedArtworks = new Set(saved.map((detail) => detail.artworkId));
+  return [...saved, ...getLegacyMuseumCuratorialDetails().filter((detail) => !savedArtworks.has(detail.artworkId))];
+}
+
 export function museumCuratorialDetailToObservation(
   detail: MuseumCuratorialDetail | null | undefined,
   currentImageUrl: string,

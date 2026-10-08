@@ -17,12 +17,14 @@ export async function GET(request: Request) {
   const legacy = artwork ? getMuseumGuidedObservation(artworkId, artwork.imageUrl) : undefined;
   try {
     const { data, error } = await createAdminClient().from('museum_curatorial_details')
-      .select('*').eq('artwork_id', artworkId).eq('status', 'published').eq('is_primary', true)
-      .maybeSingle();
+      .select('*').eq('artwork_id', artworkId);
     if (error) throw error;
-    const detail = data ? museumCuratorialRowFromDatabase(data as Record<string, unknown>) : undefined;
+    const detail = (data ?? []).map((row) => museumCuratorialRowFromDatabase(row as Record<string, unknown>))
+      .find((record) => record?.status === 'published' && record.isPrimary);
     const imageMatches = Boolean(detail && artwork && detail.referenceImage.src === artwork.imageUrl);
-    return NextResponse.json({ available: true, detail: imageMatches ? detail : null }, { headers: NO_STORE });
+    const prototype = !data?.length ? getLegacyMuseumCuratorialDetails().find((record) => record.artworkId === artworkId) : undefined;
+    const fallback = prototype && artwork && prototype.referenceImage.src === artwork.imageUrl ? prototype : null;
+    return NextResponse.json({ available: true, detail: imageMatches ? detail : fallback }, { headers: NO_STORE });
   } catch {
     const prototype = getLegacyMuseumCuratorialDetails().find((detail) => detail.artworkId === artworkId);
     const fallback = prototype && artwork && prototype.referenceImage.src === artwork.imageUrl ? prototype : null;

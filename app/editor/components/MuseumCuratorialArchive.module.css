@@ -35,8 +35,12 @@
 .noticeOffline { background: rgba(246, 235, 214, 0.62); }
 .noticeDot { width: 7px; height: 7px; border-radius: 50%; background: #9b7b45; }
 .noticeReady .noticeDot { background: #687e55; }
-.importPanel, .archiveTools { display: grid; gap: 12px; }
 .importPanel { padding: 16px; border: 1px solid rgba(91, 69, 46, 0.14); border-radius: 11px; background: rgba(255, 253, 248, 0.56); }
+.importSummary { display: grid; gap: 3px; cursor: pointer; list-style: none; }
+.importSummary::-webkit-details-marker { display: none; }
+.importSummary strong { color: #3f362b; font: 600 18px/1.15 Georgia, 'Times New Roman', serif; }
+.importContent { display: grid; gap: 12px; padding-top: 14px; }
+.archiveTools { display: grid; gap: 12px; }
 .sectionHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sectionHeading h3 { margin: 3px 0 0; color: #3f362b; font: 600 18px/1.15 Georgia, 'Times New Roman', serif; }
 .sectionNote { max-width: 780px; margin: 0; color: #756b5b; font-size: 12px; line-height: 1.5; }
@@ -91,8 +95,9 @@
 .fieldPair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .primaryToggle { display: flex !important; align-items: center; gap: 8px !important; padding: 8px 9px; border: 1px solid rgba(100, 79, 52, 0.14); border-radius: 6px; background: rgba(245, 240, 228, 0.55); }
 .primaryToggle input { width: 14px !important; min-height: 14px !important; accent-color: #7a6546; }
-.translationFields { padding: 9px; border: 1px solid rgba(100, 79, 52, 0.13); border-radius: 7px; color: #655a48; }
-.translationFields summary { cursor: pointer; font-size: 11px; }
+.translationFields, .preciseFields { padding: 9px; border: 1px solid rgba(100, 79, 52, 0.13); border-radius: 7px; color: #655a48; }
+.translationFields summary, .preciseFields summary { cursor: pointer; font-size: 11px; }
+.preciseFields > .fieldPair { margin-top: 8px; }
 .translationFields > p { font-size: 10px; line-height: 1.45; }
 .translationFields fieldset { display: grid; grid-template-columns: 1fr 1.7fr; gap: 7px; margin: 8px 0; padding: 8px; border: 1px solid rgba(100, 79, 52, 0.14); border-radius: 5px; }
 .translationFields legend { padding: 0 4px; color: #8a7554; font: 600 10px ui-sans-serif, system-ui, sans-serif; }

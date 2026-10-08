@@ -6,6 +6,7 @@ import {
   museumCuratorialDetailToDatabase,
   museumCuratorialRowFromDatabase,
   validateMuseumCuratorialImport,
+  withMuseumCuratorialPrototypes,
 } from '@/lib/museum-curatorial-archive';
 import { getAllSeasonalArtworkCatalog, type SeasonalArtwork } from '@/lib/seasonal-artwork';
 import { readSeasonalArtworkConfig } from '@/lib/seasonal-artwork-server';
@@ -38,7 +39,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       available: true,
       catalogReady,
-      records,
+      records: withMuseumCuratorialPrototypes(records),
       catalogCount: catalog.length,
       invalidRecords: (data?.length ?? 0) - records.length,
       message: catalogReady ? null : 'Catalogo stagionale non disponibile: importazione e salvataggio disabilitati.',
