@@ -5,10 +5,11 @@ import { normalizeEditorialMediaValue } from '../editorial-media.ts';
 export type QuoteShareVariant = 'standard' | 'portrait';
 export const QUOTE_PORTRAIT_BLEND_MODES = ['multiply', 'normal', 'darken'] as const;
 export type QuotePortraitBlendMode = typeof QUOTE_PORTRAIT_BLEND_MODES[number];
-export const QUOTE_PORTRAIT_DARK_PRESETS = ['normal', 'soft', 'paper', 'deep'] as const;
+export const QUOTE_PORTRAIT_DARK_PRESETS = ['normal', 'slide'] as const;
 export type QuotePortraitDarkPreset = typeof QUOTE_PORTRAIT_DARK_PRESETS[number];
 const LEGACY_DARK_PRESETS: Record<string, QuotePortraitDarkPreset> = {
-  contours: 'normal', auto: 'normal', chalk: 'soft', engraving: 'paper',
+  contours: 'normal', auto: 'normal', chalk: 'normal', engraving: 'normal',
+  soft: 'normal', paper: 'normal', deep: 'normal',
 };
 export type QuotePortraitPosition = Pick<ShareRevealConfig, 'imageOffsetX' | 'imageOffsetY' | 'imageScale'>;
 export interface QuotePortraitConfig extends Partial<Record<ShareFormat, QuotePortraitPosition>> {

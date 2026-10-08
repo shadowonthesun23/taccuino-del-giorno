@@ -156,7 +156,7 @@ test('Explicit independent Saint/Poem styles and the poet override round-trip th
 
 test('Portrait Post/Story settings round-trip authenticated Media JSON, Home and the public Quote request independently of crop/reveal/style', async () => {
   rows.clear();
-  const quotePortrait: QuotePortraitConfig = { blendMode: 'darken', darkPreset: 'normal', post: { imageOffsetX: 12, imageOffsetY: -7, imageScale: 1.4 },
+  const quotePortrait: QuotePortraitConfig = { blendMode: 'darken', darkPreset: 'slide', post: { imageOffsetX: 12, imageOffsetY: -7, imageScale: 1.4 },
     story: { imageOffsetX: -21, imageOffsetY: 16, imageScale: 1.8 }, signature: { mode: 'uploaded', imageUrl: 'data:image/png;base64,AA==',
       positions: { post: { imageOffsetX: 5, imageOffsetY: -8, imageScale: 1.2 }, story: { imageOffsetX: -12, imageOffsetY: 14, imageScale: 1.6 } } } };
   const crops = { tavola_autore: { x: 19, y: 70, zoom: 1.6 } };
@@ -193,7 +193,7 @@ test('Portrait Post/Story settings round-trip authenticated Media JSON, Home and
 test('Every legacy dark preset migrates through published Home data, public requests and the existing editorial save', async () => {
   rows.clear();
   const composition = { post: { imageOffsetX: 8, imageOffsetY: -9, imageScale: 1.3 }, signature: { mode: 'typographic' } };
-  for (const [legacy, mapped] of [['contours', 'normal'], ['auto', 'normal'], ['chalk', 'soft'], ['engraving', 'paper']] as const) {
+  for (const [legacy, mapped] of ['contours', 'auto', 'chalk', 'engraving', 'soft', 'paper', 'deep'].map(value => [value, 'normal'] as const)) {
     rows.set(date, { data: date, overrides: {}, crops: { quote_portrait: { ...composition, darkPreset: legacy } } });
     const day = await (await GET(new Request(`http://localhost/api/oggi?data=${date}`))).json();
     assert.deepEqual(day.editorial_quote_portrait, { ...composition, darkPreset: mapped });
@@ -235,7 +235,7 @@ test('Local date documents retain reusable reveal settings, even without images,
     assert.ok(saveEditorialMediaOverrides(date, { opera: 'https://example.test/work.jpg' }));
     assert.deepEqual(getEditorialMediaDocument(date).shareReveals, { saint: config });
     assert.deepEqual(getEditorialMediaDocument(date).shareStyles, shareStyles);
-    const quotePortrait: QuotePortraitConfig = { blendMode: 'normal', darkPreset: 'soft', story: { imageOffsetX: -12, imageOffsetY: 5, imageScale: 1.6 },
+    const quotePortrait: QuotePortraitConfig = { blendMode: 'normal', darkPreset: 'slide', story: { imageOffsetX: -12, imageOffsetY: 5, imageScale: 1.6 },
       signature: { mode: 'uploaded', imageUrl: 'data:image/png;base64,AA==' } };
     assert.ok(saveEditorialMediaDocument(date, { overrides: {}, crops: {}, quotePortrait }));
     assert.ok(saveEditorialMediaOverrides(date, { autore: 'https://example.test/figure.png' }));
@@ -278,17 +278,17 @@ test('Quote portrait controls belong to the Editor: each format updates/reset on
   const dark = () => nodes(render()).find(node => node.props.id === 'portrait-editor-dark-preset')!;
   assert.equal(dark().props.value, 'normal');
   const darkOptions = nodes(dark()).filter(node => node.type === 'option').map(node => node.props.value);
-  assert.deepEqual(darkOptions, ['normal', 'soft', 'paper', 'deep']);
+  assert.deepEqual(darkOptions, ['normal', 'slide']);
   const legacyEditor = QuotePortraitEditor({ value: { ...value, darkPreset: 'contours' as never }, previewPayload: payload, onChange: () => {} });
   assert.equal(nodes(legacyEditor).find(node => node.props.id === 'portrait-editor-dark-preset')!.props.value, 'normal');
-  (dark().props.onChange as (event: unknown) => void)({ target: { value: 'deep' } });
-  assert.equal(value.darkPreset, 'deep'); assert.equal(value.blendMode, 'darken');
+  (dark().props.onChange as (event: unknown) => void)({ target: { value: 'slide' } });
+  assert.equal(value.darkPreset, 'slide'); assert.equal(value.blendMode, 'darken');
   assert.deepEqual(value.story, { ...original.story, imageScale: 1.35 });
   assert.deepEqual((preview(render()).props.payload as typeof payload).portraitConfig, value);
   const reset = nodes(render()).find(node => node.type === 'button')!;
   (reset.props.onClick as () => void)(); assert.equal(value.story, undefined); assert.equal(value.post?.imageOffsetX, 25);
   assert.equal(value.blendMode, 'darken', 'Resetting one portrait position cannot reset the shared blend.');
-  assert.equal(value.darkPreset, 'deep');
+  assert.equal(value.darkPreset, 'slide');
   assert.deepEqual(controls(render()).map(node => node.props.value), [0, 0, 1]);
   assert.deepEqual(payload.portraitConfig, original, 'Editing a preview cannot mutate the saved public payload.');
   const missing = QuotePortraitEditor({ value: {}, onChange: () => {} });

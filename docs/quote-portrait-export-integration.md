@@ -39,22 +39,20 @@ Il controllo di upload resta un file input nativo, con etichetta e testo di aiut
 
 Valori mancanti o non riconosciuti ricadono su Moltiplica in light. La modalità riguarda soltanto il ritratto: firma, footer, impaginazione, X/Y/Scala e prima slide conservano il comportamento approvato. L’anteprima continua a usare il medesimo renderer dell’export, senza controlli aggiunti alla finestra Condividi.
 
-## Ritratto dark dalla foto originale
+## Ritratto dark: Normale e Diapositiva
 
 Il dark sceglie un trattamento indipendente da `blendMode`, salvato nello stesso oggetto editoriale come `quote_portrait.darkPreset`. La scelta vale per Post e Story. Giorni senza un preset, o con valori non validi, usano **Normale**, il nuovo default più conservativo. Le posizioni, la firma e il footer restano unici; non sono stati aggiunti slider o un secondo sistema compositivo.
 
 - **Normale** (`normal`, default): compositing source-over dell’immagine originale, senza filtri. Un pixel opaco mantiene esattamente il suo RGB; un pixel trasparente conserva la carta.
-- **Fusione morbida** (`soft`): stessi colori originali, opacità complessiva dell’82%.
-- **Fusione con la carta** (`paper`): 82% dei colori originali più 18% di fusione soft-light con i pixel reali della carta, conservando l’alpha originale.
-- **Fusione profonda** (`deep`): 72% dei colori originali più 28% di fusione multiply con la carta, opacità complessiva del 94%. La componente originale resta prevalente.
+- **Diapositiva** (`slide`): foto originale dentro un supporto avorio con la stessa grana della carta Day Atlas, bordo sobrio leggermente più ampio in basso, rotazione fissa di **−2°** e ombra nera lieve. Cornice e foto vengono ruotate insieme come un unico oggetto fisico. Nessun effetto artistico applicato alla foto.
 
-Il renderer dark parte dall’immagine editoriale già risolta per la giornata: normale decodifica, orientamento EXIF, conversione sRGB e ridimensionamento/crop approvati. Non chiama `preparePortraitInk` per il ritratto dark e non riceve pixel puliti dal renderer light. Il modulo `portrait-dark.server.ts` esegue soltanto il compositing sopra la carta. Sono eliminate rimozione dei bianchi, maschere del fondo, inversioni, curve adattive, incisioni ed estrazione dei contorni.
+Il renderer dark parte dall’immagine editoriale già risolta per la giornata: normale decodifica, orientamento EXIF, conversione sRGB e ridimensionamento/crop approvati. Non chiama `preparePortraitInk` per il ritratto dark e non riceve pixel puliti dal renderer light. Il modulo `portrait-dark.server.ts` prepara soltanto l’eventuale oggetto Diapositiva e il compositing source-over sopra la carta. Rimozione dei bianchi, inversioni, curve adattive e fusioni artistiche non sono utilizzate.
 
-La foto conserva anche il proprio fondo bianco o colorato: è una conseguenza intenzionale della nuova decisione editoriale. Un PNG già trasparente resta trasparente. Tutte le fusioni mantengono l’ordine positivo dei toni e i colori della sorgente; nessun preset trasforma gli occhi in segni chiari o rimuove le alte luci del volto.
+La foto conserva anche il proprio fondo bianco o colorato. In Normale i pixel trasparenti mostrano la carta scura; in Diapositiva mostrano il supporto avorio della stampa. La rotazione usa il normale ricampionamento raster, senza modificare colori e ordine dei toni della sorgente.
 
-X/Y/Scala, area disponibile, firme e footer conservano il sistema approvato. L’unico adattamento geometrico dark necessario riguarda il riferimento del distacco firma: i 24 px ora seguono il bordo visibile della foto, misurato sull’alpha originale, anziché i soli segni dopo la pulizia dei margini. Altrimenti la firma chiara potrebbe sovrapporsi al fondo bianco originale della foto. Font, upload, posizioni configurabili, fallback e separazione minima dal footer non cambiano. Il light continua a seguire i tratti visibili e resta identico.
+X/Y/Scala, area disponibile, firme e footer conservano il sistema approvato. Diapositiva usa gli stessi controlli editoriali, distinti per Post e Story: al valore standard l’intero oggetto, compresi rotazione e ombra, entra nell’area disponibile; spostamento e ingrandimento ritagliano soltanto l’eventuale overflow dentro quella stessa area. Non serve un controllo di rotazione aggiuntivo. La firma mantiene il distacco approvato sotto l’oggetto visibile, con la separazione minima dal footer. Font, upload, posizioni configurabili e fallback non cambiano. Normale e light restano identici alla versione precedente.
 
-**Retrocompatibilità:** `normal → normal`, `contours → normal`, `auto → normal`, `chalk → soft`, `engraving → paper`. La mappatura vale per lettura, richiesta pubblica, documenti locali e salvataggi editoriali successivi. Valori sconosciuti ricadono sul default Normale. Nessuna migrazione SQL o scrittura massiva.
+**Retrocompatibilità:** tutti i precedenti valori `contours`, `auto`, `chalk`, `engraving`, `soft`, `paper`, `deep` vengono mappati su `normal`. I valori attuali sono esclusivamente `normal` e `slide`. La mappatura vale per lettura, richiesta pubblica, documenti locali e salvataggi editoriali successivi. Valori sconosciuti ricadono sul default Normale. Nessuna migrazione SQL o scrittura massiva.
 
 ## Rendering e fallback
 
@@ -109,7 +107,7 @@ I footer raster usano `getCanonicalBaseUrl()`. I watermark DOM/canvas che già o
 - Confronto con `339da89` su **24 configurazioni**: prima slide, geometria, firma tipografica/caricata e footer identici; tutte le seconde slide light identiche byte per byte.
 - L’anteprima riceve gli stessi PNG del renderer export per tutti i preset, Post e Story. Nessun controllo aggiunto alla finestra Condividi.
 
-## Revisione dark definitiva: verifica tecnica
+## Revisione dark dalla foto originale precedente (56b6118)
 
 - **188/188 test pertinenti**, typecheck, build di produzione, lint mirato e `git diff --check` riusciti.
 - Quattro preset dalla sorgente originale; Normale conserva esattamente RGB opachi, colori, neri e bianchi. Alpha parziale e trasparenza verificati; gli altri preset conservano l’ordine tonale positivo.
@@ -117,6 +115,15 @@ I footer raster usano `getCanonicalBaseUrl()`. I watermark DOM/canvas che già o
 - Tutti i vecchi preset mappati nel JSON editoriale esistente, con Home, richiesta pubblica e salvataggio verificati su database simulato.
 - Confronto con `5192be6` su **24 configurazioni**: prima slide, area del ritratto e footer identici; light interamente identico byte per byte, inclusa geometria. In dark il distacco firma segue la foto originale per evitare sovrapposizioni.
 - Anteprima/export usano lo stesso renderer nei due formati, per tutti e quattro i preset. Nessun test visivo browser o dispositivo; la verifica estetica finale resta all’utente. Nessuna scrittura sul database reale.
+
+## Semplificazione dark e Diapositiva: verifica tecnica
+
+- **190/190 test pertinenti**, typecheck, build di produzione, lint mirato e `git diff --check` riusciti.
+- UI con le sole modalità Normale e Diapositiva; nuova scelta persistente nello stesso JSON, con mapping dei sette valori precedenti a Normale.
+- Cornice avorio, rotazione fisica di −2°, ombra separata e colori originali verificati sul raster; PNG trasparenti mostrano il supporto interno della stampa.
+- Post/Story verificati con X, Y, ingrandimento e combinazioni estreme; firma tipografica/caricata e footer restano separati. Firma invalida ripristina Jane Austen conservando Diapositiva. PNG e JPEG usano il medesimo oggetto.
+- Confronto con `56b6118` su **24 configurazioni**: entrambe le slide e tutta la geometria identiche byte per byte per light e dark Normale, con firma tipografica/caricata e tre blend light.
+- Anteprima ed export condividono il renderer finale anche per Diapositiva. Nessun test visivo browser o dispositivo; la verifica estetica finale resta all’utente. Nessuna scrittura sul database reale.
 
 ## File interessati
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import sharp from 'sharp';
-import { blendDarkPortraitPixels, getDarkPortraitBounds } from '../lib/share/portrait-dark.server.ts';
+import { blendDarkPortraitPixels, getDarkPortraitBounds, prepareDarkPortraitSlide, DARK_SLIDE_ROTATION } from '../lib/share/portrait-dark.server.ts';
 import { normalizeQuotePortraitDarkPreset, QUOTE_PORTRAIT_DARK_PRESETS, sanitizeQuotePortraitConfig } from '../lib/share/quote-portrait.ts';
 import { createPaperPixels } from '../lib/share/paper.server.ts';
 import { renderShareImageRequest } from '../lib/share/service.server.ts';
@@ -33,38 +33,42 @@ test('Normal is exact original RGBA source-over, including dirty white stock, co
   assert.deepEqual(getDarkPortraitBounds(original, 5, 1), { left: 0, top: 0, width: 4, height: 1 });
 });
 
-test('All four original-photo variants preserve positive tonal order, opaque whites, original alpha and colour', () => {
-  const original = Buffer.from([0, 0, 0, 255, 64, 64, 64, 255, 128, 128, 128, 255, 255, 255, 255, 255, 180, 60, 40, 255, 230, 230, 230, 0]);
-  const paper = Buffer.alloc(18); for (let x = 0; x < 6; x++) paper.set([36, 30, 23], x * 3);
-  const outputs = QUOTE_PORTRAIT_DARK_PRESETS.map(preset => blendDarkPortraitPixels(paper, original, 6, 6, 1, 0, 0, preset));
-  for (const result of outputs) {
-    assert.ok([3, 6, 9].every(offset => result[offset] > result[offset - 3]), 'No negative tonal order.');
-    assert.ok(result[9] > 170, 'White source stock remains visibly part of the photo.');
-    assert.ok(result[12] - result[13] > 70, 'Source colour remains present without monochrome conversion.');
-    assert.deepEqual(result.subarray(15), paper.subarray(15), 'Transparent PNG pixels remain transparent.');
+test('Diapositiva keeps original colours in an ivory mount with real tilt and restrained external shadow', async () => {
+  const original = await sharp({ create: { width: 320, height: 420, channels: 4, background: '#b43c28' } }).png().toBuffer();
+  const slide = await prepareDarkPortraitSlide(original, 320, 420);
+  assert.equal(slide.rotation, DARK_SLIDE_ROTATION); assert.equal(slide.rotation, -2);
+  assert.ok(slide.width > 320 && slide.height > 420);
+  const center = (Math.floor(slide.height / 2) * slide.width + Math.floor(slide.width / 2)) * 4;
+  assert.deepEqual(slide.pixels.subarray(center, center + 4), Buffer.from([180, 60, 40, 255]), 'Source colours survive without artistic processing.');
+  let ivory = 0, shadow = 0;
+  for (let pixel = 0; pixel < slide.width * slide.height; pixel++) {
+    const offset = pixel * 4, alpha = slide.pixels[offset + 3];
+    if (alpha === 255 && slide.pixels[offset] > 210 && slide.pixels[offset + 1] > 200) ivory++;
+    if (alpha > 0 && alpha <= 61 && slide.pixels[offset] === 0) shadow++;
   }
-  for (let first = 0; first < outputs.length; first++) for (let second = first + 1; second < outputs.length; second++) assert.notDeepEqual(outputs[first], outputs[second]);
-  const ratios = (preset: 'soft' | 'paper' | 'deep', offset: number) => {
-    const backdrop = Buffer.from(paper); backdrop.set([120, 70, 35], offset);
-    const low = blendDarkPortraitPixels(paper, original, 6, 6, 1, 0, 0, preset);
-    const high = blendDarkPortraitPixels(backdrop, original, 6, 6, 1, 0, 0, preset);
-    return (high[offset] - low[offset]) / (backdrop[offset] - paper[offset]);
+  assert.ok(ivory > 5000, 'The physical border must be clearly present.');
+  assert.ok(shadow > 100, 'A soft separate shadow sits outside the mount.');
+  assert.equal(slide.pixels[3], 0, 'No opaque rectangular backing outside the rotated object.');
+  const leftAt = (y: number) => {
+    for (let x = 0; x < slide.width; x++) if (slide.pixels[(y * slide.width + x) * 4 + 3] >= 250) return x;
+    return -1;
   };
-  assert.ok(Math.abs(ratios('soft', 0) - ratios('soft', 9)) < 0.02, 'Soft fusion has constant opacity.');
-  assert.ok(Math.abs(ratios('paper', 0) - ratios('paper', 9)) > 0.05, 'Paper fusion responds to source tones, not merely opacity.');
-  assert.ok(Math.abs(ratios('deep', 0) - ratios('deep', 9)) > 0.2, 'Deep fusion has a different compositing response.');
+  assert.ok(Math.abs(leftAt(Math.floor(slide.height * 0.25)) - leftAt(Math.floor(slide.height * 0.75))) > 4, 'The mount itself, not just metadata, is rotated.');
+  const clear = await sharp({ create: { width: 320, height: 420, channels: 4, background: '#00000000' } }).png().toBuffer();
+  const transparent = await prepareDarkPortraitSlide(clear, 320, 420);
+  assert.ok(transparent.pixels[center] > 210 && transparent.pixels[center + 3] === 255, 'Transparent photo pixels reveal the ivory mount.');
 });
 
-test('Four persisted presets keep composition intact and safely map every previous editorial value', () => {
-  assert.deepEqual(QUOTE_PORTRAIT_DARK_PRESETS, ['normal', 'soft', 'paper', 'deep']);
+test('Only Normal and Diapositiva persist and all previous editorial values map safely to Normal', () => {
+  assert.deepEqual(QUOTE_PORTRAIT_DARK_PRESETS, ['normal', 'slide']);
   assert.equal(normalizeQuotePortraitDarkPreset(undefined), 'normal');
   assert.equal(normalizeQuotePortraitDarkPreset('unknown'), 'normal');
   const composition = { post: { imageOffsetX: 5, imageOffsetY: -7, imageScale: 1.3 }, blendMode: 'normal', signature: { mode: 'typographic' } };
   const saved = sanitizeQuotePortraitConfig(composition);
   for (const darkPreset of QUOTE_PORTRAIT_DARK_PRESETS) assert.deepEqual(sanitizeQuotePortraitConfig({ ...saved, darkPreset }), { ...saved, darkPreset });
-  for (const [legacy, expected] of [['contours', 'normal'], ['auto', 'normal'], ['chalk', 'soft'], ['engraving', 'paper']] as const) {
-    assert.equal(normalizeQuotePortraitDarkPreset(legacy), expected);
-    assert.deepEqual(sanitizeQuotePortraitConfig({ ...saved, darkPreset: legacy }), { ...saved, darkPreset: expected });
+  for (const legacy of ['contours', 'auto', 'chalk', 'engraving', 'soft', 'paper', 'deep']) {
+    assert.equal(normalizeQuotePortraitDarkPreset(legacy), 'normal');
+    assert.deepEqual(sanitizeQuotePortraitConfig({ ...saved, darkPreset: legacy }), { ...saved, darkPreset: 'normal' });
   }
 });
 
@@ -83,7 +87,7 @@ test('Normal exports the original decoded JPEG colours in Post and Story without
 });
 
 for (const format of ['post', 'story'] as const) {
-  test(`Original-photo ${format} exports preserve dirty stock in Normal, four variants, layout, signature/footer, slide 1 and Light`, async () => {
+  test(`Dark ${format}: Normal and Diapositiva use the original photo, preserve slide 1/footer and cannot affect Light`, async () => {
     const portraitImageUrl = `data:image/png;base64,${(await illustration()).toString('base64')}`;
     const payload = { ...DEV_QUOTE, portraitImageUrl, portraitConfig: { [format]: { imageOffsetX: 6, imageOffsetY: -5, imageScale: 1.2 }, blendMode: 'normal' as const } };
     const options = { format, theme: 'dark' as const, imageFormat: 'png' as const, composition: 'editorial' as const, quoteVariant: 'portrait' as const };
@@ -96,13 +100,21 @@ for (const format of ['post', 'story'] as const) {
     const corner = ((photo.top + 4) * info.width + photo.left + 4) * 3;
     assert.deepEqual(data.subarray(corner, corner + 3), Buffer.from([241, 238, 232]), 'Dark must use the original coloured stock, not the light-cleaned scan.');
     const images: Buffer[] = [];
+    let slideBoxes: ShareLayoutBox[] = [];
     for (const darkPreset of QUOTE_PORTRAIT_DARK_PRESETS) {
       const configured = { ...payload, portraitConfig: { ...payload.portraitConfig, darkPreset } };
       const result = await renderShareImageRequest({ payload: configured, options });
       assert.equal(result.pages.length, 2); assert.deepEqual(result.pages[0].image, base.pages[0].image);
-      assert.deepEqual(result.pages[1].boxes, base.pages[1].boxes);
+      assert.deepEqual(result.pages[1].boxes.find(box => box.name === 'portrait-area'), base.pages[1].boxes.find(box => box.name === 'portrait-area'));
       if (darkPreset === 'normal') assert.deepEqual(result.pages[1].image, base.pages[1].image);
-      for (const name of ['portrait-signature', 'footer']) {
+      const mounted = result.pages[1].boxes.find(box => box.name === 'portrait-slide');
+      assert.equal(!!mounted, darkPreset === 'slide');
+      if (mounted) slideBoxes = result.pages[1].boxes;
+      const ink = result.pages[1].boxes.find(box => box.name === 'portrait-ink')!;
+      const sign = result.pages[1].boxes.find(box => box.name === 'portrait-signature')!;
+      assert.ok(sign.top >= ink.top + ink.height + 23);
+      assert.equal(sign.height, signature.height); assert.equal(sign.width, signature.width);
+      for (const name of ['footer']) {
         const region = crop(base.pages[1].boxes.find(box => box.name === name)!);
         assert.deepEqual(await sharp(result.pages[1].image).extract(region).raw().toBuffer(), await sharp(base.pages[1].image).extract(region).raw().toBuffer());
       }
@@ -110,10 +122,54 @@ for (const format of ['post', 'story'] as const) {
       images.push(result.pages[1].image);
     }
     for (let first = 0; first < images.length; first++) for (let second = first + 1; second < images.length; second++) assert.notDeepEqual(images[first], images[second]);
-    const jpeg = await renderShareImageRequest({ payload, options: { ...options, imageFormat: 'jpeg' } });
+    const jpeg = await renderShareImageRequest({ payload: { ...payload, portraitConfig: { ...payload.portraitConfig, darkPreset: 'slide' } },
+      options: { ...options, imageFormat: 'jpeg' } });
     assert.equal((await sharp(jpeg.pages[1].image).metadata()).format, 'jpeg');
-    assert.deepEqual(jpeg.pages[1].boxes, base.pages[1].boxes);
+    assert.deepEqual(jpeg.pages[1].boxes, slideBoxes);
     const outside = createPaperPixels(info.width, info.height, 'dark');
     assert.deepEqual(data.subarray(0, 3), outside.subarray(0, 3));
+  });
+
+  test(`Diapositiva ${format}: saved X/Y/Scale move the full mounted object and extremes preserve signature/footer`, async () => {
+    const portraitImageUrl = `data:image/png;base64,${(await illustration()).toString('base64')}`;
+    const position = { imageOffsetX: 0, imageOffsetY: 0, imageScale: 1 };
+    const options = { format, theme: 'dark' as const, imageFormat: 'png' as const, composition: 'editorial' as const, quoteVariant: 'portrait' as const };
+    const render = (next: typeof position) => renderShareImageRequest({ payload: { ...DEV_QUOTE, portraitImageUrl,
+      portraitConfig: { darkPreset: 'slide', [format]: next } }, options });
+    const base = await render(position), photo = base.pages[1].boxes.find(box => box.name === 'portrait-slide')!;
+    const area = base.pages[1].boxes.find(box => box.name === 'portrait-area')!;
+    assert.ok(photo.left > area.left && photo.top > area.top && photo.left + photo.width < area.left + area.width
+      && photo.top + photo.height < area.top + area.height, 'Default contains the full mounted object.');
+    for (const next of [{ ...position, imageOffsetX: 8 }, { ...position, imageOffsetY: 8 }, { ...position, imageScale: 1.15 },
+      { imageOffsetX: -50, imageOffsetY: -50, imageScale: 0.75 }, { imageOffsetX: 50, imageOffsetY: 50, imageScale: 2 }]) {
+      const result = await render(next);
+      assert.equal(result.pages.length, 2); assert.deepEqual(result.pages[0].image, base.pages[0].image);
+      assert.notDeepEqual(result.pages[1].image, base.pages[1].image);
+      const moved = result.pages[1].boxes.find(box => box.name === 'portrait-slide')!;
+      if (next.imageOffsetX === 8) assert.ok(moved.left > photo.left);
+      if (next.imageOffsetY === 8) assert.ok(moved.top > photo.top);
+      if (next.imageScale === 1.15) assert.ok(moved.width > photo.width && moved.height > photo.height);
+      const signature = result.pages[1].boxes.find(box => box.name === 'portrait-signature')!;
+      const footer = result.pages[1].boxes.find(box => box.name === 'footer')!;
+      assert.ok(signature.top >= moved.top + moved.height + 23);
+      assert.ok(footer.top >= signature.top + signature.height + 63);
+      const region = crop(footer);
+      assert.deepEqual(await sharp(result.pages[1].image).extract(region).raw().toBuffer(), await sharp(base.pages[1].image).extract(region).raw().toBuffer());
+    }
+    const signatureImage = await sharp({ create: { width: 160, height: 50, channels: 4, background: '#ffffff00' } })
+      .composite([{ input: await sharp({ create: { width: 100, height: 10, channels: 4, background: '#201810' } }).png().toBuffer(), left: 30, top: 20 }]).png().toBuffer();
+    const configured = { ...DEV_QUOTE, portraitImageUrl, portraitConfig: { darkPreset: 'slide' as const, [format]: position,
+      signature: { mode: 'uploaded' as const, imageUrl: `data:image/png;base64,${signatureImage.toString('base64')}`,
+        positions: { [format]: { imageOffsetX: 10, imageOffsetY: 6, imageScale: 1.2 } } } } };
+    const uploaded = await renderShareImageRequest({ payload: configured, options });
+    assert.ok(uploaded.pages[1].boxes.some(box => box.name === 'uploaded-signature'));
+    const mounted = uploaded.pages[1].boxes.find(box => box.name === 'portrait-slide')!;
+    const sign = uploaded.pages[1].boxes.find(box => box.name === 'portrait-signature')!;
+    const footer = uploaded.pages[1].boxes.find(box => box.name === 'footer')!;
+    assert.ok(sign.top >= mounted.top + mounted.height + 23);
+    assert.ok(footer.top >= sign.top + sign.height + 63);
+    const invalid = await renderShareImageRequest({ payload: { ...configured, portraitConfig: { ...configured.portraitConfig,
+      signature: { mode: 'uploaded', imageUrl: 'data:image/png;base64,Y29ycnVwdA==' } } }, options });
+    assert.deepEqual(invalid.pages[1].image, base.pages[1].image, 'Invalid signature preserves the mounted photo with the approved Jane Austen fallback.');
   });
 }

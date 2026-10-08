@@ -5,7 +5,7 @@ import type { ShareAssets } from './assets.server.ts';
 import { prepareShareArtwork } from './artwork.server.ts';
 import { createPaperPixels } from './paper.server.ts';
 import { getQuotePortraitPosition, getQuoteSignaturePosition, normalizeQuotePortraitBlendMode, normalizeQuotePortraitDarkPreset, normalizeQuotePortraitPosition, sanitizeQuotePortraitConfig, type QuotePortraitBlendMode, type QuotePortraitConfig, type QuotePortraitPosition } from './quote-portrait.ts';
-import { blendDarkPortraitPixels, getDarkPortraitBounds } from './portrait-dark.server.ts';
+import { blendDarkPortraitPixels, getDarkPortraitBounds, getDarkSlideDimensions, prepareDarkPortraitSlide } from './portrait-dark.server.ts';
 import { getShareFrame, getShareSeal, measureShareNodes } from './renderer.server.ts';
 import { ShareCompactFooter } from '../../components/share/ShareRevealFooter.ts';
 import { getPortraitInkBounds, preparePortraitInk } from './portrait-ink.server.ts';
@@ -104,8 +104,18 @@ export async function renderQuotePortrait(payload: QuoteSharePayload, options: Q
     const maxSignatureTop = footerTop - signatureHeight - footerGap;
     const area: PortraitArea = { left: frame.inset, top: frame.safeArea.top + 24,
       width: frame.contentWidth, height: maxSignatureTop - frame.safeArea.top - 24 - signatureGap - (uploaded ? 40 : 0) };
-    const placement = getQuotePortraitPlacement(source.info.width, source.info.height, area,
-      options.portraitPosition ?? getQuotePortraitPosition(config, options.format));
+    const position = options.portraitPosition ?? getQuotePortraitPosition(config, options.format);
+    const isSlide = options.theme === 'dark' && normalizeQuotePortraitDarkPreset(config.darkPreset) === 'slide';
+    const basis = isSlide ? getDarkSlideDimensions(source.info.width, source.info.height) : source.info;
+    let placement = getQuotePortraitPlacement(basis.width, basis.height, area, position);
+    let mounted: Awaited<ReturnType<typeof prepareDarkPortraitSlide>> | undefined;
+    if (isSlide) {
+      const scale = Math.min(placement.width / basis.width, placement.height / basis.height);
+      mounted = await prepareDarkPortraitSlide(source.data, Math.max(1, Math.round(source.info.width * scale)), Math.max(1, Math.round(source.info.height * scale)));
+      placement = { width: mounted.width, height: mounted.height,
+        left: Math.round(area.left + (area.width - mounted.width) / 2 + area.width * position.imageOffsetX / 100),
+        top: Math.round(area.top + (area.height - mounted.height) / 2 + area.height * position.imageOffsetY / 100) };
+    }
     // Clip only user pan/zoom overflow; never cover the signature or Story's safe margins.
     const left = Math.max(area.left, placement.left), top = Math.max(area.top, placement.top);
     const width = Math.min(area.left + area.width, placement.left + placement.width) - left;
@@ -113,12 +123,12 @@ export async function renderQuotePortrait(payload: QuoteSharePayload, options: Q
     let paper = createPaperPixels(frame.width, frame.height, options.theme);
     let portraitInk: ShareLayoutBox | undefined;
     if (width > 0 && height > 0) {
-      const resized = await sharp(source.data).resize(placement.width, placement.height, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
+      const resized = mounted?.pixels ?? await sharp(source.data).resize(placement.width, placement.height, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
       const portraitPixels = options.theme === 'dark' ? resized : preparePortraitInk(resized, placement.width, placement.height);
       const portrait = await sharp(portraitPixels, { raw: { width: placement.width, height: placement.height, channels: 4 } })
         .extract({ left: left - placement.left, top: top - placement.top, width, height }).raw().toBuffer();
       if (options.theme === 'dark') {
-        paper = blendDarkPortraitPixels(paper, portrait, frame.width, width, height, left, top, normalizeQuotePortraitDarkPreset(config.darkPreset));
+        paper = blendDarkPortraitPixels(paper, portrait, frame.width, width, height, left, top);
       } else paper = blendQuotePortraitPixels(paper, portrait, frame.width, width, height, left, top, 'light', normalizeQuotePortraitBlendMode(config.blendMode));
       const ink = options.theme === 'dark' ? getDarkPortraitBounds(portrait, width, height) : getPortraitInkBounds(portrait, width, height);
       if (ink) portraitInk = { name: 'portrait-ink', ...ink, left: left + ink.left, top: top + ink.top };
@@ -128,7 +138,8 @@ export async function renderQuotePortrait(payload: QuoteSharePayload, options: Q
     // Follow visible ink in Light, original photo/alpha in Dark, with the same gap.
     const gap = uploaded ? Math.max(12, signatureGap + uploaded.position.imageOffsetY * 0.8) : signatureGap;
     const signatureTop = Math.min(maxSignatureTop, portraitBottom + gap);
-    const boxes: ShareLayoutBox[] = [{ name: 'portrait-area', ...area }, ...(portraitInk ? [portraitInk] : [])];
+    const boxes: ShareLayoutBox[] = [{ name: 'portrait-area', ...area }, ...(portraitInk ? [portraitInk] : []),
+      ...(isSlide && portraitInk ? [{ ...portraitInk, name: 'portrait-slide' }] : [])];
     if (uploaded) {
       const signatureLeft = Math.round(Math.max(area.left, Math.min(area.left + area.width - uploaded.width,
         area.left + (area.width - uploaded.width) / 2 + area.width * uploaded.position.imageOffsetX / 100)));
