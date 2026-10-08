@@ -83,6 +83,6 @@ test('Archive receives the saved position; source replacement leaves it intact',
   const editor = readFileSync(new URL('../app/editor/page.tsx', import.meta.url), 'utf8');
   assert.match(api, /archive_position:crops->autore_archivio/);
   assert.match(portrait, /style=\{getArchivePortraitImageStyle\(position\)\}/);
-  const replace = editor.slice(editor.indexOf('function updateMediaOverride'), editor.indexOf('function updateAuthorCrop'));
+  const replace = editor.slice(editor.indexOf('function updateMediaOverride'), editor.indexOf('function updateMediaCrop'));
   assert.doesNotMatch(replace, /delete next\.autore_archivio/);
 });

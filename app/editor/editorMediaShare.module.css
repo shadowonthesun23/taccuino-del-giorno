@@ -1,0 +1,31 @@
+.fields { margin: 0; padding: 0; border: 0; min-width: 0; }
+.group { margin-block: 12px; border: 1px solid var(--editor-line); border-radius: 4px; min-width: 0; }
+.groupButton { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 16px; text-align: left; color: var(--editor-text); background: var(--editor-surface); border: 0; font: inherit; cursor: pointer; }
+.groupButton > span:first-child { flex: 1; min-width: 0; }
+.groupButton strong { display: block; font-family: var(--font-im-fell-double-pica), Georgia, serif; font-size: 22px; font-weight: 400; }
+.groupButton small { display: block; margin-top: 4px; color: var(--editor-muted); line-height: 1.5; }
+.groupButton svg { flex: 0 0 18px; width: 18px; }
+.openChevron { transform: rotate(180deg); }
+.resourceCount { color: var(--editor-muted); font-size: 12px; white-space: nowrap; }
+.mediaGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; min-width: 0; }
+.mediaGrid > fieldset { margin: 0; }
+.sharePanel { min-width: 0; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 20px; }
+.tabs button { min-height: 44px; padding: 10px 18px; color: var(--editor-muted); background: var(--editor-surface); border: 1px solid var(--editor-line); border-radius: 3px; font: inherit; cursor: pointer; }
+.tabs button[aria-selected='true'] { color: var(--editor-text); background: var(--editor-accent-soft); border-color: var(--editor-accent); }
+.publication { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--editor-line); }
+.publication > p { color: var(--editor-muted); font-size: 13px; line-height: 1.6; }
+.publication .unsaved { color: var(--editor-accent); font-weight: 600; }
+.groupButton:focus-visible, .tabs button:focus-visible { outline: 2px solid var(--editor-accent); outline-offset: 3px; }
+@media (min-width: 1100px) {
+  .mediaGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .figureGrid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .groupButton { flex-wrap: wrap; padding: 12px; gap: 8px; }
+  .groupButton > span:first-child { flex-basis: calc(100% - 28px); }
+  .resourceCount { order: 3; }
+  .mediaGrid { padding: 10px; }
+  .publication :global(.editor-media-actions) > div { width: 100%; }
+  .publication :global(.editor-media-actions) button { width: 100%; justify-content: center; white-space: normal; }
+}

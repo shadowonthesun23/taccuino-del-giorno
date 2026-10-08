@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react';
 import { MAX_MUSIC_TRACKS, moveMusicTrack, normalizeMusicTracks, serializeMusicTracks, type MusicTrack } from '@/lib/music-tracks';
 
@@ -13,15 +13,21 @@ const FIELDS = [
   { id: 'sourceUrl', label: 'URL della fonte', placeholder: 'https://…', limit: 2048 },
 ] as const;
 
-export default function MusicMomentsEditor({ date, initialTracks, available, onSaved }: {
+export default function MusicMomentsEditor({ date, initialTracks, available, onSaved, onDirtyChange, onBusyChange }: {
   date: string;
   initialTracks: unknown;
   available: boolean;
   onSaved: (tracks: MusicTrack[]) => void;
+  onDirtyChange?: (dirty: boolean) => void;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const [tracks, setTracks] = useState(() => normalizeMusicTracks(initialTracks));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [savedSignature, setSavedSignature] = useState(() => JSON.stringify(normalizeMusicTracks(initialTracks)));
+  const dirty = JSON.stringify(tracks) !== savedSignature;
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+  useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
   const update = (next: MusicTrack[]) => { setTracks(next); setMessage(''); };
 
   async function save() {
@@ -41,6 +47,7 @@ export default function MusicMomentsEditor({ date, initialTracks, available, onS
       const result = await response.json() as { tracks: unknown };
       const saved = serializeMusicTracks(result.tracks);
       setTracks(saved);
+      setSavedSignature(JSON.stringify(saved));
       onSaved(saved);
       setMessage('Momenti musicali salvati per questa giornata.');
     } catch (error) {
@@ -54,6 +61,8 @@ export default function MusicMomentsEditor({ date, initialTracks, available, onS
         <p className="editor-grid-section-kicker">Ascolto nella Tavola</p>
         <h3 id="editor-music-moments-title">Momenti musicali</h3>
         <p>Una piccola raccolta per la data scelta. Il nome di ogni momento è libero; l’ordine indica la successione dell’ascolto.</p>
+        <p>“Salva momenti musicali” pubblica soltanto le tracce, separatamente dal salvataggio dei contenuti.</p>
+        {dirty ? <p className="editor-media-hint" role="status">Modifiche non salvate · Momenti musicali</p> : null}
       </div>
       <fieldset disabled={busy || !available} className="editor-music-fields">
         {!available ? <p className="editor-media-hint">Attendi la lettura della giornata o crea prima i suoi contenuti.</p> : null}

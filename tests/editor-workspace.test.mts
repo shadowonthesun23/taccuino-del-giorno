@@ -5,15 +5,16 @@ import test from 'node:test';
 const editorSource = readFileSync(new URL('../app/editor/page.tsx', import.meta.url), 'utf8');
 const shellSource = readFileSync(new URL('../app/editor/components/EditorShell.tsx', import.meta.url), 'utf8');
 const contentSource = readFileSync(new URL('../app/editor/components/EditorContentPanel.tsx', import.meta.url), 'utf8');
+const mediaSource = readFileSync(new URL('../app/editor/components/EditorMediaPanel.tsx', import.meta.url), 'utf8');
 const workspaceCss = readFileSync(new URL('../app/editor/editorWorkspace.module.css', import.meta.url), 'utf8');
 const contentCss = readFileSync(new URL('../app/editor/editorContentPanel.module.css', import.meta.url), 'utf8');
 
-test('editor exposes the six requested workspace areas with one active area at a time', () => {
-  for (const label of ['Giornata', 'Contenuti', 'Media', 'Stagioni', 'Anteprima', 'Sistema']) {
+test('editor exposes the seven requested workspace areas with one visible area at a time', () => {
+  for (const label of ['Giornata', 'Contenuti', 'Media', 'Condivisioni', 'Stagioni', 'Anteprima', 'Sistema']) {
     assert.match(shellSource, new RegExp(`label: '${label}'`));
   }
-  for (const area of ['day', 'content', 'media', 'seasons', 'preview', 'system']) {
-    assert.match(editorSource, new RegExp(`activeArea === '${area}'`));
+  for (const area of ['day', 'content', 'media', 'share', 'seasons', 'preview', 'system']) {
+    assert.match(editorSource, new RegExp(`activeArea (?:===|!==) '${area}'`));
   }
   assert.match(shellSource, /aria-current=/);
 });
@@ -35,7 +36,7 @@ test('content workspace uses accessible accordions and the shared editorial qual
   assert.match(contentSource, /editorialQualityStateLabel\(sectionQuality\)/u);
   assert.match(contentSource, /Controllo editoriale/u);
   assert.match(contentSource, /Revisione editoriale/u);
-  assert.match(editorSource, /const MEDIA_FIELDS = EDITORIAL_MEDIA_FIELDS/u);
+  assert.match(mediaSource, /const MEDIA_FIELDS = EDITORIAL_MEDIA_FIELDS/u);
 });
 
 test('manual editing includes unsaved state, compact save, dynamic events and saints', () => {
@@ -58,9 +59,9 @@ test('system area keeps generation and maintenance toggles independent and acces
 test('media, snapshot, forced-author generation and preview remain reachable', () => {
   assert.match(editorSource, /handleActivateAuthorArtwork/);
   assert.match(editorSource, /handleSaveMedia/);
-  assert.match(editorSource, /TableCropField/);
+  assert.match(mediaSource, /TableCropField/);
   assert.match(editorSource, /Ripristina snapshot/);
-  assert.match(editorSource, /Autore da forzare/);
+  assert.match(editorSource, /Figura da forzare/);
   assert.match(editorSource, /previewFrame/);
 });
 

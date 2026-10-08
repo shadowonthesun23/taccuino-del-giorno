@@ -176,9 +176,10 @@ test('Every saved poem silhouette and the unsaved Editor preview use the same da
     assert.equal(selected.firstPage?.verticalFull, variant === 'vertical-full');
   }
   const editor = readFileSync(new URL('../app/editor/page.tsx', import.meta.url), 'utf8');
-  assert.match(editor, /ShareRevealEditor title="Condividi · Poesia" contentType="poem"/u);
+  const shareEditor = readFileSync(new URL('../app/editor/components/EditorSharePanel.tsx', import.meta.url), 'utf8');
+  assert.match(shareEditor, /ShareRevealEditor title="Condividi · Poesia" contentType="poem"/u);
   assert.match(editor, /crop: mediaCrops\.tavola_poesia/u);
-  assert.match(editor, /poem: shareReveal/u);
+  assert.match(shareEditor, /poem: shareReveal/u);
 });
 
 test('Poem openings differ across their actual height, with a generous wide photo, intact verses and the same material in both themes', async () => {

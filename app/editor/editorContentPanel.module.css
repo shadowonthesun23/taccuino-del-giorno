@@ -243,6 +243,8 @@
   transform: rotate(180deg);
 }
 
+.sectionBody[hidden] { display: none; }
+
 .sectionBody {
   padding: 16px;
   border-block-start: 1px solid var(--editor-line);

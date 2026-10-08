@@ -6,11 +6,8 @@ import {
   getStoredEditorialShareReveals,
   getStoredEditorialShareStyles,
   getStoredQuotePortraitConfig,
-  serializeEditorialMediaCrops,
 } from '@/lib/editorial-media';
-import { sanitizeEditorialShareReveals } from '@/lib/share/reveal';
-import { sanitizeEditorialShareStyles } from '@/lib/share/card-style';
-import { sanitizeQuotePortraitConfig } from '@/lib/share/quote-portrait';
+import { EditorialMediaConflict, persistEditorialMediaPatch } from '@/lib/editorial-media-persistence';
 import { getEditorAuthorization } from '@/lib/editor-auth';
 import { prepareEditorialArchivePortrait } from '@/lib/archive-portrait-server';
 
@@ -71,81 +68,33 @@ export async function POST(request: Request) {
     return new Response('Payload non valido', { status: 400 });
   }
 
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return new Response('Payload non valido', { status: 400 });
+  }
+
   const dataIso = typeof payload.data === 'string' ? payload.data.trim() : '';
   if (!isValidIsoDate(dataIso)) {
     return new Response('Data non valida', { status: 400 });
   }
 
-  const overrides = sanitizeEditorialMediaOverrides(payload.overrides);
-  const crops = sanitizeEditorialMediaCrops(payload.crops);
   const supabase = createClient(supabaseUrl, supabaseServiceKey);
-
-  // The client payload contains only public sections, never internal thumbnail metadata.
-  const readSignal = AbortSignal.timeout(EDITORIAL_MEDIA_MUTATION_TIMEOUT_MS);
-  let previousOverrides: Record<string, unknown> = {};
-  let previousCrops: unknown;
-  let author = '';
-  try {
-    const [{ data: previous, error }, { data: day, error: dayError }] = await Promise.all([
-      supabase.from('editorial_media_overrides').select('overrides, crops').eq('data', dataIso).abortSignal(readSignal).maybeSingle(),
-      supabase.from('contenuti_giornalieri').select('autore_giorno').eq('data', dataIso).abortSignal(readSignal).maybeSingle(),
-    ]);
-    if (error || dayError) throw error ?? dayError;
-    previousOverrides = previous?.overrides ?? {};
-    previousCrops = previous?.crops;
-    author = day?.autore_giorno ?? '';
-  } catch (error) {
-    return mutationErrorResponse('lettura', error, readSignal);
-  }
-  const pendingOverrides = await prepareEditorialArchivePortrait(dataIso, author, supabase, overrides, previousOverrides);
-  // Older clients may omit the new field; preserve their date's saved share configuration.
-  const shareReveals = payload.shareReveals === undefined
-    ? getStoredEditorialShareReveals(previousCrops) : sanitizeEditorialShareReveals(payload.shareReveals);
-  const shareStyles = payload.shareStyles === undefined
-    ? getStoredEditorialShareStyles(previousCrops) : sanitizeEditorialShareStyles(payload.shareStyles);
-  const quotePortrait = payload.quotePortrait === undefined
-    ? getStoredQuotePortraitConfig(previousCrops) : sanitizeQuotePortraitConfig(payload.quotePortrait);
-  const storedCrops = serializeEditorialMediaCrops(crops, shareReveals, shareStyles, quotePortrait);
-
-  if (Object.keys(pendingOverrides).length === 0 && Object.keys(storedCrops).length === 0) {
-    const signal = AbortSignal.timeout(EDITORIAL_MEDIA_MUTATION_TIMEOUT_MS);
-    try {
-      const { error } = await supabase
-        .from('editorial_media_overrides')
-        .delete()
-        .eq('data', dataIso)
-        .retry(false)
-        .abortSignal(signal);
-
-      if (error) {
-        return mutationErrorResponse('rimozione', error, signal);
-      }
-    } catch (error) {
-      return mutationErrorResponse('rimozione', error, signal);
-    }
-
-    return NextResponse.json({ ok: true, data: dataIso, overrides: {}, crops: {}, shareReveals: {}, shareStyles: {}, quotePortrait: {} });
-  }
-
   const signal = AbortSignal.timeout(EDITORIAL_MEDIA_MUTATION_TIMEOUT_MS);
   try {
-    const { error } = await supabase
-      .from('editorial_media_overrides')
-      .upsert({
-        data: dataIso,
-        overrides: pendingOverrides,
-        crops: storedCrops,
-        updated_at: new Date().toISOString(),
-      }, { onConflict: 'data' })
-      .retry(false)
-      .abortSignal(signal);
-
-    if (error) {
-      return mutationErrorResponse('salvataggio', error, signal);
-    }
+    const stored = await persistEditorialMediaPatch(supabase, dataIso, payload, signal, async (overrides, previous) => {
+      const { data: day, error } = await supabase.from('contenuti_giornalieri')
+        .select('autore_giorno').eq('data', dataIso).abortSignal(signal).maybeSingle();
+      if (error) throw error;
+      return prepareEditorialArchivePortrait(dataIso, day?.autore_giorno ?? '', supabase, overrides, previous);
+    });
+    return NextResponse.json({ ok: true, data: dataIso,
+      overrides: sanitizeEditorialMediaOverrides(stored.overrides),
+      crops: sanitizeEditorialMediaCrops(stored.crops),
+      shareReveals: getStoredEditorialShareReveals(stored.crops),
+      shareStyles: getStoredEditorialShareStyles(stored.crops),
+      quotePortrait: getStoredQuotePortraitConfig(stored.crops),
+    });
   } catch (error) {
+    if (error instanceof EditorialMediaConflict) return new Response(error.message, { status: 409 });
     return mutationErrorResponse('salvataggio', error, signal);
   }
-
-  return NextResponse.json({ ok: true, data: dataIso, overrides, crops, shareReveals, shareStyles, quotePortrait });
 }

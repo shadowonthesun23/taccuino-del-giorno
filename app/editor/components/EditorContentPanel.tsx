@@ -98,6 +98,7 @@ export function EditorContentPanel({
   onInsertTraceManually,
   dayExists,
   qualityContext,
+  musicMoments,
 }: {
   date: string;
   mode: GenerationMode;
@@ -113,6 +114,7 @@ export function EditorContentPanel({
   onInsertTraceManually: () => void;
   dayExists: boolean;
   qualityContext: EditorialQualityContext;
+  musicMoments?: React.ReactNode;
 }) {
   const [openSection, setOpenSection] = useState<SectionId>(() => (
     getRenderableDailyTrace(value.traccia_giorno) ? 'author' : 'trace'
@@ -366,6 +368,7 @@ export function EditorContentPanel({
             <Field label="Motivo" {...annotationProps('musica.motivo')}><textarea readOnly={!manual} rows={4} value={value.musica.motivo} onChange={(event) => emitGroup('musica', 'motivo', event.target.value)} /></Field>
             <Field label="Chiave di ricerca"><input disabled={!manual} value={value.musica.chiave_ricerca} onChange={(event) => emitGroup('musica', 'chiave_ricerca', event.target.value)} /></Field>
             {!manual ? <p className={styles.hint}>Questi campi diventano modificabili quando la giornata passa in modalità manuale.</p> : null}
+            {musicMoments}
           </div>
         );
       case 'art':
@@ -524,7 +527,7 @@ export function EditorContentPanel({
                 <span className={styles.sectionState} data-quality={sectionQuality.status}>{editorialQualityStateLabel(sectionQuality)}</span>
                 <ChevronDown className={open ? styles.chevronOpen : styles.chevron} aria-hidden="true" />
               </button>
-              {open ? <div className={styles.sectionBody} id={`editor-content-${id}`}>
+              {open || id === 'music' ? <div className={styles.sectionBody} id={`editor-content-${id}`} hidden={!open}>
                 {sectionQuality.issues.length ? <aside className={styles.qualityDetails} aria-label="Controllo editoriale">
                   <strong>Controllo editoriale</strong>
                   <ul>{sectionQuality.issues.map((issue, issueIndex) => <li key={`${issue.code}:${issue.field ?? issueIndex}`} data-quality={issue.severity}>

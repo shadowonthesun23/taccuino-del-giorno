@@ -1,7 +1,6 @@
 'use client';
 
-import { Fragment, type ChangeEvent, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent, useEffect, useRef, useState } from 'react';
-import { ExternalLink, ImagePlus, RotateCcw, Save, Sparkles, Upload } from 'lucide-react';
+import { type ChangeEvent, type FormEvent, useCallback, useEffect, useState } from 'react';
 import type { DailyTraceCandidate, DatiTaccuino, ReadingMedia } from '@/lib/types';
 import type { EditorialContentOverrides } from '@/lib/editorial-content';
 import { applyEditorialContentOverrides, sanitizeEditorialContentOverrides } from '@/lib/editorial-content';
@@ -18,15 +17,15 @@ import { EditorPanelHeader, EditorShell, type EditorArea } from './components/Ed
 import { EditorDayNavigation, useEditorDayIndex } from './components/EditorDayNavigation';
 import SeasonalArtworkEditor from './components/SeasonalArtworkEditor';
 import MusicMomentsEditor from './components/MusicMomentsEditor';
-import ArchivePortraitPositionEditor from './components/ArchivePortraitPositionEditor';
-import { ShareRevealEditor } from './components/ShareRevealEditor';
-import { QuotePortraitEditor } from './components/QuotePortraitEditor';
+import { EditorMediaPanel } from './components/EditorMediaPanel';
+import { EditorSharePanel } from './components/EditorSharePanel';
+import { confirmEditorDateChange, editorialDraftSignature } from '@/lib/editorial-editor-state';
 import { createHomeSharePayload } from '@/lib/share/home';
 import { sanitizeQuotePortraitConfig, type QuotePortraitConfig } from '@/lib/share/quote-portrait';
 import { createSaintSharePayload } from '@/lib/share/saint';
 import { createPoemSharePayload } from '@/lib/share/poem';
 import type { SaintArtwork } from '@/lib/saint-artwork';
-import { sanitizeEditorialShareReveals, type EditorialShareReveals, type ShareRevealConfig } from '@/lib/share/reveal';
+import { sanitizeEditorialShareReveals, type EditorialShareReveals } from '@/lib/share/reveal';
 import { getEditorialShareCardStyleConfig, sanitizeEditorialShareStyles, type EditorialShareStyles } from '@/lib/share/card-style';
 import { POET_IMAGE_TYPES, readEditorialImageFile } from '@/lib/editorial-image-upload';
 import type { ArchivePortraitPosition } from '@/lib/archive-portrait-position';
@@ -35,16 +34,12 @@ import { EDITORIAL_MEDIA_FIELDS } from '@/lib/editorial-order';
 import type { EditorialQualityContext } from '@/lib/editorial-quality';
 import type { EditorialQualityHistory } from '@/lib/editorial-quality-history';
 import {
-  clearEditorialMediaOverrides,
   DEFAULT_EDITORIAL_MEDIA_CROP,
-  getEditorialMediaCropImageStyle,
   getEditorialAuthorImage,
   getEditorialPoemMedia,
   getEditorialAuthorManualSource,
   getEditorialAuthorSource,
   getEditorialMediaDocument,
-  hasEditorialAuthorArtwork,
-  normalizeEditorialMediaAttribution,
   normalizeEditorialMediaValue,
   replaceEditorialAuthorSource,
   sanitizeEditorialMediaCrops,
@@ -55,6 +50,8 @@ import {
   type EditorialMediaCrops,
   type EditorialMediaAttributionId,
   type EditorialMediaOverrides,
+  type EditorialMediaDocument,
+  type EditorialMediaPatch,
   type EditorialMediaFieldId,
 } from '@/lib/editorial-media';
 
@@ -83,176 +80,8 @@ type EditorPreviewData = DatiTaccuino & {
 };
 
 const MEDIA_FIELDS = EDITORIAL_MEDIA_FIELDS;
-const SAINT_ARTWORK_ATTRIBUTION_FIELDS = [
-  { key: 'santi_artwork_author', label: 'Autore / attribuzione' },
-  { key: 'santi_artwork_title', label: 'Titolo dell’opera' },
-  { key: 'santi_artwork_source', label: 'Collocazione / fonte' },
-] as const;
-const POET_ARTWORK_ATTRIBUTION_FIELDS = [
-  { key: 'poesia_artwork_author', label: 'Autore / attribuzione' },
-  { key: 'poesia_artwork_title', label: 'Titolo dell’immagine' },
-  { key: 'poesia_artwork_source', label: 'Collocazione / fonte' },
-] as const;
-
-function mediaSearchQuery(id: EditorialMediaFieldId, preview: EditorPreviewData | null, author: string, date: string) {
-  const currentAuthor = preview?.autore_giorno?.trim() || author.trim() || 'figura del giorno';
-
-  switch (id) {
-    case 'autore':
-      return `${currentAuthor} ritratto`;
-    case 'santi':
-      return `${preview?.santi?.[0]?.nome?.trim() || 'santo del giorno'} immagine`;
-    case 'poesia':
-      return `${preview?.poesia?.autore?.trim() || 'poeta'} ritratto`;
-    case 'opera':
-      return `${preview?.keyword_arte_en?.trim() || 'artwork museum'} painting`;
-    case 'musica':
-      return `${preview?.musica?.brano?.trim() || 'album'} ${preview?.musica?.autore?.trim() || ''} cover`.trim();
-    case 'apod':
-      return `astronomy ${date} NASA`;
-  }
-}
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value));
-}
-
 function isRecordValue(value: unknown): value is Record<string, string> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
-function MediaCropEditor({
-  src,
-  crop,
-  onChange,
-  onReset,
-  title,
-  ariaLabel,
-  imageAlt,
-  zoomLabel,
-}: {
-  src: string;
-  crop: EditorialMediaCrop;
-  onChange: (crop: EditorialMediaCrop) => void;
-  onReset: () => void;
-  title?: string;
-  ariaLabel: string;
-  imageAlt: string;
-  zoomLabel: string;
-}) {
-  const dragRef = useRef<{ startX: number; startY: number; cropX: number; cropY: number } | null>(null);
-
-  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
-    event.currentTarget.setPointerCapture(event.pointerId);
-    dragRef.current = { startX: event.clientX, startY: event.clientY, cropX: crop.x, cropY: crop.y };
-  }
-
-  function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
-    const drag = dragRef.current;
-    if (!drag) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const deltaX = ((event.clientX - drag.startX) / Math.max(1, bounds.width)) * 100;
-    const deltaY = ((event.clientY - drag.startY) / Math.max(1, bounds.height)) * 100;
-    onChange({
-      x: clamp(drag.cropX - deltaX, 0, 100),
-      y: clamp(drag.cropY - deltaY, 0, 100),
-      zoom: crop.zoom,
-    });
-  }
-
-  function handlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-    dragRef.current = null;
-  }
-
-  function handleWheel(event: ReactWheelEvent<HTMLDivElement>) {
-    event.preventDefault();
-    onChange({ ...crop, zoom: clamp(crop.zoom + (event.deltaY < 0 ? 0.05 : -0.05), 1, 3) });
-  }
-
-  return (
-    <div className="editor-author-crop">
-      {title ? <strong className="editor-author-crop-title">{title}</strong> : null}
-      <div
-        className="editor-author-crop-stage"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onWheel={handleWheel}
-        role="application"
-        aria-label={ariaLabel}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element -- crop preview accepts author-supplied remote URLs and local data URLs */}
-        <img
-          src={src}
-          alt={imageAlt}
-          draggable={false}
-          style={getEditorialMediaCropImageStyle(crop)}
-        />
-        <span className="editor-author-crop-guides" aria-hidden="true" />
-      </div>
-      <div className="editor-author-crop-controls">
-        <label>
-          <span>Zoom <strong>{crop.zoom.toFixed(2)}×</strong></span>
-          <input
-            type="range"
-            min="1"
-            max="3"
-            step="0.05"
-            value={crop.zoom}
-            aria-label={zoomLabel}
-            onChange={(event) => onChange({ ...crop, zoom: Number(event.target.value) })}
-          />
-        </label>
-        <button type="button" onClick={onReset}>Ripristina inquadratura</button>
-      </div>
-      <p className="editor-author-crop-hint">Trascina la foto per scegliere il punto da mettere in evidenza. Puoi anche usare la rotellina sul computer.</p>
-    </div>
-  );
-}
-
-function TableCropField({
-  label,
-  hint,
-  src,
-  crop,
-  onChange,
-  onReset,
-  ariaLabel,
-  imageAlt,
-  zoomLabel,
-}: {
-  label: string;
-  hint: string;
-  src: string;
-  crop: EditorialMediaCrop;
-  onChange: (crop: EditorialMediaCrop) => void;
-  onReset: () => void;
-  ariaLabel: string;
-  imageAlt: string;
-  zoomLabel: string;
-}) {
-  return (
-    <fieldset className="editor-media-field editor-table-crop-field">
-      <div className="editor-media-field-heading">
-        <legend>{label}</legend>
-      </div>
-      <p className="editor-media-hint">{hint}</p>
-      <MediaCropEditor
-        src={src}
-        crop={crop}
-        onChange={onChange}
-        onReset={onReset}
-        title="Inquadratura dedicata alla tavola"
-        ariaLabel={ariaLabel}
-        imageAlt={imageAlt}
-        zoomLabel={zoomLabel}
-      />
-    </fieldset>
-  );
 }
 
 export default function EditorPage() {
@@ -276,6 +105,14 @@ export default function EditorPage() {
   const [poetPreviewMedia, setPoetPreviewMedia] = useState<{ media: ReadingMedia; poetName: string } | null>(null);
   const [mediaStatus, setMediaStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [mediaMessage, setMediaMessage] = useState('');
+  const [shareStatus, setShareStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [shareMessage, setShareMessage] = useState('');
+  const [mediaUploadBusy, setMediaUploadBusy] = useState(false);
+  const [musicDirty, setMusicDirty] = useState(false);
+  const [musicBusy, setMusicBusy] = useState(false);
+  const [loadedMediaDate, setLoadedMediaDate] = useState('');
+  const [publishedSignatures, setPublishedSignatures] = useState({ date: '', media: '', share: '' });
+  const [visitedAreas, setVisitedAreas] = useState<EditorArea[]>(['day']);
   const [artworkLoading, setArtworkLoading] = useState(false);
   const [contentOverrides, setContentOverrides] = useState<EditorialContentOverrides>({});
   const [automaticSaintDraft, setAutomaticSaintDraft] = useState<EditorialSaintDraft | null>(null);
@@ -303,6 +140,52 @@ export default function EditorPage() {
     : contentOverrides.poesia?.autore ?? previewData?.poesia?.autore)?.trim() ?? '';
   const poetImageSource = getEditorialPoemMedia(mediaOverrides,
     poetPreviewMedia?.poetName === previewPoetName ? poetPreviewMedia.media : null)?.imageUrl ?? '';
+
+  const applyPublishedMedia = useCallback((dataIso: string, nextPreview: EditorPreviewData) => {
+    const remoteOverrides = sanitizeEditorialMediaOverrides(nextPreview.editorial_media);
+    const remoteCrops = sanitizeEditorialMediaCrops(nextPreview.editorial_media_crops);
+    const remoteReveals = sanitizeEditorialShareReveals(nextPreview.editorial_share_reveals);
+    const remoteStyles = sanitizeEditorialShareStyles(nextPreview.editorial_share_styles);
+    const remotePortrait = sanitizeQuotePortraitConfig(nextPreview.editorial_quote_portrait);
+    const savedDocument = { overrides: remoteOverrides, crops: remoteCrops, shareReveals: remoteReveals, shareStyles: remoteStyles, quotePortrait: remotePortrait };
+    setMediaOverrides(remoteOverrides);
+    setMediaCrops(remoteCrops);
+    setShareReveals(remoteReveals);
+    setPublishedShareReveals(remoteReveals);
+    setShareStyles(remoteStyles);
+    setQuotePortrait(remotePortrait);
+    setPublishedSignatures({ date: dataIso, media: editorialDraftSignature(savedDocument, 'media'), share: editorialDraftSignature(savedDocument, 'share') });
+    setLoadedMediaDate(dataIso);
+    saveEditorialMediaDocument(dataIso, savedDocument);
+  }, []);
+
+  const currentMediaDocument = { overrides: mediaOverrides, crops: mediaCrops, shareReveals, shareStyles, quotePortrait };
+  const mediaUnsaved = publishedSignatures.date === date && editorialDraftSignature(currentMediaDocument, 'media') !== publishedSignatures.media;
+  const shareUnsaved = publishedSignatures.date === date && editorialDraftSignature(currentMediaDocument, 'share') !== publishedSignatures.share;
+  const contentUnsaved = generationMode === 'manual'
+    ? JSON.stringify(manualDraft) !== manualSavedSignature : automaticContentDirty;
+  const dirtyAreas = [mediaUnsaved ? 'Media' : '', shareUnsaved ? 'Condivisioni' : '', contentUnsaved ? 'Contenuti' : '', musicDirty ? 'Momenti musicali' : ''].filter(Boolean);
+  const publicationBusy = mediaStatus === 'loading' || shareStatus === 'loading' || artworkLoading || mediaUploadBusy;
+  const editorBusy = publicationBusy || generationControlStatus === 'saving' || musicBusy || contentStatus === 'loading' || manualSaveStatus === 'loading' || status === 'loading';
+  const hasUnsavedChanges = dirtyAreas.length > 0;
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasUnsavedChanges]);
+
+  function handleDateChange(nextDate: string) {
+    if (editorBusy) { window.alert('Attendi il completamento del salvataggio o del caricamento prima di cambiare giornata.'); return; }
+    if (!confirmEditorDateChange(date, nextDate, dirtyAreas, editorBusy, window.confirm.bind(window))) return;
+    setLoadedMediaDate('');
+    setMusicDirty(false);
+    setDate(nextDate);
+  }
+  function handleAreaChange(area: EditorArea) {
+    setVisitedAreas(current => current.includes(area) ? current : [...current, area]);
+    setActiveArea(area);
+  }
 
   useEffect(() => {
     if (!/^\d{4}-\d{2}-\d{2}$/u.test(date)) return;
@@ -500,6 +383,8 @@ export default function EditorPage() {
     setAutomaticSaintDraft(null);
     setMediaStatus('idle');
     setMediaMessage('');
+    setShareStatus('idle');
+    setShareMessage('');
     setContentStatus('idle');
     setContentMessage('');
   }, [date]);
@@ -519,31 +404,29 @@ export default function EditorPage() {
 
     setPreviewLoading(true);
     fetch(`/api/oggi?data=${encodeURIComponent(date.trim())}`, { cache: 'no-store' })
-      .then((response) => response.ok ? response.json() as Promise<EditorPreviewData> : null)
+      .then(async (response) => {
+        if (!response.ok) throw new Error(response.status === 404 ? 'Crea prima i contenuti della giornata.' : 'Impossibile leggere la giornata. Ricarica l’Editor prima di pubblicare.');
+        const nextPreview = await response.json() as EditorPreviewData;
+        if (nextPreview.data !== date.trim()) throw new Error('La risposta non corrisponde alla giornata selezionata.');
+        return nextPreview;
+      })
       .then((nextPreview) => {
         if (!cancelled) {
           setPreviewData(nextPreview);
           if (nextPreview) {
-            const remoteOverrides = sanitizeEditorialMediaOverrides(nextPreview.editorial_media);
-            const remoteCrops = sanitizeEditorialMediaCrops(nextPreview.editorial_media_crops);
-            const remoteReveals = sanitizeEditorialShareReveals(nextPreview.editorial_share_reveals);
-            const remoteStyles = sanitizeEditorialShareStyles(nextPreview.editorial_share_styles);
-            const remotePortrait = sanitizeQuotePortraitConfig(nextPreview.editorial_quote_portrait);
-            const localDocument = getEditorialMediaDocument(date.trim());
-            const hasRemoteMedia = Object.keys(remoteOverrides).length > 0 || Object.keys(remoteCrops).length > 0 || Object.keys(remoteReveals).length > 0 || Object.keys(remoteStyles).length > 0 || Object.keys(remotePortrait).length > 0;
-            setMediaOverrides(hasRemoteMedia ? remoteOverrides : localDocument.overrides);
-            setMediaCrops(hasRemoteMedia ? remoteCrops : localDocument.crops);
-            setShareReveals(hasRemoteMedia ? remoteReveals : localDocument.shareReveals ?? {});
-            setPublishedShareReveals(hasRemoteMedia ? remoteReveals : localDocument.shareReveals ?? {});
-            setShareStyles(hasRemoteMedia ? remoteStyles : localDocument.shareStyles ?? {});
-            setQuotePortrait(hasRemoteMedia ? remotePortrait : localDocument.quotePortrait ?? {});
+            applyPublishedMedia(date, nextPreview);
             setContentOverrides(sanitizeEditorialContentOverrides(nextPreview.editorial_content));
             setAutomaticSaintDraft(null);
           }
         }
       })
-      .catch(() => {
-        if (!cancelled) setPreviewData(null);
+      .catch((error) => {
+        if (!cancelled) {
+          setPreviewData(null);
+          setMediaStatus('error'); setShareStatus('error');
+          const message = error instanceof Error ? error.message : 'Impossibile leggere le configurazioni pubblicate.';
+          setMediaMessage(message); setShareMessage(message);
+        }
       })
       .finally(() => {
         if (!cancelled) setPreviewLoading(false);
@@ -552,7 +435,7 @@ export default function EditorPage() {
     return () => {
       cancelled = true;
     };
-  }, [date]);
+  }, [date, applyPublishedMedia]);
 
   async function fetchCurrentDay() {
     const response = await fetch(`/api/oggi?data=${encodeURIComponent(date.trim())}`, { cache: 'no-store' });
@@ -661,10 +544,6 @@ export default function EditorPage() {
     setMediaMessage('');
   }
 
-  function updateAuthorCrop(crop: EditorialMediaCrop) {
-    updateMediaCrop('autore', crop);
-  }
-
   function updateMediaCrop(cropId: Exclude<EditorialMediaCropId, 'autore_archivio'>, crop: EditorialMediaCrop) {
     setMediaCrops((current) => ({ ...current, [cropId]: crop }));
     setMediaStatus('idle');
@@ -708,63 +587,52 @@ export default function EditorPage() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-
+    setMediaUploadBusy(true);
     try {
       const dataUrl = await readEditorialImageFile(file, section === 'poesia' ? POET_IMAGE_TYPES : undefined);
       updateMediaOverride(section, dataUrl);
     } catch (error) {
       setMediaStatus('error');
       setMediaMessage(error instanceof Error ? error.message : 'Impossibile usare questa immagine.');
-    }
+    } finally { setMediaUploadBusy(false); }
   }
 
-  async function persistMediaDocument(nextOverrides: EditorialMediaOverrides, nextCrops: EditorialMediaCrops, publishShare = false) {
-    const overrides = sanitizeEditorialMediaOverrides(nextOverrides);
-    const crops = sanitizeEditorialMediaCrops(nextCrops);
-    const reveals = sanitizeEditorialShareReveals(shareReveals);
-    const styles = sanitizeEditorialShareStyles({ saint: saintStyleConfig, poem: poemStyleConfig });
+  async function persistPublication(scope: 'media' | 'share', patch: EditorialMediaPatch) {
+    const dataIso = date.trim();
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), EDITORIAL_MEDIA_REQUEST_TIMEOUT_MS);
-
     try {
       const response = await fetch('/api/editorial-media', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ data: date.trim(), overrides, crops,
-          ...(publishShare ? { shareReveals: reveals, shareStyles: styles, quotePortrait: sanitizeQuotePortraitConfig(quotePortrait) } : {}) }),
-        signal: controller.signal,
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: dataIso, ...patch }), signal: controller.signal,
       });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(errorText || `Errore ${response.status}`);
+      if (!response.ok) throw new Error(await response.text() || `Errore ${response.status}`);
+      const result = await response.json();
+      if (result.data !== dataIso) throw new Error('Il salvataggio non corrisponde alla giornata selezionata.');
+      const savedDocument: EditorialMediaDocument = {
+        overrides: sanitizeEditorialMediaOverrides(result.overrides), crops: sanitizeEditorialMediaCrops(result.crops),
+        shareReveals: sanitizeEditorialShareReveals(result.shareReveals), shareStyles: sanitizeEditorialShareStyles(result.shareStyles),
+        quotePortrait: sanitizeQuotePortraitConfig(result.quotePortrait),
+      };
+      saveEditorialMediaDocument(dataIso, savedDocument);
+      // A response never replaces the other area's unpublished draft or baseline.
+      if (scope === 'media') {
+        setMediaOverrides(savedDocument.overrides); setMediaCrops(savedDocument.crops);
+      } else {
+        setShareReveals(savedDocument.shareReveals ?? {}); setShareStyles(savedDocument.shareStyles ?? {}); setQuotePortrait(savedDocument.quotePortrait ?? {});
       }
-
-      const result = await response.json() as { overrides?: unknown; crops?: unknown; shareReveals?: unknown; shareStyles?: unknown; quotePortrait?: unknown };
-      const savedOverrides = sanitizeEditorialMediaOverrides(result.overrides ?? overrides);
-      const savedCrops = sanitizeEditorialMediaCrops(result.crops ?? crops);
-      const savedReveals = sanitizeEditorialShareReveals(result.shareReveals ?? previewData?.editorial_share_reveals);
-      const savedStyles = sanitizeEditorialShareStyles(result.shareStyles ?? previewData?.editorial_share_styles);
-      const savedPortrait = sanitizeQuotePortraitConfig(result.quotePortrait ?? previewData?.editorial_quote_portrait);
-      saveEditorialMediaDocument(date.trim(), { overrides: savedOverrides, crops: savedCrops, shareReveals: savedReveals, shareStyles: savedStyles, quotePortrait: savedPortrait });
-      setMediaOverrides(savedOverrides);
-      setMediaCrops(savedCrops);
-      if (publishShare) { setShareReveals(savedReveals); setShareStyles(savedStyles); setQuotePortrait(savedPortrait); }
-      setPublishedShareReveals(savedReveals);
-      return { savedOverrides, savedCrops };
+      setPublishedSignatures(current => ({ ...current, date: dataIso, [scope]: editorialDraftSignature(savedDocument, scope) }));
+      setPublishedShareReveals(savedDocument.shareReveals ?? {});
+      return { savedOverrides: savedDocument.overrides, savedCrops: savedDocument.crops };
     } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') {
-        throw new Error('Il salvataggio delle immagini non ha risposto entro 25 secondi.');
-      }
-      if (error instanceof TypeError) {
-        throw new Error('Il salvataggio delle immagini non è raggiungibile. Controlla la connessione e riprova.');
-      }
+      if (error instanceof DOMException && error.name === 'AbortError') throw new Error('La pubblicazione non ha risposto entro 25 secondi. Riprova.');
+      if (error instanceof TypeError) throw new Error('La pubblicazione non è raggiungibile. Controlla la connessione e riprova.');
       throw error;
-    } finally {
-      window.clearTimeout(timeoutId);
-    }
+    } finally { window.clearTimeout(timeoutId); }
+  }
+
+  async function persistMediaDocument(nextOverrides: EditorialMediaOverrides, nextCrops: EditorialMediaCrops) {
+    return persistPublication('media', { overrides: sanitizeEditorialMediaOverrides(nextOverrides), crops: sanitizeEditorialMediaCrops(nextCrops) });
   }
 
   async function handleActivateAuthorArtwork() {
@@ -885,12 +753,12 @@ export default function EditorPage() {
     }
 
     setMediaStatus('loading');
-    setMediaMessage('Pubblico media e impostazioni della share…');
+    setMediaMessage('Pubblico immagini e inquadrature…');
 
     try {
-      await persistMediaDocument(mediaOverrides, mediaCrops, true);
+      await persistMediaDocument(mediaOverrides, mediaCrops);
       setMediaStatus('success');
-      setMediaMessage('Media e impostazioni share pubblicati per questa data.');
+      setMediaMessage('Immagini e inquadrature pubblicate per questa data.');
     } catch (error) {
       setMediaStatus('error');
       setMediaMessage(error instanceof Error ? error.message : 'Pubblicazione delle immagini non riuscita.');
@@ -898,43 +766,38 @@ export default function EditorPage() {
   }
 
   async function handleClearMedia() {
-    if (!window.confirm(`Rimuovere immagini manuali, inquadrature e impostazioni share del ${date}?`)) return;
-    setMediaStatus('loading');
-    setMediaMessage('Rimuovo le immagini dalla tavola condivisa…');
-
+    if (!window.confirm(`Ripristinare le impostazioni Media del ${date}? Verranno rimossi immagini manuali, disegno attivo, attribuzioni e inquadrature Home/Tavola/Archivio. Le configurazioni Condivisioni saranno conservate.`)) return;
+    setMediaStatus('loading'); setMediaMessage('Ripristino impostazioni Media…');
     try {
-      const response = await fetch('/api/editorial-media', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ data: date.trim(), overrides: {}, crops: {}, shareReveals: {}, shareStyles: {}, quotePortrait: {} }),
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(errorText || `Errore ${response.status}`);
-      }
-
-      clearEditorialMediaOverrides(date.trim());
-      setMediaOverrides({});
-      setMediaCrops({});
-      setShareReveals({});
-      setPublishedShareReveals({});
-      setShareStyles({});
-      setQuotePortrait({});
-      setMediaStatus('success');
-      setMediaMessage('Media e impostazioni share rimossi per questa data.');
+      await persistMediaDocument({}, {});
+      setMediaStatus('success'); setMediaMessage('Impostazioni Media ripristinate.');
     } catch (error) {
-      setMediaStatus('error');
-      setMediaMessage(error instanceof Error ? error.message : 'Rimozione delle immagini non riuscita.');
+      setMediaStatus('error'); setMediaMessage(error instanceof Error ? error.message : 'Ripristino Media non riuscito.');
+    }
+  }
+
+  async function handleSaveShares(reset = false) {
+    if (reset && !window.confirm(`Ripristinare le configurazioni Condivisioni del ${date}? Verranno rimosse composizioni, strappi, impostazioni del ritratto, firma caricata e posizioni delle card Santo, Poesia e Citazione. Immagini originali, attribuzioni e inquadrature Media saranno conservate.`)) return;
+    setShareStatus('loading'); setShareMessage(reset ? 'Ripristino configurazioni Condivisioni…' : 'Pubblico configurazioni di condivisione…');
+    try {
+      await persistPublication('share', reset ? { shareReveals: {}, shareStyles: {}, quotePortrait: {} } : {
+        shareReveals: sanitizeEditorialShareReveals(shareReveals),
+        shareStyles: sanitizeEditorialShareStyles({ saint: saintStyleConfig, poem: poemStyleConfig }),
+        quotePortrait: sanitizeQuotePortraitConfig(quotePortrait),
+      });
+      setShareStatus('success'); setShareMessage(reset ? 'Configurazioni Condivisioni ripristinate.' : 'Configurazioni di condivisione pubblicate.');
+    } catch (error) {
+      setShareStatus('error'); setShareMessage(error instanceof Error ? error.message : 'Pubblicazione Condivisioni non riuscita.');
     }
   }
 
   async function refreshEditorPreview() {
     const response = await fetch(`/api/oggi?data=${encodeURIComponent(date.trim())}`, { cache: 'no-store' });
     if (!response.ok) return null;
-    return response.json() as Promise<EditorPreviewData>;
+    const nextPreview = await response.json() as EditorPreviewData;
+    if (nextPreview.data !== date.trim()) return null;
+    if (loadedMediaDate !== date) applyPublishedMedia(date, nextPreview);
+    return nextPreview;
   }
 
   async function handleSaveContent() {
@@ -1009,6 +872,8 @@ export default function EditorPage() {
   }
 
   async function handleLogout() {
+    if (editorBusy) return;
+    if (dirtyAreas.length && !window.confirm(`Ci sono modifiche non salvate in ${dirtyAreas.join(', ')}. Uscire dall’Editor e perderle?`)) return;
     await createSupabaseBrowserClient().auth.signOut();
     window.location.replace('/login');
   }
@@ -1228,9 +1093,6 @@ export default function EditorPage() {
     : pendingDailyTrace
       ? { ...automaticContentValue, traccia_giorno: pendingDailyTrace }
       : automaticContentValue;
-  const contentUnsaved = generationMode === 'manual'
-    ? JSON.stringify(manualDraft) !== manualSavedSignature
-    : automaticContentDirty;
   const saintPreviewPayload = !previewLoading && previewData?.data === date.trim()
     && editorContentValue.santi.length > 0
     && editorContentValue.santi.every(saint => saint.nome.trim() && saint.biografia.trim())
@@ -1255,7 +1117,7 @@ export default function EditorPage() {
   return (
     <EditorShell
       activeArea={activeArea}
-      onAreaChange={setActiveArea}
+      onAreaChange={handleAreaChange}
       date={date}
       dayExists={dayExists}
       generationMode={generationMode}
@@ -1270,7 +1132,7 @@ export default function EditorPage() {
             aside={generationMode === 'manual' && dayExists ? <span className={workspaceStyles.manualNotice}>MANUALE · protetta dal cron</span> : null}
           />
           <form className={workspaceStyles.dayForm} onSubmit={handleSubmit}>
-            <EditorDayNavigation date={date} onDateChange={setDate} index={dayIndex} />
+            <EditorDayNavigation date={date} onDateChange={handleDateChange} index={dayIndex} />
             <div className={workspaceStyles.daySummary}>
               <div>
                 <span className={workspaceStyles.summaryLabel}>Stato giornata</span>
@@ -1332,309 +1194,32 @@ export default function EditorPage() {
         </div>
       ) : null}
 
-      {activeArea === 'media' ? (
-        <section id="editor-section-media" className="editor-media-panel editor-section" aria-labelledby="editor-media-title">
-          <EditorPanelHeader
-            title="Media"
-            description="Foto figura, disegno, santo, opera, musica, APOD, upload, override e crop della data selezionata."
-            aside={<span className="editor-media-date-note">{previewLoading ? 'Lettura…' : previewData ? date : 'Nessun contenuto'}</span>}
-          />
-          <p className="editor-media-intro">
-            Le immagini pubblicate qui valgono per la data scelta e per tutti i visitatori. Il disegno della figura viene preparato automaticamente sul Mac e resta parcheggiato finché non scegli di attivarlo.
-          </p>
-          <div className="editor-media-note">
-            <strong>Nota pratica.</strong> Dal pulsante “Cerca immagini” apri una ricerca, poi copia l’URL del file immagine; se il sito non offre un URL diretto, scarica l’immagine e usa “Carica file”.
-          </div>
+      {visitedAreas.includes('media') ? <div hidden={activeArea !== 'media'}>
+        <EditorMediaPanel date={date} author={author} previewData={previewData} previewLoading={previewLoading}
+          mediaOverrides={mediaOverrides} mediaCrops={mediaCrops} saintImageSource={saintImageSource} poetImageSource={poetImageSource}
+          busy={publicationBusy || loadedMediaDate !== date} artworkLoading={artworkLoading} unsaved={mediaUnsaved}
+          message={mediaMessage ? { tone: mediaStatus === 'error' ? 'error' : 'success', text: mediaMessage } : null}
+          updateMediaOverride={updateMediaOverride} updateSaintArtworkAttribution={updateSaintArtworkAttribution}
+          updateMediaCrop={updateMediaCrop} updateArchivePosition={updateArchivePosition} resetMediaCrop={resetMediaCrop}
+          handleMediaFileChange={(id, event) => void handleMediaFileChange(id, event)}
+          handleActivateAuthorArtwork={() => void handleActivateAuthorArtwork()} handleRestoreOriginalAuthor={() => void handleRestoreOriginalAuthor()}
+          onSave={() => void handleSaveMedia()} onReset={() => void handleClearMedia()} />
+      </div> : null}
 
-          <div className="editor-media-grid">
-            {MEDIA_FIELDS.map((field) => {
-              const value = field.id === 'autore'
-                ? mediaOverrides.autore_source ?? getEditorialAuthorManualSource(mediaOverrides)
-                : mediaOverrides[field.id] ?? '';
-              const hasManualSaintArtwork = Boolean(normalizeEditorialMediaValue(mediaOverrides.santi));
-              const hasSaintArtworkAttribution = SAINT_ARTWORK_ATTRIBUTION_FIELDS.some(({ key }) =>
-                Boolean(normalizeEditorialMediaAttribution(mediaOverrides[key])));
-              const query = mediaSearchQuery(field.id, previewData, author, date);
-              const cropSource = field.id === 'autore'
-                ? getEditorialAuthorImage(mediaOverrides, previewData?.foto_autore_url)
-                : '';
-              const authorCrop = mediaCrops.autore ?? DEFAULT_EDITORIAL_MEDIA_CROP;
-              return (
-                <Fragment key={field.id}>
-                  {field.id === 'autore' ? (
-                    <div className="editor-grid-section-heading">
-                      <p className="editor-grid-section-kicker">Immagine principale</p>
-                      <h3>Ritratto della figura</h3>
-                      <p>URL, upload, disegno preparato sul Mac e inquadratura della card principale.</p>
-                    </div>
-                  ) : field.id === 'santi' ? (
-                    <div className="editor-grid-section-heading">
-                      <p className="editor-grid-section-kicker">Immagini di supporto</p>
-                      <h3>Altri elementi visivi</h3>
-                      <p>Santi, musica, foto astronomica e opera del giorno possono essere sostituiti singolarmente.</p>
-                    </div>
-                  ) : null}
-                  <fieldset className={`editor-media-field ${field.id === 'autore' ? 'editor-media-author-field' : ''}`}>
-                  <div className="editor-media-field-heading">
-                    <legend>{field.label}</legend>
-                    <div className="editor-media-field-tools">
-                      <a
-                        href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(query)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="editor-media-search"
-                      >
-                        <span>Cerca immagini</span>
-                        <ExternalLink aria-hidden="true" />
-                      </a>
-                      {field.id === 'autore' ? (
-                        <button
-                          type="button"
-                          className="editor-media-artwork-action"
-                          onClick={() => void handleActivateAuthorArtwork()}
-                          disabled={mediaStatus === 'loading' || artworkLoading || !getEditorialAuthorSource(mediaOverrides, previewData?.foto_autore_url)}
-                          title="Attiva il disegno già preparato sul Mac per questa data"
-                        >
-                          <Sparkles aria-hidden="true" />
-                          <span>{artworkLoading ? 'Attivo…' : 'Attiva disegno'}</span>
-                        </button>
-                      ) : null}
-                      {field.id === 'autore' && hasEditorialAuthorArtwork(mediaOverrides) ? (
-                        <button
-                          type="button"
-                          className="editor-media-artwork-action editor-media-original-action"
-                          onClick={() => void handleRestoreOriginalAuthor()}
-                          disabled={mediaStatus === 'loading' || artworkLoading}
-                          title="Rimuovi il disegno e torna alla foto sorgente scelta"
-                        >
-                          <RotateCcw aria-hidden="true" />
-                          <span>Ripristina originale</span>
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-                  <p className="editor-media-hint">{field.hint}</p>
-                  <div className="editor-media-input-row">
-                    <input
-                      className="editor-media-input"
-                      type="url"
-                      value={value}
-                      onChange={(event) => updateMediaOverride(field.id, event.target.value)}
-                      placeholder="https://…/immagine.jpg"
-                      inputMode="url"
-                      spellCheck={false}
-                    />
-                    <label className="editor-media-upload" htmlFor={`editor-media-file-${field.id}`}>
-                      <Upload aria-hidden="true" />
-                      <span>Carica file</span>
-                      <input
-                        id={`editor-media-file-${field.id}`}
-                        type="file"
-                        accept={field.id === 'poesia' ? 'image/jpeg,image/png,image/webp' : 'image/*'}
-                        onChange={(event) => void handleMediaFileChange(field.id, event)}
-                      />
-                    </label>
-                  </div>
-                  {value || (field.id === 'poesia' && poetImageSource) ? (
-                    <div className="editor-media-preview">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- editor previews accept author-supplied remote URLs and local data URLs */}
-                      <img src={field.id === 'poesia' ? poetImageSource : value} alt={`Anteprima: ${field.label}`} />
-                      {value ? <button type="button" onClick={() => updateMediaOverride(field.id, '')}>{field.id === 'poesia' ? 'Torna alla fotografia automatica' : 'Rimuovi'}</button> : null}
-                    </div>
-                  ) : null}
-                  {field.id === 'poesia' ? (
-                    <section className="editor-saint-attribution" aria-labelledby="editor-poet-attribution-title">
-                      <h3 id="editor-poet-attribution-title">Credito del ritratto</h3>
-                      <div className="editor-saint-attribution-fields">
-                        {POET_ARTWORK_ATTRIBUTION_FIELDS.map(({ key, label }) => <label key={key} htmlFor={`editor-${key}`}>
-                          <span>{label}</span>
-                          <input id={`editor-${key}`} className="editor-media-input" type="text" maxLength={500}
-                            value={mediaOverrides[key] ?? ''} onChange={event => updateSaintArtworkAttribution(key, event.target.value)} />
-                        </label>)}
-                      </div>
-                    </section>
-                  ) : null}
-                  {field.id === 'santi' ? (
-                    <section className="editor-saint-attribution" aria-labelledby="editor-saint-attribution-title">
-                      <h3 id="editor-saint-attribution-title">Attribuzione artistica</h3>
-                      <div className="editor-saint-attribution-fields">
-                        {SAINT_ARTWORK_ATTRIBUTION_FIELDS.map(({ key, label }) => {
-                          const id = 'editor-saint-artwork-' + key;
-                          return (
-                            <label key={key} htmlFor={id}>
-                              <span>{label}</span>
-                              <input
-                                id={id}
-                                className="editor-media-input"
-                                type="text"
-                                value={mediaOverrides[key] ?? ''}
-                                onChange={(event) => updateSaintArtworkAttribution(key, event.target.value)}
-                                autoComplete="off"
-                                maxLength={500}
-                              />
-                            </label>
-                          );
-                        })}
-                      </div>
-                      <p className="editor-saint-attribution-note">
-                        Questi dati vengono mostrati come credito iconografico nella pagina pubblica.
-                      </p>
-                      {hasManualSaintArtwork && !hasSaintArtworkAttribution ? (
-                        <p className="editor-saint-attribution-warning" role="status">
-                          Attribuzione iconografica non compilata
-                        </p>
-                      ) : null}
-                    </section>
-                  ) : null}
-                  {field.id === 'autore' && cropSource ? (
-                    <MediaCropEditor
-                      src={cropSource}
-                      crop={authorCrop}
-                      onChange={updateAuthorCrop}
-                      onReset={() => resetMediaCrop('autore')}
-                      title="Inquadratura card/home"
-                      ariaLabel="Ritaglia il ritratto della figura per la card della home"
-                      imageAlt="Anteprima del ritaglio della figura per la card della home"
-                      zoomLabel="Zoom del ritratto della figura per la card"
-                    />
-                  ) : null}
-                  {field.id === 'autore' && cropSource ? (
-                    <ArchivePortraitPositionEditor
-                      src={cropSource}
-                      position={mediaCrops.autore_archivio}
-                      onChange={updateArchivePosition}
-                    />
-                  ) : null}
-                  </fieldset>
-                </Fragment>
-              );
-            })}
-          </div>
+      {visitedAreas.includes('share') ? <div hidden={activeArea !== 'share'}>
+        <EditorSharePanel key={date} date={date} shareReveals={shareReveals} quotePortrait={quotePortrait}
+          saintStyleConfig={saintStyleConfig} poemStyleConfig={poemStyleConfig}
+          saintPreviewPayload={saintPreviewPayload} poemPreviewPayload={poemPreviewPayload}
+          quotePreviewPayload={quotePreviewPayload?.type === 'quote' ? quotePreviewPayload : undefined}
+          busy={publicationBusy || loadedMediaDate !== date} unsaved={shareUnsaved}
+          message={shareMessage ? { tone: shareStatus === 'error' ? 'error' : 'success', text: shareMessage } : null}
+          onRevealsChange={setShareReveals} onStylesChange={setShareStyles} onPortraitChange={setQuotePortrait}
+          onEdited={() => { setShareStatus('idle'); setShareMessage(''); }}
+          onSave={() => void handleSaveShares()} onReset={() => void handleSaveShares(true)} />
+      </div> : null}
 
-          <MusicMomentsEditor
-            key={`${date}:${previewLoading ? 'loading' : 'ready'}`}
-            date={date.trim()}
-            initialTracks={previewData?.music_tracks}
-            available={!previewLoading && previewData?.data === date.trim()}
-            onSaved={(tracks) => setPreviewData((current) => current?.data === date.trim() ? { ...current, music_tracks: tracks } : current)}
-          />
-
-          {(getEditorialAuthorImage(mediaOverrides, previewData?.foto_autore_url)
-            || normalizeEditorialMediaValue(mediaOverrides.santi) || saintImageSource
-            || poetImageSource) ? (
-            <section className="editor-table-crop-panel" aria-labelledby="editor-table-crop-title">
-              <div className="editor-media-heading editor-subsection-heading">
-                <div>
-                  <p className="editor-media-kicker"><ImagePlus aria-hidden="true" /> Ultimo passaggio visivo</p>
-                  <h3 id="editor-table-crop-title">Inquadrature nella tavola</h3>
-                </div>
-              </div>
-              <p className="editor-media-intro editor-table-crop-intro">
-                Questi controlli modificano solo il modo in cui il volto viene mostrato nella tavola. Le card della home, la foto della figura e le immagini originali restano invariate.
-              </p>
-              <div className="editor-table-crop-grid">
-                {getEditorialAuthorImage(mediaOverrides, previewData?.foto_autore_url) ? (
-                  <TableCropField
-                    label="Figura nella tavola"
-                    hint="Sposta il punto focale senza cambiare l’inquadratura della card della figura nella home."
-                    src={getEditorialAuthorImage(mediaOverrides, previewData?.foto_autore_url)}
-                    crop={mediaCrops.tavola_autore ?? mediaCrops.autore ?? DEFAULT_EDITORIAL_MEDIA_CROP}
-                    onChange={(crop) => updateMediaCrop('tavola_autore', crop)}
-                    onReset={() => resetMediaCrop('tavola_autore')}
-                    ariaLabel="Ritaglia il ritratto della figura nella tavola trascinando la foto"
-                    imageAlt="Anteprima del ritaglio della figura nella tavola"
-                    zoomLabel="Zoom del ritratto della figura nella tavola"
-                  />
-                ) : null}
-                {(normalizeEditorialMediaValue(mediaOverrides.santi) || saintImageSource) ? (
-                  <TableCropField
-                    label="Santo nella tavola"
-                    hint="Scegli la parte da mantenere visibile nel piccolo riquadro della tavola."
-                    src={normalizeEditorialMediaValue(mediaOverrides.santi) || saintImageSource}
-                    crop={mediaCrops.tavola_santi ?? DEFAULT_EDITORIAL_MEDIA_CROP}
-                    onChange={(crop) => updateMediaCrop('tavola_santi', crop)}
-                    onReset={() => resetMediaCrop('tavola_santi')}
-                    ariaLabel="Ritaglia l’immagine del santo nella tavola trascinando la foto"
-                    imageAlt="Anteprima del ritaglio del santo nella tavola"
-                    zoomLabel="Zoom dell’immagine del santo nella tavola"
-                  />
-                ) : null}
-                {poetImageSource ? (
-                  <TableCropField
-                    label="Poeta nella tavola"
-                    hint="Scegli il punto focale del ritratto mostrato accanto alla poesia."
-                    src={poetImageSource}
-                    crop={mediaCrops.tavola_poesia ?? DEFAULT_EDITORIAL_MEDIA_CROP}
-                    onChange={(crop) => updateMediaCrop('tavola_poesia', crop)}
-                    onReset={() => resetMediaCrop('tavola_poesia')}
-                    ariaLabel="Ritaglia il ritratto del poeta nella tavola trascinando la foto"
-                    imageAlt="Anteprima del ritaglio del poeta nella tavola"
-                    zoomLabel="Zoom del ritratto del poeta nella tavola"
-                  />
-                ) : null}
-              </div>
-            </section>
-          ) : null}
-
-          <ShareRevealEditor title="Condividi · Santo" date={date} value={shareReveals.saint}
-            styleConfig={saintStyleConfig} onStylesChange={value => {
-              setShareStyles(current => ({ ...current, saint: value })); setMediaStatus('idle'); setMediaMessage('');
-            }}
-            previewPayload={saintPreviewPayload} hasImage={!!saintPreviewPayload?.artwork}
-            disabled={mediaStatus === 'loading' || artworkLoading || previewLoading}
-            onChange={(shareReveal: ShareRevealConfig) => {
-              setShareReveals(current => ({ ...current, saint: shareReveal }));
-              setMediaStatus('idle'); setMediaMessage('');
-            }}
-            onReset={() => {
-              setShareReveals(current => { const next = { ...current }; delete next.saint; return next; });
-              setMediaStatus('idle'); setMediaMessage('');
-            }} />
-
-          <ShareRevealEditor title="Condividi · Poesia" contentType="poem" date={date} value={shareReveals.poem}
-            styleConfig={poemStyleConfig} onStylesChange={value => {
-              setShareStyles(current => ({ ...current, poem: value })); setMediaStatus('idle'); setMediaMessage('');
-            }}
-            previewPayload={poemPreviewPayload} hasImage={!!poemPreviewPayload?.artwork}
-            disabled={mediaStatus === 'loading' || artworkLoading || previewLoading}
-            onChange={(shareReveal: ShareRevealConfig) => {
-              setShareReveals(current => ({ ...current, poem: shareReveal }));
-              setMediaStatus('idle'); setMediaMessage('');
-            }}
-            onReset={() => {
-              setShareReveals(current => { const next = { ...current }; delete next.poem; return next; });
-              setMediaStatus('idle'); setMediaMessage('');
-            }} />
-
-          <QuotePortraitEditor key={date} value={quotePortrait}
-            previewPayload={quotePreviewPayload?.type === 'quote' ? quotePreviewPayload : undefined}
-            disabled={mediaStatus === 'loading' || artworkLoading || previewLoading}
-            onChange={value => { setQuotePortrait(value); setMediaStatus('idle'); setMediaMessage(''); }} />
-
-          <div className="editor-media-actions">
-            <p>Pubblica insieme le immagini, le inquadrature della Tavola e le impostazioni share per questa data.</p>
-            <div>
-              <button type="button" className="editor-media-clear" onClick={() => void handleClearMedia()} disabled={mediaStatus === 'loading' || artworkLoading || (!Object.keys(mediaOverrides).length && !Object.keys(mediaCrops).length && !Object.keys(shareReveals).length && !Object.keys(shareStyles).length && !Object.keys(quotePortrait).length)}>
-                <RotateCcw aria-hidden="true" />
-                <span>Svuota questa data</span>
-              </button>
-              <button type="button" className="editor-media-save" onClick={() => void handleSaveMedia()} disabled={mediaStatus === 'loading' || artworkLoading}>
-                <Save aria-hidden="true" />
-                <span>{artworkLoading ? 'Attivo…' : mediaStatus === 'loading' ? 'Pubblico…' : 'Pubblica media e share'}</span>
-              </button>
-            </div>
-          </div>
-          {mediaMessage ? (
-            <p className={`editor-media-message ${mediaStatus === 'error' ? 'is-error' : 'is-success'}`} role="status">
-              {mediaMessage}
-            </p>
-          ) : null}
-        </section>
-
-        ) : null}
-
-      {activeArea === 'content' ? (
-        <div>
+      {visitedAreas.includes('content') ? (
+        <div hidden={activeArea !== 'content'}>
         <EditorialDossierPanel
           key={`dossier-${date}`}
           date={date}
@@ -1668,6 +1253,11 @@ export default function EditorPage() {
               authorMetadata: { imageUrl: null, birthDate: previewData.autore_data_nascita ?? null, deathDate: previewData.autore_data_decesso ?? null, gender: 'unknown' },
             } : {}),
           }}
+          musicMoments={!previewLoading && previewData?.data === date.trim() ? <MusicMomentsEditor
+            key={date} date={date.trim()} initialTracks={previewData.music_tracks} available={true}
+            onDirtyChange={setMusicDirty} onBusyChange={setMusicBusy}
+            onSaved={tracks => setPreviewData(current => current?.data === date.trim() ? { ...current, music_tracks: tracks } : current)}
+          /> : null}
           onChange={handleEditorContentChange}
           onSave={() => void (generationMode === 'manual' ? handleSaveManualDay() : handleSaveContent())}
           onResetAutomatic={generationMode === 'automatic' ? () => void handleClearContent() : undefined}

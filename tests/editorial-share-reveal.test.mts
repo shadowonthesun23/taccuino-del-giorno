@@ -23,24 +23,34 @@ const state = { allowed: true, reads: 0, writes: [] as { table: string; document
     poesia: { autore: 'Poeta', fonte: 'Opera', testo: 'Primo verso\nSecondo verso', nota: '' },
     santi: [{ nome: 'Santo', ruolo: 'Ruolo', anni: '', biografia: 'Biografia salvata.' }] } };
 const client = { from(table: string) {
-  let date = '', action = 'read', document: Record<string, unknown> | null = null;
+  let date = '', action = 'read', document: Record<string, unknown> | null = null, version: string | null = null;
+  const execute = () => {
+    if (action !== 'read') {
+      if (table === 'editorial_media_overrides' && action === 'update' && (rows.get(date)?.updated_at ?? null) !== version) return { data: null, error: null };
+      if (table === 'editorial_media_overrides' && action === 'insert' && rows.has(String(document!.data))) return { data: null, error: { code: '23505' } };
+      state.writes.push({ table, document });
+      if (table === 'editorial_media_overrides') {
+        if (action === 'delete') rows.delete(date);
+        else rows.set(String(document!.data ?? date), structuredClone({ ...rows.get(date), ...document }));
+      }
+      return { data: { data: date }, error: null };
+    }
+    state.reads++;
+    return { data: table === 'editorial_media_overrides' ? rows.has(date) ? structuredClone({ updated_at: null, ...rows.get(date) }) : null
+      : table === 'contenuti_giornalieri' ? state.day : null, error: null };
+  };
   const query = {
-    select: () => query, eq: (_key: string, value: string) => { date = value; return query; },
+    select: () => query, eq: (key: string, value: string) => { if (key === 'data') date = value; else if (key === 'updated_at') version = value; return query; },
+    is: (_key: string, value: null) => { version = value; return query; },
     abortSignal: () => query, retry: () => query,
-    maybeSingle: async () => { state.reads++; return { data: table === 'editorial_media_overrides' ? rows.get(date) ?? null
-      : table === 'contenuti_giornalieri' ? state.day : null, error: null }; },
+    maybeSingle: async () => execute(),
     single: async () => ({ data: state.day, error: null }),
     upsert: (value: Record<string, unknown>) => { action = 'upsert'; document = value; return query; },
+    insert: (value: Record<string, unknown>) => { action = 'insert'; document = value; return query; },
+    update: (value: Record<string, unknown>) => { action = 'update'; document = value; return query; },
     delete: () => { action = 'delete'; return query; },
-    then(resolve: (result: { error: null }) => void) {
-      if (action !== 'read') {
-        state.writes.push({ table, document });
-        if (table === 'editorial_media_overrides') {
-          if (action === 'delete') rows.delete(date);
-          else rows.set(String(document!.data), structuredClone(document!));
-        }
-      }
-      return Promise.resolve({ error: null }).then(resolve);
+    then(resolve: (result: ReturnType<typeof execute>) => void) {
+      return Promise.resolve(execute()).then(resolve);
     },
   };
   return query;
@@ -119,7 +129,7 @@ test('Legacy Media saves preserve the new namespace; settings alone persist; an 
   assert.equal(settingsOnly.status, 200); assert.ok(rows.has(date));
   assert.deepEqual(rows.get(date)?.crops, { share_reveals: { saint: config } });
   const cleared = await POST(request({ data: date, overrides: {}, crops: {}, shareReveals: {} }));
-  assert.equal(cleared.status, 200); assert.equal(rows.has(date), false);
+  assert.equal(cleared.status, 200); assert.deepEqual(rows.get(date)?.crops, {});
 });
 
 test('Explicit independent Saint/Poem styles and the poet override round-trip through the existing JSON and public payloads', async () => {
@@ -148,7 +158,7 @@ test('Explicit independent Saint/Poem styles and the poet override round-trip th
   const legacy = await POST(request({ data: date, overrides, crops }));
   assert.deepEqual((await legacy.json()).shareStyles, styles, 'Omitted policy cannot erase a published explicit selection.');
   assert.equal((await POST(request({ data: date, overrides: {}, crops: {}, shareReveals: {}, shareStyles: {} }))).status, 200);
-  assert.equal(rows.has(date), false);
+  assert.deepEqual(rows.get(date)?.crops, {});
   const baseOnly = { poem: { classic: false, material: false, defaultStyle: 'base' } };
   await POST(request({ data: date, overrides: {}, crops: {}, shareStyles: baseOnly }));
   assert.deepEqual((rows.get(date)?.crops as Record<string, unknown>).share_styles, baseOnly, 'Explicit Base alone must persist without an image.');
@@ -190,7 +200,7 @@ test('Portrait Post/Story settings round-trip authenticated Media JSON, Home and
   assert.deepEqual((rows.get(otherDate)?.crops as Record<string, unknown>).quote_portrait, { post: quotePortrait.story });
 });
 
-test('Every legacy dark preset migrates through published Home data, public requests and the existing editorial save', async () => {
+test('Legacy dark presets normalize for rendering while a Media save preserves their stored share JSON', async () => {
   rows.clear();
   const composition = { post: { imageOffsetX: 8, imageOffsetY: -9, imageScale: 1.3 }, signature: { mode: 'typographic' } };
   for (const [legacy, mapped] of ['contours', 'auto', 'chalk', 'engraving', 'soft', 'paper', 'deep'].map(value => [value, 'normal'] as const)) {
@@ -205,7 +215,7 @@ test('Every legacy dark preset migrates through published Home data, public requ
     }
     const response = await POST(request({ data: date, overrides: {}, crops: {} }));
     assert.deepEqual((await response.json()).quotePortrait, { ...composition, darkPreset: mapped });
-    assert.deepEqual((rows.get(date)?.crops as Record<string, unknown>).quote_portrait, { ...composition, darkPreset: mapped });
+    assert.deepEqual((rows.get(date)?.crops as Record<string, unknown>).quote_portrait, { ...composition, darkPreset: legacy });
   }
 });
 

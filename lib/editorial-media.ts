@@ -266,6 +266,37 @@ export function serializeEditorialMediaCrops(crops: unknown, reveals: unknown, s
     ...(Object.keys(quotePortrait).length ? { quote_portrait: quotePortrait } : {}) };
 }
 
+export type EditorialMediaPatch = {
+  overrides?: unknown;
+  crops?: unknown;
+  shareReveals?: unknown;
+  shareStyles?: unknown;
+  quotePortrait?: unknown;
+};
+
+/** Omitted sections are preserved verbatim, including legacy/internal JSON. */
+export function mergeEditorialMediaPatch(previous: { overrides?: unknown; crops?: unknown } | null, patch: EditorialMediaPatch) {
+  const overrides = patch.overrides === undefined
+    ? (isRecord(previous?.overrides) ? { ...previous.overrides } : {})
+    : sanitizeEditorialMediaOverrides(patch.overrides);
+  const crops: Record<string, unknown> = isRecord(previous?.crops) ? { ...previous.crops } : {};
+  if (patch.crops !== undefined) {
+    for (const key of EDITORIAL_MEDIA_CROP_IDS) delete crops[key];
+    Object.assign(crops, sanitizeEditorialMediaCrops(patch.crops));
+  }
+  for (const [field, key, sanitize] of [
+    ['shareReveals', 'share_reveals', sanitizeEditorialShareReveals],
+    ['shareStyles', 'share_styles', sanitizeEditorialShareStyles],
+    ['quotePortrait', 'quote_portrait', sanitizeQuotePortraitConfig],
+  ] as const) {
+    if (patch[field] === undefined) continue;
+    const value = sanitize(patch[field]);
+    delete crops[key];
+    if (Object.keys(value).length) crops[key] = value;
+  }
+  return { overrides, crops };
+}
+
 function normalizeDocument(value: unknown): EditorialMediaDocument {
   if (!isRecord(value)) {
     return { overrides: sanitizeEditorialMediaOverrides(value), crops: {} };

@@ -2,19 +2,20 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { CalendarDays, Eye, FileText, Image, Palette, Settings } from 'lucide-react';
+import { CalendarDays, Eye, FileText, Image, Palette, Settings, Share2 } from 'lucide-react';
 import ThemeModeControl from '@/app/components/ThemeModeControl';
 import type { GenerationMode } from '@/lib/generation-control';
 import { garamond, janeAust } from '@/lib/fonts';
 import { isValidIsoDate } from '@/lib/manual-day';
 import styles from '../editorWorkspace.module.css';
 
-export type EditorArea = 'day' | 'content' | 'media' | 'seasons' | 'preview' | 'system';
+export type EditorArea = 'day' | 'content' | 'media' | 'share' | 'seasons' | 'preview' | 'system';
 
 const AREAS: Array<{ id: EditorArea; label: string; icon: typeof CalendarDays }> = [
   { id: 'day', label: 'Giornata', icon: CalendarDays },
   { id: 'content', label: 'Contenuti', icon: FileText },
   { id: 'media', label: 'Media', icon: Image },
+  { id: 'share', label: 'Condivisioni', icon: Share2 },
   { id: 'seasons', label: 'Stagioni', icon: Palette },
   { id: 'preview', label: 'Anteprima', icon: Eye },
   { id: 'system', label: 'Sistema', icon: Settings },
