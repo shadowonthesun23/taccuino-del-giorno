@@ -846,14 +846,16 @@ export default function ParallaxBackground({
                     aria-pressed={isArtworkZoomed || isGuidedObservationActive}
                     className={`museum-frame-inner relative outline-none focus-visible:ring-2 focus-visible:ring-[#DE6B58] frame-style-photographic`}
                   >
-                    <img
-                      ref={museumPaintingRef}
-                      src={seasonalArtwork.imageUrl}
-                      alt={seasonalArtwork.title}
-                      className="museum-frame-image"
-                      draggable={false}
-                    />
-                    {observationDetail ? <MuseumObservationIris detail={observationDetail} active={isGuidedObservationActive} /> : null}
+                    <div className="museum-painting-surface">
+                      <img
+                        ref={museumPaintingRef}
+                        src={seasonalArtwork.imageUrl}
+                        alt={seasonalArtwork.title}
+                        className="museum-frame-image"
+                        draggable={false}
+                      />
+                      {observationDetail ? <MuseumObservationIris detail={observationDetail} active={isGuidedObservationActive} /> : null}
+                    </div>
                   </div>
 
                   {/* A smoked plexiglass museum plate remains on the wall during approach. */}
@@ -897,7 +899,7 @@ export default function ParallaxBackground({
                       ) : null}
                     </div>
                   )}
-                  {observationDetail && canObserveDetail ? (
+                  {observationDetail ? (
                     <button
                       ref={observationTriggerRef}
                       data-export-ignore
@@ -905,8 +907,13 @@ export default function ParallaxBackground({
                       className={`museum-observation-trigger ${garamond.variable}`}
                       aria-controls={observationPanelId}
                       aria-expanded={isGuidedObservationActive}
-                      tabIndex={isArtworkSolo && !isGuidedObservationActive ? 0 : -1}
-                      onClick={event => { event.stopPropagation(); beginGuidedObservation(); }}
+                      aria-disabled={!canObserveDetail || isGuidedObservationActive}
+                      tabIndex={isArtworkSolo && canObserveDetail && !isGuidedObservationActive ? 0 : -1}
+                      onPointerDown={event => event.stopPropagation()}
+                      onClick={event => {
+                        event.stopPropagation();
+                        if (canObserveDetail && !isGuidedObservationActive) beginGuidedObservation();
+                      }}
                     >
                       <span className="museum-label-mount left" aria-hidden="true" />
                       <span className="museum-label-mount right" aria-hidden="true" />

@@ -7,7 +7,8 @@ import * as jsxRuntime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { load } from 'cheerio';
 import postcss from 'postcss';
-import { transform, type Gradient } from 'lightningcss';
+import { transform } from 'lightningcss';
+import sharp from 'sharp';
 import ts from 'typescript';
 import * as camera from '../lib/museum-camera.ts';
 import * as observations from '../lib/museum-guided-observation.ts';
@@ -48,11 +49,12 @@ function execute(code: string, extra: Record<string, unknown> = {}) {
 }
 const presentation = execute(compile('../components/ui/MuseumGuidedObservation.tsx')) as typeof Presentation;
 const roomCode = compile('../components/ui/ParallaxBackground.tsx');
-function renderRoom(language: LanguageCode, active: boolean) {
+function renderRoom(language: LanguageCode, active: boolean, available = true) {
   const api = execute(roomCode, {
+    react: { ...React, useState: (initial: unknown) => React.useState(initial === 'room' && active ? 'guided' : initial) },
     './MuseumGuidedObservation': presentation,
     './useMuseumGuidedObservation': { useMuseumGuidedObservation: () => ({
-      available: true, active, transitioning: active,
+      available, active, transitioning: active,
       triggerRef: { current: null }, panelRef: { current: null }, headingRef: { current: null },
       begin: () => undefined, close: () => undefined, reset: () => undefined,
     }) },
@@ -72,59 +74,47 @@ function declarations(selector: string) {
   return result;
 }
 const irisStyle = declarations('.museum-observation-iris');
-type RadialGradient = Extract<Gradient, { type: 'radial' }>;
-function parseIris(detail: observations.MuseumGuidedObservation, strength = irisStyle['--museum-iris-strength']) {
-  const $ = load(renderToStaticMarkup(React.createElement(presentation.MuseumObservationIris, { detail, active: true })));
-  const inline = postcss.parse(`.iris {${$('.museum-observation-iris').attr('style')}}`);
-  const variables: Record<string, string> = { ...irisStyle, '--museum-iris-strength': strength };
-  inline.walkDecls(declaration => { variables[declaration.prop] = declaration.value; });
-  const resolved = irisStyle.background.replace(/var\((--[\w-]+)\)/g, (_, key: string) => {
-    assert.ok(variables[key], `Missing iris custom property ${key}`);
-    return variables[key];
-  });
-  let gradient: RadialGradient | undefined;
-  transform({ filename: 'resolved-iris.css', code: Buffer.from(`.iris {background: ${resolved}}`), errorRecovery: false,
-    visitor: { Declaration(declaration) {
-      if (declaration.property !== 'background') return;
-      const image = declaration.value[0].image;
-      if (image.type === 'gradient' && image.value.type === 'radial') gradient = image.value;
-    } },
-  });
-  assert.ok(gradient, 'resolved custom properties must produce a parsed radial gradient');
-  return gradient;
-}
-const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 0.005, `${actual} ≈ ${expected}`);
-
-test('all three real iris renderings resolve to valid, correctly centred neutral gradients', () => {
+test('the real SVG mask preserves central pixels and progressively attenuates the exterior on all three image formats', async () => {
   for (const detail of Object.values(observations.MUSEUM_GUIDED_OBSERVATIONS)) {
-    const gradient = parseIris(detail);
-    assert.equal(gradient.shape.type, 'ellipse');
-    if (gradient.shape.type !== 'ellipse' || gradient.shape.value.type !== 'size') assert.fail('explicit ellipse radii required');
-    const { x, y } = gradient.shape.value;
-    assert.equal(x.type, 'percentage'); assert.equal(y.type, 'percentage');
-    if (x.type !== 'percentage' || y.type !== 'percentage') assert.fail('image-relative radii required');
-    near(x.value, detail.focus.radiusX); near(y.value, detail.focus.radiusY);
-    for (const [axis, expected] of [['x', detail.focus.focusX], ['y', detail.focus.focusY]] as const) {
-      const coordinate = gradient.position[axis];
-      assert.equal(coordinate.type, 'length');
-      if (coordinate.type !== 'length' || coordinate.value.type !== 'percentage') assert.fail('image-relative centre required');
-      near(coordinate.value.value, expected);
+    const markup = renderToStaticMarkup(React.createElement(presentation.MuseumObservationIris, { detail, active: true }));
+    const $ = load(markup, { xml: true });
+    assert.equal($('svg').attr('preserveAspectRatio'), 'none');
+    assert.equal($('radialGradient').attr('gradientTransform'), `translate(${detail.focus.focusX} ${detail.focus.focusY}) scale(${detail.focus.radiusX} ${detail.focus.radiusY})`);
+    const width = 1024, height = Math.round(width * detail.referenceImage.height / detail.referenceImage.width);
+    for (const tuning of [irisStyle['--museum-iris-strength'], '0.35', '0.45', 'native']) {
+      const strength = tuning === 'native' ? $('.museum-observation-iris-shade').attr('fill-opacity')! : tuning;
+      const alpha = declarations('.museum-observation-iris-shade')['fill-opacity'].replace('var(--museum-iris-strength)', strength);
+      // Resolve the CSS variable for the native SVG rasterizer, which is not a
+      // browser. Render only the mask: no source artwork is read or modified.
+      transform({ filename: 'iris-strength.css', code: Buffer.from(`.shade { fill-opacity: ${alpha}; }`), errorRecovery: false });
+      let svg = markup.replace('<svg ', `<svg width="${width}" height="${height}" `);
+      if (tuning !== 'native') svg = svg.replace('</defs>', `</defs><style>.museum-observation-iris-shade {fill-opacity: ${alpha};}</style>`);
+      const { data, info } = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const pixel = (x: number, y: number) => [...data.subarray((Math.round(y) * info.width + Math.round(x)) * 4, (Math.round(y) * info.width + Math.round(x)) * 4 + 4)];
+      const { focusX, focusY, radiusX } = detail.focus;
+      assert.equal(pixel(focusX * width, focusY * height)[3], 0, 'original central colours remain untouched');
+      assert.equal(pixel((focusX + radiusX * 0.5) * width, focusY * height)[3], 0);
+      const outer = pixel(0, 0);
+      assert.deepEqual(outer.slice(0, 3), [0, 0, 0], 'neutral shade');
+      assert.ok(Math.abs(outer[3] / 255 - Number(strength)) < 0.01, 'effective external attenuation');
+      const feather = [0.65, 0.74, 0.82, 0.90, 1.05].map(radius => pixel((focusX + radiusX * radius) * width, focusY * height)[3]);
+      assert.ok(feather.every((value, index) => index === 0 || value > feather[index - 1]), 'wide, progressive radial edge');
     }
-    let previous = -1;
-    for (const stop of gradient.items) {
-      if (stop.type !== 'color-stop' || typeof stop.color !== 'object' || stop.color.type !== 'rgb') assert.fail('neutral RGBA stops required');
-      assert.deepEqual([stop.color.r, stop.color.g, stop.color.b], [0, 0, 0]);
-      assert.ok(stop.color.alpha >= previous && stop.color.alpha <= 0.25);
-      previous = stop.color.alpha;
-    }
-    const centre = gradient.items[0];
-    if (centre.type !== 'color-stop' || typeof centre.color !== 'object' || centre.color.type !== 'rgb') assert.fail('transparent centre required');
-    assert.equal(centre.color.alpha, 0);
-    near(previous, 0.24);
-    const tuned = parseIris(detail, '0.20').items.at(-1)!;
-    if (tuned.type !== 'color-stop' || typeof tuned.color !== 'object' || tuned.color.type !== 'rgb') assert.fail('tunable external attenuation required');
-    near(tuned.color.alpha, 0.20);
   }
+});
+
+test('multiple iris instances have independent mask references and a native intensity fallback', () => {
+  const detail = observations.MUSEUM_GUIDED_OBSERVATIONS['chase-gathering-autumn-flowers'];
+  const $ = load(renderToStaticMarkup(React.createElement(React.Fragment, null,
+    React.createElement(presentation.MuseumObservationIris, { detail, active: true }),
+    React.createElement(presentation.MuseumObservationIris, { detail, active: false }))));
+  const ids = $('[id]').map((_, node) => $(node).attr('id')).get();
+  assert.equal(new Set(ids).size, ids.length);
+  $('svg').each((_, node) => {
+    const shade = $(node).find('.museum-observation-iris-shade');
+    assert.equal(shade.attr('mask'), `url(#${$(node).find('mask').attr('id')})`);
+    assert.ok(Number(shade.attr('fill-opacity')) >= 0.35 && Number(shade.attr('fill-opacity')) <= 0.45);
+  });
 });
 
 test('iris and page share the active state, stay attached to their own coordinate spaces and are excluded from export', () => {
@@ -136,6 +126,7 @@ test('iris and page share the active state, stay attached to their own coordinat
     assert.equal(iris.hasClass('is-active'), active);
     assert.equal(panel.hasClass('is-active'), active);
     assert.equal(iris.siblings('img.museum-frame-image').length, 1);
+    assert.equal(iris.parent().hasClass('museum-painting-surface'), true);
     assert.equal(iris.closest('.museum-camera').length, 1);
     assert.equal(panel.closest('.museum-camera').length, 0);
     assert.equal(iris.attr('aria-hidden'), 'true');
@@ -148,6 +139,29 @@ test('iris and page share the active state, stay attached to their own coordinat
   assert.equal(irisStyle['pointer-events'], 'none');
   assert.equal(declarations('.museum-observation-iris.is-active').opacity, '1');
   assert.equal(irisStyle.animation, undefined, 'focus persists beyond camera animation');
+});
+
+test('the physical action plate stays in the room DOM while guided or geometrically unavailable, without a hiding rule', () => {
+  for (const [active, available] of [[false, true], [true, true], [false, false], [true, false]]) {
+    const $ = renderRoom('IT', active, available);
+    const trigger = $('.museum-observation-trigger');
+    assert.equal(trigger.length, 1);
+    assert.equal(trigger.closest('.museum-camera').length, 1);
+    assert.equal(trigger.parent().find('> .museum-wall-label').length, 1);
+    assert.equal(trigger.attr('aria-disabled'), String(active || !available));
+    assert.equal(trigger.attr('tabindex'), !active && available ? '0' : '-1');
+    assert.equal(trigger.find('.museum-label-mount').length, 2);
+    assert.equal($('.museum-gallery-room').attr('data-museum-mode'), active ? 'guided' : 'room');
+  }
+  sheet.walkRules(rule => {
+    if (rule.parent !== sheet || !rule.selectors.some(selector => selector.includes('museum-observation-trigger')
+      && !selector.includes('::') && !selector.includes(' > '))) return;
+    rule.walkDecls(declaration => {
+      assert.notEqual(`${declaration.prop}:${declaration.value}`, 'visibility:hidden');
+      assert.notEqual(`${declaration.prop}:${declaration.value}`, 'display:none');
+      if (declaration.prop === 'opacity') assert.equal(Number(declaration.value), 1);
+    });
+  });
 });
 
 test('the separate plate and page use all six UI languages without altering the curator text or source', () => {

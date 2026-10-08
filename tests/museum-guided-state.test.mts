@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import * as camera from '../lib/museum-camera.ts';
 import * as guidedCamera from '../lib/museum-guided-camera.ts';
+import * as pageLayout from '../lib/museum-observation-layout.ts';
 import { MUSEUM_GUIDED_OBSERVATIONS } from '../lib/museum-guided-observation.ts';
 import type { useMuseumGuidedObservation } from '../components/ui/useMuseumGuidedObservation.ts';
 
@@ -29,6 +30,7 @@ function harness() {
     width: 1440, height: 900, desktop: true, reduced: false, roomOpen: true,
     imageSrc: detail.referenceImage.src, naturalWidth: 2400, naturalHeight: 1307,
     rendered: { scale: 1, x: 0, y: 0 }, pose: { scale: 1, x: 0, y: 0 }, mode: 'room', resets: 0,
+    labels: [{ x: 1150, y: 240, width: 160, height: 90 }, { x: 1150, y: 340, width: 160, height: 50 }],
   };
   const same = (left: unknown[], right: unknown[]) => left.length === right.length && right.every((value, i) => Object.is(value, left[i]));
   const react = {
@@ -68,6 +70,7 @@ function harness() {
       if (name === 'react') return react;
       if (name === '@/lib/museum-camera') return camera;
       if (name === '@/lib/museum-guided-camera') return guidedCamera;
+      if (name === '@/lib/museum-observation-layout') return pageLayout;
       throw new Error(`Unexpected observation dependency: ${name}`);
     },
     requestAnimationFrame: (callback: () => void) => { frames.set(++nextId, callback); return nextId; },
@@ -87,12 +90,23 @@ function harness() {
     },
   });
   const focusNode = (name: string) => ({ focus: () => { focus.push(name); } });
-  const panel = { getBoundingClientRect: () => ({ left: 1040, top: 220, width: 368, height: 460 }) };
+  const panelStyles = new Map<string, string>();
+  const panel = {
+    style: { setProperty: (key: string, value: string) => panelStyles.set(key, value) },
+    querySelector: () => ({ scrollHeight: 458, offsetHeight: 460, clientHeight: 458 }),
+    getBoundingClientRect: () => ({ left: 1040, top: Number.parseFloat(panelStyles.get('--museum-observation-page-center-y') ?? '450') - 230, width: 368, height: 460 }),
+  };
+  const labelRect = (index: number) => {
+    const rect = state.labels[index];
+    return { left: rect.x * state.rendered.scale + state.rendered.x, top: rect.y * state.rendered.scale + state.rendered.y, width: rect.width * state.rendered.scale, height: rect.height * state.rendered.scale };
+  };
+  const primaryLabel = { getBoundingClientRect: () => labelRect(0) };
+  const exhibit = { querySelector: () => primaryLabel };
   const painting = {
     get naturalWidth() { return state.naturalWidth; }, get naturalHeight() { return state.naturalHeight; },
     getAttribute: () => state.imageSrc,
     getBoundingClientRect: () => ({ left: 270 * state.rendered.scale + state.rendered.x, top: 140 * state.rendered.scale + state.rendered.y, width: 900 * state.rendered.scale, height: 490 * state.rendered.scale }),
-    closest: () => focusNode('frame'),
+    closest: (selector: string) => selector === '.museum-main-exhibit' ? exhibit : focusNode('frame'),
     addEventListener: (name: string, callback: () => void) => { if (!imageListeners.has(name)) imageListeners.set(name, new Set()); imageListeners.get(name)!.add(callback); },
     removeEventListener: (name: string, callback: () => void) => imageListeners.get(name)?.delete(callback),
   };
@@ -109,7 +123,7 @@ function harness() {
     cursor = 0;
     props.roomOpen = state.roomOpen;
     const result = api.useMuseumGuidedObservation(props as unknown as Parameters<typeof useMuseumGuidedObservation>[0]);
-    result.triggerRef.current = focusNode('trigger') as unknown as HTMLButtonElement;
+    result.triggerRef.current = { ...focusNode('trigger'), getBoundingClientRect: () => labelRect(1) } as unknown as HTMLButtonElement;
     result.headingRef.current = focusNode('heading') as unknown as HTMLHeadingElement;
     result.panelRef.current = panel as unknown as HTMLElement;
     return result;
@@ -117,7 +131,7 @@ function harness() {
   const flushFrames = () => { const batch = [...frames.values()]; frames.clear(); batch.forEach(callback => callback()); };
   render(); flushFrames();
   return {
-    state, focus, timers, frames, observers, mediaListeners, imageListeners, render, flushFrames,
+    state, focus, timers, frames, observers, mediaListeners, imageListeners, panelStyles, render, flushFrames,
     resize: () => observers.forEach(observer => observer.callback()),
     finishReturn: () => { const batch = [...timers.values()]; timers.clear(); batch.forEach(timer => timer.callback()); },
     unmount: () => effects.forEach(effect => effect.cleanup?.()),
@@ -134,9 +148,25 @@ test('activation from a manually moved camera coordinates guided mode, pose and 
   assert.equal(h.render().active, true);
   const expected = guidedCamera.getMuseumGuidedObservationPose({ width: 1440, height: 900, image: { x: 270, y: 140, width: 900, height: 490 }, focus: detail.focus, panel: { x: 1040, y: 220, width: 368, height: 460 } });
   assert.deepEqual(h.state.pose, expected);
+  assert.ok(h.panelStyles.has('--museum-observation-page-center-y'));
   h.flushFrames();
   assert.equal(h.focus.at(-1), 'heading');
   assert.equal(h.frames.size, 0, 'no animation update loop');
+  h.unmount();
+});
+
+test('a blocked page column declines the guide while preserving the open museum and focus fallback', () => {
+  const h = harness();
+  h.render().begin(); h.flushFrames();
+  const pose = h.state.pose;
+  h.state.labels[0] = { x: (1050 - pose.x) / pose.scale, y: (350 - pose.y) / pose.scale, width: 164 / pose.scale, height: 200 / pose.scale };
+  h.state.rendered = pose;
+  h.resize(); h.flushFrames(); h.render(); h.flushFrames();
+  assert.equal(h.render().available, false);
+  assert.equal(h.render().active, false);
+  assert.equal(h.state.roomOpen, true);
+  assert.deepEqual(h.state.pose, camera.RESTING_MUSEUM_CAMERA);
+  assert.equal(h.focus.at(-1), 'exit');
   h.unmount();
 });
 

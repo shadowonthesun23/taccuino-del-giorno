@@ -1,4 +1,4 @@
-import type { CSSProperties, RefObject } from 'react';
+import { useId, type RefObject } from 'react';
 import { garamond } from '@/lib/fonts';
 import type { MuseumGuidedObservation } from '@/lib/museum-guided-observation';
 import { t } from '@/lib/translation';
@@ -6,18 +6,39 @@ import type { LanguageCode } from '@/lib/types';
 
 export function MuseumObservationIris({ detail, active }: { detail: MuseumGuidedObservation; active: boolean }) {
   const { focusX, focusY, radiusX, radiusY } = detail.focus;
+  const id = useId().replaceAll(':', '');
+  const gradientId = `museum-iris-gradient-${id}`;
+  const maskId = `museum-iris-mask-${id}`;
   return (
-    <div
+    <svg
       data-export-ignore
       aria-hidden="true"
+      focusable="false"
       className={`museum-observation-iris ${active ? 'is-active' : ''}`}
-      style={{
-        '--iris-x': `${focusX * 100}%`,
-        '--iris-y': `${focusY * 100}%`,
-        '--iris-radius-x': `${radiusX * 100}%`,
-        '--iris-radius-y': `${radiusY * 100}%`,
-      } as CSSProperties}
-    />
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 1 1"
+      preserveAspectRatio="none"
+    >
+      <defs>
+        <radialGradient
+          id={gradientId}
+          gradientUnits="userSpaceOnUse"
+          cx="0" cy="0" r="1"
+          gradientTransform={`translate(${focusX} ${focusY}) scale(${radiusX} ${radiusY})`}
+        >
+          <stop offset="62%" stopColor="white" stopOpacity="0" />
+          <stop offset="74%" stopColor="white" stopOpacity="0.15" />
+          <stop offset="90%" stopColor="white" stopOpacity="0.7" />
+          <stop offset="100%" stopColor="white" stopOpacity="1" />
+        </radialGradient>
+        <mask id={maskId} maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="1" height="1" style={{ maskType: 'alpha' }}>
+          <rect width="1" height="1" fill={`url(#${gradientId})`} />
+        </mask>
+      </defs>
+      {/* The presentation attribute is a native SVG fallback. CSS controls the
+          tunable intensity; the mask never filters or duplicates the artwork. */}
+      <rect className="museum-observation-iris-shade" width="1" height="1" fill="black" fillOpacity="0.4" mask={`url(#${maskId})`} />
+    </svg>
   );
 }
 

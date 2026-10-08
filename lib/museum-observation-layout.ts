@@ -1,0 +1,43 @@
+import type { MuseumCameraPose } from './museum-camera.ts';
+import type { MuseumObservationRect } from './museum-guided-camera.ts';
+
+/** The page is editorial; plaques stay at their original wall coordinates.
+ * Prefer a readable height, then the nearest free vertical interval. */
+export function getMuseumObservationPanelPlacement({ width, height, panel, labels, pose }: {
+  width: number;
+  height: number;
+  panel: MuseumObservationRect;
+  labels: readonly MuseumObservationRect[];
+  pose: MuseumCameraPose;
+}): { centerY: number; maxHeight: number } | null {
+  if (![width, height, ...Object.values(panel), ...Object.values(pose), ...labels.flatMap(rect => Object.values(rect))].every(Number.isFinite)
+    || width <= 0 || height <= 0 || panel.x < 0 || panel.x + panel.width > width + 1
+    || panel.width <= 0 || panel.height <= 0 || pose.scale <= 0 || labels.some(rect => rect.width <= 0 || rect.height <= 0)) return null;
+  const edge = 64;
+  const gap = 18;
+  if (panel.height > height - edge * 2) return null;
+  const obstacles = labels.map(rect => ({
+    x: rect.x * pose.scale + pose.x,
+    y: rect.y * pose.scale + pose.y,
+    width: rect.width * pose.scale,
+    height: rect.height * pose.scale,
+  })).filter(rect => rect.width > 0 && rect.height > 0
+    && rect.x < width && rect.x + rect.width > panel.x - gap
+    && rect.y < height - edge && rect.y + rect.height > edge);
+  const blocked = obstacles.map(rect => ({ top: Math.max(edge, rect.y - gap), bottom: Math.min(height - edge, rect.y + rect.height + gap) }))
+    .sort((a, b) => a.top - b.top);
+  const free: { top: number; bottom: number }[] = [];
+  let cursor = edge;
+  for (const interval of blocked) {
+    if (interval.top > cursor) free.push({ top: cursor, bottom: interval.top });
+    cursor = Math.max(cursor, interval.bottom);
+  }
+  if (cursor < height - edge) free.push({ top: cursor, bottom: height - edge });
+  const minHeight = Math.min(320, panel.height);
+  const candidates = free.filter(interval => interval.bottom - interval.top >= minHeight).map(interval => {
+    const maxHeight = Math.min(panel.height, interval.bottom - interval.top);
+    const top = Math.max(interval.top, Math.min(interval.bottom - maxHeight, (height - maxHeight) / 2));
+    return { centerY: top + maxHeight / 2, maxHeight };
+  }).sort((a, b) => b.maxHeight - a.maxHeight || Math.abs(a.centerY - height / 2) - Math.abs(b.centerY - height / 2));
+  return candidates[0] ?? null;
+}

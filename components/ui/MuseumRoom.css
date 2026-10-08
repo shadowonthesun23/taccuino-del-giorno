@@ -530,29 +530,31 @@
 }
 
 /* Guided observation never changes the resting artwork/frame geometry. */
+.museum-painting-surface {
+  position: relative;
+  isolation: isolate;
+  line-height: 0;
+}
+
 .museum-camera.is-guided-transition:not(.is-dragging) {
   transition: transform 1000ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .museum-observation-iris {
-  /* One tuning value, including the feather: the original 3.5%/9.5% stops
-     made most of the edge imperceptible even when the overlay was active. */
-  --museum-iris-strength: 0.24;
+  --museum-iris-strength: 0.4;
   position: absolute;
   inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
   z-index: 1;
   pointer-events: none;
-  background: radial-gradient(
-    ellipse var(--iris-radius-x) var(--iris-radius-y) at var(--iris-x) var(--iris-y),
-    transparent 0% 68%,
-    rgb(0 0 0 / calc(var(--museum-iris-strength) * 0.35)) 80%,
-    rgb(0 0 0 / calc(var(--museum-iris-strength) * 0.8)) 92%,
-    rgb(0 0 0 / var(--museum-iris-strength)) 100%
-  );
+  overflow: hidden;
   opacity: 0;
   transition: opacity 1000ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 .museum-observation-iris.is-active { opacity: 1; }
+.museum-observation-iris-shade { fill-opacity: var(--museum-iris-strength); }
 
 .museum-gallery-room .museum-observation-trigger {
   position: absolute;
@@ -582,16 +584,16 @@
 }
 .museum-observation-arrow { opacity: 0.65; }
 .museum-observation-action { text-wrap: balance; }
-.museum-gallery-room .museum-observation-trigger:hover { background-color: rgb(18 20 19 / 0.08); color: #fffaf0; }
+.museum-gallery-room .museum-observation-trigger:not([aria-disabled='true']):hover { background-color: rgb(18 20 19 / 0.08); color: #fffaf0; }
 .museum-gallery-room .museum-observation-trigger:focus-visible { outline: 2px solid #f4ead5; outline-offset: 4px; }
-.museum-gallery-room[data-museum-mode='guided'] .museum-observation-trigger { visibility: hidden; pointer-events: none; }
+.museum-gallery-room .museum-observation-trigger[aria-disabled='true'] { cursor: default; }
 
 /* Measure the final, stationary page bounds even when hidden. Only the paper
    slides beyond the viewport; this keeps the camera composition stable. */
 .museum-observation-panel {
   position: absolute;
   z-index: 45;
-  top: 50%;
+  top: var(--museum-observation-page-center-y, 50%);
   right: 0;
   width: clamp(340px, 25.5vw, 380px);
   transform: translateY(-50%);
@@ -602,7 +604,7 @@
 }
 .museum-observation-panel.is-active { visibility: visible; pointer-events: auto; transition-delay: 0s; }
 .museum-observation-page {
-  max-height: calc(100svh - 128px);
+  max-height: min(calc(100svh - 128px), var(--museum-observation-page-max-height, 100svh));
   padding: 27px 27px 19px;
   overflow-y: auto;
   border: 1px solid rgb(72 57 42 / 0.17);

@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { getMuseumObservationPanelPlacement } from '../lib/museum-observation-layout.ts';
+import { getMuseumGuidedObservationPose } from '../lib/museum-guided-camera.ts';
+import { MUSEUM_GUIDED_OBSERVATIONS } from '../lib/museum-guided-observation.ts';
+
+const base = {
+  width: 1440, height: 900,
+  panel: { x: 1060, y: 210, width: 380, height: 480 },
+  pose: { x: 0, y: 0, scale: 1 },
+  labels: [{ x: 1100, y: 100, width: 164, height: 90 }, { x: 1100, y: 200, width: 164, height: 50 }],
+};
+
+test('upper wall plaques move the page down with a safety gap, without moving either plaque', () => {
+  const before = structuredClone(base);
+  const layout = getMuseumObservationPanelPlacement(base);
+  assert.deepEqual(layout, { centerY: 250 + 18 + 240, maxHeight: 480 });
+  assert.deepEqual(base, before);
+});
+
+test('lower plaques leave a free interval above them', () => {
+  const layout = getMuseumObservationPanelPlacement({ ...base, labels: [{ x: 1100, y: 600, width: 164, height: 90 }] });
+  assert.deepEqual(layout, { centerY: 600 - 18 - 240, maxHeight: 480 });
+});
+
+test('plaques outside the page column or naturally outside the viewport preserve the centred page', () => {
+  for (const labels of [[{ x: 200, y: 400, width: 164, height: 90 }], [{ x: 1450, y: 200, width: 164, height: 90 }], [{ x: 1100, y: -100, width: 164, height: 90 }]]) {
+    assert.deepEqual(getMuseumObservationPanelPlacement({ ...base, labels }), { centerY: 450, maxHeight: 480 });
+  }
+});
+
+test('the page uses its existing scroll when the free interval is shorter than the curator text', () => {
+  const labels = [{ x: 1100, y: 200, width: 164, height: 190 }];
+  assert.deepEqual(getMuseumObservationPanelPlacement({ ...base, labels }), { centerY: 622, maxHeight: 428 });
+});
+
+test('placement uses final camera coordinates, independently of the resting label locations', () => {
+  const pose = { scale: 2, x: -800, y: -300 };
+  const labels = base.labels.map(rect => ({ x: (rect.x - pose.x) / pose.scale, y: (rect.y - pose.y) / pose.scale, width: rect.width / pose.scale, height: rect.height / pose.scale }));
+  assert.deepEqual(getMuseumObservationPanelPlacement({ ...base, labels, pose }), getMuseumObservationPanelPlacement(base));
+});
+
+test('insufficient free height or invalid measurements decline guided activation', () => {
+  assert.equal(getMuseumObservationPanelPlacement({ ...base, labels: [{ x: 1100, y: 350, width: 164, height: 200 }] }), null);
+  assert.equal(getMuseumObservationPanelPlacement({ ...base, height: 600 }), null);
+  assert.equal(getMuseumObservationPanelPlacement({ ...base, panel: { ...base.panel, height: 900 } }), null);
+  assert.equal(getMuseumObservationPanelPlacement({ ...base, labels: [{ ...base.labels[0], y: NaN }] }), null);
+});
+
+test('three artwork formats either leave both plaques clear across desktop sizes or decline the guide', () => {
+  for (const [width, height] of [[1100, 600], [1280, 720], [1440, 900], [1728, 1117], [1920, 1080], [2560, 1440]]) {
+    for (const detail of Object.values(MUSEUM_GUIDED_OBSERVATIONS)) {
+      const rail = Math.min(36, Math.max(20, width * 0.026));
+      const ratio = detail.referenceImage.width / detail.referenceImage.height;
+      const imageHeight = Math.min(height * 0.82 - 230, (width * 0.68 - rail * 2) / ratio);
+      const imageWidth = imageHeight * ratio;
+      const image = { x: (width - imageWidth) / 2, y: height * 0.41 + 19 - imageHeight / 2, width: imageWidth, height: imageHeight };
+      const panelWidth = Math.min(380, Math.max(340, width * 0.255));
+      const panelHeight = Math.min(560, height - 128);
+      const panel = { x: width - panelWidth, y: (height - panelHeight) / 2, width: panelWidth, height: panelHeight };
+      const pose = getMuseumGuidedObservationPose({ width, height, image, focus: detail.focus, panel });
+      assert.ok(pose);
+      const labelX = image.x + image.width + rail + Math.min(37, Math.max(21, width * 0.0264));
+      const labels = [
+        { x: labelX, y: image.y + image.height / 2 - 50, width: 164, height: 100 },
+        { x: labelX, y: image.y + image.height / 2 + 60, width: 164, height: 57 },
+      ];
+      const placement = getMuseumObservationPanelPlacement({ width, height, panel, labels, pose });
+      if (width >= 1440) assert.ok(placement, `typical desktop composition ${detail.artworkId} ${width}×${height}`);
+      if (!placement) continue;
+      const top = placement.centerY - placement.maxHeight / 2, bottom = top + placement.maxHeight;
+      assert.ok(top >= 64 - 0.001 && bottom <= height - 64 + 0.001);
+      for (const rect of labels) {
+        const left = rect.x * pose.scale + pose.x, right = left + rect.width * pose.scale;
+        if (left >= width || right <= panel.x - 18) continue;
+        const labelTop = rect.y * pose.scale + pose.y, labelBottom = labelTop + rect.height * pose.scale;
+        assert.ok(top >= labelBottom + 18 - 0.001 || bottom <= labelTop - 18 + 0.001, 'opaque page never covers a visible wall plaque');
+      }
+    }
+  }
+});
