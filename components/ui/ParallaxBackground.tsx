@@ -16,6 +16,7 @@ import { t } from '@/lib/translation';
 import { garamond } from '@/lib/fonts';
 import { MuseumObservationIris, MuseumObservationPanel } from './MuseumGuidedObservation';
 import { useMuseumGuidedObservation, type MuseumViewMode } from './useMuseumGuidedObservation';
+import { useMuseumArtworkTooltip } from './useMuseumArtworkTooltip';
 
 // Keep the line-only variant available for a one-line dark-mode swap.
 const darkNotebookBackground = '/images/sfondo-taccuino-dark-paper.webp';
@@ -298,6 +299,8 @@ export default function ParallaxBackground({
     ? 'brightness(0.52) saturate(0.42) contrast(0.72)'
     : 'saturate(0.72) brightness(1.04) contrast(0.94)';
   const langKey = (language as 'IT' | 'EN' | 'FR' | 'DE' | 'ES' | 'PT') || 'EN';
+  const { tooltipRef: artworkTooltipRef, enter: showArtworkTooltip, hide: hideArtworkTooltip } = useMuseumArtworkTooltip(museumRoomRef,
+    isArtworkSolo && !isGuidedObservationActive && !isGuidedObservationTransitioning && !isDraggingCamera, museumMode);
   const seasonalCaptionLabel = CAPTION_TRANSLATIONS.accessibilityLabel[langKey] || CAPTION_TRANSLATIONS.accessibilityLabel.EN;
   const seasonalCaptionHint = CAPTION_TRANSLATIONS.hint[langKey] || CAPTION_TRANSLATIONS.hint.EN;
   const seasonalBadgeText = CAPTION_TRANSLATIONS.badge[langKey] || CAPTION_TRANSLATIONS.badge.EN;
@@ -733,6 +736,9 @@ export default function ParallaxBackground({
             setIsArtworkSolo(false);
           } : undefined}
         >
+          <div ref={artworkTooltipRef} className={`museum-artwork-tooltip ${garamond.variable}`} data-export-ignore aria-hidden="true">
+            {t(isArtworkZoomed ? 'museumReduceArtworkZoom' : 'museumEnlargeArtwork', langKey)}
+          </div>
           {!museumPreview ? (
             <button
               ref={roomExitRef}
@@ -850,7 +856,7 @@ export default function ParallaxBackground({
                     aria-pressed={isArtworkZoomed || isGuidedObservationActive}
                     className={`museum-frame-inner relative outline-none focus-visible:ring-2 focus-visible:ring-[#DE6B58] frame-style-photographic`}
                   >
-                    <div className="museum-painting-surface">
+                    <div className="museum-painting-surface" onPointerEnter={showArtworkTooltip} onPointerLeave={hideArtworkTooltip} onPointerDown={hideArtworkTooltip}>
                       <img
                         ref={museumPaintingRef}
                         src={seasonalArtwork.imageUrl}
@@ -921,6 +927,7 @@ export default function ParallaxBackground({
                     >
                       <span className="museum-label-mount left" aria-hidden="true" />
                       <span className="museum-label-mount right" aria-hidden="true" />
+                      <span className="museum-observation-heading">{t('museumGuidedObservation', langKey)}</span>
                       <span className="museum-observation-arrow" aria-hidden="true">←</span>
                       <span className="museum-observation-action">{t('museumObserveDetail', langKey)}</span>
                     </button>

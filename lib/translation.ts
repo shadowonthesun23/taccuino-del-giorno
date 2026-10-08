@@ -364,6 +364,18 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
   seasonalArtworkOpen: {
     IT: 'Entra nella sala dell’opera', EN: 'Enter the artwork room', FR: 'Entrer dans la salle de l’œuvre', DE: 'Den Kunstsaal betreten', ES: 'Entra en la sala de la obra', PT: 'Entrar na sala da obra'
   },
+  museumGuidedObservation: {
+    IT: 'Osservazione guidata', EN: 'Guided observation', FR: 'Observation guidée',
+    DE: 'Geführte Betrachtung', ES: 'Observación guiada', PT: 'Observação guiada',
+  },
+  museumEnlargeArtwork: {
+    IT: 'Ingrandisci l’opera', EN: 'Enlarge the artwork', FR: 'Agrandir l’œuvre',
+    DE: 'Kunstwerk vergrößern', ES: 'Ampliar la obra', PT: 'Ampliar a obra',
+  },
+  museumReduceArtworkZoom: {
+    IT: 'Riduci l’ingrandimento', EN: 'Reduce magnification', FR: 'Réduire l’agrandissement',
+    DE: 'Vergrößerung reduzieren', ES: 'Reducir la ampliación', PT: 'Reduzir a ampliação',
+  },
   museumObserveDetail: {
     IT: 'Osserva un dettaglio', EN: 'Observe a detail', FR: 'Observer un détail', DE: 'Ein Detail betrachten', ES: 'Observar un detalle', PT: 'Observar um detalhe'
   },

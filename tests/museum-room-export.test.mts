@@ -70,11 +70,14 @@ function room(mode: string, transform: string) {
   const iris = new Element('iris', 'museum-observation-iris');
   const panel = new Element('page', 'museum-observation-panel');
   const trigger = new Element('trigger', 'museum-observation-trigger');
-  for (const node of [iris, panel, trigger]) node.setAttribute('data-export-ignore', '');
+  const tooltip = new Element('tooltip', 'museum-artwork-tooltip');
+  tooltip.setAttribute('data-visible', 'true');
+  trigger.add(new Element('heading', 'museum-observation-heading'));
+  for (const node of [iris, panel, trigger, tooltip]) node.setAttribute('data-export-ignore', '');
   frame.add(image, iris);
   wallCamera.style['--museum-guided-room-blur'] = '2.22px';
   wallCamera.add(new Element('wall-floor', 'museum-wall-backdrop'), new Element('bench', 'museum-bench-foreground'), new Element('signage', 'museum-room-signage'), frame, label, trigger);
-  root.add(wallCamera, panel);
+  root.add(wallCamera, panel, tooltip);
   return root;
 }
 
@@ -103,6 +106,8 @@ test('export during manual, guided or reversing motion always normalizes only th
     assert.equal(clone.querySelector('.museum-observation-panel'), null);
     assert.equal(clone.querySelector('.museum-observation-iris'), null);
     assert.equal(clone.querySelector('.museum-observation-trigger'), null);
+    assert.equal(clone.querySelector('.museum-observation-heading'), null);
+    assert.equal(clone.querySelector('.museum-artwork-tooltip'), null);
     assert.equal(clone.querySelector('[role="button"]'), null);
     assert.equal(clone.querySelector('.museum-wall-label')?.attributes.get('href'), 'https://www.nga.gov/artworks/157922-gathering-autumn-flowers');
     assert.equal(clone.querySelector('.museum-frame-inner')?.children[0].attributes.get('src'), '/images/seasonal/chase-gathering-autumn-flowers.webp');

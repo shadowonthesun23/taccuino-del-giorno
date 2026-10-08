@@ -582,7 +582,8 @@
   grid-template-columns: 10px minmax(0, 1fr);
   min-height: 44px;
   align-items: center;
-  gap: 6px;
+  column-gap: 6px;
+  row-gap: 4px;
   font-family: var(--font-im-fell-double-pica), Georgia, serif;
   font-synthesis: none;
   font-weight: 400;
@@ -592,7 +593,7 @@
   overflow-wrap: normal;
   transform: translateX(-50%);
   cursor: pointer;
-  transition: background-color 160ms ease, color 160ms ease;
+  transition: background-color 220ms ease, color 220ms ease;
 }
 .museum-gallery-room .museum-main-exhibit[data-label-placement='right'] .museum-observation-trigger {
   top: calc(var(--museum-label-top) + var(--museum-label-height) / 2 + 10px);
@@ -600,10 +601,44 @@
   transform: none;
 }
 .museum-observation-arrow { opacity: 0.65; }
+.museum-observation-heading {
+  grid-column: 1 / -1;
+  color: rgb(244 234 213 / 0.65);
+  font-size: 9px;
+  line-height: 1.3;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
 .museum-observation-action { text-wrap: balance; }
 .museum-gallery-room .museum-observation-trigger:not([aria-disabled='true']):hover { background-color: rgb(18 20 19 / 0.08); color: #fffaf0; }
 .museum-gallery-room .museum-observation-trigger:focus-visible { outline: 2px solid #f4ead5; outline-offset: 4px; }
 .museum-gallery-room .museum-observation-trigger[aria-disabled='true'] { cursor: default; }
+
+.museum-artwork-tooltip {
+  position: absolute;
+  z-index: 44;
+  max-width: min(210px, calc(100% - 32px));
+  padding: 6px 9px;
+  border: 1px solid rgb(244 234 213 / 0.15);
+  border-radius: 2px;
+  background: rgb(24 25 23 / 0.86);
+  color: #f4ead5;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-size: 12px;
+  line-height: 1.35;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+@media (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .museum-gallery-room.is-open:not([data-museum-mode='guided']):not(.is-export-clone) .museum-artwork-tooltip[data-visible='true'] {
+    visibility: visible;
+    opacity: 1;
+  }
+}
 
 /* Measure the final, stationary page bounds even when hidden. Only the paper
    slides beyond the viewport; this keeps the camera composition stable. */

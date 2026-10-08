@@ -48,11 +48,12 @@ function execute(code: string, extra: Record<string, unknown> = {}) {
   return api;
 }
 dependencies['./useMuseumObservationScroll'] = execute(compile('../components/ui/useMuseumObservationScroll.ts'));
+dependencies['./useMuseumArtworkTooltip'] = execute(compile('../components/ui/useMuseumArtworkTooltip.ts'));
 const presentation = execute(compile('../components/ui/MuseumGuidedObservation.tsx')) as typeof Presentation;
 const roomCode = compile('../components/ui/ParallaxBackground.tsx');
-function renderRoom(language: LanguageCode, active: boolean, available = true, pose = camera.RESTING_MUSEUM_CAMERA) {
+function renderRoom(language: LanguageCode, active: boolean, available = true, pose = camera.RESTING_MUSEUM_CAMERA, manual = false) {
   const api = execute(roomCode, {
-    react: { ...React, useState: (initial: unknown) => React.useState(initial === camera.RESTING_MUSEUM_CAMERA ? pose : initial === 'room' && active ? 'guided' : initial) },
+    react: { ...React, useState: (initial: unknown) => React.useState(initial === camera.RESTING_MUSEUM_CAMERA ? pose : initial === 'room' ? (active ? 'guided' : manual ? 'manual' : 'room') : initial) },
     './MuseumGuidedObservation': presentation,
     './useMuseumGuidedObservation': { useMuseumGuidedObservation: () => ({
       available, active, transitioning: active,
@@ -75,6 +76,36 @@ function declarations(selector: string) {
   return result;
 }
 const irisStyle = declarations('.museum-observation-iris');
+test('guided plaque hierarchy and the independent manual zoom hint are localized and excluded from export', () => {
+  for (const language of ['IT', 'EN', 'FR', 'DE', 'ES', 'PT'] as LanguageCode[]) {
+    for (const manual of [false, true]) {
+      const $ = renderRoom(language, false, true, camera.RESTING_MUSEUM_CAMERA, manual);
+      const plaque = $('.museum-observation-trigger');
+      assert.equal(plaque.find('.museum-observation-heading').text(), translation.t('museumGuidedObservation', language));
+      assert.equal(plaque.find('.museum-observation-action').text(), translation.t('museumObserveDetail', language));
+      assert.equal(plaque.is('[data-export-ignore]'), true);
+      const tooltip = $('.museum-artwork-tooltip');
+      assert.equal(tooltip.text(), translation.t(manual ? 'museumReduceArtworkZoom' : 'museumEnlargeArtwork', language));
+      assert.equal(tooltip.is('[data-export-ignore][aria-hidden="true"]'), true);
+      assert.equal(tooltip.closest('.museum-camera').length, 0);
+      assert.equal($('.museum-frame-inner').attr('role'), 'button');
+      assert.equal($('.museum-frame-inner').attr('tabindex'), '0');
+      assert.ok($('.museum-frame-inner').attr('aria-label'));
+    }
+  }
+  const heading = declarations('.museum-observation-heading');
+  assert.equal(heading['grid-column'], '1 / -1');
+  assert.equal(heading['text-transform'], 'uppercase');
+  assert.equal(heading['text-wrap'], 'balance');
+  const plaque = declarations('.museum-gallery-room .museum-observation-trigger');
+  assert.equal(plaque['white-space'], 'normal');
+  assert.equal(plaque.transition, 'background-color 220ms ease, color 220ms ease');
+  assert.equal(declarations('.museum-artwork-tooltip')['pointer-events'], 'none');
+  let visibleRule: postcss.Rule | undefined;
+  sheet.walkRules(rule => { if (rule.selector.includes('.museum-artwork-tooltip[data-visible')) visibleRule = rule; });
+  assert.ok(visibleRule?.selector.includes(":not([data-museum-mode='guided']):not(.is-export-clone)"));
+  assert.equal((visibleRule?.parent as postcss.AtRule).params, '(min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine)');
+});
 test('guided room focus filters only the environmental layers, with a compensated blur and desktop/export guards', () => {
   const targets = ['museum-wall-backdrop', 'museum-bench-foreground', 'museum-room-signage'];
   const rules: postcss.Rule[] = [];
