@@ -52,11 +52,12 @@ function sameGeometry(a: PreviewGeometry, b: PreviewGeometry) {
     && a.irisRadii?.radiusX === b.irisRadii?.radiusX && a.irisRadii?.radiusY === b.irisRadii?.radiusY;
 }
 
-export function MuseumCuratorialFocusEditor({ detail, savedDetail, artwork, referenceImageStale, onChange, onAlignReferenceImage }: {
+export function MuseumCuratorialFocusEditor({ detail, savedDetail, artwork, referenceImageStale, disabled = false, onChange, onAlignReferenceImage }: {
   detail: MuseumCuratorialDetail;
   savedDetail?: MuseumCuratorialDetail;
   artwork: SeasonalArtwork;
   referenceImageStale: boolean;
+  disabled?: boolean;
   onChange: (geometry: PreviewGeometry) => void;
   onAlignReferenceImage: (width: number, height: number) => void;
 }) {
@@ -131,7 +132,7 @@ export function MuseumCuratorialFocusEditor({ detail, savedDetail, artwork, refe
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (!isLoaded || event.button !== 0 || drag.current) return;
+    if (disabled || !isLoaded || event.button !== 0 || drag.current) return;
     const point = pointFromPointer(event);
     if (!point) return;
     const target = event.target instanceof Element ? event.target : null;
@@ -148,6 +149,7 @@ export function MuseumCuratorialFocusEditor({ detail, savedDetail, artwork, refe
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (disabled) return;
     const active = drag.current;
     if (!active || active.pointerId !== event.pointerId) return;
     const point = pointFromPointer(event);
@@ -159,6 +161,7 @@ export function MuseumCuratorialFocusEditor({ detail, savedDetail, artwork, refe
   };
 
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (disabled) return;
     const active = drag.current;
     if (!active || active.pointerId !== event.pointerId) return;
     const point = pointFromPointer(event);
@@ -179,6 +182,7 @@ export function MuseumCuratorialFocusEditor({ detail, savedDetail, artwork, refe
   };
 
   const handleArrow = (event: KeyboardEvent<HTMLElement>, handle?: PreviewHandle) => {
+    if (disabled) return;
     const step = event.shiftKey ? 0.01 : 0.001;
     const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
     const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
@@ -238,17 +242,17 @@ export function MuseumCuratorialFocusEditor({ detail, savedDetail, artwork, refe
   });
 
   return (
-    <div className={styles.focusWorkbench}>
+    <div className={`${styles.focusWorkbench} ${disabled ? styles.focusWorkbenchDisabled : ''}`} aria-disabled={disabled}>
       <div className={styles.previewToolbar}>
         <div className={styles.previewModes} role="group" aria-label="Modalità anteprima">
-          <button type="button" className={mode === 'edit' ? styles.previewModeActive : styles.previewMode} onClick={() => setMode('edit')} aria-pressed={mode === 'edit'}>Disegna l’iride</button>
-          <button type="button" className={mode === 'museum' ? styles.previewModeActive : styles.previewMode} onClick={() => setMode('museum')} aria-pressed={mode === 'museum'}>Vista Museo</button>
+          <button type="button" disabled={disabled} className={mode === 'edit' ? styles.previewModeActive : styles.previewMode} onClick={() => setMode('edit')} aria-pressed={mode === 'edit'}>Disegna l’iride</button>
+          <button type="button" disabled={disabled} className={mode === 'museum' ? styles.previewModeActive : styles.previewMode} onClick={() => setMode('museum')} aria-pressed={mode === 'museum'}>Vista Museo</button>
         </div>
         <div className={styles.previewActions}>
-          {mode === 'edit' ? <button type="button" onClick={() => setZoomed((value) => !value)} aria-pressed={zoomed}>{zoomed ? 'Adatta l’immagine' : 'Ingrandisci anteprima'}</button> : null}
-          {referenceImageStale ? <button type="button" disabled={!isLoaded} onClick={() => onAlignReferenceImage(imageWidth, imageHeight)}>Riallinea riferimento</button> : null}
-          <button type="button" disabled={!undoStack.length} onClick={() => { const last = undoStack.at(-1); if (!last) return; setUndoStack((stack) => stack.slice(0, -1)); onChange(last); }}>Annulla</button>
-          <button type="button" disabled={sameGeometry(detail, baseline)} onClick={() => commit(copyGeometry(baseline))}>Ripristina</button>
+          {mode === 'edit' ? <button type="button" disabled={disabled} onClick={() => setZoomed((value) => !value)} aria-pressed={zoomed}>{zoomed ? 'Adatta l’immagine' : 'Ingrandisci anteprima'}</button> : null}
+          {referenceImageStale ? <button type="button" disabled={disabled || !isLoaded} onClick={() => onAlignReferenceImage(imageWidth, imageHeight)}>Riallinea riferimento</button> : null}
+          <button type="button" disabled={disabled || !undoStack.length} onClick={() => { const last = undoStack.at(-1); if (!last) return; setUndoStack((stack) => stack.slice(0, -1)); onChange(last); }}>Annulla</button>
+          <button type="button" disabled={disabled || sameGeometry(detail, baseline)} onClick={() => commit(copyGeometry(baseline))}>Ripristina</button>
         </div>
       </div>
 
@@ -269,9 +273,9 @@ export function MuseumCuratorialFocusEditor({ detail, savedDetail, artwork, refe
               <img ref={imageRef} src={artwork.imageUrl} alt={`Anteprima focale: ${artwork.title}`} loading="lazy" draggable={false} onDragStart={(event) => event.preventDefault()} onLoad={(event) => setLoadedImage({ src: artwork.imageUrl, width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} style={{ visibility: isLoaded ? 'visible' : 'hidden' }} />
               {isLoaded ? <>
                 <span className={`${styles.focusMarker} ${cameraIrisCoincident ? styles.focusMarkerCoincident : ''}`} style={{ left: `${displayedGeometry.focus.focusX * 100}%`, top: `${displayedGeometry.focus.focusY * 100}%`, width: `${focusSize.width}%`, height: `${focusSize.height}%` }} aria-hidden="true" />
-                <button type="button" className={styles.irisMarker} data-preview-ellipse aria-label="Sposta l’iride con le frecce o trascinando" onKeyDown={(event) => handleArrow(event)} style={{ left: `${displayedGeometry.focus.focusX * 100}%`, top: `${displayedGeometry.focus.focusY * 100}%`, width: `${irisSize.width}%`, height: `${irisSize.height}%` }} />
+                <button type="button" disabled={disabled} className={styles.irisMarker} data-preview-ellipse aria-label="Sposta l’iride con le frecce o trascinando" onKeyDown={(event) => handleArrow(event)} style={{ left: `${displayedGeometry.focus.focusX * 100}%`, top: `${displayedGeometry.focus.focusY * 100}%`, width: `${irisSize.width}%`, height: `${irisSize.height}%` }} />
                 {HANDLES.map((handle) => <button
-                  type="button" key={handle.id} data-preview-handle={handle.id}
+                  type="button" key={handle.id} disabled={disabled} data-preview-handle={handle.id}
                   className={styles.irisHandle}
                   aria-label={`Regola l’iride: ${handle.label}`}
                   title={`Regola ${handle.label} · frecce per passi fini`}
@@ -309,11 +313,11 @@ export function MuseumCuratorialFocusEditor({ detail, savedDetail, artwork, refe
       <details className={styles.preciseFields}>
         <summary>Regolazioni precise</summary>
         <div className={styles.fieldPair}>
-          {(['focusX', 'focusY', 'radiusX', 'radiusY'] as const).map((key) => <label key={key}><span>{key}</span><input type="number" min={key.startsWith('radius') ? 0.001 : 0} max={key.startsWith('radius') ? 0.5 : 1} step="0.001" {...numberInput(key)} /></label>)}
+          {(['focusX', 'focusY', 'radiusX', 'radiusY'] as const).map((key) => <label key={key}><span>{key}</span><input type="number" disabled={disabled} min={key.startsWith('radius') ? 0.001 : 0} max={key.startsWith('radius') ? 0.5 : 1} step="0.001" {...numberInput(key)} /></label>)}
         </div>
         <div className={styles.fieldPair}>
-          <label><span>Raggio iride X (facoltativo)</span><input type="number" min="0.001" max="0.5" step="0.001" {...numberInput('irisX')} /></label>
-          <label><span>Raggio iride Y (facoltativo)</span><input type="number" min="0.001" max="0.5" step="0.001" {...numberInput('irisY')} /></label>
+          <label><span>Raggio iride X (facoltativo)</span><input type="number" disabled={disabled} min="0.001" max="0.5" step="0.001" {...numberInput('irisX')} /></label>
+          <label><span>Raggio iride Y (facoltativo)</span><input type="number" disabled={disabled} min="0.001" max="0.5" step="0.001" {...numberInput('irisY')} /></label>
         </div>
       </details>
     </div>

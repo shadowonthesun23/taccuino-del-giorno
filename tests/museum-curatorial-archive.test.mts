@@ -183,6 +183,7 @@ test('the Editor preview remains usable while persistent GET and save are disabl
       ? ({ ok: true, userId: '00000000-0000-4000-8000-000000000100' })
       : ({ ok: false, status: 401, message: 'Editor authentication required.' }) },
     '@/lib/museum-curatorial-archive': await import('../lib/museum-curatorial-archive.ts'),
+    '@/lib/museum-curatorial-editor': await import('../lib/museum-curatorial-editor.ts'),
     '@/lib/seasonal-artwork': await import('../lib/seasonal-artwork.ts'),
     '@/lib/seasonal-artwork-server': { readSeasonalArtworkConfig: async () => ({ config: EMPTY_SEASONAL_ARTWORK_CONFIG, storageReady: true }) },
     '@/lib/supabase/admin': { createAdminClient: () => ({
@@ -269,6 +270,7 @@ test('isolated Editor route mock distinguishes prototypes, saved rows, re-import
     '@/lib/editor-auth': { getEditorAuthorization: async () => authorized
       ? ({ ok: true, userId: actor }) : ({ ok: false, status: 401, message: 'Unauthorized' }) },
     '@/lib/museum-curatorial-archive': await import('../lib/museum-curatorial-archive.ts'),
+    '@/lib/museum-curatorial-editor': await import('../lib/museum-curatorial-editor.ts'),
     '@/lib/seasonal-artwork': await import('../lib/seasonal-artwork.ts'),
     '@/lib/seasonal-artwork-server': { readSeasonalArtworkConfig: async () => ({ config: EMPTY_SEASONAL_ARTWORK_CONFIG, storageReady: true }) },
     '@/lib/supabase/admin': { createAdminClient: () => ({

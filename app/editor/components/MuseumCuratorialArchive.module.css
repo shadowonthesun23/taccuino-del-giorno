@@ -51,6 +51,12 @@
 .jsonInput { width: 100%; min-height: 136px; resize: vertical; padding: 12px; border: 1px solid rgba(100, 79, 52, 0.2); border-radius: 8px; outline: none; background: rgba(255, 255, 255, 0.72); color: #42392e; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .jsonInput:focus, .detailFields input:focus, .detailFields textarea:focus, .detailFields select:focus, .filters input:focus, .filters select:focus { border-color: #9c8058; box-shadow: 0 0 0 2px rgba(156, 128, 88, 0.12); outline: none; }
 .preview { display: grid; gap: 8px; padding-top: 2px; }
+.importImpact { display: grid; gap: 8px; padding: 10px; border: 1px solid rgba(155, 116, 50, 0.22); border-radius: 7px; background: rgba(248, 239, 217, 0.55); color: #73582d; font-size: 11px; line-height: 1.45; }
+.importImpactList { display: grid; gap: 6px; margin: 0; padding-left: 18px; }
+.importImpactList li { padding-left: 2px; }
+.importImpactList li span, .importImpactList li small { display: block; }
+.importImpactList li span { color: #5f4b2f; font-weight: 600; }
+.importImpactList li small { color: #806a48; font-size: 10px; }
 .previewCounts { display: flex; flex-wrap: wrap; gap: 7px; }
 .previewCounts span { padding: 6px 9px; border: 1px solid rgba(106, 86, 57, 0.15); border-radius: 99px; background: rgba(251, 248, 240, 0.9); color: #695d4a; font-size: 11px; }
 .previewCounts strong { color: #3f372b; }
@@ -60,6 +66,7 @@
 .archiveTools { padding-top: 17px; border-top: 1px solid rgba(91, 69, 46, 0.15); }
 .exportActions { display: flex; flex-wrap: wrap; gap: 7px; }
 .filters { display: grid; grid-template-columns: minmax(180px, 1.4fr) repeat(2, minmax(145px, 0.8fr)); gap: 10px; }
+.pendingEdits { margin: 0; color: #80602b; font-size: 11px; line-height: 1.45; }
 .filters label, .detailFields label { display: grid; gap: 5px; min-width: 0; color: #70644f; font-size: 11px; }
 .filters input, .filters select, .detailFields input, .detailFields textarea, .detailFields select { width: 100%; min-width: 0; min-height: 35px; padding: 7px 9px; border: 1px solid rgba(100, 79, 52, 0.19); border-radius: 6px; background: rgba(255, 255, 255, 0.76); color: #463c2e; font: 12px/1.4 ui-sans-serif, system-ui, sans-serif; }
 .catalogLayout { display: grid; grid-template-columns: minmax(210px, 0.78fr) minmax(0, 1.7fr); align-items: start; gap: 14px; }
@@ -81,6 +88,7 @@
 .detailTab small, .detailTabActive small { color: #8a7a61; font-size: 9px; }
 .detailTabActive { border-color: rgba(122, 97, 62, 0.48); background: rgba(230, 220, 202, 0.48); }
 .focusWorkbench { display: grid; gap: 9px; min-width: 0; }
+.focusWorkbenchDisabled { pointer-events: none; }
 .previewToolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .previewModes, .previewActions { display: flex; flex-wrap: wrap; gap: 5px; }
 .previewMode, .previewModeActive, .previewActions button { min-height: 34px; padding: 5px 10px; border: 1px solid rgba(100, 79, 52, 0.22); border-radius: 999px; background: rgba(255, 253, 247, 0.75); color: #67563e; cursor: pointer; font: 500 11px/1.2 ui-sans-serif, system-ui, sans-serif; }
@@ -125,6 +133,8 @@
 .museumPreviewPanel p { overflow: hidden; margin: 0; font: 20px/1.55 Georgia, 'Times New Roman', serif; }
 .museumPreviewUnavailable { margin: 0; padding: 18px; color: #655943; font-size: 11px; }
 .detailFields { display: grid; gap: 9px; }
+.editorFieldset { display: grid; gap: 9px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.editorFieldset:disabled { pointer-events: none; opacity: 0.78; }
 .fullField { grid-column: 1 / -1; }
 .detailFields textarea { min-height: 78px; resize: vertical; }
 .sourcesField { display: grid; gap: 6px; }

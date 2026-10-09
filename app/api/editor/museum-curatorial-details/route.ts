@@ -8,6 +8,10 @@ import {
   validateMuseumCuratorialImport,
   withMuseumCuratorialPrototypes,
 } from '@/lib/museum-curatorial-archive';
+import {
+  getMuseumCuratorialImportImpactSignature,
+  getMuseumCuratorialImportImpacts,
+} from '@/lib/museum-curatorial-editor';
 import { getAllSeasonalArtworkCatalog, type SeasonalArtwork } from '@/lib/seasonal-artwork';
 import { readSeasonalArtworkConfig } from '@/lib/seasonal-artwork-server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -86,6 +90,18 @@ async function saveRows(request: Request, mode: 'import' | 'edit') {
   });
   const preview = validateMuseumCuratorialImport(payload, catalog, current);
   if (preview.errors.length) return NextResponse.json({ message: 'Correggi gli errori prima di salvare.', preview }, { status: 400 });
+  const impacts = mode === 'import' ? getMuseumCuratorialImportImpacts(preview.details, current) : [];
+  const impactSignature = mode === 'import' && impacts.length > 0
+    ? getMuseumCuratorialImportImpactSignature(preview.details, current)
+    : '';
+  if (mode === 'import' && impacts.length > 0
+    && request.headers.get('x-confirm-existing-curatorial-impact') !== impactSignature) {
+    return NextResponse.json({
+      message: 'Il bundle aggiorna record già salvati. Rivedi le modifiche e conferma esplicitamente prima di sovrascriverli.',
+      impacts,
+      impactSignature,
+    }, { status: 409, headers: NO_STORE });
+  }
   const rows = preview.details.map((detail) => museumCuratorialDetailToDatabase(detail, authorization.userId));
   const { data, error } = await supabase.rpc('import_museum_curatorial_details', {
     p_rows: rows,

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   getAllSeasonalArtworkCatalog,
   type SeasonId,
@@ -18,6 +18,22 @@ import {
   type MuseumDetailStatus,
   type MuseumLanguage,
 } from '@/lib/museum-curatorial-archive';
+import {
+  assertMuseumCuratorialPublicationVerified,
+  filterMuseumCuratorialArtworks,
+  filterMuseumCuratorialDetails,
+  getAuthoritativeMuseumCuratorialRecords,
+  getMuseumCuratorialImportImpactSignature,
+  getMuseumCuratorialImportImpacts,
+  getMuseumCuratorialPrimaryTransfer,
+  getPersistedMuseumCuratorialStatus,
+  isPersistedMuseumCuratorialPublicationTransition,
+  mergeMuseumCuratorialRecordsPreservingDrafts,
+  resolveMuseumCuratorialPrimaryTransfer,
+  saveMuseumCuratorialDetailsAndReadBack,
+  shouldCreateMuseumCuratorialDetailAsPrimary,
+  type MuseumCuratorialStatusFilter,
+} from '@/lib/museum-curatorial-editor';
 import type { PreviewGeometry } from '@/lib/museum-curatorial-preview';
 import { MuseumCuratorialFocusEditor } from './MuseumCuratorialFocusEditor';
 import styles from './MuseumCuratorialArchive.module.css';
@@ -32,8 +48,8 @@ const SEASONS: Array<{ id: SeasonId; label: string }> = [
 const IMPORT_MAX_BYTES = 2_000_000;
 
 type ArchiveReply = {
-  available: boolean;
-  catalogReady: boolean;
+  available?: boolean;
+  catalogReady?: boolean;
   records: MuseumCuratorialDetail[];
   invalidRecords?: number;
   catalogCount?: number;
@@ -44,7 +60,7 @@ type ParsedPreview = {
   message?: string;
 };
 
-function newDetail(artwork: SeasonalArtwork): MuseumCuratorialDetail {
+function newDetail(artwork: SeasonalArtwork, isPrimary: boolean): MuseumCuratorialDetail {
   const sourceUrl = artwork.imageSourceUrl || artwork.sourceUrl;
   const safeSource = (() => { try { return new URL(sourceUrl).protocol === 'https:' ? sourceUrl : ''; } catch { return ''; } })();
   return {
@@ -54,7 +70,7 @@ function newDetail(artwork: SeasonalArtwork): MuseumCuratorialDetail {
     referenceImage: {
       src: artwork.imageUrl, width: artwork.storageWidth ?? 1000, height: artwork.storageHeight ?? 1000,
     },
-    status: 'draft', isPrimary: true, origin: 'manual', contentClass: 'descriptive',
+    status: 'draft', isPrimary, origin: 'manual', contentClass: 'descriptive',
   };
 }
 
@@ -85,12 +101,14 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
   const [archiveMessage, setArchiveMessage] = useState('Caricamento archivio curatoriale…');
   const [query, setQuery] = useState('');
   const [seasonFilter, setSeasonFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState<MuseumCuratorialStatusFilter>('all');
   const [selectedArtworkId, setSelectedArtworkId] = useState('');
   const [selectedDetailId, setSelectedDetailId] = useState('');
   const [importText, setImportText] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
   const [saveError, setSaveError] = useState(false);
+  const [confirmedImportSignature, setConfirmedImportSignature] = useState('');
+  const busyRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -100,8 +118,9 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
         if (!response.ok || !payload) throw new Error((payload as { message?: string } | null)?.message || 'Archivio curatoriale non disponibile.');
         if (cancelled) return;
         const loaded = Array.isArray(payload.records) ? payload.records : [];
-        setRecords(loaded);
-        setPersistedRecords(loaded.filter((record) => record.origin !== 'legacy'));
+        const persisted = loaded.filter((record) => record.origin !== 'legacy');
+        setRecords((local) => mergeMuseumCuratorialRecordsPreservingDrafts(loaded, local, []));
+        setPersistedRecords(persisted);
         setAvailable(payload.available === true);
         setCatalogReady(payload.catalogReady === true);
         setInvalidRecordCount(payload.invalidRecords ?? 0);
@@ -122,24 +141,24 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
   const withDetails = catalog.filter((artwork) => recordCounts.has(artwork.id)).length;
   const savedArtworks = new Set(persistedRecords.map((record) => record.artworkId)).size;
   const demoArtworks = catalog.filter((artwork) => records.some((record) => record.artworkId === artwork.id && record.origin === 'legacy')).length;
+  const pendingEditCount = records.filter((record) => record.origin !== 'legacy'
+    && (!persistedRecords.some((saved) => saved.id === record.id)
+      || !sameMuseumCuratorialContent(persistedRecords.find((saved) => saved.id === record.id)!, record))).length;
   const needsReview = invalidRecordCount + records.filter((record) => record.status === 'review'
     || catalog.some((artwork) => artwork.id === record.artworkId && isStale(record, artwork))).length;
 
-  const filteredCatalog = useMemo(() => catalog.filter((artwork) => {
+  const filteredCatalog = useMemo(() => filterMuseumCuratorialArtworks(catalog, records, persistedRecords, statusFilter).filter((artwork) => {
     const matchesQuery = `${artwork.artist} ${artwork.title}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
     const matchesSeason = seasonFilter === 'all' || artwork.season === seasonFilter;
-    const artworkRecords = records.filter((record) => record.artworkId === artwork.id);
-    const matchesStatus = statusFilter === 'all'
-      || (statusFilter === 'missing' && artworkRecords.length === 0)
-      || artworkRecords.some((record) => record.status === statusFilter);
-    return matchesQuery && matchesSeason && matchesStatus;
-  }), [catalog, query, records, seasonFilter, statusFilter]);
+    return matchesQuery && matchesSeason;
+  }), [catalog, persistedRecords, query, records, seasonFilter, statusFilter]);
 
   const activeArtworkId = filteredCatalog.some((artwork) => artwork.id === selectedArtworkId)
     ? selectedArtworkId
     : filteredCatalog[0]?.id ?? '';
   const selectedArtwork = catalog.find((artwork) => artwork.id === activeArtworkId);
-  const selectedRecords = records.filter((record) => record.artworkId === activeArtworkId);
+  const selectedArtworkRecords = records.filter((record) => record.artworkId === activeArtworkId);
+  const selectedRecords = filterMuseumCuratorialDetails(selectedArtworkRecords, persistedRecords, statusFilter);
   const selectedDetail = selectedRecords.find((record) => record.id === selectedDetailId) ?? selectedRecords[0];
 
   const parsedPreview = useMemo<ParsedPreview | null>(() => {
@@ -155,77 +174,163 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
     }
   }, [catalog, importText, persistedRecords]);
 
-  const editPreview = useMemo(() => {
+  const importImpacts = useMemo(() => parsedPreview
+    ? getMuseumCuratorialImportImpacts(parsedPreview.result.details, persistedRecords)
+    : [], [parsedPreview, persistedRecords]);
+  const importImpactSignature = useMemo(() => parsedPreview && importImpacts.length > 0
+    ? getMuseumCuratorialImportImpactSignature(parsedPreview.result.details, persistedRecords)
+    : '', [importImpacts.length, parsedPreview, persistedRecords]);
+  const importUpdatesConfirmed = importImpacts.length === 0 || confirmedImportSignature === importImpactSignature;
+
+  const editPreview = (() => {
     if (!selectedArtwork || !selectedDetail) return null;
     const candidate = records.filter((record) => record.artworkId === selectedArtwork.id).map((record) => ({ ...record }));
     const index = candidate.findIndex((record) => record.id === selectedDetail.id);
     if (index < 0) return null;
     candidate[index] = selectedDetail;
-    if (selectedDetail.status === 'published' && selectedDetail.isPrimary) {
-      for (let i = 0; i < candidate.length; i += 1) {
-        if (i !== index && candidate[i].status === 'published' && candidate[i].isPrimary) {
-          candidate[i] = { ...candidate[i], status: 'draft' };
-        }
-      }
-    }
     return validateMuseumCuratorialImport(bundle(candidate), catalog, persistedRecords);
-  }, [catalog, persistedRecords, records, selectedArtwork, selectedDetail]);
+  })();
+
+  const authoritativeArtworkRecords = getAuthoritativeMuseumCuratorialRecords(selectedArtworkRecords, persistedRecords);
+  const primaryTransfer = editPreview
+    ? getMuseumCuratorialPrimaryTransfer(editPreview.details, authoritativeArtworkRecords)
+    : undefined;
+  const visibleEditErrors = editPreview?.errors.filter((error) => !(primaryTransfer
+    && (error.includes('esiste già un dettaglio principale attivo')
+      || error.includes('più dettagli principali published nel file')))) ?? [];
 
   const updateSelected = (patch: Partial<MuseumCuratorialDetail>) => {
-    if (!selectedDetail) return;
+    if (!selectedDetail || busyRef.current) return;
     setSaveMessage('Modifiche non salvate');
     setSaveError(false);
     setRecords((current) => current.map((record) => record.id === selectedDetail.id ? { ...record, ...patch, origin: 'manual' } : record));
   };
 
   const updateSelectedGeometry = (geometry: PreviewGeometry) => {
-    if (!selectedDetail) return;
+    if (!selectedDetail || busyRef.current) return;
     setSaveMessage('Modifiche non salvate');
     setSaveError(false);
     setRecords((current) => current.map((record) => record.id === selectedDetail.id ? { ...record, ...geometry } : record));
   };
 
-  const refreshArchive = async () => {
-    const response = await fetch('/api/editor/museum-curatorial-details', { cache: 'no-store' });
-    const payload = await response.json().catch(() => null) as ArchiveReply | null;
-    if (!response.ok || !payload) throw new Error('Rilettura dell’archivio non riuscita.');
-    const loaded = payload.records ?? [];
-    setRecords(loaded);
-    setPersistedRecords(loaded.filter((record) => record.origin !== 'legacy'));
+  const refreshArchive = async (snapshot?: ArchiveReply) => {
+    let payload = snapshot;
+    if (!payload) {
+      const response = await fetch('/api/editor/museum-curatorial-details', { cache: 'no-store' });
+      payload = await response.json().catch(() => null) as ArchiveReply | null ?? undefined;
+      if (!response.ok || !payload) throw new Error('Rilettura dell’archivio non riuscita.');
+    }
+    const loaded = Array.isArray(payload.records) ? payload.records : [];
+    const persisted = loaded.filter((record) => record.origin !== 'legacy');
+    setRecords((local) => mergeMuseumCuratorialRecordsPreservingDrafts(loaded, local, persistedRecords));
+    setPersistedRecords(persisted);
     setAvailable(payload.available === true);
     setCatalogReady(payload.catalogReady === true);
     setInvalidRecordCount(payload.invalidRecords ?? 0);
     setArchiveMessage(payload.message || 'Archivio ricaricato.');
+    return { records: loaded, persistedRecords: persisted };
   };
 
-  const saveArtworkRecords = async () => {
-    if (!selectedArtwork || !selectedDetail || !available || !catalogReady || !editPreview) return;
-    if (editPreview.errors.length) {
-      setSaveMessage(editPreview.errors[0]); setSaveError(true); return;
+  const saveCuratorialRecords = async (
+    proposedRecords: MuseumCuratorialDetail[],
+    options: { verifyPublishedDetailId?: string } = {},
+  ) => {
+    if (busyRef.current || !available || !catalogReady || !selectedArtwork) return false;
+    const resolved = resolveMuseumCuratorialPrimaryTransfer(proposedRecords, authoritativeArtworkRecords, (transfer) => window.confirm(
+      `«${transfer.next.title}» diventerà il dettaglio principale pubblicato e «${transfer.previous.title}» passerà in bozza. Confermi la sostituzione?`,
+    ));
+    if (!resolved) {
+      const transfer = getMuseumCuratorialPrimaryTransfer(proposedRecords, authoritativeArtworkRecords);
+      if (transfer) {
+        setSaveMessage(`Sostituzione annullata: «${transfer.previous.title}» resta il dettaglio principale pubblicato.`);
+        setSaveError(false);
+      }
+      return false;
     }
-    const changedIds = new Set(editPreview.details.filter((detail) => {
+    const detailsToSave = resolved.records;
+
+    const preview = validateMuseumCuratorialImport(bundle(detailsToSave), catalog, persistedRecords);
+    if (preview.errors.length) {
+      setSaveMessage(preview.errors[0]!);
+      setSaveError(true);
+      return false;
+    }
+    const changedIds = new Set(preview.details.filter((detail) => {
       const original = persistedRecords.find((record) => record.id === detail.id);
       return !original || !sameMuseumCuratorialContent(original, detail);
     }).map((detail) => detail.id));
-    const details = editPreview.details.filter((detail) => changedIds.has(detail.id));
-    if (!details.length) { setSaveMessage('Nessuna modifica da salvare.'); setSaveError(false); return; }
-    setBusy(true); setSaveMessage('');
+    const changedDetails = preview.details.filter((detail) => changedIds.has(detail.id));
+    if (!changedDetails.length) {
+      setSaveMessage('Nessuna modifica da salvare.');
+      setSaveError(false);
+      return false;
+    }
+
+    busyRef.current = true;
+    setBusy(true);
+    setSaveMessage(options.verifyPublishedDetailId ? 'Pubblicazione in corso…' : 'Salvataggio in corso…');
+    setSaveError(false);
+    setRecords((current) => current.map((record) => {
+      const planned = detailsToSave.find((detail) => detail.id === record.id);
+      return planned ? { ...record, status: planned.status, isPrimary: planned.isPrimary } : record;
+    }));
     try {
-      const response = await fetch('/api/editor/museum-curatorial-details', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bundle(details)),
-      });
-      const payload = await response.json().catch(() => null) as { records?: MuseumCuratorialDetail[]; message?: string } | null;
-      if (!response.ok) throw new Error(payload?.message || 'Salvataggio non riuscito.');
-      await refreshArchive();
-      setSaveMessage('Dettaglio salvato nell’archivio.'); setSaveError(false);
+      const payload = await saveMuseumCuratorialDetailsAndReadBack(fetch, changedDetails, options.verifyPublishedDetailId);
+      const refreshed = await refreshArchive(payload);
+      if (options.verifyPublishedDetailId) {
+        assertMuseumCuratorialPublicationVerified(refreshed.persistedRecords, options.verifyPublishedDetailId);
+        setSaveMessage('Pubblicato nel Museo. Stato verificato rileggendo il server.');
+      } else {
+        setSaveMessage('Dettaglio salvato nell’archivio.');
+      }
+      setSaveError(false);
+      return true;
     } catch (error) {
-      setSaveMessage(error instanceof Error ? error.message : 'Salvataggio non riuscito.'); setSaveError(true);
-    } finally { setBusy(false); }
+      setSaveMessage(error instanceof Error ? error.message : 'Salvataggio non riuscito.');
+      setSaveError(true);
+      return false;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const saveArtworkRecords = async () => {
+    if (!selectedArtwork || !selectedDetail || !available || !catalogReady || !editPreview || busyRef.current) return;
+    if (visibleEditErrors.length) {
+      setSaveMessage(visibleEditErrors[0]!);
+      setSaveError(true);
+      return;
+    }
+    const selectedWasPublished = persistedRecords.some((record) => record.id === selectedDetail.id && record.status === 'published');
+    const verifyPublishedDetailId = selectedDetail.status === 'published' && !selectedWasPublished
+      ? selectedDetail.id
+      : undefined;
+    await saveCuratorialRecords(editPreview.details, { verifyPublishedDetailId });
+  };
+
+  const changeSelectedStatus = (status: MuseumDetailStatus) => {
+    if (!selectedDetail || busyRef.current || status === selectedDetail.status) return;
+    const saved = persistedRecords.find((record) => record.id === selectedDetail.id);
+    if (isPersistedMuseumCuratorialPublicationTransition(selectedDetail.id, status, persistedRecords)) {
+      const proposed = selectedArtworkRecords.map((record) => record.id === selectedDetail.id
+        ? { ...record, status: 'published' as const, origin: 'manual' as const }
+        : record);
+      void saveCuratorialRecords(proposed, { verifyPublishedDetailId: selectedDetail.id });
+      return;
+    }
+    updateSelected({ status });
+    if (status === 'published' && !saved) {
+      setSaveMessage('Dettaglio non ancora salvato: completa i campi e usa «Salva e pubblica».');
+      setSaveError(false);
+    }
   };
 
   const addDetail = () => {
-    if (!selectedArtwork) return;
-    const detail = newDetail(selectedArtwork);
+    if (!selectedArtwork || loading || busyRef.current) return;
+    const currentDetails = getAuthoritativeMuseumCuratorialRecords(selectedArtworkRecords, persistedRecords);
+    const detail = newDetail(selectedArtwork, shouldCreateMuseumCuratorialDetailAsPrimary(currentDetails));
+    setStatusFilter('all');
     setRecords((current) => [...current, detail]);
     setSelectedDetailId(detail.id);
     setSaveMessage('Nuova bozza locale · completa titolo, nota e fonte prima del salvataggio.');
@@ -243,28 +348,41 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
 
   const confirmImport = async () => {
     const preview = parsedPreview?.result;
-    if (!preview || preview.errors.length || !available || !catalogReady || !preview.changeCount) return;
+    if (!preview || preview.errors.length || !available || !catalogReady || !preview.changeCount
+      || !importUpdatesConfirmed || busyRef.current) return;
     const existingById = new Map(persistedRecords.map((record) => [record.id, record]));
     const details = preview.details.filter((detail) => {
       const prior = existingById.get(detail.id);
       return !prior || !sameMuseumCuratorialContent(prior, detail);
     });
-    setBusy(true); setSaveMessage('');
+    busyRef.current = true;
+    setBusy(true); setSaveMessage('Importazione in corso…');
     try {
       const response = await fetch('/api/editor/museum-curatorial-details', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bundle(details)),
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(importImpacts.length ? { 'X-Confirm-Existing-Curatorial-Impact': importImpactSignature } : {}),
+        },
+        body: JSON.stringify(bundle(details)),
       });
       const payload = await response.json().catch(() => null) as { message?: string } | null;
-      if (!response.ok) throw new Error(payload?.message || 'Importazione non riuscita.');
+      if (!response.ok) {
+        if (response.status === 409 && payload && 'impacts' in payload) {
+          setConfirmedImportSignature('');
+          await refreshArchive();
+        }
+        throw new Error(payload?.message || 'Importazione non riuscita.');
+      }
       await refreshArchive();
-      setImportText(''); setSaveMessage(`${details.length} record importati o aggiornati atomicamente.`); setSaveError(false);
+      setImportText(''); setConfirmedImportSignature(''); setSaveMessage(`${details.length} record importati o aggiornati atomicamente.`); setSaveError(false);
     } catch (error) {
       setSaveMessage(error instanceof Error ? error.message : 'Importazione non riuscita. Nessun salvataggio parziale.'); setSaveError(true);
-    } finally { setBusy(false); }
+    } finally { busyRef.current = false; setBusy(false); }
   };
 
   const exportRecords = (scope: 'catalogo' | 'opera') => {
-    const details = scope === 'opera' ? selectedRecords : records;
+    const details = scope === 'opera' ? selectedArtworkRecords : records;
     if (!details.length) { setSaveMessage('Non ci sono record da esportare.'); setSaveError(false); return; }
     const blob = new Blob([`${JSON.stringify(bundle(details), null, 2)}\n`], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -296,11 +414,11 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
           <div className={styles.importContent}>
             <div className={styles.sectionHeading}>
               <span className={styles.sectionNote}>Verifica il bundle prima di confermare.</span>
-              <label className={styles.fileButton}>Scegli file .json<input type="file" accept="application/json,.json" onChange={(event) => void receiveFile(event)} /></label>
+              <label className={styles.fileButton}>Scegli file .json<input type="file" accept="application/json,.json" disabled={busy} onChange={(event) => void receiveFile(event)} /></label>
             </div>
             <p className={styles.sectionNote}>Puoi incollare un record o un gruppo di opere. Il catalogo non viene duplicato nel file; l’importazione non elimina i record assenti dal bundle.</p>
             <label className={styles.visuallyHidden} htmlFor="museum-curatorial-json">Testo JSON da validare e importare</label>
-            <textarea id="museum-curatorial-json" className={styles.jsonInput} value={importText} onChange={(event) => setImportText(event.target.value)} placeholder={'{\n  "schemaVersion": 1,\n  "details": []\n}'} spellCheck={false} />
+            <textarea id="museum-curatorial-json" className={styles.jsonInput} value={importText} onChange={(event) => setImportText(event.target.value)} placeholder={'{\n  "schemaVersion": 1,\n  "details": []\n}'} spellCheck={false} disabled={busy} />
             {parsedPreview ? (
             <div className={styles.preview} aria-live="polite">
               <div className={styles.previewCounts}>
@@ -313,12 +431,35 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
               {parsedPreview.message ? <p className={styles.validationError}>{parsedPreview.message}</p> : null}
               {parsedPreview.result.errors.map((error) => <p className={styles.validationError} key={error}>{error}</p>)}
               {parsedPreview.result.warnings.map((warning) => <p className={styles.validationWarning} key={warning}>{warning}</p>)}
+              {importImpacts.length ? (
+                <div className={styles.importImpact}>
+                  <strong>Il bundle aggiorna {importImpacts.length} dettagli già salvati</strong>
+                  <ul className={styles.importImpactList}>
+                    {importImpacts.map((impact) => {
+                      const changes = [
+                        ...(impact.status ? [`stato ${STATUS_LABELS[impact.status.from]} → ${STATUS_LABELS[impact.status.to]}`] : []),
+                        ...(impact.geometry ? ['coordinate focali, iride o immagine di riferimento'] : []),
+                        ...(impact.primary ? ['ruolo di dettaglio principale'] : []),
+                        ...(impact.content ? ['titolo, nota, fonti o traduzioni'] : []),
+                        ...(impact.editorial ? ['origine o classificazione editoriale'] : []),
+                      ];
+                      const artwork = catalog.find((item) => item.id === impact.artworkId);
+                      return <li key={impact.id}><span>{artwork?.artist} · {impact.title || artwork?.title}</span><small>{changes.join(' · ')}</small></li>;
+                    })}
+                  </ul>
+                  <label className={styles.primaryToggle}>
+                    <input type="checkbox" checked={confirmedImportSignature === importImpactSignature} disabled={busy}
+                      onChange={(event) => setConfirmedImportSignature(event.target.checked ? importImpactSignature : '')} />
+                    <span>Ho controllato queste modifiche e autorizzo la sovrascrittura dei record elencati.</span>
+                  </label>
+                </div>
+              ) : null}
               {parsedPreview.result.errors.length === 0 && !parsedPreview.message && parsedPreview.result.changeCount === 0 ? <p className={styles.validationOkay}>Il bundle è valido e non introduce modifiche.</p> : null}
               <button
                 type="button" className={styles.primaryButton}
-                disabled={busy || !available || !catalogReady || Boolean(parsedPreview.message) || parsedPreview.result.errors.length > 0 || parsedPreview.result.changeCount === 0}
+                disabled={busy || !available || !catalogReady || Boolean(parsedPreview.message) || parsedPreview.result.errors.length > 0 || parsedPreview.result.changeCount === 0 || !importUpdatesConfirmed}
                 onClick={() => void confirmImport()}
-              >{busy ? 'Salvataggio…' : `Conferma importazione · ${parsedPreview.result.changeCount} modifiche`}</button>
+              >{busy ? 'Importazione in corso…' : `Conferma importazione · ${parsedPreview.result.changeCount} modifiche`}</button>
             </div>
             ) : null}
           </div>
@@ -328,15 +469,16 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
           <div className={styles.sectionHeading}>
             <div><span className={styles.kicker}>CATALOGO ESISTENTE</span><h3>Dettagli per opera</h3></div>
             <div className={styles.exportActions}>
-              <button type="button" className={styles.secondaryButton} onClick={() => exportRecords('opera')} disabled={!selectedRecords.length}>Esporta opera</button>
+              <button type="button" className={styles.secondaryButton} onClick={() => exportRecords('opera')} disabled={!selectedArtworkRecords.length}>Esporta opera</button>
               <button type="button" className={styles.secondaryButton} onClick={() => exportRecords('catalogo')} disabled={!records.length}>Esporta archivio</button>
             </div>
           </div>
           <div className={styles.filters}>
             <label className={styles.searchLabel}><span>Cerca artista o titolo</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Es. Monet" /></label>
             <label><span>Stagione</span><select value={seasonFilter} onChange={(event) => setSeasonFilter(event.target.value)}><option value="all">Tutte</option>{SEASONS.map((season) => <option key={season.id} value={season.id}>{season.label}</option>)}</select></label>
-            <label><span>Stato curatoriale</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">Tutti</option><option value="missing">Senza dettaglio</option>{Object.entries(STATUS_LABELS).map(([status, label]) => <option key={status} value={status}>{label}</option>)}</select></label>
+            <label><span>Stato curatoriale</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as MuseumCuratorialStatusFilter)}><option value="all">Tutti</option><option value="missing">Senza dettaglio</option>{Object.entries(STATUS_LABELS).map(([status, label]) => <option key={status} value={status}>{label}</option>)}</select></label>
           </div>
+          {pendingEditCount > 0 ? <p className={styles.pendingEdits} role="status">{pendingEditCount} {pendingEditCount === 1 ? 'dettaglio ha' : 'dettagli hanno'} modifiche locali non salvate. Restano conservate mentre cambi filtro, opera o scheda.</p> : null}
 
           <div className={styles.catalogLayout}>
             <div className={styles.artworkList} aria-label="Opere del catalogo">
@@ -351,12 +493,25 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
             </div>
 
             {selectedArtwork ? (
-              <section className={styles.detailEditor} aria-label={`Archivio curatoriale per ${selectedArtwork.title}`}>
+              <section className={styles.detailEditor} aria-label={`Archivio curatoriale per ${selectedArtwork.title}`} aria-busy={busy}>
                 <div className={styles.artworkMeta}><strong>{selectedArtwork.title}</strong><span>{selectedArtwork.artist} · {selectedArtwork.year || 'data non indicata'}</span></div>
-                {selectedRecords.length ? <div className={styles.detailTabs} aria-label="Approfondimenti dell’opera">{selectedRecords.map((record, index) => <button type="button" key={record.id} className={record.id === selectedDetail?.id ? styles.detailTabActive : styles.detailTab} onClick={() => setSelectedDetailId(record.id)}>{record.title || `Dettaglio ${index + 1}`}<small>{!persistedRecords.some((saved) => saved.id === record.id) ? record.origin === 'legacy' ? 'Dimostrativo locale · non salvato' : 'Bozza locale · non salvata' : record.status === 'published' && record.isPrimary && !isStale(record, selectedArtwork) ? 'Pubblicato nel Museo' : `Salvato · ${STATUS_LABELS[record.status]}`}</small></button>)}</div> : <p className={styles.emptyState}>Quest’opera non ha ancora approfondimenti.</p>}
-                {!selectedDetail ? <button type="button" className={styles.secondaryButton} onClick={addDetail}>Crea una bozza curatoriale</button> : (
+                {selectedRecords.length ? <div className={styles.detailTabs} aria-label="Approfondimenti dell’opera">{selectedRecords.map((record, index) => {
+                  const saved = persistedRecords.find((item) => item.id === record.id);
+                  const savedStatus = getPersistedMuseumCuratorialStatus(record, persistedRecords);
+                  const hasLocalChanges = !saved || !sameMuseumCuratorialContent(saved, record);
+                  const statusLabel = record.origin === 'legacy' && !saved
+                    ? 'Dimostrativo locale · non salvato'
+                    : hasLocalChanges
+                      ? `Modifiche non salvate · salvato ${STATUS_LABELS[savedStatus]}`
+                      : savedStatus === 'published' && saved?.isPrimary && !isStale(record, selectedArtwork)
+                        ? 'Pubblicato nel Museo'
+                        : `Salvato · ${STATUS_LABELS[savedStatus]}`;
+                  return <button type="button" key={record.id} className={record.id === selectedDetail?.id ? styles.detailTabActive : styles.detailTab} disabled={busy} onClick={() => setSelectedDetailId(record.id)}>{record.title || `Dettaglio ${index + 1}`}<small>{statusLabel}</small></button>;
+                })}</div> : <p className={styles.emptyState}>{selectedArtworkRecords.length ? 'Nessun dettaglio corrisponde a questo filtro.' : 'Quest’opera non ha ancora approfondimenti.'}</p>}
+                {!selectedDetail ? <button type="button" className={styles.secondaryButton} disabled={busy || loading} onClick={addDetail}>Crea una bozza curatoriale</button> : (
                   <>
-                    <MuseumCuratorialFocusEditor key={`${selectedArtwork.id}:${selectedDetail.id}`} detail={selectedDetail} savedDetail={persistedRecords.find((record) => record.id === selectedDetail.id)} artwork={selectedArtwork} referenceImageStale={isStale(selectedDetail, selectedArtwork)} onChange={updateSelectedGeometry} onAlignReferenceImage={(width, height) => updateSelected({ referenceImage: { src: selectedArtwork.imageUrl, width, height } })} />
+                    <fieldset className={styles.editorFieldset} disabled={busy}>
+                    <MuseumCuratorialFocusEditor key={`${selectedArtwork.id}:${selectedDetail.id}`} detail={selectedDetail} savedDetail={persistedRecords.find((record) => record.id === selectedDetail.id)} artwork={selectedArtwork} referenceImageStale={isStale(selectedDetail, selectedArtwork)} disabled={busy} onChange={updateSelectedGeometry} onAlignReferenceImage={(width, height) => updateSelected({ referenceImage: { src: selectedArtwork.imageUrl, width, height } })} />
                     {isStale(selectedDetail, selectedArtwork) ? <p className={styles.validationWarning}>L’immagine di riferimento è diversa da quella attuale. Verifica il punto focale e usa «Riallinea riferimento» per collegarlo alla versione corrente.</p> : null}
                     <div className={styles.detailFields}>
                       <label className={styles.fullField}><span>Titolo</span><input value={selectedDetail.title} maxLength={180} onChange={(event) => updateSelected({ title: event.target.value })} /></label>
@@ -370,7 +525,7 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
                         </div>)}
                       </div>
                       <div className={styles.fieldPair}>
-                        <label><span>Stato</span><select value={selectedDetail.status} onChange={(event) => updateSelected({ status: event.target.value as MuseumDetailStatus })}>{Object.entries(STATUS_LABELS).map(([status, label]) => <option key={status} value={status}>{label}</option>)}</select></label>
+                        <label><span>Stato</span><select value={selectedDetail.status} onChange={(event) => changeSelectedStatus(event.target.value as MuseumDetailStatus)}>{Object.entries(STATUS_LABELS).map(([status, label]) => <option key={status} value={status}>{label}</option>)}</select></label>
                         <label><span>Tipo di nota</span><select value={selectedDetail.evidence} onChange={(event) => updateSelected({ evidence: event.target.value as MuseumCuratorialDetail['evidence'] })}><option value="documented">Documentata</option><option value="visual">Osservazione visiva</option></select></label>
                       </div>
                       <label><span>Classe del contenuto</span><select value={selectedDetail.contentClass} onChange={(event) => updateSelected({ contentClass: event.target.value as MuseumCuratorialDetail['contentClass'] })}><option value="documented">Documentato</option><option value="descriptive">Descrittivo</option><option value="insufficient_sources">Fonti insufficienti · non pubblicabile</option></select></label>
@@ -398,14 +553,19 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
                         </fieldset>)}
                       </details>
                     </div>
+                    </fieldset>
                     {saveMessage ? <p className={saveError ? styles.validationError : styles.validationOkay} role="status">{saveMessage}</p> : null}
-                    {editPreview?.details.some((record) => record.artworkId === selectedArtwork.id && record.status === 'draft' && record.id !== selectedDetail.id && persistedRecords.some((prior) => prior.id === record.id && prior.status === 'published' && prior.isPrimary))
-                      ? <p className={styles.validationWarning}>Con questo salvataggio il precedente dettaglio principale verrà messo in bozza nella stessa operazione atomica.</p> : null}
-                    {editPreview?.errors.map((error) => <p className={styles.validationError} key={error}>{error}</p>)}
-                    <button type="button" className={styles.primaryButton} disabled={busy || !available || !catalogReady || !editPreview || editPreview.errors.length > 0 || !editPreview.changeCount} onClick={() => void saveArtworkRecords()}>{busy ? 'Salvataggio…' : 'Salva dettaglio'}</button>
+                    {primaryTransfer ? <p className={styles.validationWarning}>«{primaryTransfer.next.title}» sostituirà «{primaryTransfer.previous.title}» come dettaglio principale: la nota attuale passerà in bozza solo dopo la tua conferma esplicita.</p> : null}
+                    {visibleEditErrors.map((error) => <p className={styles.validationError} key={error}>{error}</p>)}
+                    {selectedDetail && !persistedRecords.some((record) => record.id === selectedDetail.id)
+                      ? <p className={styles.validationWarning}>Questa scheda non è ancora salvata. Le modifiche restano in memoria mentre cambi filtro o opera.</p>
+                      : selectedDetail && persistedRecords.some((record) => record.id === selectedDetail.id && !sameMuseumCuratorialContent(record, selectedDetail))
+                        ? <p className={styles.validationWarning}>Modifiche locali in attesa di salvataggio: restano conservate mentre cambi filtro, opera o dettaglio.</p>
+                        : null}
+                    <button type="button" className={styles.primaryButton} disabled={busy || !available || !catalogReady || !editPreview || visibleEditErrors.length > 0 || !editPreview.changeCount} onClick={() => void saveArtworkRecords()}>{busy ? (selectedDetail.status === 'published' ? 'Pubblicazione in corso…' : 'Salvataggio in corso…') : selectedDetail.status === 'published' && !persistedRecords.some((record) => record.id === selectedDetail.id && record.status === 'published') ? 'Salva e pubblica' : 'Salva dettaglio'}</button>
                   </>
                 )}
-                {selectedDetail ? <button type="button" className={styles.textButton} onClick={addDetail}>Aggiungi un altro dettaglio a quest’opera</button> : null}
+                {selectedDetail ? <button type="button" className={styles.textButton} disabled={busy || loading} onClick={addDetail}>Aggiungi un altro dettaglio a quest’opera</button> : null}
               </section>
             ) : <p className={styles.emptyState}>Seleziona un’opera per consultare il suo archivio.</p>}
           </div>
