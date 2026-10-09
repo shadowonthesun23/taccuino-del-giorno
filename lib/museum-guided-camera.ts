@@ -1,0 +1,115 @@
+import { clampMuseumCamera, type MuseumCameraPose } from './museum-camera.ts';
+
+export interface MuseumObservationRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Coordinates and ellipse radii belong to the original, uncropped image. */
+export interface MuseumObservationFocus {
+  focusX: number;
+  focusY: number;
+  radiusX: number;
+  radiusY: number;
+}
+
+export const MUSEUM_OBSERVATION_DURATION_MS = 1000;
+export const MUSEUM_OBSERVATION_DESKTOP_QUERY = '(min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine)';
+
+/** Undo the currently rendered shared camera, including an interrupted move. */
+export function getMuseumObservationWallBounds(
+  image: MuseumObservationRect,
+  camera: MuseumObservationRect,
+  cameraWidth: number,
+): MuseumObservationRect | null {
+  if (![...Object.values(image), ...Object.values(camera), cameraWidth].every(Number.isFinite)
+    || image.width <= 0 || image.height <= 0 || camera.width <= 0 || cameraWidth <= 0) return null;
+  const scale = camera.width / cameraWidth;
+  return {
+    x: (image.x - camera.x) / scale,
+    y: (image.y - camera.y) / scale,
+    width: image.width / scale,
+    height: image.height / scale,
+  };
+}
+
+/**
+ * Move the existing room camera, keeping the entire iris in the space to the
+ * left of the measured page. A null result leaves the ordinary museum intact.
+ * No current camera pose is required: image bounds are in resting wall units.
+ */
+export function getMuseumGuidedObservationPose({
+  width,
+  height,
+  image,
+  focus,
+  panel,
+  horizontalFocusBias = 0,
+  panelSide = 'right',
+}: {
+  width: number;
+  height: number;
+  image: MuseumObservationRect;
+  focus: MuseumObservationFocus;
+  panel: MuseumObservationRect;
+  /** Small normalized shift used only when wall plaques obstruct the page. */
+  horizontalFocusBias?: number;
+  panelSide?: 'left' | 'right';
+}): MuseumCameraPose | null {
+  const values = [width, height, horizontalFocusBias, ...Object.values(image), ...Object.values(focus), ...Object.values(panel)];
+  if (!values.every(Number.isFinite) || width < 1100 || height < 600) return null;
+  if (Math.abs(horizontalFocusBias) > 0.2) return null;
+  if (image.width <= 0 || image.height <= 0 || panel.width <= 0 || panel.height <= 0) return null;
+  if (image.x < 0 || image.y < 0 || image.x + image.width > width + 1 || image.y + image.height > height + 1) return null;
+  if (panel.x < 0 || panel.y < 0 || panel.x + panel.width > width || panel.y + panel.height > height) return null;
+  if (focus.focusX < 0 || focus.focusX > 1 || focus.focusY < 0 || focus.focusY > 1
+    || focus.radiusX <= 0 || focus.radiusX > 0.5 || focus.radiusY <= 0 || focus.radiusY > 0.5) return null;
+
+  const margin = Math.max(24, Math.min(44, width * 0.022));
+  const free = {
+    x: panelSide === 'left' ? panel.x + panel.width + margin : margin,
+    y: Math.max(76, margin),
+    width: panelSide === 'left' ? width - panel.x - panel.width - margin * 2 : panel.x - margin * 2,
+    height: height - Math.max(76, margin) - margin - 56,
+  };
+  if (free.width < 620 || free.height < 400) return null;
+
+  const centerX = image.x + image.width * focus.focusX;
+  const centerY = image.y + image.height * focus.focusY;
+  const radiusX = image.width * focus.radiusX;
+  const radiusY = image.height * focus.radiusY;
+  const minScale = 1.2;
+  const targetScale = Math.min(
+    3.2, // Same maximum approach as the manual camera.
+    free.width * 0.52 / (radiusX * 2),
+    free.height * 0.54 / (radiusY * 2),
+    free.width * 1.55 / image.width,
+    free.height * 1.55 / image.height,
+  );
+  if (targetScale < minScale) return null;
+
+  const targetX = free.x + free.width * (panelSide === 'left' ? 0.35 + horizontalFocusBias : 0.5 + horizontalFocusBias);
+  const targetY = free.y + free.height * 0.47;
+  // Try progressively quieter approaches if the room boundaries constrain the
+  // desired composition. This bounded search is deterministic, not an animation.
+  for (let step = 0; step <= 12; step += 1) {
+    const scale = targetScale - (targetScale - minScale) * step / 12;
+    const minX = Math.max(width * (1 - scale), free.x - (centerX - radiusX) * scale);
+    const maxX = Math.min(0, free.x + free.width - (centerX + radiusX) * scale);
+    const minY = Math.max(height * (1 - scale), free.y - (centerY - radiusY) * scale);
+    const maxY = Math.min(0, free.y + free.height - (centerY + radiusY) * scale);
+    if (minX > maxX || minY > maxY) continue;
+
+    const pose = clampMuseumCamera({
+      scale,
+      x: Math.min(maxX, Math.max(minX, targetX - centerX * scale)),
+      y: Math.min(maxY, Math.max(minY, targetY - centerY * scale)),
+    }, width, height);
+    if (Math.abs(centerX * scale + pose.x - targetX) > free.width * 0.2
+      || Math.abs(centerY * scale + pose.y - targetY) > free.height * 0.2) continue;
+    return pose;
+  }
+  return null;
+}

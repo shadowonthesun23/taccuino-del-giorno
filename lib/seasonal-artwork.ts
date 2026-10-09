@@ -2487,6 +2487,19 @@ export function getSeasonalArtworkCollection(
   return { season, artworks, periods };
 }
 
+/** Complete season catalog for cross-season editor indexes and validation. */
+export function getAllSeasonalArtworkCatalog(
+  config: SeasonalArtworkConfig = EMPTY_SEASONAL_ARTWORK_CONFIG,
+): SeasonalArtwork[] {
+  const byId = new Map<string, SeasonalArtwork>();
+  for (const season of Object.keys(SEASONAL_ARTWORKS) as SeasonId[]) {
+    for (const artwork of getSeasonalArtworkCollection(season, config).artworks) {
+      if (!byId.has(artwork.id)) byId.set(artwork.id, { ...artwork, season: artwork.season ?? season });
+    }
+  }
+  return [...byId.values()];
+}
+
 function isMonthDayWithinRange(value: string, start: string | null, end: string | null): boolean {
   if (!start || !end) return false;
   return start <= end

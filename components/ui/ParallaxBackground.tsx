@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import './MuseumRoom.css';
 import { clampMuseumCamera, getMuseumCameraPose, museumCameraTransform, RESTING_MUSEUM_CAMERA, type MuseumCameraPose } from '@/lib/museum-camera';
 import SceneRenderer from '@/components/scene/SceneRenderer';
@@ -11,6 +11,13 @@ import { getCanonicalSiteLabel } from '@/lib/public-urls';
 import { FileDown } from 'lucide-react';
 import type { MuseumRoomExportFormat } from './museumRoomExport';
 import { getMuseumRoomPreset } from '@/lib/museum-rooms';
+import { getMuseumGuidedObservation, type MuseumGuidedObservation } from '@/lib/museum-guided-observation';
+import { museumCuratorialDetailToObservation, type MuseumCuratorialDetail } from '@/lib/museum-curatorial-archive';
+import { t } from '@/lib/translation';
+import { garamond } from '@/lib/fonts';
+import { MuseumObservationIris, MuseumObservationPanel } from './MuseumGuidedObservation';
+import { useMuseumGuidedObservation, type MuseumViewMode } from './useMuseumGuidedObservation';
+import { useMuseumArtworkTooltip } from './useMuseumArtworkTooltip';
 
 // Keep the line-only variant available for a one-line dark-mode swap.
 const darkNotebookBackground = '/images/sfondo-taccuino-dark-paper.webp';
@@ -106,8 +113,8 @@ export default function ParallaxBackground({
   museumPreview?: boolean;
   homePaperSurface?: boolean;
 }) {
-  const rawArtwork = seasonalArtworkOverride ?? (season ? getSeasonalArtwork(season, dataIso) : undefined);
-  const seasonalArtwork = seasonalArtworkOverride ?? getLocalizedSeasonalArtwork(rawArtwork, language);
+  const rawArtwork = useMemo(() => seasonalArtworkOverride ?? (season ? getSeasonalArtwork(season, dataIso) : undefined), [dataIso, season, seasonalArtworkOverride]);
+  const seasonalArtwork = useMemo(() => seasonalArtworkOverride ?? getLocalizedSeasonalArtwork(rawArtwork, language), [language, rawArtwork, seasonalArtworkOverride]);
   const museumRoom = getMuseumRoomPreset(dataIso, seasonalArtwork?.id);
   const hasSeasonalReveal = Boolean(seasonalArtwork?.imageUrl);
   const { setAmbience } = useAudio();
@@ -117,6 +124,7 @@ export default function ParallaxBackground({
   const seasonalRevealRef = useRef<HTMLDivElement>(null);
   const seasonalCaptionRef = useRef<HTMLElement>(null);
   const mainArtworkRef = useRef<HTMLDivElement>(null);
+  const museumPaintingRef = useRef<HTMLImageElement>(null);
   const mainExhibitRef = useRef<HTMLDivElement>(null);
   const cameraRef = useRef<HTMLDivElement>(null);
   const museumRoomRef = useRef<HTMLDivElement>(null);
@@ -124,8 +132,12 @@ export default function ParallaxBackground({
   const roomTriggerRef = useRef<HTMLElement | null>(null);
   const [dark, setDark] = useState(false);
   const [isArtworkSolo, setIsArtworkSolo] = useState(museumPreview && hasSeasonalReveal);
+  const [loadedMuseumObservation, setLoadedMuseumObservation] = useState<{ key: string; detail?: MuseumGuidedObservation } | null>(
+    () => museumPreview && seasonalArtwork ? { key: `${seasonalArtwork.id}\u0000${seasonalArtwork.imageUrl}`, detail: getMuseumGuidedObservation(seasonalArtwork.id, seasonalArtwork.imageUrl) } : null,
+  );
   const [isExitingSolo, setIsExitingSolo] = useState(false);
-  const [isArtworkZoomed, setIsArtworkZoomed] = useState(false);
+  const [museumMode, setMuseumMode] = useState<MuseumViewMode>('room');
+  const isArtworkZoomed = museumMode === 'manual';
   const [cameraPose, setCameraPose] = useState<MuseumCameraPose>(RESTING_MUSEUM_CAMERA);
   const [isDraggingCamera, setIsDraggingCamera] = useState(false);
   const [isExportingRoom, setIsExportingRoom] = useState(false);
@@ -136,6 +148,80 @@ export default function ParallaxBackground({
   const suppressCameraClickRef = useRef(false);
   const prevSolo = useRef(isArtworkSolo);
   const prevSoloForTransition = useRef(isArtworkSolo);
+  const requestedMuseumObservationsRef = useRef(new Set<string>());
+  const completedMuseumObservationsRef = useRef(new Set<string>());
+  const observationPanelId = useId();
+  const observationKey = seasonalArtwork ? `${seasonalArtwork.id}\u0000${seasonalArtwork.imageUrl}` : '';
+  const legacyObservation = getMuseumGuidedObservation(seasonalArtwork?.id, seasonalArtwork?.imageUrl);
+  const observationDetail = isArtworkSolo
+    ? (loadedMuseumObservation?.key === observationKey ? loadedMuseumObservation.detail : undefined)
+    : legacyObservation;
+  const resetCameraInteraction = useCallback(() => {
+    const pointerId = cameraDragRef.current?.pointerId;
+    if (pointerId !== undefined && cameraRef.current?.hasPointerCapture(pointerId)) {
+      cameraRef.current.releasePointerCapture(pointerId);
+    }
+    suppressCameraClickRef.current = false;
+    setIsDraggingCamera(false);
+    cameraDragRef.current = null;
+  }, []);
+  const {
+    available: canObserveDetail,
+    active: isGuidedObservationActive,
+    transitioning: isGuidedObservationTransitioning,
+    triggerRef: observationTriggerRef,
+    panelRef: observationPanelRef,
+    headingRef: observationHeadingRef,
+    begin: beginGuidedObservation,
+    close: closeGuidedObservation,
+    reset: resetGuidedObservation,
+  } = useMuseumGuidedObservation({
+    detail: observationDetail,
+    roomOpen: isArtworkSolo,
+    roomRef: museumRoomRef,
+    cameraRef,
+    imageRef: museumPaintingRef,
+    exitRef: roomExitRef,
+    setCameraPose,
+    setMode: setMuseumMode,
+    resetInteraction: resetCameraInteraction,
+  });
+
+  useEffect(() => {
+    const requested = requestedMuseumObservationsRef.current;
+    const completed = completedMuseumObservationsRef.current;
+    if (!isArtworkSolo || !seasonalArtwork || !observationKey
+      || completed.has(observationKey)
+      || requested.has(observationKey)) return;
+    const currentArtwork = seasonalArtwork;
+    requested.add(observationKey);
+    let cancelled = false;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 3000);
+    const fallback = legacyObservation;
+    void fetch(`/api/museum/curatorial-detail?artworkId=${encodeURIComponent(currentArtwork.id)}`, {
+      cache: 'no-store', signal: controller.signal,
+    }).then(async (response) => {
+      if (!response.ok) throw new Error('Archivio curatoriale non disponibile.');
+      const payload = await response.json() as { available?: boolean; detail?: MuseumCuratorialDetail | null };
+      const detail = payload.available
+        ? museumCuratorialDetailToObservation(payload.detail, currentArtwork.imageUrl)
+        : museumCuratorialDetailToObservation(payload.detail, currentArtwork.imageUrl) ?? fallback;
+      if (!cancelled) setLoadedMuseumObservation({ key: observationKey, detail });
+    }).catch(() => {
+      if (!cancelled) setLoadedMuseumObservation({ key: observationKey, detail: fallback });
+    }).finally(() => {
+      window.clearTimeout(timeout);
+      requested.delete(observationKey);
+      if (!cancelled) completed.add(observationKey);
+    });
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+      controller.abort();
+      requested.delete(observationKey);
+    };
+  }, [isArtworkSolo, observationKey, seasonalArtwork, legacyObservation]);
 
   useEffect(() => {
     if (!isArtworkSolo) return;
@@ -145,12 +231,11 @@ export default function ParallaxBackground({
   }, [isArtworkSolo]);
 
   const closeArtworkZoom = useCallback(() => {
-    suppressCameraClickRef.current = false;
-    setIsArtworkZoomed(false);
-    setIsDraggingCamera(false);
-    cameraDragRef.current = null;
+    resetGuidedObservation();
+    resetCameraInteraction();
+    setMuseumMode('room');
     setCameraPose(RESTING_MUSEUM_CAMERA);
-  }, []);
+  }, [resetGuidedObservation, resetCameraInteraction]);
 
   useEffect(() => {
     if (museumPreview && hasSeasonalReveal) setIsArtworkSolo(true);
@@ -173,14 +258,21 @@ export default function ParallaxBackground({
     if (!isArtworkSolo) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (isArtworkZoomed) closeArtworkZoom();
-        else setIsArtworkSolo(false);
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        if (isGuidedObservationActive) {
+          e.preventDefault();
+          closeGuidedObservation();
+        } else if (isGuidedObservationTransitioning && e.repeat) return;
+        else if (isArtworkZoomed) closeArtworkZoom();
+        else {
+          closeArtworkZoom();
+          setIsArtworkSolo(false);
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [closeArtworkZoom, isArtworkSolo, isArtworkZoomed]);
+  }, [closeArtworkZoom, closeGuidedObservation, isArtworkSolo, isArtworkZoomed, isGuidedObservationActive, isGuidedObservationTransitioning]);
 
   // Resize close zoom
   useEffect(() => {
@@ -193,6 +285,10 @@ export default function ParallaxBackground({
 
   const toggleZoom = () => {
     if (!isArtworkSolo || suppressCameraClickRef.current) return;
+    if (isGuidedObservationActive) {
+      closeGuidedObservation();
+      return;
+    }
     if (isArtworkZoomed) {
       closeArtworkZoom();
       return;
@@ -200,6 +296,7 @@ export default function ParallaxBackground({
     const frame = mainArtworkRef.current;
     const camera = cameraRef.current;
     if (!frame || !camera) return;
+    resetGuidedObservation();
     const frameRect = frame.getBoundingClientRect();
     const cameraRect = camera.getBoundingClientRect();
     // Recover wall coordinates even if a previous approach is still reversing.
@@ -210,11 +307,11 @@ export default function ParallaxBackground({
       width: frameRect.width / currentScale,
       height: frameRect.height / currentScale,
     }));
-    setIsArtworkZoomed(true);
+    setMuseumMode('manual');
   };
 
   const startCameraDrag = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!isArtworkZoomed || event.button !== 0 || (event.target as HTMLElement).closest('a, button')) return;
+    if ((!isArtworkZoomed && !isGuidedObservationActive) || event.button !== 0 || (event.target as HTMLElement).closest('a, button')) return;
     const camera = event.currentTarget;
     const matrix = new DOMMatrixReadOnly(getComputedStyle(camera).transform);
     const pose = { scale: matrix.a, x: matrix.m41, y: matrix.m42 };
@@ -248,6 +345,8 @@ export default function ParallaxBackground({
     ? 'brightness(0.52) saturate(0.42) contrast(0.72)'
     : 'saturate(0.72) brightness(1.04) contrast(0.94)';
   const langKey = (language as 'IT' | 'EN' | 'FR' | 'DE' | 'ES' | 'PT') || 'EN';
+  const { tooltipRef: artworkTooltipRef, enter: showArtworkTooltip, move: moveArtworkTooltip, hide: hideArtworkTooltip } = useMuseumArtworkTooltip(
+    isArtworkSolo && !isGuidedObservationActive && !isGuidedObservationTransitioning && !isDraggingCamera, museumMode);
   const seasonalCaptionLabel = CAPTION_TRANSLATIONS.accessibilityLabel[langKey] || CAPTION_TRANSLATIONS.accessibilityLabel.EN;
   const seasonalCaptionHint = CAPTION_TRANSLATIONS.hint[langKey] || CAPTION_TRANSLATIONS.hint.EN;
   const seasonalBadgeText = CAPTION_TRANSLATIONS.badge[langKey] || CAPTION_TRANSLATIONS.badge.EN;
@@ -276,6 +375,7 @@ export default function ParallaxBackground({
       const exhibitRect = exhibit.getBoundingClientRect();
       const frameRect = frame.getBoundingClientRect();
       const gap = Number.parseFloat(getComputedStyle(exhibit).getPropertyValue('--museum-label-gap')) || 32;
+      exhibit.style.setProperty('--museum-label-height', `${label.offsetHeight}px`);
       const forceBelow = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
       const fitsOnRight = exhibitRect.right - frameRect.right >= label.offsetWidth + gap;
 
@@ -666,10 +766,11 @@ export default function ParallaxBackground({
         <div
           ref={museumRoomRef}
           data-museum-export-root
+          data-museum-mode={museumMode}
           aria-hidden={!isArtworkSolo}
           className={`museum-gallery-room safe-viewport-backdrop fixed inset-0 z-20 overflow-hidden ${
             isArtworkSolo ? 'is-open pointer-events-auto' : 'pointer-events-none'
-          } ${isExitingSolo ? 'is-exiting' : ''} ${isArtworkZoomed ? 'is-close' : ''}`}
+          } ${isExitingSolo ? 'is-exiting' : ''} ${isArtworkZoomed || isGuidedObservationActive ? 'is-close' : ''}`}
           style={{
             '--museum-room-image': `url("${museumRoom.imageUrl}")`,
             '--museum-room-color': museumRoom.wallColor,
@@ -681,6 +782,9 @@ export default function ParallaxBackground({
             setIsArtworkSolo(false);
           } : undefined}
         >
+          <div ref={artworkTooltipRef} className={`museum-artwork-tooltip ${garamond.variable}`} data-export-ignore aria-hidden="true">
+            {t(isArtworkZoomed ? 'museumReduceArtworkZoom' : 'museumEnlargeArtwork', langKey)}
+          </div>
           {!museumPreview ? (
             <button
               ref={roomExitRef}
@@ -735,11 +839,27 @@ export default function ParallaxBackground({
             </div>
           ) : null}
 
+          {observationDetail ? (
+            <MuseumObservationPanel
+              detail={observationDetail}
+              language={langKey}
+              active={isGuidedObservationActive}
+              panelId={observationPanelId}
+              panelRef={observationPanelRef}
+              headingRef={observationHeadingRef}
+              onClose={() => closeGuidedObservation()}
+            />
+          ) : null}
+
           {/* The wall, floor, frame and label share exactly one camera transform. */}
           <div
             ref={cameraRef}
-            className={`museum-camera ${isDraggingCamera ? 'is-dragging' : ''}`}
-            style={{ transform: museumCameraTransform(cameraPose) }}
+            className={`museum-camera ${isGuidedObservationTransitioning ? 'is-guided-transition' : ''} ${isDraggingCamera ? 'is-dragging' : ''}`}
+            style={{
+              transform: museumCameraTransform(cameraPose),
+              // Compensate camera magnification: approximately 4 screen pixels.
+              '--museum-guided-room-blur': `${4 / cameraPose.scale}px`,
+            } as React.CSSProperties}
             onPointerDown={startCameraDrag}
             onPointerMove={moveCamera}
             onPointerUp={endCameraDrag}
@@ -750,7 +870,8 @@ export default function ParallaxBackground({
                 suppressCameraClickRef.current = false;
                 return;
               }
-              if (isArtworkZoomed) closeArtworkZoom();
+              if (isGuidedObservationActive) closeGuidedObservation();
+              else if (isArtworkZoomed) closeArtworkZoom();
             }}
           >
             <div className="museum-wall-backdrop absolute inset-0 z-0 pointer-events-none" aria-hidden="true" />
@@ -777,16 +898,20 @@ export default function ParallaxBackground({
                     }}
                     role="button"
                     tabIndex={isArtworkSolo ? 0 : -1}
-                    aria-label={`${seasonalArtwork.title} — ${language === 'IT' ? (isArtworkZoomed ? 'Riduci' : 'Osserva da vicino') : (isArtworkZoomed ? 'Zoom out' : 'Look closer')}`}
-                    aria-pressed={isArtworkZoomed}
+                    aria-label={`${seasonalArtwork.title} — ${isGuidedObservationActive ? t('museumReturnToArtwork', langKey) : language === 'IT' ? (isArtworkZoomed ? 'Riduci' : 'Osserva da vicino') : (isArtworkZoomed ? 'Zoom out' : 'Look closer')}`}
+                    aria-pressed={isArtworkZoomed || isGuidedObservationActive}
                     className={`museum-frame-inner relative outline-none focus-visible:ring-2 focus-visible:ring-[#DE6B58] frame-style-photographic`}
                   >
-                    <img
-                      src={seasonalArtwork.imageUrl}
-                      alt={seasonalArtwork.title}
-                      className="museum-frame-image"
-                      draggable={false}
-                    />
+                    <div className="museum-painting-surface" onPointerEnter={showArtworkTooltip} onPointerMove={moveArtworkTooltip} onPointerLeave={hideArtworkTooltip} onPointerDown={hideArtworkTooltip}>
+                      <img
+                        ref={museumPaintingRef}
+                        src={seasonalArtwork.imageUrl}
+                        alt={seasonalArtwork.title}
+                        className="museum-frame-image"
+                        draggable={false}
+                      />
+                      {observationDetail ? <MuseumObservationIris detail={observationDetail} active={isGuidedObservationActive} /> : null}
+                    </div>
                   </div>
 
                   {/* A smoked plexiglass museum plate remains on the wall during approach. */}
@@ -830,6 +955,29 @@ export default function ParallaxBackground({
                       ) : null}
                     </div>
                   )}
+                  {observationDetail ? (
+                    <button
+                      ref={observationTriggerRef}
+                      data-export-ignore
+                      type="button"
+                      className={`museum-observation-trigger ${garamond.variable}`}
+                      aria-controls={observationPanelId}
+                      aria-expanded={isGuidedObservationActive}
+                      aria-disabled={!canObserveDetail || isGuidedObservationActive}
+                      tabIndex={isArtworkSolo && canObserveDetail && !isGuidedObservationActive ? 0 : -1}
+                      onPointerDown={event => event.stopPropagation()}
+                      onClick={event => {
+                        event.stopPropagation();
+                        if (canObserveDetail && !isGuidedObservationActive) beginGuidedObservation();
+                      }}
+                    >
+                      <span className="museum-label-mount left" aria-hidden="true" />
+                      <span className="museum-label-mount right" aria-hidden="true" />
+                      <span className="museum-observation-heading">{t('museumGuidedObservation', langKey)}</span>
+                      <span className="museum-observation-arrow" aria-hidden="true">←</span>
+                      <span className="museum-observation-action">{t('museumObserveDetail', langKey)}</span>
+                    </button>
+                  ) : null}
                 </div>
 
               </div>

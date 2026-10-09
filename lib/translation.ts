@@ -364,6 +364,41 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
   seasonalArtworkOpen: {
     IT: 'Entra nella sala dell’opera', EN: 'Enter the artwork room', FR: 'Entrer dans la salle de l’œuvre', DE: 'Den Kunstsaal betreten', ES: 'Entra en la sala de la obra', PT: 'Entrar na sala da obra'
   },
+  museumGuidedObservation: {
+    IT: 'Osservazione guidata', EN: 'Guided observation', FR: 'Observation guidée',
+    DE: 'Geführte Betrachtung', ES: 'Observación guiada', PT: 'Observação guiada',
+  },
+  museumEnlargeArtwork: {
+    IT: 'Ingrandisci l’opera', EN: 'Enlarge the artwork', FR: 'Agrandir l’œuvre',
+    DE: 'Kunstwerk vergrößern', ES: 'Ampliar la obra', PT: 'Ampliar a obra',
+  },
+  museumReduceArtworkZoom: {
+    IT: 'Riduci l’ingrandimento', EN: 'Reduce magnification', FR: 'Réduire l’agrandissement',
+    DE: 'Vergrößerung reduzieren', ES: 'Reducir la ampliación', PT: 'Reduzir a ampliação',
+  },
+  museumObserveDetail: {
+    IT: 'Osserva un dettaglio', EN: 'Observe a detail', FR: 'Observer un détail', DE: 'Ein Detail betrachten', ES: 'Observar un detalle', PT: 'Observar um detalhe'
+  },
+  museumObservationEyebrow: {
+    IT: 'Nel particolare', EN: 'In detail', FR: 'Dans le détail', DE: 'Im Detail', ES: 'En el detalle', PT: 'No detalhe'
+  },
+  museumObservationDocumented: {
+    IT: 'Nota documentata · fonte museale', EN: 'Documented note · museum source', FR: 'Note documentée · source muséale', DE: 'Belegte Anmerkung · Museumsquelle', ES: 'Nota documentada · fuente museística', PT: 'Nota documentada · fonte museológica'
+  },
+  museumObservationVisual: {
+    IT: 'Osservazione visiva · sul dipinto', EN: 'Visual observation · in the painting', FR: 'Observation visuelle · sur le tableau', DE: 'Visuelle Beobachtung · im Gemälde', ES: 'Observación visual · en el cuadro', PT: 'Observação visual · na pintura'
+  },
+  museumObservationTranslationMissing: {
+    IT: 'Traduzione non disponibile · testo originale in italiano',
+    EN: 'Translation unavailable · original text in Italian',
+    FR: 'Traduction indisponible · texte original en italien',
+    DE: 'Übersetzung nicht verfügbar · Originaltext auf Italienisch',
+    ES: 'Traducción no disponible · texto original en italiano',
+    PT: 'Tradução indisponível · texto original em italiano',
+  },
+  museumReturnToArtwork: {
+    IT: 'Torna all’opera', EN: 'Back to the artwork', FR: 'Retour à l’œuvre', DE: 'Zurück zum Kunstwerk', ES: 'Volver a la obra', PT: 'Voltar à obra'
+  },
   savedPages: {
     IT: 'Cose custodite', EN: 'Saved pages', FR: 'Pages sauvegardées', DE: 'Gespeicherte Seiten', ES: 'Páginas guardadas', PT: 'Páginas salvas'
   },
