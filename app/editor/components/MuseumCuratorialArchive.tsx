@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ChangeEvent, type MouseEvent } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import {
   getAllSeasonalArtworkCatalog,
   type SeasonId,
@@ -18,7 +18,8 @@ import {
   type MuseumDetailStatus,
   type MuseumLanguage,
 } from '@/lib/museum-curatorial-archive';
-import { getCuratorialPreviewEllipseSize, getCuratorialPreviewIrisRadii, getCuratorialPreviewMaxWidth, getNormalizedPreviewPoint } from '@/lib/museum-curatorial-preview';
+import type { PreviewGeometry } from '@/lib/museum-curatorial-preview';
+import { MuseumCuratorialFocusEditor } from './MuseumCuratorialFocusEditor';
 import styles from './MuseumCuratorialArchive.module.css';
 
 const STATUS_LABELS: Record<MuseumDetailStatus, string> = {
@@ -90,7 +91,6 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
   const [importText, setImportText] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
   const [saveError, setSaveError] = useState(false);
-  const [loadedPreviewImage, setLoadedPreviewImage] = useState<{ src: string; width: number; height: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -141,14 +141,6 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
   const selectedArtwork = catalog.find((artwork) => artwork.id === activeArtworkId);
   const selectedRecords = records.filter((record) => record.artworkId === activeArtworkId);
   const selectedDetail = selectedRecords.find((record) => record.id === selectedDetailId) ?? selectedRecords[0];
-  const previewImageWidth = selectedArtwork && selectedDetail && loadedPreviewImage?.src === selectedArtwork.imageUrl
-    ? loadedPreviewImage.width : selectedDetail?.referenceImage.width ?? 1;
-  const previewImageHeight = selectedArtwork && selectedDetail && loadedPreviewImage?.src === selectedArtwork.imageUrl
-    ? loadedPreviewImage.height : selectedDetail?.referenceImage.height ?? 1;
-  const previewImageMaxWidth = getCuratorialPreviewMaxWidth(previewImageWidth, previewImageHeight);
-  const previewIrisRadii = selectedDetail ? getCuratorialPreviewIrisRadii(selectedDetail) : null;
-  const focusEllipseSize = selectedDetail ? getCuratorialPreviewEllipseSize(selectedDetail.focus) : null;
-  const irisEllipseSize = previewIrisRadii ? getCuratorialPreviewEllipseSize(previewIrisRadii) : null;
 
   const parsedPreview = useMemo<ParsedPreview | null>(() => {
     if (!importText.trim()) return null;
@@ -184,6 +176,13 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
     setSaveMessage('Modifiche non salvate');
     setSaveError(false);
     setRecords((current) => current.map((record) => record.id === selectedDetail.id ? { ...record, ...patch, origin: 'manual' } : record));
+  };
+
+  const updateSelectedGeometry = (geometry: PreviewGeometry) => {
+    if (!selectedDetail) return;
+    setSaveMessage('Modifiche non salvate');
+    setSaveError(false);
+    setRecords((current) => current.map((record) => record.id === selectedDetail.id ? { ...record, ...geometry } : record));
   };
 
   const refreshArchive = async () => {
@@ -274,20 +273,6 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
     URL.revokeObjectURL(url);
   };
 
-  const setFocusFromImage = (event: MouseEvent<HTMLImageElement>) => {
-    if (!selectedDetail || !selectedArtwork) return;
-    const image = event.currentTarget;
-    const bounds = image.getBoundingClientRect();
-    const point = getNormalizedPreviewPoint(event.clientX, event.clientY, bounds);
-    if (!point) return;
-    const width = image.naturalWidth || selectedDetail.referenceImage.width;
-    const height = image.naturalHeight || selectedDetail.referenceImage.height;
-    updateSelected({
-      focus: { ...selectedDetail.focus, ...point },
-      referenceImage: { src: selectedArtwork.imageUrl, width, height },
-    });
-  };
-
   return (
     <details className={styles.archive} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary className={styles.archiveSummary}>
@@ -371,16 +356,8 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
                 {selectedRecords.length ? <div className={styles.detailTabs} aria-label="Approfondimenti dell’opera">{selectedRecords.map((record, index) => <button type="button" key={record.id} className={record.id === selectedDetail?.id ? styles.detailTabActive : styles.detailTab} onClick={() => setSelectedDetailId(record.id)}>{record.title || `Dettaglio ${index + 1}`}<small>{!persistedRecords.some((saved) => saved.id === record.id) ? record.origin === 'legacy' ? 'Dimostrativo locale · non salvato' : 'Bozza locale · non salvata' : record.status === 'published' && record.isPrimary && !isStale(record, selectedArtwork) ? 'Pubblicato nel Museo' : `Salvato · ${STATUS_LABELS[record.status]}`}</small></button>)}</div> : <p className={styles.emptyState}>Quest’opera non ha ancora approfondimenti.</p>}
                 {!selectedDetail ? <button type="button" className={styles.secondaryButton} onClick={addDetail}>Crea una bozza curatoriale</button> : (
                   <>
-                    <div className={styles.previewImageFrame}>
-                      <div className={styles.previewArtwork} style={{ width: `${previewImageMaxWidth}px`, maxWidth: '100%', aspectRatio: `${previewImageWidth} / ${previewImageHeight}` }}>
-                        {/* eslint-disable-next-line @next/next/no-img-element -- only the selected existing seasonal asset is previewed */}
-                        <img src={selectedArtwork.imageUrl} alt={`Anteprima focale: ${selectedArtwork.title}`} loading="lazy" onClick={setFocusFromImage} onLoad={(event) => setLoadedPreviewImage({ src: selectedArtwork.imageUrl, width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} style={{ visibility: loadedPreviewImage?.src === selectedArtwork.imageUrl ? 'visible' : 'hidden' }} />
-                        <span className={styles.focusMarker} style={{ left: `${selectedDetail.focus.focusX * 100}%`, top: `${selectedDetail.focus.focusY * 100}%`, width: `${focusEllipseSize!.width}%`, height: `${focusEllipseSize!.height}%` }} aria-hidden="true" />
-                        <span className={styles.irisMarker} style={{ left: `${selectedDetail.focus.focusX * 100}%`, top: `${selectedDetail.focus.focusY * 100}%`, width: `${irisEllipseSize!.width}%`, height: `${irisEllipseSize!.height}%` }} aria-hidden="true" />
-                      </div>
-                      <small>Seleziona l’immagine per spostare il punto focale</small>
-                    </div>
-                    {isStale(selectedDetail, selectedArtwork) ? <p className={styles.validationWarning}>L’immagine di riferimento è diversa da quella attuale. Clicca l’immagine per riallineare il punto focale alla versione corrente.</p> : null}
+                    <MuseumCuratorialFocusEditor key={`${selectedArtwork.id}:${selectedDetail.id}`} detail={selectedDetail} savedDetail={persistedRecords.find((record) => record.id === selectedDetail.id)} artwork={selectedArtwork} referenceImageStale={isStale(selectedDetail, selectedArtwork)} onChange={updateSelectedGeometry} onAlignReferenceImage={(width, height) => updateSelected({ referenceImage: { src: selectedArtwork.imageUrl, width, height } })} />
+                    {isStale(selectedDetail, selectedArtwork) ? <p className={styles.validationWarning}>L’immagine di riferimento è diversa da quella attuale. Verifica il punto focale e usa «Riallinea riferimento» per collegarlo alla versione corrente.</p> : null}
                     <div className={styles.detailFields}>
                       <label className={styles.fullField}><span>Titolo</span><input value={selectedDetail.title} maxLength={180} onChange={(event) => updateSelected({ title: event.target.value })} /></label>
                       <label className={styles.fullField}><span>Nota curatoriale</span><textarea value={selectedDetail.note} maxLength={6000} rows={5} onChange={(event) => updateSelected({ note: event.target.value })} /></label>
@@ -398,16 +375,6 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
                       </div>
                       <label><span>Classe del contenuto</span><select value={selectedDetail.contentClass} onChange={(event) => updateSelected({ contentClass: event.target.value as MuseumCuratorialDetail['contentClass'] })}><option value="documented">Documentato</option><option value="descriptive">Descrittivo</option><option value="insufficient_sources">Fonti insufficienti · non pubblicabile</option></select></label>
                       <label className={styles.primaryToggle}><input type="checkbox" checked={selectedDetail.isPrimary} onChange={(event) => updateSelected({ isPrimary: event.target.checked })} /><span>Dettaglio principale per quest’opera</span></label>
-                      <details className={styles.preciseFields}>
-                        <summary>Regolazioni precise</summary>
-                        <div className={styles.fieldPair}>
-                          {(['focusX', 'focusY', 'radiusX', 'radiusY'] as const).map((key) => <label key={key}><span>{key}</span><input type="number" min={key.startsWith('radius') ? 0.001 : 0} max={key.startsWith('radius') ? 0.5 : 1} step="0.001" value={Number(selectedDetail.focus[key].toFixed(3))} onChange={(event) => updateSelected({ focus: { ...selectedDetail.focus, [key]: Number(event.target.value) } })} /></label>)}
-                        </div>
-                        <div className={styles.fieldPair}>
-                          <label><span>Raggio iride X (facoltativo)</span><input type="number" min="0.001" max="0.5" step="0.001" value={selectedDetail.irisRadii ? Number(selectedDetail.irisRadii.radiusX.toFixed(3)) : ''} onChange={(event) => updateSelected({ irisRadii: event.target.value ? { ...(selectedDetail.irisRadii ?? { radiusX: 0.1, radiusY: 0.1 }), radiusX: Number(event.target.value) } : undefined })} /></label>
-                          <label><span>Raggio iride Y (facoltativo)</span><input type="number" min="0.001" max="0.5" step="0.001" value={selectedDetail.irisRadii ? Number(selectedDetail.irisRadii.radiusY.toFixed(3)) : ''} onChange={(event) => updateSelected({ irisRadii: event.target.value ? { ...(selectedDetail.irisRadii ?? { radiusX: 0.1, radiusY: 0.1 }), radiusY: Number(event.target.value) } : undefined })} /></label>
-                        </div>
-                      </details>
                       <details className={styles.translationFields}>
                         <summary>Traduzioni curate · IT / EN / FR / DE / ES / PT</summary>
                         <p>Non vengono generate automaticamente. Se una lingua manca, il Museo indica che il testo è in italiano.</p>

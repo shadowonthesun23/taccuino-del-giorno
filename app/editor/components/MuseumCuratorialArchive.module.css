@@ -80,13 +80,50 @@
 .detailTab, .detailTabActive { display: grid; gap: 3px; min-width: max-content; padding: 7px 10px; border: 1px solid rgba(100, 79, 52, 0.18); border-radius: 7px; background: rgba(255, 255, 255, 0.48); color: #685c49; cursor: pointer; font-size: 11px; text-align: left; }
 .detailTab small, .detailTabActive small { color: #8a7a61; font-size: 9px; }
 .detailTabActive { border-color: rgba(122, 97, 62, 0.48); background: rgba(230, 220, 202, 0.48); }
-.previewImageFrame { position: relative; display: grid; place-items: center; min-height: 160px; max-height: 320px; overflow: hidden; border: 1px solid rgba(90, 71, 47, 0.17); border-radius: 7px; background: #e8e0d0; }
-.previewArtwork { position: relative; max-height: 300px; }
-.previewArtwork img { display: block; width: 100%; height: 100%; cursor: crosshair; }
-.focusMarker, .irisMarker { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; }
-.focusMarker { border: 1px dashed rgba(83, 65, 42, 0.88); background: rgba(247, 237, 213, 0.08); box-shadow: 0 0 0 1px rgba(250, 244, 230, 0.56); }
-.irisMarker { border: 1px solid rgba(255, 250, 230, 0.96); box-shadow: inset 0 0 0 1px rgba(59, 46, 29, 0.22), 0 0 7px rgba(255, 244, 206, 0.42); }
-.previewImageFrame > small { position: absolute; right: 7px; bottom: 7px; padding: 4px 6px; border-radius: 4px; background: rgba(39, 33, 26, 0.62); color: #fff8e7; font-size: 9px; pointer-events: none; }
+.focusWorkbench { display: grid; gap: 9px; min-width: 0; }
+.previewToolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.previewModes, .previewActions { display: flex; flex-wrap: wrap; gap: 5px; }
+.previewMode, .previewModeActive, .previewActions button { min-height: 34px; padding: 5px 10px; border: 1px solid rgba(100, 79, 52, 0.22); border-radius: 999px; background: rgba(255, 253, 247, 0.75); color: #67563e; cursor: pointer; font: 500 11px/1.2 ui-sans-serif, system-ui, sans-serif; }
+.previewModeActive { border-color: rgba(117, 88, 51, 0.52); background: rgba(219, 203, 174, 0.58); color: #443525; }
+.previewActions button:disabled { cursor: default; opacity: 0.4; }
+.previewMode:focus-visible, .previewModeActive:focus-visible, .previewActions button:focus-visible, .irisMarker:focus-visible, .irisHandle:focus-visible { outline: 2px solid #725b3e; outline-offset: 3px; }
+.previewInstruction { margin: 0; color: #776b59; font-size: 11px; line-height: 1.5; }
+.previewImageFrame { position: relative; min-height: 220px; max-height: min(72vh, 690px); overflow: auto; padding: 16px; border: 1px solid rgba(90, 71, 47, 0.17); border-radius: 8px; background: #e8e0d0; }
+.previewImageFrameZoomed { max-height: min(78vh, 760px); }
+.previewArtwork { position: relative; margin-inline: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.previewArtwork img { display: block; width: 100%; height: 100%; cursor: crosshair; user-select: none; -webkit-user-drag: none; }
+.focusMarker, .irisMarker { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; }
+.focusMarker { z-index: 1; border: 1px dashed rgba(81, 60, 32, 0.88); background: rgba(247, 237, 213, 0.05); box-shadow: 0 0 0 1px rgba(250, 244, 230, 0.7); pointer-events: none; }
+.focusMarkerCoincident { z-index: 3; background: transparent; box-shadow: none; }
+.irisMarker { z-index: 2; padding: 0; border: 2px solid rgba(255, 250, 230, 0.98); background: rgba(248, 230, 185, 0.06); box-shadow: inset 0 0 0 1px rgba(45, 34, 22, 0.38), 0 0 0 1px rgba(45, 34, 22, 0.56), 0 0 12px rgba(255, 244, 206, 0.32); cursor: move; touch-action: none; }
+.irisHandle { position: absolute; z-index: 3; width: 16px; height: 16px; padding: 0; transform: translate(-50%, -50%); border: 2px solid #fdf8e9; border-radius: 50%; background: #775f3d; box-shadow: 0 1px 4px rgba(31, 24, 16, 0.52); touch-action: none; }
+.irisHandle::before { content: ''; position: absolute; inset: -8px; }
+.irisHandle[data-preview-handle='n'], .irisHandle[data-preview-handle='s'] { cursor: ns-resize; }
+.irisHandle[data-preview-handle='e'], .irisHandle[data-preview-handle='w'] { cursor: ew-resize; }
+.irisHandle[data-preview-handle='ne'], .irisHandle[data-preview-handle='sw'] { cursor: nesw-resize; }
+.irisHandle[data-preview-handle='nw'], .irisHandle[data-preview-handle='se'] { cursor: nwse-resize; }
+.previewLegend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; color: #675943; font-size: 10px; }
+.previewLegend > span { display: inline-flex; align-items: center; gap: 6px; }
+.previewLegend small { margin-left: auto; color: #817663; font-size: 10px; }
+.irisLegendMark, .focusLegendMark { display: inline-block; width: 19px; height: 12px; border-radius: 50%; }
+.irisLegendMark { border: 2px solid #806743; }
+.focusLegendMark { border: 1px dashed #806743; }
+.museumPreview { display: grid; gap: 8px; }
+.museumPreviewViewport { position: relative; overflow: hidden; border: 1px solid rgba(90, 71, 47, 0.22); border-radius: 8px; background: #d6d0c1; }
+.museumPreviewStage { position: relative; width: 100%; }
+.museumPreviewScene { position: absolute; top: 0; left: 0; width: 1440px; height: 900px; overflow: hidden; transform-origin: top left; background: #8d887a; }
+.museumPreviewRoom { position: absolute; inset: -8px; background: linear-gradient(180deg, #655f50 0%, #827a69 73%, #4f493f 74%, #39352f 100%); filter: saturate(0.72) contrast(0.95) brightness(0.38) blur(4px); }
+.museumPreviewCamera { position: absolute; inset: 0; transform-origin: top left; }
+.museumPreviewArtwork { position: absolute; overflow: hidden; box-shadow: 0 0 0 14px #30291f, 0 0 0 19px #766347, 0 12px 35px rgba(0, 0, 0, 0.38); }
+.museumPreviewArtwork img { display: block; width: 100%; height: 100%; }
+.museumPreviewArtwork :global(.museum-observation-iris) { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 1; pointer-events: none; }
+.museumPreviewArtwork :global(.museum-observation-iris-shade) { fill-opacity: 0.44; }
+.museumPreviewArtwork :global(.museum-observation-iris-neutral) { fill-opacity: 0.04; }
+.museumPreviewPanel { position: absolute; display: grid; align-content: start; gap: 20px; overflow: hidden; padding: 42px 35px; background: #eae2d2; color: #403629; box-shadow: 0 8px 36px rgba(0, 0, 0, 0.2); }
+.museumPreviewPanel small { color: #8c7758; font-size: 12px; letter-spacing: 0.15em; }
+.museumPreviewPanel strong { font: 500 31px/1.15 Georgia, 'Times New Roman', serif; }
+.museumPreviewPanel p { overflow: hidden; margin: 0; font: 20px/1.55 Georgia, 'Times New Roman', serif; }
+.museumPreviewUnavailable { margin: 0; padding: 18px; color: #655943; font-size: 11px; }
 .detailFields { display: grid; gap: 9px; }
 .fullField { grid-column: 1 / -1; }
 .detailFields textarea { min-height: 78px; resize: vertical; }
@@ -101,6 +138,9 @@
 .translationFields, .preciseFields { padding: 9px; border: 1px solid rgba(100, 79, 52, 0.13); border-radius: 7px; color: #655a48; }
 .translationFields summary, .preciseFields summary { cursor: pointer; font-size: 11px; }
 .preciseFields > .fieldPair { margin-top: 8px; }
+.preciseFields label { display: grid; gap: 5px; min-width: 0; color: #70644f; font-size: 11px; }
+.preciseFields input { width: 100%; min-width: 0; min-height: 35px; padding: 7px 9px; border: 1px solid rgba(100, 79, 52, 0.19); border-radius: 6px; background: rgba(255, 255, 255, 0.76); color: #463c2e; font: 12px/1.4 ui-sans-serif, system-ui, sans-serif; }
+.preciseFields input:focus { border-color: #9c8058; box-shadow: 0 0 0 2px rgba(156, 128, 88, 0.12); outline: none; }
 .translationFields > p { font-size: 10px; line-height: 1.45; }
 .translationFields fieldset { display: grid; grid-template-columns: 1fr 1.7fr; gap: 7px; margin: 8px 0; padding: 8px; border: 1px solid rgba(100, 79, 52, 0.14); border-radius: 5px; }
 .translationFields legend { padding: 0 4px; color: #8a7554; font: 600 10px ui-sans-serif, system-ui, sans-serif; }
