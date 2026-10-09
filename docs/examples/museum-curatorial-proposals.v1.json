@@ -1,0 +1,277 @@
+{
+  "pilotReportVersion": 1,
+  "generatedAt": "2026-10-09T08:52:56.468Z",
+  "catalogSource": "existing bundled seasonal-artwork catalog; no database access",
+  "mode": "documentary_only_without_gemini",
+  "requests": 0,
+  "visualExperiment": {
+    "state": "unavailable",
+    "method": null,
+    "measuredAccuracy": null,
+    "reason": "Nessun modello visivo/verificatore installato e configurato per questo script. Nessuna coordinata manuale o di salienza."
+  },
+  "proposals": [
+    {
+      "artwork": {
+        "id": "poussin-automne",
+        "artist": "Nicolas Poussin",
+        "title": "L’Automne / La Grappe de Canaan",
+        "museum": "Musée du Louvre, Parigi",
+        "sourceUrl": "https://collections.louvre.fr/en/ark:/53355/cl010062440",
+        "imageUrl": "/images/seasonal/poussin-automne.webp"
+      },
+      "sources": [
+        {
+          "url": "https://collections.louvre.fr/en/ark:/53355/cl010062440",
+          "status": 200,
+          "error": null,
+          "cacheHit": true,
+          "fetchedAt": "2026-10-09T08:42:31.065Z",
+          "sha256": "89d2e7f58fc0d3a4ca42a33d6f1d07ea6007c86b8759bb14dd6b308215ead971",
+          "kind": "catalog_page",
+          "inventory": "Numéro principal : INV 7305Autre numéro d'inventaire : MR 2340",
+          "metadata": {
+            "identifier": "/ark:/53355/cl010062440",
+            "dateCreated": "Date de création/fabrication : 3e quart du XVIIe siècle (1660 - 1664)",
+            "Inventory number": "Numéro principal : INV 7305Autre numéro d'inventaire : MR 2340",
+            "Materials and techniques": "huile sur toile",
+            "Date": "3e quart du XVIIe siècle (1660 - 1664)"
+          }
+        }
+      ],
+      "quality": "documented_candidate",
+      "candidate": {
+        "key": "canaan-grapes",
+        "title": "Il grappolo di Canaan",
+        "note": "Il Louvre identifica il soggetto come il grappolo di Canaan, riportato dalla Terra promessa. Il commento al ciclo delle Quattro Stagioni lega il grappolo gigante alla rappresentazione dell’autunno.",
+        "evidence": "documented",
+        "sourceUrl": "https://collections.louvre.fr/en/ark:/53355/cl010062440",
+        "excerpt": "grappe de raisin géante de la terre de Canaan"
+      },
+      "state": "needs_visual_localization",
+      "localization": {
+        "state": "unavailable",
+        "reason": "Nessun localizzatore visivo con verifica ripetibile è configurato; non vengono dedotte coordinate dal testo."
+      },
+      "missing": [
+        "Localizzazione semantica verificata sull’immagine reale, con coordinate e raggi."
+      ],
+      "referenceImage": {
+        "src": "/images/seasonal/poussin-automne.webp",
+        "width": 1700,
+        "height": 1244,
+        "sha256": "8b901c090cdba742b418e49bb490dcd460dc8a9acdf52123c176f876821bbd0c"
+      },
+      "imageError": null,
+      "importable": false
+    },
+    {
+      "artwork": {
+        "id": "church-autumn",
+        "artist": "Frederic Edwin Church",
+        "title": "Autumn",
+        "museum": "Museo Nacional Thyssen-Bornemisza, Madrid",
+        "sourceUrl": "https://www.museothyssen.org/en/collection/artists/church-frederic-edwin/autumn",
+        "imageUrl": "/images/seasonal/church-autumn.webp"
+      },
+      "sources": [
+        {
+          "url": "https://www.museothyssen.org/en/collection/artists/church-frederic-edwin/autumn",
+          "status": 200,
+          "error": null,
+          "cacheHit": true,
+          "fetchedAt": "2026-10-09T08:42:32.825Z",
+          "sha256": "add9b75126cf362d9df15e0db1a2e11fc339e00456f85f52ffd68cb03f56d709",
+          "kind": "catalog_page",
+          "inventory": "1980.86",
+          "metadata": {
+            "identifier": "1980.86",
+            "dateCreated": "1875",
+            "artMedium": "Oil"
+          }
+        }
+      ],
+      "quality": "documented_candidate",
+      "candidate": {
+        "key": "river-framing",
+        "title": "L’albero e la riva",
+        "note": "Il Thyssen descrive il grande albero a sinistra e la roccia sulla riva destra come elementi che incorniciano la scena. Le tonalità della vegetazione si riflettono nelle acque del fiume.",
+        "evidence": "documented",
+        "sourceUrl": "https://www.museothyssen.org/en/collection/artists/church-frederic-edwin/autumn",
+        "excerpt": "large tree on the left and a single rock on the right bank; reflected in the waters of the river"
+      },
+      "state": "needs_visual_localization",
+      "localization": {
+        "state": "unavailable",
+        "reason": "Nessun localizzatore visivo con verifica ripetibile è configurato; non vengono dedotte coordinate dal testo."
+      },
+      "missing": [
+        "Localizzazione semantica verificata sull’immagine reale, con coordinate e raggi."
+      ],
+      "referenceImage": {
+        "src": "/images/seasonal/church-autumn.webp",
+        "width": 2000,
+        "height": 1239,
+        "sha256": "882da1f8857461df0b5ced8d2919b0511aa9b02d9b788c7ce0eb700be842f2da"
+      },
+      "imageError": null,
+      "importable": false
+    },
+    {
+      "artwork": {
+        "id": "cole-catskill-early-autumn",
+        "artist": "Thomas Cole",
+        "title": "View on the Catskill—Early Autumn",
+        "museum": "The Metropolitan Museum of Art, New York",
+        "sourceUrl": "https://www.metmuseum.org/art/collection/search/10501",
+        "imageUrl": "/images/seasonal/cole-catskill-early-autumn.webp"
+      },
+      "sources": [
+        {
+          "url": "https://collectionapi.metmuseum.org/public/collection/v1/objects/10501",
+          "status": 200,
+          "error": null,
+          "cacheHit": true,
+          "fetchedAt": "2026-10-09T08:42:35.376Z",
+          "sha256": "4069a727508c0b26cc78b58617aa2e2c54c85faa6d3d37bf5704b4429dc392ee",
+          "kind": "api",
+          "inventory": "95.13.3",
+          "metadata": {
+            "objectID": "10501",
+            "objectDate": "1836–37",
+            "medium": "Oil on canvas",
+            "accessionNumber": "95.13.3",
+            "department": "The American Wing",
+            "isPublicDomain": "true"
+          }
+        },
+        {
+          "url": "https://www.metmuseum.org/art/collection/search/10501",
+          "status": null,
+          "error": "robots_unavailable:http_429",
+          "cacheHit": true,
+          "fetchedAt": "2026-10-09T08:42:35.914Z",
+          "sha256": null,
+          "kind": null,
+          "inventory": null,
+          "metadata": {}
+        }
+      ],
+      "quality": "metadata_only",
+      "candidate": null,
+      "state": "incomplete",
+      "localization": {
+        "state": "unavailable",
+        "reason": "Nessun localizzatore visivo con verifica ripetibile è configurato; non vengono dedotte coordinate dal testo."
+      },
+      "missing": [
+        "Un particolare sostenuto da una descrizione accessibile e da una regola documentale riconosciuta.",
+        "Localizzazione semantica verificata sull’immagine reale, con coordinate e raggi."
+      ],
+      "referenceImage": {
+        "src": "/images/seasonal/cole-catskill-early-autumn.webp",
+        "width": 2400,
+        "height": 1498,
+        "sha256": "a345174133cd49e46058e71e0a91e2346477b66a5e1e38e171f82db8ffac3dfa"
+      },
+      "imageError": null,
+      "importable": false
+    },
+    {
+      "artwork": {
+        "id": "monet-autumn-argenteuil",
+        "artist": "Claude Monet",
+        "title": "Autumn Effect at Argenteuil",
+        "museum": "The Courtauld Gallery, Londra",
+        "sourceUrl": "https://gallerycollections.courtauld.ac.uk/object-p-1932-sc-274",
+        "imageUrl": "/images/seasonal/monet-autumn-argenteuil.webp"
+      },
+      "sources": [
+        {
+          "url": "https://gallerycollections.courtauld.ac.uk/object-p-1932-sc-274",
+          "status": 200,
+          "error": null,
+          "cacheHit": true,
+          "fetchedAt": "2026-10-09T08:42:37.988Z",
+          "sha256": "da39198ab9fd793d826b9c9557b449e5076f021f9716faef5a38bd8cf56233ac",
+          "kind": "catalog_page",
+          "inventory": "P.1932.SC.274",
+          "metadata": {
+            "Date of Production": "1873",
+            "Medium": "oil on canvas",
+            "Object Number": "P.1932.SC.274"
+          }
+        }
+      ],
+      "quality": "documented_candidate",
+      "candidate": {
+        "key": "orange-blue-river",
+        "title": "Arancio e blu sulla Senna",
+        "note": "La scheda Courtauld evidenzia il contrasto tra le foglie arancioni e l’acqua blu, resa con linee spesse e parallele. Segnala inoltre che Monet ha inciso la pittura con il manico del pennello per dare trama agli alberi.",
+        "evidence": "documented",
+        "sourceUrl": "https://gallerycollections.courtauld.ac.uk/object-p-1932-sc-274",
+        "excerpt": "orange leaves contrast with the blue water; thick parallel lines; scratching the paint with the handle"
+      },
+      "state": "needs_visual_localization",
+      "localization": {
+        "state": "unavailable",
+        "reason": "Nessun localizzatore visivo con verifica ripetibile è configurato; non vengono dedotte coordinate dal testo."
+      },
+      "missing": [
+        "Localizzazione semantica verificata sull’immagine reale, con coordinate e raggi."
+      ],
+      "referenceImage": {
+        "src": "/images/seasonal/monet-autumn-argenteuil.webp",
+        "width": 1256,
+        "height": 986,
+        "sha256": "1777c0dec9d5606130be0867ffae613cabe312a08da50a5dbf3a1452af240454"
+      },
+      "imageError": null,
+      "importable": false
+    },
+    {
+      "artwork": {
+        "id": "goya-vendimia-otono",
+        "artist": "Francisco de Goya",
+        "title": "La vendimia o El Otoño",
+        "museum": "Museo Nacional del Prado, Madrid",
+        "sourceUrl": "https://www.museodelprado.es/coleccion/obra-de-arte/la-vendimia-o-el-otoo/3fdc2d25-e302-42ec-9ac5-6216ca7bfe74",
+        "imageUrl": "/images/seasonal/goya-vendimia-otono.webp"
+      },
+      "sources": [
+        {
+          "url": "https://www.museodelprado.es/coleccion/obra-de-arte/la-vendimia-o-el-otoo/3fdc2d25-e302-42ec-9ac5-6216ca7bfe74",
+          "status": 403,
+          "error": "http_403",
+          "cacheHit": true,
+          "fetchedAt": "2026-10-09T08:42:39.965Z",
+          "sha256": null,
+          "kind": null,
+          "inventory": null,
+          "metadata": {}
+        }
+      ],
+      "quality": "unavailable",
+      "candidate": null,
+      "state": "incomplete",
+      "localization": {
+        "state": "unavailable",
+        "reason": "Nessun localizzatore visivo con verifica ripetibile è configurato; non vengono dedotte coordinate dal testo."
+      },
+      "missing": [
+        "Documentazione ufficiale accessibile.",
+        "Localizzazione semantica verificata sull’immagine reale, con coordinate e raggi."
+      ],
+      "referenceImage": {
+        "src": "/images/seasonal/goya-vendimia-otono.webp",
+        "width": 1682,
+        "height": 2400,
+        "sha256": "1922137065536d418eeae35376c5949be41ac9c5e25b92cff7e089f54f19b985"
+      },
+      "imageError": null,
+      "importable": false
+    }
+  ],
+  "importableRecords": 0,
+  "importableBundle": null
+}
