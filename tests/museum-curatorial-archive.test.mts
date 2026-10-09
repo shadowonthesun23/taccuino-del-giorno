@@ -6,6 +6,7 @@ import ts from 'typescript';
 import {
   getLegacyMuseumCuratorialDetails,
   museumCuratorialDetailToObservation,
+  getMuseumCuratorialJourney,
   museumCuratorialDetailToDatabase,
   museumCuratorialDetailsToBundle,
   sameMuseumCuratorialContent,
@@ -232,11 +233,12 @@ test('the Museum route serves the matching local demo note if its table has not 
     'next/server': { NextResponse: { json: (value: unknown, init?: ResponseInit) => new Response(JSON.stringify(value), init) } },
     '@/lib/museum-curatorial-archive': await import('../lib/museum-curatorial-archive.ts'),
     '@/lib/museum-guided-observation': await import('../lib/museum-guided-observation.ts'),
+    '@/lib/museum-observation-demo': await import('../lib/museum-observation-demo.ts'),
     '@/lib/seasonal-artwork': { getSeasonalArtworkById },
     '@/lib/seasonal-artwork-server': { readSeasonalArtworkConfig: async () => ({ config: EMPTY_SEASONAL_ARTWORK_CONFIG, storageReady: true }) },
     '@/lib/supabase/admin': { createAdminClient: () => ({ from: () => query }) },
   };
-  runInNewContext(routeCode, { exports: api, Response, URL, require: (name: string) => dependencies[name] });
+  runInNewContext(routeCode, { exports: api, Response, URL, process: { env: { NODE_ENV: 'production' } }, require: (name: string) => dependencies[name] });
   const response = await (api.GET as (request: Request) => Promise<Response>)(new Request('https://local.test/api/museum/curatorial-detail?artworkId=chase-gathering-autumn-flowers'));
   const payload = await response.json() as { available: boolean; detail: MuseumCuratorialDetail | null };
   assert.equal(response.status, 200);
@@ -307,6 +309,7 @@ test('Museum route uses the prototype only for an artwork with no saved rows', a
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
   const api = {} as Record<string, (...args: never[]) => unknown>;
   let rows: Array<Record<string, unknown>> = [];
+  const environment = { NODE_ENV: 'production' };
   const table = {
     select() { return this; }, eq() { return this; },
     then(resolve: (value: unknown) => unknown, reject: (error: unknown) => unknown) {
@@ -317,14 +320,15 @@ test('Museum route uses the prototype only for an artwork with no saved rows', a
     'next/server': { NextResponse: { json: (value: unknown, init?: ResponseInit) => new Response(JSON.stringify(value), init) } },
     '@/lib/museum-curatorial-archive': await import('../lib/museum-curatorial-archive.ts'),
     '@/lib/museum-guided-observation': await import('../lib/museum-guided-observation.ts'),
+    '@/lib/museum-observation-demo': await import('../lib/museum-observation-demo.ts'),
     '@/lib/seasonal-artwork': { getSeasonalArtworkById },
     '@/lib/seasonal-artwork-server': { readSeasonalArtworkConfig: async () => ({ config: EMPTY_SEASONAL_ARTWORK_CONFIG, storageReady: true }) },
     '@/lib/supabase/admin': { createAdminClient: () => ({ from: () => table }) },
   };
-  runInNewContext(code, { exports: api, Response, URL, require: (name: string) => dependencies[name] });
-  const get = async () => {
-    const response = await (api.GET as (request: Request) => Promise<Response>)(new Request('https://local.test/api/museum/curatorial-detail?artworkId=chase-gathering-autumn-flowers'));
-    return response.json() as Promise<{ available: boolean; detail: MuseumCuratorialDetail | null }>;
+  runInNewContext(code, { exports: api, Response, URL, process: { env: environment }, require: (name: string) => dependencies[name] });
+  const get = async (demo = false) => {
+    const response = await (api.GET as (request: Request) => Promise<Response>)(new Request(`https://local.test/api/museum/curatorial-detail?artworkId=chase-gathering-autumn-flowers${demo ? '&museumObservationDemo=1' : ''}`));
+    return response.json() as Promise<{ available: boolean; detail: MuseumCuratorialDetail | null; details: MuseumCuratorialDetail[] }>;
   };
   assert.equal((await get()).detail?.origin, 'legacy');
   const saved = validateMuseumCuratorialImport(example, catalog, []).details[0]!;
@@ -333,6 +337,43 @@ test('Museum route uses the prototype only for an artwork with no saved rows', a
   rows = [museumCuratorialDetailToDatabase(saved, '00000000-0000-4000-8000-000000000100')];
   assert.equal((await get()).detail?.origin, 'json');
   assert.equal((await get()).available, true);
+  const secondary = { ...saved, id: '00000000-0000-4000-8000-000000000022', isPrimary: false };
+  rows.push(museumCuratorialDetailToDatabase(secondary, '00000000-0000-4000-8000-000000000100'));
+  assert.deepEqual((await get()).details.map(record => record.id), [saved.id, secondary.id]);
+  assert.equal((await get()).detail?.id, saved.id);
+  rows = [museumCuratorialDetailToDatabase(secondary, '00000000-0000-4000-8000-000000000100')];
+  assert.equal((await get()).detail, null);
+  assert.deepEqual((await get()).details, []);
+  assert.deepEqual((await get(true)).details, [], 'the demo flag has no effect in production');
+  environment.NODE_ENV = 'development';
+  const demonstration = await get(true);
+  assert.equal(demonstration.details.length, 2);
+  assert.ok(demonstration.detail?.title.startsWith('Esempio locale'));
+  assert.equal(rows.length, 1, 'the demo does not import or change database rows');
+  assert.equal((await get()).detail, null, 'development without the opt-in still uses the saved records');
+});
+
+test('journeys require a valid primary, filter editorial states and image mismatches, and order secondaries stably', () => {
+  const primary = legacy[0]!;
+  const a = { ...primary, id: 'a', isPrimary: false };
+  const b = { ...primary, id: 'b', isPrimary: false };
+  const records = [b, { ...a, id: 'draft', status: 'draft' as const }, a, primary,
+    { ...a, id: 'review', status: 'review' as const }, { ...a, id: 'rejected', status: 'rejected' as const },
+    { ...a, id: 'mismatch', referenceImage: { ...primary.referenceImage, src: '/other.webp' } }];
+  const journey = getMuseumCuratorialJourney(records, primary.artworkId, primary.referenceImage.src);
+  assert.deepEqual(journey.map(record => record.id), [primary.id, 'a', 'b']);
+  assert.deepEqual(getMuseumCuratorialJourney([a, b], primary.artworkId, primary.referenceImage.src), []);
+  assert.deepEqual(getMuseumCuratorialJourney([], primary.artworkId, primary.referenceImage.src), []);
+  assert.equal(museumCuratorialDetailToObservation(a, primary.referenceImage.src), undefined);
+  assert.equal(museumCuratorialDetailToObservation(a, primary.referenceImage.src, true)?.id, 'a');
+});
+
+test('the existing import validator accepts a published primary and published secondary without changing their states', () => {
+  const primary = { ...legacy[0]!, origin: 'json' as const };
+  const secondary = { ...primary, id: '00000000-0000-4000-8000-000000000032', isPrimary: false, title: 'Secondo particolare di prova', note: `${primary.note} Nota secondaria di prova.` };
+  const result = validateMuseumCuratorialImport({ schemaVersion: 1, details: [primary, secondary] }, catalog, []);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.details.map(record => [record.status, record.isPrimary]), [['published', true], ['published', false]]);
 });
 
 test('the migration keeps the catalog singular and protects one active primary with RLS and one RPC', () => {

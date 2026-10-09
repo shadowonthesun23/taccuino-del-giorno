@@ -4,6 +4,7 @@ import type { MuseumGuidedObservation } from '@/lib/museum-guided-observation';
 import { t } from '@/lib/translation';
 import type { LanguageCode } from '@/lib/types';
 import { useMuseumObservationScroll } from './useMuseumObservationScroll';
+import { useMuseumObservationIris } from './useMuseumObservationIris';
 
 // Distances are multiples of the existing focal ellipse, not new coordinates.
 // The long tail lets the painting recede without tracing the ellipse's edge.
@@ -17,8 +18,7 @@ const focalFalloff = [
 ];
 
 export function MuseumObservationIris({ detail, active }: { detail: MuseumGuidedObservation; active: boolean }) {
-  const { focusX, focusY } = detail.focus;
-  const { radiusX, radiusY } = detail.irisRadii ?? detail.focus;
+  const { gradientRef, initialTransform } = useMuseumObservationIris(detail, active);
   const id = useId().replaceAll(':', '');
   const gradientId = `museum-iris-gradient-${id}`;
   const maskId = `museum-iris-mask-${id}`;
@@ -34,10 +34,11 @@ export function MuseumObservationIris({ detail, active }: { detail: MuseumGuided
     >
       <defs>
         <radialGradient
+          ref={gradientRef}
           id={gradientId}
           gradientUnits="userSpaceOnUse"
           cx="0" cy="0" r="2.6"
-          gradientTransform={`translate(${focusX} ${focusY}) scale(${radiusX} ${radiusY})`}
+          gradientTransform={initialTransform}
         >
           {focalFalloff.map(({ radius, alpha }) => <stop key={radius} offset={radius / 2.6} stopColor="white" stopOpacity={alpha} />)}
         </radialGradient>
@@ -53,7 +54,7 @@ export function MuseumObservationIris({ detail, active }: { detail: MuseumGuided
   );
 }
 
-export function MuseumObservationPanel({ detail, language, active, panelId, panelRef, headingRef, onClose }: {
+export function MuseumObservationPanel({ detail, language, active, panelId, panelRef, headingRef, onClose, index = 0, count = 1, onPrevious, onNext }: {
   detail: MuseumGuidedObservation;
   language: LanguageCode;
   active: boolean;
@@ -61,8 +62,12 @@ export function MuseumObservationPanel({ detail, language, active, panelId, pane
   panelRef: RefObject<HTMLElement | null>;
   headingRef: RefObject<HTMLHeadingElement | null>;
   onClose: () => void;
+  index?: number;
+  count?: number;
+  onPrevious?: () => void;
+  onNext?: () => void;
 }) {
-  const readingRef = useMuseumObservationScroll(active, detail.artworkId, language);
+  const readingRef = useMuseumObservationScroll(active, detail.id ?? `${detail.artworkId}\u0000${detail.title}\u0000${detail.note}`, language);
   const translated = detail.translations?.[language];
   const title = translated?.title ?? detail.title;
   const note = translated?.note ?? detail.note;
@@ -83,6 +88,11 @@ export function MuseumObservationPanel({ detail, language, active, panelId, pane
       onClick={event => event.stopPropagation()}
       onPointerDown={event => event.stopPropagation()}
     >
+      {count > 1 ? <nav className="museum-observation-navigation" aria-label={t('museumObservationEyebrow', language)}>
+        <button type="button" aria-label={t('museumObservationPrevious', language)} disabled={index === 0} onClick={onPrevious}><span aria-hidden="true">←</span></button>
+        <span aria-live="polite" aria-atomic="true">{t('museumObservationStep', language).replace('{current}', String(index + 1)).replace('{total}', String(count))}</span>
+        <button type="button" aria-label={t('museumObservationNext', language)} disabled={index === count - 1} onClick={onNext}><span aria-hidden="true">→</span></button>
+      </nav> : null}
       <div className="museum-observation-page">
         <div ref={readingRef} className="museum-observation-reading">
           <div className="museum-observation-content">

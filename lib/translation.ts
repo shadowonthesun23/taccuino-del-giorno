@@ -399,6 +399,15 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
   museumReturnToArtwork: {
     IT: 'Torna all’opera', EN: 'Back to the artwork', FR: 'Retour à l’œuvre', DE: 'Zurück zum Kunstwerk', ES: 'Volver a la obra', PT: 'Voltar à obra'
   },
+  museumObservationPrevious: {
+    IT: 'Precedente', EN: 'Previous', FR: 'Précédent', DE: 'Zurück', ES: 'Anterior', PT: 'Anterior',
+  },
+  museumObservationNext: {
+    IT: 'Successivo', EN: 'Next', FR: 'Suivant', DE: 'Weiter', ES: 'Siguiente', PT: 'Seguinte',
+  },
+  museumObservationStep: {
+    IT: '{current} di {total}', EN: '{current} of {total}', FR: '{current} sur {total}', DE: '{current} von {total}', ES: '{current} de {total}', PT: '{current} de {total}',
+  },
   savedPages: {
     IT: 'Cose custodite', EN: 'Saved pages', FR: 'Pages sauvegardées', DE: 'Gespeicherte Seiten', ES: 'Páginas guardadas', PT: 'Páginas salvas'
   },

@@ -646,30 +646,30 @@
 /* Measure the final, stationary page bounds even when hidden. Only the paper
    slides beyond the viewport; this keeps the camera composition stable. */
 .museum-observation-panel {
+  --museum-observation-panel-inset: 18px;
   position: absolute;
   z-index: 45;
   top: var(--museum-observation-page-center-y, 50%);
-  right: 0;
+  right: var(--museum-observation-panel-inset);
   width: clamp(300px, 25.5vw, 380px);
   transform: translateY(-50%);
   visibility: hidden;
   pointer-events: none;
-  color-scheme: light;
+  color-scheme: dark;
   transition: visibility 0s linear 450ms;
 }
-.museum-observation-panel[data-observation-side='left'] { left: 0; right: auto; }
+.museum-observation-panel[data-observation-side='left'] { left: var(--museum-observation-panel-inset); right: auto; }
 .museum-observation-panel.is-active { visibility: visible; pointer-events: auto; transition-delay: 0s; }
 .museum-observation-page {
   --museum-observation-reading-height: min(calc(100svh - 128px), var(--museum-observation-page-max-height, 100svh));
   position: relative;
   max-height: var(--museum-observation-reading-height);
   overflow: hidden;
-  border: 1px solid rgb(72 57 42 / 0.17);
-  border-right: 0;
-  border-radius: 3px 0 0 3px;
-  background: #F3EDE3;
-  box-shadow: -4px 2px 8px rgb(0 0 0 / 0.07), -16px 6px 40px -12px rgb(0 0 0 / 0.21);
-  color: #2d2722;
+  border: 1px solid rgb(239 226 206 / 0.15);
+  border-radius: 14px;
+  background: #514940;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.1), 0 12px 30px -12px rgb(0 0 0 / 0.24);
+  color: #e8dfcf;
   font-family: var(--font-im-fell-double-pica), Georgia, serif;
   font-synthesis: none;
   font-weight: 400;
@@ -678,10 +678,6 @@
   transition: opacity 450ms ease-out, transform 450ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 .museum-observation-panel[data-observation-side='left'] .museum-observation-page {
-  border-right: 1px solid rgb(72 57 42 / 0.17);
-  border-left: 0;
-  border-radius: 0 3px 3px 0;
-  box-shadow: 4px 2px 8px rgb(0 0 0 / 0.07), 16px 6px 40px -12px rgb(0 0 0 / 0.21);
   transform: translateX(calc(-100% - 48px));
 }
 .museum-observation-reading {
@@ -701,18 +697,18 @@
 }
 .museum-observation-scroll-fade.is-top {
   top: 0;
-  background: linear-gradient(to bottom, rgb(243 237 227 / 0.95), rgb(243 237 227 / 0));
+  background: linear-gradient(to bottom, rgb(81 73 64 / 0.97), rgb(81 73 64 / 0));
 }
 .museum-observation-scroll-fade.is-bottom {
   bottom: 0;
-  background: linear-gradient(to top, rgb(243 237 227 / 0.95), rgb(243 237 227 / 0));
+  background: linear-gradient(to top, rgb(81 73 64 / 0.97), rgb(81 73 64 / 0));
 }
 .museum-observation-scroll-hint {
   position: absolute;
   z-index: 3;
   right: 10px;
   bottom: 10px;
-  color: #74695d;
+  color: #c9bca9;
   opacity: 0;
   pointer-events: none;
   transition: opacity 160ms ease;
@@ -729,7 +725,7 @@
 .museum-observation-panel[data-observation-side='left'].is-active .museum-observation-page { transform: translateX(0); }
 .museum-observation-page .museum-observation-eyebrow {
   margin: 0 0 14px;
-  color: #6d6257;
+  color: #d1c1a9;
   font-size: 11px;
   letter-spacing: 0.16em;
   line-height: 1.4;
@@ -737,7 +733,7 @@
 }
 .museum-observation-page h3 {
   margin: 0 0 15px;
-  color: #2d2722;
+  color: #f0e6d6;
   font-size: 27px;
   font-style: italic;
   font-weight: 400;
@@ -747,7 +743,7 @@
 }
 .museum-observation-page .museum-observation-note {
   margin: 0 0 20px;
-  color: #2d2722;
+  color: #e8dfcf;
   font-size: 17px;
   line-height: 1.5;
   text-wrap: pretty;
@@ -755,7 +751,7 @@
 .museum-observation-page .museum-observation-evidence,
 .museum-observation-page .museum-observation-translation {
   margin: 0 0 3px;
-  color: #74695d;
+  color: #c9bca9;
   font-size: 12px;
   line-height: 1.4;
 }
@@ -764,11 +760,11 @@
   min-height: 40px;
   align-items: center;
   gap: 6px;
-  color: #574639;
+  color: #ead7b8;
   font-size: 13px;
   line-height: 1.3;
   text-decoration: underline;
-  text-decoration-color: rgb(87 70 57 / 0.3);
+  text-decoration-color: rgb(234 215 184 / 0.45);
   text-underline-offset: 3px;
 }
 .museum-observation-return {
@@ -778,9 +774,9 @@
   margin-top: 11px;
   padding: 13px 0 0;
   border: 0;
-  border-top: 1px solid rgb(72 57 42 / 0.14);
+  border-top: 1px solid rgb(239 226 206 / 0.18);
   background: transparent;
-  color: #46362b;
+  color: #eadcca;
   font: inherit;
   font-size: 14px;
   line-height: 1.4;
@@ -788,7 +784,44 @@
   cursor: pointer;
 }
 .museum-observation-source:focus-visible,
-.museum-observation-return:focus-visible { outline: 2px solid #796451; outline-offset: 4px; }
+.museum-observation-return:focus-visible { outline: 2px solid #e0cfad; outline-offset: 4px; }
+
+.museum-observation-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: fit-content;
+  max-width: calc(100% - 36px);
+  height: 44px;
+  margin: 0 auto 10px;
+  padding: 0 8px;
+  border: 1px solid rgb(239 226 206 / 0.18);
+  border-radius: 999px;
+  background: rgb(66 58 49 / 0.86);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.08), 0 5px 16px -6px rgb(0 0 0 / 0.16);
+  color: #efe3cd;
+  font-family: var(--font-im-fell-double-pica), Georgia, serif;
+  font-size: 13px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.museum-observation-panel.is-active .museum-observation-navigation { opacity: 1; }
+.museum-observation-navigation button {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 6px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.museum-observation-navigation button:disabled { opacity: 0.35; cursor: default; }
+.museum-observation-navigation button:focus-visible { outline: 2px solid #e0cfad; outline-offset: 4px; }
 
 @media (max-width: 1099px), (max-height: 599px), (hover: none), (pointer: coarse) {
   .museum-observation-trigger, .museum-observation-panel, .museum-observation-iris { display: none !important; }

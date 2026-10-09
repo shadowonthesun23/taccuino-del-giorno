@@ -87,10 +87,12 @@ export function withMuseumCuratorialPrototypes(saved: readonly MuseumCuratorialD
 export function museumCuratorialDetailToObservation(
   detail: MuseumCuratorialDetail | null | undefined,
   currentImageUrl: string,
+  allowSecondary = false,
 ): MuseumGuidedObservation | undefined {
-  if (!detail || detail.status !== 'published' || !detail.isPrimary || !detail.sources[0]
+  if (!detail || detail.status !== 'published' || (!allowSecondary && !detail.isPrimary) || !detail.sources[0]
     || detail.referenceImage.src !== currentImageUrl) return undefined;
   return {
+    id: detail.id,
     artworkId: detail.artworkId,
     title: detail.title,
     note: detail.note,
@@ -103,6 +105,15 @@ export function museumCuratorialDetailToObservation(
     ...(detail.translations ? { translations: detail.translations } : {}),
     referenceImage: detail.referenceImage,
   };
+}
+
+/** A valid primary owns the journey. UUID order is stable across database reads. */
+export function getMuseumCuratorialJourney(records: readonly (MuseumCuratorialDetail | undefined)[], artworkId: string, imageUrl: string): MuseumCuratorialDetail[] {
+  const valid = records.filter((record): record is MuseumCuratorialDetail => Boolean(record
+    && record.artworkId === artworkId && museumCuratorialDetailToObservation(record, imageUrl, true)));
+  const byId = (a: MuseumCuratorialDetail, b: MuseumCuratorialDetail) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  const primary = valid.filter(record => record.isPrimary).sort(byId)[0];
+  return primary ? [primary, ...valid.filter(record => !record.isPrimary).sort(byId)] : [];
 }
 
 export function museumCuratorialRowFromDatabase(row: Record<string, unknown>): MuseumCuratorialDetail | undefined {

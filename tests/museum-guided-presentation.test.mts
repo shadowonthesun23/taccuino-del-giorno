@@ -30,6 +30,7 @@ const dependencies: Record<string, unknown> = {
   '@/lib/fonts': { garamond: { variable: 'test-museum-font' } },
   '@/lib/translation': translation,
   '@/lib/museum-camera': camera,
+  '@/lib/museum-guided-camera': { MUSEUM_OBSERVATION_DURATION_MS: 1000 },
   '@/lib/museum-guided-observation': observations,
   '@/lib/museum-curatorial-archive': curatorialArchive,
   '@/lib/museum-rooms': rooms,
@@ -50,14 +51,55 @@ function execute(code: string, extra: Record<string, unknown> = {}) {
   return api;
 }
 dependencies['./useMuseumObservationScroll'] = execute(compile('../components/ui/useMuseumObservationScroll.ts'));
+dependencies['./useMuseumObservationIris'] = execute(compile('../components/ui/useMuseumObservationIris.ts'));
 dependencies['./useMuseumArtworkTooltip'] = execute(compile('../components/ui/useMuseumArtworkTooltip.ts'));
 const presentation = execute(compile('../components/ui/MuseumGuidedObservation.tsx')) as typeof Presentation;
 const roomCode = compile('../components/ui/ParallaxBackground.tsx');
+
+test('journey controls are absent for one detail and expose bounded localized navigation with updated content', () => {
+  const primary = observations.MUSEUM_GUIDED_OBSERVATIONS['chase-gathering-autumn-flowers'];
+  const detail = { ...primary, id: 'secondary', title: 'Secondo punto', note: 'Testo della seconda tappa.', sources: [{ label: 'Fonte seconda', url: 'https://museum.example/second' }] };
+  for (const language of ['IT', 'EN', 'FR', 'DE', 'ES', 'PT'] as const) {
+    for (const index of [0, 1, 2]) {
+      const $ = load(renderToStaticMarkup(React.createElement(presentation.MuseumObservationPanel, {
+        detail, language, active: true, panelId: 'journey', panelRef: React.createRef<HTMLElement>(), headingRef: React.createRef<HTMLHeadingElement>(),
+        onClose: () => undefined, index, count: 3, onPrevious: () => undefined, onNext: () => undefined,
+      })));
+      assert.equal($('.museum-observation-navigation button').first().is('[disabled]'), index === 0);
+      assert.equal($('.museum-observation-navigation button').last().is('[disabled]'), index === 2);
+      assert.equal($('.museum-observation-navigation button').first().attr('aria-label'), translation.t('museumObservationPrevious', language));
+      assert.equal($('.museum-observation-navigation button').last().attr('aria-label'), translation.t('museumObservationNext', language));
+      assert.equal($('.museum-observation-panel > .museum-observation-navigation').length, 1);
+      assert.equal($('.museum-observation-page .museum-observation-navigation').length, 0);
+      assert.equal($('.museum-observation-reading .museum-observation-navigation').length, 0);
+      assert.equal($('.museum-observation-navigation').next().hasClass('museum-observation-page'), true);
+      assert.equal($('.museum-observation-navigation > span').text(), translation.t('museumObservationStep', language).replace('{current}', String(index + 1)).replace('{total}', '3'));
+      assert.equal($('.museum-observation-note').text(), detail.note);
+      assert.equal($('.museum-observation-source').attr('href'), detail.sources[0].url);
+      assert.equal($('.museum-observation-page h3').text(), detail.title);
+      assert.equal($('.museum-observation-return').length, 1);
+      assert.equal($('.museum-observation-content > .museum-observation-return').length, 1);
+    }
+  }
+  const $ = load(renderToStaticMarkup(React.createElement(presentation.MuseumObservationPanel, {
+    detail: primary, language: 'IT', active: true, panelId: 'single', panelRef: React.createRef<HTMLElement>(), headingRef: React.createRef<HTMLHeadingElement>(), onClose: () => undefined,
+  })));
+  assert.equal($('.museum-observation-navigation').length, 0);
+  const capsule = declarations('.museum-observation-navigation');
+  assert.equal(capsule.width, 'fit-content');
+  assert.equal(capsule['max-width'], 'calc(100% - 36px)');
+  assert.equal(capsule.height, '44px', 'retain the measured navigation footprint');
+  assert.equal(capsule.margin, '0 auto 10px', 'centre within either rail and retain the reserved vertical gap');
+  const button = declarations('.museum-observation-navigation button');
+  assert.ok(Number.parseFloat(button['min-width']) >= 40 && Number.parseFloat(button['min-height']) >= 40);
+  assert.ok(declarations('.museum-observation-navigation button:focus-visible').outline);
+});
 function renderRoom(language: LanguageCode, active: boolean, available = true, pose = camera.RESTING_MUSEUM_CAMERA, manual = false) {
   const api = execute(roomCode, {
     react: { ...React, useState: (initial: unknown) => React.useState(initial === camera.RESTING_MUSEUM_CAMERA ? pose : initial === 'room' ? (active ? 'guided' : manual ? 'manual' : 'room') : initial) },
     './MuseumGuidedObservation': presentation,
-    './useMuseumGuidedObservation': { useMuseumGuidedObservation: () => ({
+    './useMuseumGuidedObservation': { useMuseumGuidedObservation: ({ detail }: { detail: observations.MuseumGuidedObservation }) => ({
+      detail, index: 0, count: 1, navigate: () => undefined,
       available, active, transitioning: active,
       triggerRef: { current: null }, panelRef: { current: null }, headingRef: { current: null },
       begin: () => undefined, close: () => undefined, reset: () => undefined,
@@ -337,21 +379,49 @@ test('the separate plate and page use all six UI languages without altering the 
   assert.equal(trigger['text-overflow'], undefined);
 });
 
-test('the page has stable edge-aligned bounds while the paper slides completely offscreen', () => {
+test('the floating page retains stationary measured bounds and mirrored inset while sliding completely offscreen', () => {
   const panel = declarations('.museum-observation-panel');
   const page = declarations('.museum-observation-page');
-  assert.equal(panel.right, '0');
+  assert.equal(panel.right, 'var(--museum-observation-panel-inset)');
+  assert.equal(panel['--museum-observation-panel-inset'], '18px');
+  assert.equal(declarations(".museum-observation-panel[data-observation-side='left']").left, panel.right);
   assert.equal(panel.width, 'clamp(300px, 25.5vw, 380px)');
   assert.equal(panel.transform, 'translateY(-50%)');
   assert.equal(page.transform, 'translateX(calc(100% + 48px))');
-  assert.equal(page['border-radius'], '3px 0 0 3px');
+  assert.equal(page['border-radius'], '14px');
   assert.equal(page.overflow, 'hidden');
   assert.equal(declarations('.museum-observation-reading')['overflow-y'], 'auto');
-  assert.equal(page.background.toLowerCase(), '#f3ede3');
+  assert.equal(page.background.toLowerCase(), '#514940');
   assert.ok(Number(panel['z-index']) > Number(declarations('.museum-gallery-room .museum-wall-label')['z-index'] ?? 20));
   assert.equal(declarations('.museum-observation-panel.is-active .museum-observation-page').transform, 'translateX(0)');
   // A transform on the panel itself would corrupt its measurements while hidden.
   assert.equal(declarations('.museum-observation-panel.is-active').transform, undefined);
+});
+
+test('ivory text retains readable contrast on the warm panel and translucent capsule', () => {
+  const channels = (hex: string) => [1, 3, 5].map(offset => Number.parseInt(hex.slice(offset, offset + 2), 16));
+  const luminance = (rgb: number[]) => rgb.map(value => {
+    const channel = value / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  }).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+  const contrast = (text: number[], background: number[]) => {
+    const a = luminance(text), b = luminance(background);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  };
+  const page = channels(declarations('.museum-observation-page').background);
+  for (const selector of ['.museum-observation-page', '.museum-observation-page h3', '.museum-observation-page .museum-observation-note',
+    '.museum-observation-page .museum-observation-eyebrow', '.museum-observation-page .museum-observation-evidence',
+    '.museum-observation-page .museum-observation-translation', '.museum-observation-source', '.museum-observation-return']) {
+    const color = declarations(selector).color;
+    assert.notEqual(color.toLowerCase(), '#ffffff');
+    assert.ok(contrast(channels(color), page) >= 4.5, `${selector} meets normal-text contrast`);
+  }
+  const capsule = declarations('.museum-observation-navigation');
+  const [, r, g, b, alpha] = capsule.background.match(/rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/)!;
+  const opacity = Number(alpha);
+  assert.ok(opacity > 0 && opacity < 1);
+  const brightestBackdrop = [r, g, b].map(value => Number(value) * opacity + 255 * (1 - opacity));
+  assert.ok(contrast(channels(capsule.color), brightestBackdrop) >= 4.5, 'capsule remains legible even over a white backdrop without blur support');
 });
 
 test('scroll fades stay inside the exported-away paper and the chevron occupies the reading gutter', () => {

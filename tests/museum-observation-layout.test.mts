@@ -83,6 +83,80 @@ test('the page uses its existing scroll when the free interval is shorter than t
   assert.deepEqual(getMuseumObservationPanelPlacement({ ...base, labels }), { centerY: 622, maxHeight: 428 });
 });
 
+test('external navigation and reduced paper height share one collision-free envelope on both sides', () => {
+  for (const side of ['right', 'left'] as const) {
+    const panel = { ...base.panel, x: side === 'left' ? 0 : base.panel.x };
+    const labels = [{ x: panel.x + 20, y: 200, width: 164, height: 190 }];
+    const navigationHeight = 54;
+    const layout = getMuseumObservationPanelPlacement({ ...base, panel, labels, navigationHeight });
+    assert.ok(layout);
+    assert.equal(layout.maxHeight, 428 - navigationHeight);
+    const total = layout.maxHeight + navigationHeight;
+    const top = layout.centerY - total / 2;
+    assert.ok(top >= labels[0].y + labels[0].height + 18);
+    assert.ok(layout.centerY + total / 2 <= base.height - 64);
+  }
+});
+
+test('navigation reserves space at short desktops and does not reduce the minimum readable paper height', () => {
+  const navigationHeight = 54;
+  const panel = { x: 1060, y: 64, width: 380, height: 600 - 128 - navigationHeight };
+  const layout = getMuseumObservationPanelPlacement({ ...base, height: 600, panel, labels: [], navigationHeight });
+  assert.deepEqual(layout, { centerY: 300, maxHeight: panel.height });
+  assert.equal(getMuseumObservationPanelPlacement({ ...base, panel, labels: [{ x: 1100, y: 64, width: 164, height: 430 }], navigationHeight }), null);
+  assert.deepEqual(getMuseumObservationPanelPlacement({ ...base, navigationHeight: 0 }), getMuseumObservationPanelPlacement(base));
+});
+
+test('narrow desktop layout keeps external navigation with the page when it switches to the left rail', () => {
+  const width = 1100, height = 688, navigationHeight = 54;
+  const panel = { x: 800, y: 115.1, width: 300, height: 457.7 };
+  const labels = [{ x: 676.3, y: 255.1, width: 164, height: 91.9 }, { x: 676.3, y: 357.1, width: 164, height: 57.7 }];
+  const layout = getMuseumGuidedObservationLayout({ width, height,
+    image: { x: (width - 456.6) / 2, y: 134, width: 456.6, height: 334.2 },
+    focus: { focusX: 0.443, focusY: 0.754, radiusX: 0.14, radiusY: 0.19 }, panel, labels, navigationHeight });
+  assert.ok(layout);
+  assert.equal(layout.panelSide, 'left');
+  const top = layout.panelCenterY - (layout.panelMaxHeight + navigationHeight) / 2;
+  const bottom = top + layout.panelMaxHeight + navigationHeight;
+  assert.ok(top >= 64 - 0.001 && bottom <= height - 64 + 0.001);
+  for (const label of labels) {
+    const x = label.x * layout.pose.scale + layout.pose.x;
+    const y = label.y * layout.pose.scale + layout.pose.y;
+    const right = x + label.width * layout.pose.scale;
+    if (right > 18 && x < panel.width - 18) {
+      assert.ok(bottom <= y - 18 + 0.001 || top >= y + label.height * layout.pose.scale + 18 - 0.001);
+    }
+  }
+});
+
+test('floating panels preserve their inset on either rail and keep navigation clear of plaques', () => {
+  for (const width of [1100, 1280, 1440]) {
+    const height = 688, inset = 18, navigationHeight = 54;
+    const panelWidth = Math.min(380, Math.max(300, width * 0.255));
+    const panel = { x: width - panelWidth - inset, y: 115.1, width: panelWidth, height: 457.7 };
+    const labels = [{ x: 1016.3 + width - 1440, y: 255.1, width: 164, height: 91.9 },
+      { x: 1016.3 + width - 1440, y: 357.1, width: 164, height: 57.7 }];
+    const image = { x: (width - 456.6) / 2, y: 134, width: 456.6, height: 334.2 };
+    const focus = { focusX: 0.443, focusY: 0.754, radiusX: 0.14, radiusY: 0.19 };
+    const layout = getMuseumGuidedObservationLayout({ width, height, image, focus, panel, labels, navigationHeight });
+    assert.ok(layout, `${width}px supports the detached panel`);
+    const x = layout.panelSide === 'left' ? inset : panel.x;
+    const expectedPose = getMuseumGuidedObservationPose({ width, height, image, focus, panel: { ...panel, x }, panelSide: layout.panelSide });
+    if (layout.panelSide === 'left') assert.deepEqual(layout.pose, expectedPose, 'left fallback mirrors the actual inset');
+    assert.ok(x >= inset - 0.001 && x + panel.width <= width - inset + 0.001);
+    const top = layout.panelCenterY - (layout.panelMaxHeight + navigationHeight) / 2;
+    const bottom = top + layout.panelMaxHeight + navigationHeight;
+    assert.ok(top >= 64 - 0.001 && bottom <= height - 64 + 0.001);
+    for (const label of labels) {
+      const labelX = label.x * layout.pose.scale + layout.pose.x;
+      const labelY = label.y * layout.pose.scale + layout.pose.y;
+      if (labelX < x + panel.width - 18 && labelX + label.width * layout.pose.scale > x + 18) {
+        assert.ok(bottom <= labelY - 18 + 0.001 || top >= labelY + label.height * layout.pose.scale + 18 - 0.001);
+      }
+    }
+  }
+});
+
 test('placement uses final camera coordinates, independently of the resting label locations', () => {
   const pose = { scale: 2, x: -800, y: -300 };
   const labels = base.labels.map(rect => ({ x: (rect.x - pose.x) / pose.scale, y: (rect.y - pose.y) / pose.scale, width: rect.width / pose.scale, height: rect.height / pose.scale }));

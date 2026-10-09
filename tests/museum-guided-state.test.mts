@@ -16,7 +16,7 @@ type Effect = { deps: unknown[]; cleanup?: () => void };
 
 /** Execute real handlers/effect cleanups with controllable geometry and time.
  * This checks state and focus, and makes no browser or aesthetic assertions. */
-function harness() {
+function harness(details?: readonly typeof detail[]) {
   let cursor = 0, nextId = 0;
   const slots = new Map<number, unknown>();
   const effects = new Map<number, Effect>();
@@ -27,9 +27,10 @@ function harness() {
   const imageListeners = new Map<string, Set<() => void>>();
   const focus: string[] = [];
   const state = {
-    width: 1440, height: 900, desktop: true, reduced: false, roomOpen: true,
+    width: 1440, height: 900, desktop: true, reduced: false, roomOpen: true, panelInset: 0,
     imageSrc: detail.referenceImage.src, naturalWidth: 2400, naturalHeight: 1307,
-    rendered: { scale: 1, x: 0, y: 0 }, pose: { scale: 1, x: 0, y: 0 }, mode: 'room', resets: 0,
+    rendered: { scale: 1, x: 0, y: 0 }, pose: { scale: 1, x: 0, y: 0 }, mode: 'room', resets: 0, paperHeight: 460,
+    image: { x: 270, y: 140, width: 900, height: 490 },
     labels: [{ x: 1150, y: 240, width: 160, height: 90 }, { x: 1150, y: 340, width: 160, height: 50 }],
   };
   const same = (left: unknown[], right: unknown[]) => left.length === right.length && right.every((value, i) => Object.is(value, left[i]));
@@ -81,7 +82,7 @@ function harness() {
       get matches() { return query.includes('prefers-reduced-motion') ? state.reduced : state.desktop && state.width >= 1100 && state.height >= 600; },
       addEventListener: (_: string, callback: () => void) => mediaListeners.add(callback),
       removeEventListener: (_: string, callback: () => void) => mediaListeners.delete(callback),
-    }) },
+    }), getComputedStyle: () => ({ marginBottom: '10px', getPropertyValue: () => `${state.panelInset}px` }) },
     ResizeObserver: class {
       entry: { callback: () => void };
       constructor(callback: () => void) { this.entry = { callback }; observers.add(this.entry); }
@@ -96,7 +97,9 @@ function harness() {
     style: { setProperty: (key: string, value: string) => panelStyles.set(key, value) },
     setAttribute: (key: string, value: string) => panelAttributes.set(key, value),
     removeAttribute: (key: string) => panelAttributes.delete(key),
-    querySelector: () => ({ scrollHeight: 458, offsetHeight: 460, clientHeight: 458, querySelector: () => ({ scrollHeight: 458 }) }),
+    querySelector: (selector: string) => selector === '.museum-observation-navigation'
+      ? (details && details.length > 1 ? { offsetHeight: 44 } : null)
+      : ({ scrollHeight: state.paperHeight - 2, offsetHeight: state.paperHeight, clientHeight: state.paperHeight - 2, querySelector: () => ({ scrollHeight: state.paperHeight - 2 }) }),
     getBoundingClientRect: () => ({ left: 1040, top: Number.parseFloat(panelStyles.get('--museum-observation-page-center-y') ?? '450') - 230, width: 368, height: 460 }),
   };
   const labelRect = (index: number) => {
@@ -108,13 +111,13 @@ function harness() {
   const painting = {
     get naturalWidth() { return state.naturalWidth; }, get naturalHeight() { return state.naturalHeight; },
     getAttribute: () => state.imageSrc,
-    getBoundingClientRect: () => ({ left: 270 * state.rendered.scale + state.rendered.x, top: 140 * state.rendered.scale + state.rendered.y, width: 900 * state.rendered.scale, height: 490 * state.rendered.scale }),
+    getBoundingClientRect: () => ({ left: state.image.x * state.rendered.scale + state.rendered.x, top: state.image.y * state.rendered.scale + state.rendered.y, width: state.image.width * state.rendered.scale, height: state.image.height * state.rendered.scale }),
     closest: (selector: string) => selector === '.museum-main-exhibit' ? exhibit : focusNode('frame'),
     addEventListener: (name: string, callback: () => void) => { if (!imageListeners.has(name)) imageListeners.set(name, new Set()); imageListeners.get(name)!.add(callback); },
     removeEventListener: (name: string, callback: () => void) => imageListeners.get(name)?.delete(callback),
   };
   const props = {
-    detail, roomOpen: true,
+    detail, details, roomOpen: true,
     roomRef: { current: { get clientWidth() { return state.width; }, get clientHeight() { return state.height; }, getBoundingClientRect: () => ({ left: 0, top: 0, width: state.width, height: state.height }) } },
     cameraRef: { current: { get offsetWidth() { return state.width; }, getBoundingClientRect: () => ({ left: state.rendered.x, top: state.rendered.y, width: state.width * state.rendered.scale, height: state.height * state.rendered.scale }) } },
     imageRef: { current: painting }, exitRef: { current: focusNode('exit') },
@@ -134,7 +137,7 @@ function harness() {
   const flushFrames = () => { const batch = [...frames.values()]; frames.clear(); batch.forEach(callback => callback()); };
   render(); flushFrames();
   return {
-    state, focus, timers, frames, observers, mediaListeners, imageListeners, panelStyles, panelAttributes, render, flushFrames,
+    state, props, focus, timers, frames, observers, mediaListeners, imageListeners, panelStyles, panelAttributes, render, flushFrames,
     resize: () => observers.forEach(observer => observer.callback()),
     finishReturn: () => { const batch = [...timers.values()]; timers.clear(); batch.forEach(timer => timer.callback()); },
     unmount: () => effects.forEach(effect => effect.cleanup?.()),
@@ -156,6 +159,126 @@ test('activation from a manually moved camera coordinates guided mode, pose and 
   assert.equal(h.focus.at(-1), 'heading');
   assert.equal(h.frames.size, 0, 'no animation update loop');
   h.unmount();
+});
+
+test('multiple steps move directly between measured poses, stay guided, and clamp navigation without looping', () => {
+  const secondary = { ...detail, id: 'second', title: 'Second note', note: 'Second text', focus: { ...detail.focus, focusX: 0.25, focusY: 0.32 } };
+  const third = { ...detail, id: 'third', focus: { ...detail.focus, focusX: 0.5, focusY: 0.45 } };
+  const h = harness([detail, secondary, third]);
+  h.render().begin(); h.render(); h.flushFrames();
+  const firstPose = h.state.pose;
+  h.state.rendered = firstPose;
+  h.render().navigate(1); h.render(); h.flushFrames();
+  assert.equal(h.render().detail, secondary);
+  assert.equal(h.render().index, 1);
+  assert.equal(h.state.mode, 'guided');
+  assert.equal(h.render().active, true);
+  assert.notDeepEqual(h.state.pose, firstPose);
+  assert.notDeepEqual(h.state.pose, camera.RESTING_MUSEUM_CAMERA);
+  const expected = pageLayout.getMuseumGuidedObservationLayout({ width: 1440, height: 900,
+    image: { x: 270, y: 140, width: 900, height: 490 }, focus: secondary.focus,
+    panel: { x: 1072, y: 220, width: 368, height: 460 }, labels: h.state.labels });
+  assert.deepEqual(h.state.pose, expected?.pose);
+  // Repeated clicks, even before React commits, use the latest target index.
+  const handlers = h.render();
+  handlers.navigate(1); handlers.navigate(1);
+  h.render(); h.flushFrames();
+  assert.equal(h.render().index, 2);
+  assert.equal(h.state.mode, 'guided');
+  h.render().navigate(-1); h.render(); h.flushFrames();
+  assert.equal(h.render().index, 1);
+  h.render().navigate(-1); h.render(); h.flushFrames();
+  h.render().navigate(-1);
+  assert.equal(h.render().index, 0);
+  h.unmount();
+});
+
+test('close mid-journey restores the room and reopening begins at the primary, including reduced motion', () => {
+  for (const reduced of [false, true]) {
+    const h = harness([detail, { ...detail, focus: { ...detail.focus, focusX: 0.25 } }]);
+    h.state.reduced = reduced;
+    h.render().begin(); h.render().navigate(1); h.render(); h.flushFrames();
+    h.render().close();
+    h.render().navigate(-1);
+    h.render(); h.flushFrames();
+    assert.equal(h.state.mode, 'room');
+    assert.deepEqual(h.state.pose, camera.RESTING_MUSEUM_CAMERA);
+    assert.equal(h.render().active, false);
+    if (!reduced) h.finishReturn();
+    h.render().begin(); h.render(); h.flushFrames();
+    assert.equal(h.render().index, 0);
+    assert.equal(h.render().detail, detail);
+    h.unmount();
+  }
+});
+
+test('new content height is measured after navigation and an unusable target preserves the last valid stage', () => {
+  const secondary = { ...detail, focus: { ...detail.focus, focusX: 0.25 } };
+  const unusable = { ...detail, focus: { ...detail.focus, radiusX: NaN } };
+  const h = harness([detail, secondary, unusable]);
+  h.render().begin(); h.render(); h.flushFrames();
+  const originalHeight = h.panelStyles.get('--museum-observation-page-max-height');
+  h.render().navigate(1);
+  h.state.paperHeight = 660;
+  h.render(); h.flushFrames();
+  assert.notEqual(h.panelStyles.get('--museum-observation-page-max-height'), originalHeight);
+  const validPose = h.state.pose;
+  h.render().navigate(1); h.render(); h.flushFrames(); h.render(); h.flushFrames();
+  assert.equal(h.render().index, 1);
+  assert.equal(h.render().detail, secondary);
+  assert.equal(h.state.mode, 'guided');
+  assert.deepEqual(h.state.pose, validPose);
+  h.unmount();
+});
+
+test('long journey notes reserve measured navigation space even at the shortest supported desktop height', () => {
+  const h = harness([detail, { ...detail, title: 'Second' }]);
+  h.state.height = 600;
+  h.state.image = { x: 300, y: 100, width: 660, height: 660 * 1307 / 2400 };
+  h.state.paperHeight = 1400;
+  h.render(); h.flushFrames(); h.render().begin(); h.render(); h.flushFrames();
+  assert.equal(h.render().active, true);
+  const pageHeight = Number.parseFloat(h.panelStyles.get('--museum-observation-page-max-height')!);
+  const center = Number.parseFloat(h.panelStyles.get('--museum-observation-page-center-y')!);
+  const totalHeight = pageHeight + 54;
+  assert.ok(pageHeight >= 320);
+  assert.ok(center - totalHeight / 2 >= 64 - 0.001);
+  assert.ok(center + totalHeight / 2 <= h.state.height - 64 + 0.001);
+  h.unmount();
+});
+
+test('the floating panel inset is read from CSS and included in the measured composition', () => {
+  const h = harness([detail, { ...detail, title: 'Second' }]);
+  h.state.panelInset = 18;
+  h.render().begin(); h.render(); h.flushFrames();
+  const expected = pageLayout.getMuseumGuidedObservationLayout({ width: 1440, height: 900, image: h.state.image,
+    focus: detail.focus, panel: { x: 1440 - 368 - 18, y: 220, width: 368, height: 460 },
+    labels: h.state.labels, navigationHeight: 54 });
+  assert.ok(expected);
+  assert.equal(h.render().active, true);
+  assert.deepEqual(h.state.pose, expected.pose);
+  assert.equal(h.panelStyles.get('--museum-observation-page-center-y'), `${expected.panelCenterY}px`);
+  h.unmount();
+});
+
+test('closing the museum or changing artwork cancels an active journey and pending geometry work', () => {
+  for (const change of ['close', 'artwork']) {
+    const h = harness([detail, { ...detail, focus: { ...detail.focus, focusX: 0.25 } }]);
+    h.render().begin(); h.render().navigate(1); h.render();
+    if (change === 'close') h.state.roomOpen = false;
+    else {
+      const replacement = { ...detail, artworkId: 'replacement-artwork' };
+      h.props.detail = replacement;
+      h.props.details = [replacement];
+    }
+    h.render(); h.flushFrames(); h.render(); h.flushFrames();
+    assert.equal(h.render().active, false);
+    assert.equal(h.state.mode, 'room');
+    assert.deepEqual(h.state.pose, camera.RESTING_MUSEUM_CAMERA);
+    assert.equal(h.render().index, 0);
+    h.unmount();
+    assert.equal(h.frames.size, 0);
+  }
 });
 
 test('a blocked right page column moves the curator page to the free side', () => {

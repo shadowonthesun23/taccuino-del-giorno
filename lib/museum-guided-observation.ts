@@ -1,6 +1,7 @@
 import type { MuseumObservationFocus } from './museum-guided-camera.ts';
 
 export interface MuseumGuidedObservation {
+  id?: string;
   artworkId: string;
   title: string;
   note: string;

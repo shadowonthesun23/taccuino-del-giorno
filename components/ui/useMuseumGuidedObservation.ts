@@ -8,9 +8,10 @@ export type MuseumViewMode = 'room' | 'manual' | 'guided';
 type ObservationPhase = 'idle' | 'open' | 'returning';
 
 export function useMuseumGuidedObservation({
-  detail, roomOpen, roomRef, cameraRef, imageRef, exitRef, setCameraPose, setMode, resetInteraction,
+  detail: primary, details, roomOpen, roomRef, cameraRef, imageRef, exitRef, setCameraPose, setMode, resetInteraction,
 }: {
   detail: MuseumGuidedObservation | undefined;
+  details?: readonly MuseumGuidedObservation[];
   roomOpen: boolean;
   roomRef: RefObject<HTMLDivElement | null>;
   cameraRef: RefObject<HTMLDivElement | null>;
@@ -20,6 +21,12 @@ export function useMuseumGuidedObservation({
   setMode: Dispatch<SetStateAction<MuseumViewMode>>;
   resetInteraction: () => void;
 }) {
+  const [index, setIndex] = useState(0);
+  const indexRef = useRef(0);
+  const previousIndexRef = useRef<number | null>(null);
+  const confirmedIndexRef = useRef(0);
+  const detail = details?.[index] ?? primary;
+  const count = details?.length || (primary ? 1 : 0);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -43,11 +50,16 @@ export function useMuseumGuidedObservation({
   const reset = useCallback(() => {
     cancelPending();
     activeArtworkRef.current = null;
+    indexRef.current = 0;
+    confirmedIndexRef.current = 0;
+    previousIndexRef.current = null;
+    setIndex(0);
     panelRef.current?.removeAttribute('data-observation-side');
     updatePhase('idle');
   }, [cancelPending, updatePhase]);
 
-  const measurePose = useCallback(() => {
+  const measurePose = useCallback((candidate = detail) => {
+    const detail = candidate;
     if (!roomOpen || !detail || !window.matchMedia(MUSEUM_OBSERVATION_DESKTOP_QUERY).matches) return null;
     const room = roomRef.current;
     const camera = cameraRef.current;
@@ -63,7 +75,10 @@ export function useMuseumGuidedObservation({
     const cameraRect = camera.getBoundingClientRect();
     const imageRect = image.getBoundingClientRect();
     const panelRect = panel.getBoundingClientRect();
+    const panelInset = Math.max(0, Number.parseFloat(window.getComputedStyle(panel).getPropertyValue('--museum-observation-panel-inset')) || 0);
     const paper = panel.querySelector<HTMLElement>('.museum-observation-page');
+    const navigation = panel.querySelector<HTMLElement>('.museum-observation-navigation');
+    const navigationHeight = navigation ? navigation.offsetHeight + (Number.parseFloat(window.getComputedStyle(navigation).marginBottom) || 0) : 0;
     const reading = paper?.querySelector<HTMLElement>('.museum-observation-reading');
     const exhibit = image.closest<HTMLElement>('.museum-main-exhibit');
     const label = exhibit?.querySelector<HTMLElement>('.museum-wall-label');
@@ -75,12 +90,12 @@ export function useMuseumGuidedObservation({
       camera.offsetWidth,
     );
     if (!wallImage || roomScale <= 0) return null;
-    const paperHeight = Math.min(room.clientHeight - 128, paper
+    const paperHeight = Math.min(room.clientHeight - 128 - navigationHeight, paper
       ? (reading ?? paper).scrollHeight + paper.offsetHeight - paper.clientHeight : panelRect.height / roomScale);
     const page = {
       // Keep the solver's primary candidate anchored to the established right
       // rail; it may choose the left rail only when the measured plaques block it.
-      x: room.clientWidth - panelRect.width / roomScale,
+      x: room.clientWidth - panelRect.width / roomScale - panelInset,
       // Placement is recomputed below, so a stale top after resize cannot
       // invalidate an otherwise usable hidden page.
       y: (room.clientHeight - paperHeight) / 2,
@@ -99,6 +114,7 @@ export function useMuseumGuidedObservation({
     return getMuseumGuidedObservationLayout({
       width: room.clientWidth, height: room.clientHeight, image: wallImage,
       focus: detail.focus, panel: page, labels: labels as NonNullable<typeof labels[number]>[],
+      navigationHeight,
     });
   }, [roomOpen, detail, roomRef, cameraRef, imageRef]);
 
@@ -130,14 +146,18 @@ export function useMuseumGuidedObservation({
   }, [cancelPending, resetInteraction, setMode, setCameraPose, updatePhase, measurePose, exitRef, imageRef]);
 
   const begin = useCallback(() => {
-    const layout = measurePose();
-    if (!layout || !detail) {
+    const layout = measurePose(primary);
+    if (!layout || !primary) {
       setAvailable(false);
       return;
     }
     cancelPending();
     resetInteraction();
-    activeArtworkRef.current = detail.artworkId;
+    indexRef.current = 0;
+    confirmedIndexRef.current = 0;
+    previousIndexRef.current = null;
+    setIndex(0);
+    activeArtworkRef.current = primary.artworkId;
     panelRef.current?.setAttribute('data-observation-side', layout.panelSide);
     panelRef.current?.style.setProperty('--museum-observation-page-center-y', `${layout.panelCenterY}px`);
     panelRef.current?.style.setProperty('--museum-observation-page-max-height', `${layout.panelMaxHeight}px`);
@@ -149,7 +169,18 @@ export function useMuseumGuidedObservation({
       focusFrameRef.current = null;
       headingRef.current?.focus({ preventScroll: true });
     });
-  }, [measurePose, detail, cancelPending, resetInteraction, setMode, setCameraPose, updatePhase]);
+  }, [measurePose, primary, cancelPending, resetInteraction, setMode, setCameraPose, updatePhase]);
+
+  const navigate = useCallback((direction: -1 | 1) => {
+    if (phaseRef.current !== 'open' || !details) return;
+    const next = indexRef.current + direction;
+    if (next < 0 || next >= details.length || details[next].artworkId !== activeArtworkRef.current) return;
+    // Only the target changes: the shared CSS camera transition starts from
+    // its currently rendered position, including an interrupted movement.
+    previousIndexRef.current = confirmedIndexRef.current;
+    indexRef.current = next;
+    setIndex(next);
+  }, [details]);
 
   useEffect(() => {
     let frame: number | null = null;
@@ -180,8 +211,16 @@ export function useMuseumGuidedObservation({
       const layout = measurePose();
       setAvailable(Boolean(layout));
       if (phaseRef.current !== 'open') return;
-      if (!layout) close();
+      if (!layout && previousIndexRef.current !== null) {
+        // If the new note cannot fit, retain the last usable stage, not the room.
+        indexRef.current = previousIndexRef.current;
+        previousIndexRef.current = null;
+        setIndex(indexRef.current);
+      }
+      else if (!layout) close();
       else {
+        previousIndexRef.current = null;
+        confirmedIndexRef.current = indexRef.current;
         panelRef.current?.setAttribute('data-observation-side', layout.panelSide);
         panelRef.current?.style.setProperty('--museum-observation-page-center-y', `${layout.panelCenterY}px`);
         panelRef.current?.style.setProperty('--museum-observation-page-max-height', `${layout.panelMaxHeight}px`);
@@ -197,6 +236,8 @@ export function useMuseumGuidedObservation({
     const observer = new ResizeObserver(schedule);
     const exhibit = imageRef.current?.closest<HTMLElement>('.museum-main-exhibit');
     for (const node of [roomRef.current, imageRef.current, panelRef.current, triggerRef.current, exhibit,
+      panelRef.current?.querySelector('.museum-observation-content'),
+      panelRef.current?.querySelector('.museum-observation-navigation'),
       exhibit?.querySelector<HTMLElement>('.museum-wall-label')]) {
       if (node) observer.observe(node);
     }
@@ -216,5 +257,5 @@ export function useMuseumGuidedObservation({
 
   useEffect(() => cancelPending, [cancelPending]);
 
-  return { available, phase, active: phase === 'open', transitioning: phase !== 'idle', triggerRef, panelRef, headingRef, begin, close, reset };
+  return { available, detail, index, count, navigate, phase, active: phase === 'open', transitioning: phase !== 'idle', triggerRef, panelRef, headingRef, begin, close, reset };
 }

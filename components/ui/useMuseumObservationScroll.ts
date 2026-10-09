@@ -9,12 +9,13 @@ export function getMuseumObservationScrollPosition({ scrollTop, scrollHeight, cl
   return scrollHeight - clientHeight - scrollTop <= tolerance ? 'end' : 'middle';
 }
 
-export function useMuseumObservationScroll(active: boolean, artworkId: string, language: string) {
+export function useMuseumObservationScroll(active: boolean, contentKey: string, language: string) {
   const readingRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const reading = readingRef.current;
     const page = reading?.parentElement;
     if (!active || !reading || !page) return;
+    reading.scrollTop = 0;
     const refresh = () => {
       const position = getMuseumObservationScrollPosition(reading);
       if (page.dataset.scrollPosition !== position) page.dataset.scrollPosition = position;
@@ -29,6 +30,6 @@ export function useMuseumObservationScroll(active: boolean, artworkId: string, l
       reading.removeEventListener('scroll', refresh);
       delete page.dataset.scrollPosition;
     };
-  }, [active, artworkId, language]);
+  }, [active, contentKey, language]);
   return readingRef;
 }

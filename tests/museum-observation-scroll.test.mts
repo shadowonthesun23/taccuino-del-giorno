@@ -35,7 +35,7 @@ function harness() {
     },
   });
   return { api, reading, dataset, listeners, observers, writes: () => writes,
-    start(active = true) { api.useMuseumObservationScroll(active, 'chase', 'IT'); return effects.pop()!(); },
+    start(active = true, key = 'chase') { api.useMuseumObservationScroll(active, key, 'IT'); return effects.pop()!(); },
   };
 }
 
@@ -49,6 +49,20 @@ test('reading positions handle overflow, fractional edges and overscroll', () =>
   assert.equal(position({ ...rect, scrollTop: -20 }), 'start');
   assert.equal(position({ ...rect, scrollHeight: 401 }), 'none');
   assert.equal(position({ ...rect, clientHeight: 0 }), 'none');
+});
+
+test('changing the detail resets the reading position and updates overflow cues for its new text', () => {
+  const h = harness();
+  const cleanup = h.start(true, 'primary');
+  h.reading.scrollTop = 300;
+  cleanup!();
+  const nextCleanup = h.start(true, 'secondary');
+  assert.equal(h.reading.scrollTop, 0);
+  assert.equal(h.dataset.scrollPosition, 'start');
+  h.reading.scrollHeight = 350;
+  h.observers.at(-1)!.refresh();
+  assert.equal(h.dataset.scrollPosition, 'none');
+  nextCleanup!();
 });
 
 test('active reading updates start/middle/end and resize cues only when a threshold changes', () => {
