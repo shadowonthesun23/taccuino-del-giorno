@@ -341,7 +341,7 @@ test('the page has stable edge-aligned bounds while the paper slides completely 
   const panel = declarations('.museum-observation-panel');
   const page = declarations('.museum-observation-page');
   assert.equal(panel.right, '0');
-  assert.equal(panel.width, 'clamp(340px, 25.5vw, 380px)');
+  assert.equal(panel.width, 'clamp(300px, 25.5vw, 380px)');
   assert.equal(panel.transform, 'translateY(-50%)');
   assert.equal(page.transform, 'translateX(calc(100% + 48px))');
   assert.equal(page['border-radius'], '3px 0 0 3px');
