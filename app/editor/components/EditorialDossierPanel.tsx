@@ -7,11 +7,12 @@ import type { ManualDayContent } from '@/lib/manual-day';
 import { isValidIsoDate } from '@/lib/manual-day';
 import styles from '../editorWorkspace.module.css';
 
-export function EditorialDossierPanel({ date, content, theme, context, busy, active, unsaved, onUse }: {
-  date: string; content: ManualDayContent; theme: string; context: EditorialQualityContext; busy: boolean;
+export function EditorialDossierPanel({ date, content, context, busy, active, unsaved, onUse }: {
+  date: string; content: ManualDayContent; context: EditorialQualityContext; busy: boolean;
   active: boolean; unsaved: boolean;
   onUse: (dossier: EditorialDossier) => Promise<boolean>;
 }) {
+  const theme = content.tema_guida ?? '';
   const [pending, setPending] = useState<EditorialDossier | null>(null);
   const [json, setJson] = useState('');
   const [pasting, setPasting] = useState(false);
@@ -30,7 +31,7 @@ export function EditorialDossierPanel({ date, content, theme, context, busy, act
   }
   function download() {
     try {
-      const url = URL.createObjectURL(new Blob([exportEditorialDossier(date, theme, content)], { type: 'application/json' }));
+      const url = URL.createObjectURL(new Blob([exportEditorialDossier(date, content)], { type: 'application/json' }));
       const anchor = document.createElement('a');
       anchor.href = url;
       anchor.download = `day-atlas-${date}.json`;

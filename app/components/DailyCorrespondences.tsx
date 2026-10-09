@@ -15,6 +15,7 @@ import { getAuthorTeaser, sanitizeAuthorDescription } from '@/lib/author-descrip
 import { getWordTitleMetrics, getWordTitleStyle } from '@/lib/word-title';
 import { hasDailyTrace } from '@/lib/manual-day';
 import { t } from '@/lib/translation';
+import { normalizeGuidingTheme } from '@/lib/guiding-theme';
 import { garamond, janeAust } from '@/lib/fonts';
 import { MoonPhaseGlyph } from '@/components/ui/Doodles';
 import { TypewriterText } from '@/components/ui/Typography';
@@ -154,6 +155,7 @@ export default function DailyCorrespondences({
   const isSocialPresentation = presentation === 'social';
   const markAuthorIntroComplete = useCallback(() => setCompletedAuthorIntro(data.autore_giorno), [data.autore_giorno]);
   const authorIntroHighlighted = completedAuthorIntro === data.autore_giorno;
+  const guidingTheme = normalizeGuidingTheme(data.tema_guida);
   const moon = getMoonPhase(dataIso);
   const moonLabel = moonLabels[moon.phase]?.[lingua] ?? moonLabels[moon.phase]?.EN ?? t('moon', lingua);
   const { day: dayOfYear, total: totalDays } = getDayOfYearInfo(dataIso);
@@ -281,6 +283,7 @@ export default function DailyCorrespondences({
                 <TypewriterText text={data.autore_giorno} startDelay={360} onComplete={markAuthorIntroComplete} />
               </span>
             </h2>
+            {guidingTheme ? <div className={`${garamond.className} daily-correspondences-guiding-theme`}>“{guidingTheme}”</div> : null}
           </div>
         ) : null}
 

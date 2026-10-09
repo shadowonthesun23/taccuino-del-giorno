@@ -1,6 +1,8 @@
 import type { DatiTaccuino } from '@/lib/types';
+import { normalizeGuidingTheme } from './guiding-theme.ts';
 
 export function extractTranslatableText(d: DatiTaccuino): string[] {
+  const theme = normalizeGuidingTheme(d.tema_guida);
   return [
     d.autore_giorno, d.breve_descrizione, d.citazione.testo, d.citazione.fonte,
     d.parola_giorno.parola, d.parola_giorno.etimologia, d.parola_giorno.definizione,
@@ -10,10 +12,13 @@ export function extractTranslatableText(d: DatiTaccuino): string[] {
     d.poesia.testo, d.poesia.autore, d.poesia.fonte, d.poesia.nota,
     d.musica.brano, d.musica.autore, d.musica.genere, d.musica.motivo,
     ...d.avvenimenti,
+    // Append the optional title: all existing positional fields keep their indices.
+    ...(theme ? [theme] : []),
   ];
 }
 
 export function rebuildTranslatedData(original: DatiTaccuino, translations: string[]): DatiTaccuino {
+  const theme = normalizeGuidingTheme(original.tema_guida);
   let index = 9;
   const takeSaintField = () => translations[index++] ?? '';
   const saints = original.santi.map(() => ({
@@ -30,6 +35,9 @@ export function rebuildTranslatedData(original: DatiTaccuino, translations: stri
     bibbia: { ...original.bibbia, testo: takeContentField(), nota: takeContentField() },
     poesia: { ...original.poesia, testo: takeContentField(), autore: takeContentField(), fonte: takeContentField(), nota: takeContentField() },
     musica: { ...original.musica, brano: takeContentField(), autore: takeContentField(), genere: takeContentField(), motivo: takeContentField() },
-    avvenimenti: translations.slice(contentIndex),
+    avvenimenti: translations.slice(contentIndex, contentIndex + original.avvenimenti.length),
+    tema_guida: theme
+      ? normalizeGuidingTheme(translations[contentIndex + original.avvenimenti.length]) ?? theme
+      : null,
   };
 }

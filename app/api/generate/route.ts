@@ -14,6 +14,7 @@ import {
 import { getEditorAuthorization } from '@/lib/editor-auth';
 import { annotationMode, replaceAnnotationSet, validateAutomaticProposals } from '@/lib/annotations';
 import type { DatiTaccuino } from '@/lib/types';
+import { normalizeGuidingTheme } from '@/lib/guiding-theme';
 import { getAuthorAnniversary, getAuthorMetadata, validateAuthorAnniversaryDescription, type AuthorMetadata } from '@/lib/author-metadata';
 import { buildDailyFigureSeedPrompt, findUsedDailyFigure, isSameDailyFigure, loadDailyFigureHistory, type DailyFigureHistoryEntry, type DailyFigureIdentity } from '@/lib/daily-figure';
 import { generateAuthorSeedWithTechnicalFallback as runAuthorSeedWithTechnicalFallback, generateInitialAuthorSeedWithRecovery, type AuthorSeedAttemptBudget } from '@/lib/author-seed-recovery';
@@ -370,11 +371,9 @@ function parseGeneratedEditorialContent(
   const events = Array.isArray(parsed.avvenimenti) ? parsed.avvenimenti : null;
   const normalizedParsed = {
     ...parsed,
+    tema_guida: normalizeGuidingTheme(parsed.tema_guida),
     santi: Array.isArray(parsed.santi) ? parsed.santi : [],
   };
-  const themeWordCount = typeof parsed.tema_guida === 'string'
-    ? parsed.tema_guida.trim().split(/\s+/u).filter(Boolean).length
-    : 0;
   const valid = hasExactlyKeys(normalizedParsed, [
     'selected_quote_id', 'quote_original_language', 'quote_translation_it', 'tema_guida', 'avvenimenti', 'parola_giorno', 'santi',
     'bibbia', 'poesia', 'musica', 'keyword_arte_en', 'annotations',
@@ -383,8 +382,6 @@ function parseGeneratedEditorialContent(
     && /^Q\d{2,}$/u.test(parsed.selected_quote_id.trim())
     && typeof parsed.quote_original_language === 'string' && /^[a-z]{2,3}$/u.test(parsed.quote_original_language)
     && typeof parsed.quote_translation_it === 'string'
-    && typeof parsed.tema_guida === 'string'
-    && themeWordCount >= 1 && themeWordCount <= 4
     && typeof parsed.keyword_arte_en === 'string'
     && events !== null && events.every((event) => typeof event === 'string')
     && isValidGeneratedSaintPayload(normalizedParsed.santi, vaticanSourceAvailable)
@@ -1141,7 +1138,7 @@ ${saintsPrompt}
 REGOLE DI CURATELA:
 0. CITAZIONE PRIMA DEL TEMA: non esiste ancora un tema del giorno. La figura principale e il suo lascito determinano il nucleo della giornata. Scegli prima la citazione più fertile, significativa e autosufficiente tra quelle autentiche disponibili. DOPO aver scelto la citazione, deduci tema_guida dal suo nucleo concettuale e dal lascito della figura, anche artistico o musicale. Non scegliere una citazione per adattarla a un tema preconcetto e non chiamare scrittore chi non lo è.
 1. CITAZIONE AUTENTICA SEMPRE IN ITALIANO: restituisci selected_quote_id e quote_original_language (codice lingua ISO dell'esatto testo disponibile). Se il testo è già in italiano, quote_original_language deve essere "it" e quote_translation_it deve essere "": non riscrivere, accorciare, completare o inventare nulla. Se l'originale è in un'altra lingua, quote_translation_it deve contenere la traduzione integrale in italiano, fedele e naturale, senza aggiunte, parafrasi libere o tagli. Mai lasciare citazione.testo in inglese, francese, tedesco o altre lingue. Autore, fonte originale e attribuzione restano immutabili e appartengono al server, che aggiunge "traduzione editoriale Day Atlas" alla fonte quando necessario. Nessuna citazione nuova oltre a quella identificata da selected_quote_id.
-2. TEMA GUIDA: definisci tema_guida in 1-4 parole dopo la scelta della citazione. Tutti gli altri contenuti devono discendere da questo asse.
+2. TEMA GUIDA: dopo la scelta della citazione, formula un titolo editoriale breve, elegante ed evocativo, preferibilmente da 3 a 7 parole. Deve esprimere il nucleo profondo della citazione e del lascito della Figura del giorno. Privilegia immagini concettuali precise, contrasti significativi e formulazioni memorabili. Evita genericità, banalità, formule didascaliche e ripetizioni letterali della citazione. Non attribuire il titolo alla figura come se fosse una sua frase autentica. Esempi di qualità, non formule da imitare: Léopold Sédar Senghor — Le radici e l'universale; Giuseppe Verdi — L'arte di inventare il vero. Gli altri contenuti pertinenti devono discendere da questo asse; il santo resta scelto per la ricorrenza, senza obbligo tematico. Se non trovi un titolo utilizzabile, restituisci tema_guida: null e conserva le altre sezioni valide; non inventare un ripiego generico.
 3. GERARCHIA: CITAZIONE AUTENTICA → TEMA_GUIDA → PAROLA_GIORNO → POESIA / BIBBIA / MUSICA / ARTE.
 4. AVVENIMENTI: Max 5. Fatti storici, scoperte scientifiche, INVENZIONI e BREVETTI registrati oggi.
 5. BIBBIA: scegli soltanto fonte/riferimento e nota; "testo" deve essere "" perché il server recupererà la CEI 2008. Scegli un passaggio collegato al tema derivato dalla citazione, non per sola somiglianza lessicale con la parola. Privilegia una piccola unità compiuta di 6-12 versetti consecutivi; evita riferimenti di soli 1-2 versetti salvo che costituiscano davvero un'unità completa e insostituibile. Attingi all'intero arco dei libri sapienziali e profetici, non soltanto ai Salmi: Giobbe, Proverbi, Qoelet, Cantico dei Cantici, Sapienza, Siracide, Isaia, Geremia, Baruc, Ezechiele, Daniele e i Dodici Profeti. Varia le fonti nel tempo. La nota deve essere impersonale o in terza persona.
@@ -1169,7 +1166,7 @@ Restituisci questo JSON:
   "selected_quote_id": "Qxx",
   "quote_original_language": "it",
   "quote_translation_it": "",
-  "tema_guida": "1-4 parole",
+  "tema_guida": "titolo editoriale, preferibilmente 3-7 parole, oppure null",
   "avvenimenti": [ "ANNO: Descrizione evento o brevetto..." ],
   "parola_giorno": { "parola": "...", "definizione": "...", "etimologia": "...", "esempio": "...", "nota": "..." },
   ${saintsJsonSchema},
@@ -1353,10 +1350,11 @@ Restituisci questo JSON:
       throw error;
     }
 
-    const { tema_guida: _temaGuida, annotations: proposedAnnotations, ...persistableData } = finalizedData;
+    const { annotations: proposedAnnotations, ...persistableData } = finalizedData;
     const automaticAnnotations = validateAutomaticProposals(finalizedData as unknown as Partial<DatiTaccuino>, proposedAnnotations);
     const data = {
       ...persistableData,
+      tema_guida: normalizeGuidingTheme(finalizedData.tema_guida),
       // The date is derived from the route timezone, never from model prose.
       data_odierna: dataDiOggiStr,
     };

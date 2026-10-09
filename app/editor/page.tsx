@@ -129,7 +129,7 @@ export default function EditorPage() {
   const [generationControlStatus, setGenerationControlStatus] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
   const [generationControlMessage, setGenerationControlMessage] = useState('');
   const [manualDraft, setManualDraft] = useState<ManualDayContent>(() => sanitizeManualDayContent({}));
-  const [dossierTheme, setDossierTheme] = useState({ date: '', theme: '' });
+  const [activeDossierDate, setActiveDossierDate] = useState('');
   const [pendingDailyTrace, setPendingDailyTrace] = useState<ManualDayContent['traccia_giorno'] | null>(null);
   const [manualSavedSignature, setManualSavedSignature] = useState(() => JSON.stringify(sanitizeManualDayContent({})));
   const [manualSaveStatus, setManualSaveStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
@@ -1013,6 +1013,11 @@ export default function EditorPage() {
       return;
     }
 
+    if (change.section === 'root' && change.field === 'tema_guida') {
+      setContentOverrides((current) => ({ ...current, tema_guida: change.value }));
+      setAutomaticContentDirty(true);
+      return;
+    }
     if (change.section === 'root' && change.field === 'breve_descrizione') {
       updateAuthorDescription(change.value);
       return;
@@ -1083,9 +1088,11 @@ export default function EditorPage() {
     }
   }
 
-  const automaticContentValue = sanitizeManualDayContent(
-    previewData ? applyEditorialContentOverrides(previewData, contentOverrides) : {},
-  );
+  const automaticContentValue = {
+    ...sanitizeManualDayContent(previewData ? applyEditorialContentOverrides(previewData, contentOverrides) : {}),
+    // Preserve spaces while typing; normalize only at the save boundary.
+    ...(Object.hasOwn(contentOverrides, 'tema_guida') ? { tema_guida: contentOverrides.tema_guida } : {}),
+  };
   const editorContentValue = generationMode === 'manual'
     ? manualDraft
     : automaticSaintDraft
@@ -1224,8 +1231,7 @@ export default function EditorPage() {
           key={`dossier-${date}`}
           date={date}
           content={editorContentValue}
-          theme={dossierTheme.date === date ? dossierTheme.theme : ''}
-          active={dossierTheme.date === date && generationMode === 'manual'}
+          active={activeDossierDate === date && generationMode === 'manual'}
           unsaved={contentUnsaved}
           context={qualityContext.date === date ? qualityContext : { date, historyStatus: 'loading' }}
           busy={generationControlStatus === 'loading' || generationControlStatus === 'saving' || manualSaveStatus === 'loading' || contentStatus === 'loading' || status === 'loading'}
@@ -1236,7 +1242,7 @@ export default function EditorPage() {
               setManualSaveMessage('Modifiche non salvate');
               setPendingDailyTrace(null);
             });
-            if (applied) setDossierTheme({ date, theme: dossier.theme });
+            if (applied) setActiveDossierDate(date);
             return applied;
           }}
         />
@@ -1248,7 +1254,7 @@ export default function EditorPage() {
           value={editorContentValue}
           qualityContext={{
             ...(qualityContext.date === date ? qualityContext : { date, historyStatus: 'loading' }),
-            theme: dossierTheme.date === date ? dossierTheme.theme : '',
+            theme: editorContentValue.tema_guida ?? '',
             ...(previewData?.autore_giorno === editorContentValue.autore_giorno ? {
               authorMetadata: { imageUrl: null, birthDate: previewData.autore_data_nascita ?? null, deathDate: previewData.autore_data_decesso ?? null, gender: 'unknown' },
             } : {}),

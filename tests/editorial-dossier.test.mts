@@ -59,10 +59,29 @@ test('sanitizes unsafe trace images and content types', () => {
   const dossier = parseEditorialDossier(JSON.stringify(value), date);
   assert.equal(dossier.content.traccia_giorno?.imageUrl, '');
 });
-test('export and reimport preserve all sanitized content and theme', () => {
+test('export and reimport preserve all sanitized content and one top-level theme', () => {
   const dossier = parse();
-  assert.deepEqual(parseEditorialDossier(exportEditorialDossier(date, dossier.theme, dossier.content), date), dossier);
-  assert.equal(parseEditorialDossier(exportEditorialDossier(date, '', dossier.content), date).theme, '');
+  const json = exportEditorialDossier(date, dossier.content);
+  assert.deepEqual(parseEditorialDossier(json, date), dossier);
+  assert.equal(JSON.parse(json).content.tema_guida, undefined);
+  assert.equal(dossier.content.tema_guida, dossier.theme);
+  assert.equal(parseEditorialDossier(exportEditorialDossier(date, { ...dossier.content, tema_guida: null }), date).theme, '');
+});
+
+test('legacy V1 without theme imports without an invented title', () => {
+  const legacy: Partial<ReturnType<typeof input>> = input();
+  delete legacy.theme;
+  const dossier = parseEditorialDossier(JSON.stringify(legacy), date);
+  assert.equal(dossier.theme, '');
+  assert.equal(dossier.content.tema_guida, null);
+});
+
+test('top-level theme wins over a conflicting content title, and edits drive export', () => {
+  const dossier = parseEditorialDossier(JSON.stringify({ ...input(), theme: ' “Le radici e l’universale” ',
+    content: { ...input().content, tema_guida: 'Titolo obsoleto' } }), date);
+  assert.equal(dossier.content.tema_guida, 'Le radici e l’universale');
+  const edited = { ...dossier.content, tema_guida: "L’arte di inventare il vero" };
+  assert.equal(JSON.parse(exportEditorialDossier(date, edited)).theme, edited.tema_guida);
 });
 test('import is local: UI import handler only parses and sets preview; helper has no DB or mode writes', () => {
   const component = readFileSync(new URL('../app/editor/components/EditorialDossierPanel.tsx', import.meta.url), 'utf8');

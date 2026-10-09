@@ -1,9 +1,11 @@
 import type { DailyTrace, DatiTaccuino } from './types';
 import { normalizeEditorialQuoteText } from './editorial-quote-text.ts';
+import { normalizeGuidingTheme } from './guiding-theme.ts';
 
 export type ManualDayContent = Pick<
   DatiTaccuino,
   | 'autore_giorno'
+  | 'tema_guida'
   | 'breve_descrizione'
   | 'citazione'
   | 'avvenimenti'
@@ -21,6 +23,7 @@ export const MANUAL_DAY_SELECT_FIELDS = [
   'data_odierna',
   'generation_mode',
   'autore_giorno',
+  'tema_guida',
   'breve_descrizione',
   'citazione',
   'avvenimenti',
@@ -36,6 +39,7 @@ export const MANUAL_DAY_SELECT_FIELDS = [
 export const MANUAL_DAY_MUTABLE_FIELDS = [
   'data_odierna',
   'autore_giorno',
+  'tema_guida',
   'breve_descrizione',
   'citazione',
   'avvenimenti',
@@ -175,6 +179,7 @@ export function sanitizeManualDayContent(value: unknown): ManualDayContent {
   });
   return {
     autore_giorno: text(record.autore_giorno, MAX.short),
+    tema_guida: normalizeGuidingTheme(record.tema_guida),
     breve_descrizione: text(record.breve_descrizione, MAX.long),
     citazione: { testo: normalizeEditorialQuoteText(citation.testo), autore: citation.autore, fonte: citation.fonte },
     avvenimenti: Array.isArray(record.avvenimenti)

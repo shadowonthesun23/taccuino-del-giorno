@@ -1,10 +1,12 @@
 import type { DatiTaccuino } from './types';
 import { normalizeEditorialQuoteText } from './editorial-quote-text.ts';
+import { normalizeGuidingTheme } from './guiding-theme.ts';
 
 type TextField = 'testo' | 'autore' | 'fonte' | 'breve_descrizione' | 'parola' | 'definizione' | 'etimologia' | 'esempio' | 'nota';
 type TextOverrides = Partial<Record<TextField, string>>;
 
 export interface EditorialContentOverrides {
+  tema_guida?: string;
   breve_descrizione?: string;
   citazione?: Pick<TextOverrides, 'testo' | 'autore' | 'fonte'>;
   parola_giorno?: Pick<TextOverrides, 'parola' | 'definizione' | 'etimologia' | 'esempio' | 'nota'>;
@@ -52,6 +54,8 @@ export function sanitizeEditorialContentOverrides(value: unknown): EditorialCont
   if (!isRecord(value)) return {};
 
   const result: EditorialContentOverrides = {};
+  // Empty is intentional: hide the generated title while preserving the base day.
+  if (typeof value.tema_guida === 'string') result.tema_guida = normalizeGuidingTheme(value.tema_guida) ?? '';
   const breveDescrizione = normalizeText(value.breve_descrizione, 'breve_descrizione', true);
   const citazione = sanitizeTextGroup(value.citazione, ['testo', 'autore', 'fonte']);
   const parola = sanitizeTextGroup(value.parola_giorno, ['parola', 'definizione', 'etimologia', 'esempio', 'nota']);
@@ -108,6 +112,7 @@ export function applyEditorialContentOverrides(
 ): DatiTaccuino {
   return {
     ...data,
+    ...(Object.hasOwn(overrides, 'tema_guida') ? { tema_guida: normalizeGuidingTheme(overrides.tema_guida) } : {}),
     ...(Object.hasOwn(overrides, 'breve_descrizione') ? { breve_descrizione: overrides.breve_descrizione ?? '' } : {}),
     ...(overrides.citazione ? { citazione: { ...data.citazione, ...overrides.citazione } } : {}),
     ...(overrides.parola_giorno ? { parola_giorno: { ...data.parola_giorno, ...overrides.parola_giorno } } : {}),

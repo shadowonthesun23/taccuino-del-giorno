@@ -6,6 +6,7 @@ import { getAuthorMetadata } from '@/lib/author-metadata';
 import { getFallbackContent } from '@/lib/fallback-content';
 import { normalizeAuthorWorksName, sanitizeAuthorWorksCollection } from '@/lib/author-works';
 import { sanitizeDailyTrace } from '@/lib/manual-day';
+import { normalizeGuidingTheme } from '@/lib/guiding-theme';
 
 function getRomeDateIso(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -93,6 +94,7 @@ export async function GET(request: Request) {
       : applyEditorialContentOverrides(baseData, editorialContent);
     const dataWithTrace = {
       ...dataWithContent,
+      tema_guida: normalizeGuidingTheme(dataWithContent.tema_guida),
       traccia_giorno: dataWithContent.traccia_giorno == null
         ? null
         : sanitizeDailyTrace(dataWithContent.traccia_giorno),

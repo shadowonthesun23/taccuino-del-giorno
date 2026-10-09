@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { getEditorAuthorization } from '@/lib/editor-auth';
+import { normalizeGuidingTheme } from '@/lib/guiding-theme';
 
 type RestorePayload = {
   data?: unknown;
@@ -51,6 +52,8 @@ export async function POST(request: Request) {
       && key !== 'editorial_content'
     ))
   );
+  // Older snapshots omit this optional field; do not erase a newer saved title.
+  if (Object.hasOwn(content, 'tema_guida')) content.tema_guida = normalizeGuidingTheme(content.tema_guida);
   const supabase = createClient(supabaseUrl, supabaseServiceKey);
   const { error } = await supabase
     .from('contenuti_giornalieri')

@@ -28,9 +28,10 @@ import { getRenderableImageUrl } from '@/lib/editorial-media';
 import { EDITORIAL_SECTIONS, type EditorialSectionId } from '@/lib/editorial-order';
 import { evaluateDailyEditorialQuality, editorialQualityStateLabel, editorialQualitySeverityLabel, EDITORIAL_QUALITY_CATEGORY_LABELS, type EditorialQualityContext } from '@/lib/editorial-quality';
 import { buildEditorialReviewText } from '@/lib/editorial-dossier';
+import { MAX_GUIDING_THEME_LENGTH } from '@/lib/guiding-theme';
 
 export type EditorContentChange =
-  | { section: 'root'; field: 'autore_giorno' | 'breve_descrizione' | 'keyword_arte_en'; value: string }
+  | { section: 'root'; field: 'autore_giorno' | 'tema_guida' | 'breve_descrizione' | 'keyword_arte_en'; value: string }
   | { section: 'citazione'; field: keyof ManualDayContent['citazione']; value: string }
   | { section: 'parola_giorno'; field: keyof ManualDayContent['parola_giorno']; value: string }
   | { section: 'bibbia'; field: keyof ManualDayContent['bibbia']; value: string }
@@ -198,7 +199,7 @@ export function EditorContentPanel({
     }
   }
 
-  function emitRoot(field: 'autore_giorno' | 'breve_descrizione' | 'keyword_arte_en', nextValue: string) {
+  function emitRoot(field: 'autore_giorno' | 'tema_guida' | 'breve_descrizione' | 'keyword_arte_en', nextValue: string) {
     onChange({ section: 'root', field, value: nextValue });
   }
 
@@ -247,6 +248,9 @@ export function EditorContentPanel({
           <div className={styles.grid}>
             <Field label="Figura del giorno">
               <input value={value.autore_giorno} disabled={!manual} onChange={(event) => emitRoot('autore_giorno', event.target.value)} />
+            </Field>
+            <Field label="Tema guida">
+              <textarea rows={2} maxLength={MAX_GUIDING_THEME_LENGTH} value={value.tema_guida ?? ''} onChange={(event) => emitRoot('tema_guida', event.target.value)} />
             </Field>
             <Field label="Breve descrizione" {...annotationProps('breve_descrizione')}>
               <textarea rows={5} value={value.breve_descrizione} onChange={(event) => emitRoot('breve_descrizione', event.target.value)} />

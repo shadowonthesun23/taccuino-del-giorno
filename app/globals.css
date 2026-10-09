@@ -11995,6 +11995,23 @@ body.museum-room-open :is(
   text-wrap: balance;
 }
 
+.daily-correspondences-sheet:not(.daily-correspondences-export) .daily-correspondences-guiding-theme {
+  color: #63564a;
+  font-size: clamp(1.1rem, 1.85vw, 1.55rem);
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.35;
+  margin: 10px auto 0;
+  max-width: 42ch;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.daily-correspondences-sheet.is-dark:not(.daily-correspondences-export) .daily-correspondences-guiding-theme {
+  color: #c5b8a5;
+}
+
 .daily-correspondences-author-intro-name,
 .daily-correspondences-author-intro-name .typewriter-text {
   display: inline-grid;

@@ -11,6 +11,7 @@ import {
   Cei2008FinalizationError,
   finalizeGeneratedBible,
 } from '../lib/finalize-generated-bible.ts';
+import { buildDailyFigureSeedPrompt, DAILY_FIGURE_EDITORIAL_RULES } from '../lib/daily-figure.ts';
 
 const fixture = () => readFile(
   new URL('./fixtures/cei2008-proverbi-2.html', import.meta.url),
@@ -202,28 +203,33 @@ test('the route retrieves Wikiquote before editorial generation and never finali
   assert.doesNotMatch(route, /finalizeGeneratedQuote|finalizeAuthenticatedContent|finalizeWithWikiquoteRecovery/u);
 });
 
-test('the generation contract carries an internal guide theme and editorial coherence rules', async () => {
+test('the generation contract persists an optional guide theme and editorial coherence rules', async () => {
   const route = await readFile(new URL('../app/api/generate/route.ts', import.meta.url), 'utf8');
   assert.match(route, /tema_guida/);
   assert.match(route, /5-10 versi/);
   assert.match(route, /tema_guida[\s\S]{0,220}Bibbia/);
-  assert.match(route, /const \{ tema_guida: _temaGuida/);
+  assert.doesNotMatch(route, /tema_guida: _temaGuida/);
+  assert.match(route, /tema_guida: normalizeGuidingTheme\(finalizedData.tema_guida\)/);
 });
 
 test('the author seed prompt compares candidates without changing deterministic validation', async () => {
   const route = await readFile(new URL('../app/api/generate/route.ts', import.meta.url), 'utf8');
-  const promptStart = route.indexOf('Non fermarti alla prima figura valida');
-  const promptEnd = route.indexOf('Escludi esplicitamente', promptStart);
-  const prompt = route.slice(promptStart, promptEnd > promptStart ? promptEnd : promptStart + 2_000);
+  const prompt = buildDailyFigureSeedPrompt('2026-10-09', '9 ottobre', '',
+    [{ date: '2026-10-08', name: 'Figura precedente' }],
+    [{ name: 'Figura rifiutata' }]);
 
-  assert.ok(promptStart >= 0);
-  assert.match(prompt, /considera mentalmente le principali figure letterarie[\s\S]*confrontale/u);
-  assert.match(prompt, /maggiore rilevanza letteraria e culturale complessiva/u);
-  assert.match(prompt, /preferenza editoriale, non una condizione di validazione rigida/u);
-  assert.doesNotMatch(prompt, /scegli semplicemente una qualsiasi figura valida/u);
-  assert.match(route, /Preferisci la nascita; usa la morte/u);
-  assert.match(route, /Non scegliere in base a un tema: il tema non esiste ancora/u);
+  assert.match(prompt, /Confronta i migliori candidati della data prima di scegliere/u);
+  assert.match(prompt, /1\. Importanza culturale[\s\S]*2\. Legame certo[\s\S]*3\. Figura mai utilizzata prima[\s\S]*4\. Qualità e verificabilità delle fonti/u);
+  assert.match(prompt, /5\. Citazione autentica[\s\S]*6\. Possibilità di un tema coerente/u);
+  assert.match(prompt, /Nascita o morte devono cadere esattamente il 9 ottobre/u);
+  assert.match(prompt, /2026-10-08: Figura precedente/u);
+  assert.match(prompt, /Figura rifiutata/u);
+  assert.match(prompt, /Il tema non esiste ancora: non scegliere la figura per adattarla a un tema preconcetto/u);
+  assert.match(DAILY_FIGURE_EDITORIAL_RULES, /Nessuna categoria ha una preferenza automatica/u);
+  const forcedPrompt = buildDailyFigureSeedPrompt('2026-10-09', '9 ottobre', 'Figura imposta');
+  assert.match(forcedPrompt, /Usa ESATTAMENTE la figura imposta: Figura imposta/u);
+  assert.match(route, /buildDailyFigureSeedPrompt\(dataIso, dataDiOggiStr, forcedAuthor/);
   assert.match(route, /if \(forcedAuthor\)/u);
-  assert.match(route, /Usa ESATTAMENTE l'autore imposto/u);
+  assert.match(route, /normalizeEditorialValue\(generatedAuthor\) !== normalizeEditorialValue\(forcedAuthor\)/);
   assert.equal((route.match(/\.generateContent\(/gu) ?? []).length, 1);
 });

@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
   if (
     !Array.isArray(testi)
     || testi.length === 0
-    || testi.length > 40
+    || testi.length > 41 // Existing 40 slots plus the optional guide theme.
     || !testi.every((text) => typeof text === 'string')
     || testi.join('').length > 30_000
     || typeof targetLang !== 'string'

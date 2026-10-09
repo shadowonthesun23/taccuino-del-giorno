@@ -109,6 +109,7 @@ export interface DatiTaccuino {
   data_odierna: string;
   autore_giorno: string;
   breve_descrizione: string;
+  tema_guida?: string | null;
   citazione: { testo: string; autore: string; fonte: string };
   avvenimenti: string[];
   parola_giorno: { parola: string; definizione: string; etimologia: string; esempio: string; nota: string };

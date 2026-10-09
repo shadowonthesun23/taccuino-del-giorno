@@ -1,6 +1,7 @@
 import { isValidIsoDate, sanitizeManualDayContent, type ManualDayContent } from './manual-day.ts';
 import { evaluateDailyEditorialQuality, editorialQualitySeverityLabel, type DailyEditorialQuality, type EditorialQualityContext } from './editorial-quality.ts';
 import { EDITORIAL_SECTIONS } from './editorial-order.ts';
+import { normalizeGuidingTheme } from './guiding-theme.ts';
 
 export type EditorialDossier = {
   schemaVersion: 1;
@@ -20,14 +21,16 @@ export function parseEditorialDossier(json: string, selectedDate: string): Edito
   if (!record.content || typeof record.content !== 'object' || Array.isArray(record.content)) throw new Error('content mancante o non valido.');
   return {
     schemaVersion: 1, date: record.date,
-    theme: typeof record.theme === 'string' ? record.theme.trim() : '',
-    content: sanitizeManualDayContent(record.content),
+    theme: normalizeGuidingTheme(record.theme) ?? '',
+    content: sanitizeManualDayContent({ ...record.content, tema_guida: normalizeGuidingTheme(record.theme) }),
   };
 }
 
-export function exportEditorialDossier(date: string, theme: string, content: ManualDayContent): string {
+export function exportEditorialDossier(date: string, content: ManualDayContent): string {
   if (!isValidIsoDate(date)) throw new Error('Data non valida.');
-  return JSON.stringify({ schemaVersion: 1, date, theme, content: sanitizeManualDayContent(content) }, null, 2);
+  // V1 has one wire location for the title: top-level theme, not content.tema_guida.
+  const { tema_guida, ...dossierContent } = sanitizeManualDayContent(content);
+  return JSON.stringify({ schemaVersion: 1, date, theme: tema_guida ?? '', content: dossierContent }, null, 2);
 }
 
 // Explicit editorial fields only. This is printable prose for manual review,
@@ -63,7 +66,7 @@ export function buildEditorialReviewText(content: ManualDayContent, context: Edi
 
 // Protection is invoked only by the explicit activation action; saving stays separate.
 export async function activateEditorialDossier(dossier: EditorialDossier, date: string, isManual: boolean, protect: () => Promise<boolean>, apply: (content: ManualDayContent) => void): Promise<boolean> {
-  const validated = parseEditorialDossier(exportEditorialDossier(dossier.date, dossier.theme, dossier.content), date);
+  const validated = parseEditorialDossier(JSON.stringify(dossier), date);
   if (!isManual && !await protect()) return false;
   apply(validated.content);
   return true;
