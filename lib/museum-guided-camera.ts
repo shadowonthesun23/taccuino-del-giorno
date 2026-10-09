@@ -46,15 +46,21 @@ export function getMuseumGuidedObservationPose({
   image,
   focus,
   panel,
+  horizontalFocusBias = 0,
+  panelSide = 'right',
 }: {
   width: number;
   height: number;
   image: MuseumObservationRect;
   focus: MuseumObservationFocus;
   panel: MuseumObservationRect;
+  /** Small normalized shift used only when wall plaques obstruct the page. */
+  horizontalFocusBias?: number;
+  panelSide?: 'left' | 'right';
 }): MuseumCameraPose | null {
-  const values = [width, height, ...Object.values(image), ...Object.values(focus), ...Object.values(panel)];
+  const values = [width, height, horizontalFocusBias, ...Object.values(image), ...Object.values(focus), ...Object.values(panel)];
   if (!values.every(Number.isFinite) || width < 1100 || height < 600) return null;
+  if (Math.abs(horizontalFocusBias) > 0.2) return null;
   if (image.width <= 0 || image.height <= 0 || panel.width <= 0 || panel.height <= 0) return null;
   if (image.x < 0 || image.y < 0 || image.x + image.width > width + 1 || image.y + image.height > height + 1) return null;
   if (panel.x < 0 || panel.y < 0 || panel.x + panel.width > width || panel.y + panel.height > height) return null;
@@ -63,9 +69,9 @@ export function getMuseumGuidedObservationPose({
 
   const margin = Math.max(24, Math.min(44, width * 0.022));
   const free = {
-    x: margin,
+    x: panelSide === 'left' ? panel.x + panel.width + margin : margin,
     y: Math.max(76, margin),
-    width: panel.x - margin * 2,
+    width: panelSide === 'left' ? width - panel.x - panel.width - margin * 2 : panel.x - margin * 2,
     height: height - Math.max(76, margin) - margin - 56,
   };
   if (free.width < 620 || free.height < 400) return null;
@@ -84,7 +90,7 @@ export function getMuseumGuidedObservationPose({
   );
   if (targetScale < minScale) return null;
 
-  const targetX = free.x + free.width / 2;
+  const targetX = free.x + free.width * (panelSide === 'left' ? 0.35 + horizontalFocusBias : 0.5 + horizontalFocusBias);
   const targetY = free.y + free.height * 0.47;
   // Try progressively quieter approaches if the room boundaries constrain the
   // desired composition. This bounded search is deterministic, not an animation.

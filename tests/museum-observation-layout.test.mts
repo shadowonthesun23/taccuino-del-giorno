@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getMuseumObservationPanelPlacement } from '../lib/museum-observation-layout.ts';
+import { getMuseumGuidedObservationLayout, getMuseumObservationPanelPlacement } from '../lib/museum-observation-layout.ts';
 import { getMuseumGuidedObservationPose } from '../lib/museum-guided-camera.ts';
 import { MUSEUM_GUIDED_OBSERVATIONS } from '../lib/museum-guided-observation.ts';
 
@@ -35,6 +35,47 @@ test('a plaque touching only the clipped outer page edge does not disable the gu
   assert.deepEqual(getMuseumObservationPanelPlacement({
     width: 1146, height: 714, panel, labels, pose: { x: 0, y: 0, scale: 1 },
   }), { centerY: 357, maxHeight: 483 });
+});
+
+test('a short desktop viewport nudges the focus only as needed to clear the physical Poussin plaques', () => {
+  const width = 1440, height = 688;
+  const image = { x: 491.7, y: 134, width: 456.6, height: 334.2 };
+  const panel = { x: 1072.8, y: 115.1, width: 367.2, height: 457.7 };
+  const focus = { focusX: 0.443, focusY: 0.754, radiusX: 0.14, radiusY: 0.19 };
+  const labels = [
+    { x: 1016.3, y: 255.1, width: 164, height: 91.9 },
+    { x: 1016.3, y: 357.1, width: 164, height: 57.7 },
+  ];
+  const centeredPose = getMuseumGuidedObservationPose({ width, height, image, focus, panel });
+  assert.ok(centeredPose);
+  assert.equal(getMuseumObservationPanelPlacement({ width, height, panel, labels, pose: centeredPose }), null);
+
+  const layout = getMuseumGuidedObservationLayout({ width, height, image, focus, panel, labels });
+  assert.ok(layout, 'adaptive composition preserves a readable collision-free panel');
+  assert.equal(layout.panelSide, 'right');
+  assert.ok(layout.pose.x > centeredPose.x, 'the plaques move toward the clipped outer edge');
+  assert.ok(layout.panelMaxHeight >= 320);
+  assert.ok(layout.panelCenterY - layout.panelMaxHeight / 2 >= 64 - 0.001);
+  assert.ok(layout.panelCenterY + layout.panelMaxHeight / 2 <= height - 64 + 0.001);
+});
+
+test('narrow desktop viewports move the panel to the open side instead of disabling guided observation', () => {
+  const height = 688;
+  const focus = { focusX: 0.443, focusY: 0.754, radiusX: 0.14, radiusY: 0.19 };
+  for (const width of [1100, 1200, 1280]) {
+    const image = { x: (width - 456.6) / 2, y: 134, width: 456.6, height: 334.2 };
+    const panelWidth = Math.min(380, Math.max(300, width * 0.255));
+    const panel = { x: width - panelWidth, y: 115.1, width: panelWidth, height: 457.7 };
+    const deltaX = width - 1440;
+    const labels = [
+      { x: 1016.3 + deltaX, y: 255.1, width: 164, height: 91.9 },
+      { x: 1016.3 + deltaX, y: 357.1, width: 164, height: 57.7 },
+    ];
+    const layout = getMuseumGuidedObservationLayout({ width, height, image, focus, panel, labels });
+    assert.ok(layout, `guided observation remains available at ${width}×${height}`);
+    assert.equal(layout.panelSide, 'left');
+    assert.ok(layout.panelMaxHeight >= 320);
+  }
 });
 
 test('the page uses its existing scroll when the free interval is shorter than the curator text', () => {

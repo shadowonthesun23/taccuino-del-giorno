@@ -650,13 +650,14 @@
   z-index: 45;
   top: var(--museum-observation-page-center-y, 50%);
   right: 0;
-  width: clamp(340px, 25.5vw, 380px);
+  width: clamp(300px, 25.5vw, 380px);
   transform: translateY(-50%);
   visibility: hidden;
   pointer-events: none;
   color-scheme: light;
   transition: visibility 0s linear 450ms;
 }
+.museum-observation-panel[data-observation-side='left'] { left: 0; right: auto; }
 .museum-observation-panel.is-active { visibility: visible; pointer-events: auto; transition-delay: 0s; }
 .museum-observation-page {
   --museum-observation-reading-height: min(calc(100svh - 128px), var(--museum-observation-page-max-height, 100svh));
@@ -675,6 +676,13 @@
   opacity: 0;
   transform: translateX(calc(100% + 48px));
   transition: opacity 450ms ease-out, transform 450ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.museum-observation-panel[data-observation-side='left'] .museum-observation-page {
+  border-right: 1px solid rgb(72 57 42 / 0.17);
+  border-left: 0;
+  border-radius: 0 3px 3px 0;
+  box-shadow: 4px 2px 8px rgb(0 0 0 / 0.07), 16px 6px 40px -12px rgb(0 0 0 / 0.21);
+  transform: translateX(calc(-100% - 48px));
 }
 .museum-observation-reading {
   max-height: calc(var(--museum-observation-reading-height) - 2px);
@@ -718,6 +726,7 @@
   transform: translateX(0);
   transition: opacity 550ms ease-out 200ms, transform 550ms cubic-bezier(0.22, 1, 0.36, 1) 200ms;
 }
+.museum-observation-panel[data-observation-side='left'].is-active .museum-observation-page { transform: translateX(0); }
 .museum-observation-page .museum-observation-eyebrow {
   margin: 0 0 14px;
   color: #6d6257;

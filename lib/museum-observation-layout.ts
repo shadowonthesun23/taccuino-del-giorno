@@ -1,5 +1,36 @@
 import type { MuseumCameraPose } from './museum-camera.ts';
-import type { MuseumObservationRect } from './museum-guided-camera.ts';
+import { getMuseumGuidedObservationPose, type MuseumObservationFocus, type MuseumObservationRect } from './museum-guided-camera.ts';
+
+/** Keep the centered composition whenever it clears the measured wall plaques.
+ * A small, bounded horizontal bias is considered only when the page otherwise
+ * has no readable collision-free vertical interval. */
+export function getMuseumGuidedObservationLayout({ width, height, image, focus, panel, labels }: {
+  width: number;
+  height: number;
+  image: MuseumObservationRect;
+  focus: MuseumObservationFocus;
+  panel: MuseumObservationRect;
+  labels: readonly MuseumObservationRect[];
+}): { pose: MuseumCameraPose; panelCenterY: number; panelMaxHeight: number; panelSide: 'left' | 'right' } | null {
+  for (let step = 0; step <= 10; step += 1) {
+    const horizontalFocusBias = step * 0.02;
+    const pose = getMuseumGuidedObservationPose({ width, height, image, focus, panel, horizontalFocusBias });
+    if (!pose) continue;
+    const placement = getMuseumObservationPanelPlacement({ width, height, panel, labels, pose });
+    if (placement) return { pose, panelCenterY: placement.centerY, panelMaxHeight: placement.maxHeight, panelSide: 'right' };
+  }
+
+  // At narrower desktops the wall plaques can occupy the complete vertical
+  // corridor beside the artwork. Reversing the page to the empty side keeps
+  // the original plaques in place and leaves the guided view usable.
+  const leftPanel = { ...panel, x: 0 };
+  const pose = getMuseumGuidedObservationPose({ width, height, image, focus, panel: leftPanel, panelSide: 'left' });
+  if (pose) {
+    const placement = getMuseumObservationPanelPlacement({ width, height, panel: leftPanel, labels, pose });
+    if (placement) return { pose, panelCenterY: placement.centerY, panelMaxHeight: placement.maxHeight, panelSide: 'left' };
+  }
+  return null;
+}
 
 /** The page is editorial; plaques stay at their original wall coordinates.
  * Prefer a readable height, then the nearest free vertical interval. */

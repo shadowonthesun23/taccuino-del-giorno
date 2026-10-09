@@ -91,8 +91,11 @@ function harness() {
   });
   const focusNode = (name: string) => ({ focus: () => { focus.push(name); } });
   const panelStyles = new Map<string, string>();
+  const panelAttributes = new Map<string, string>();
   const panel = {
     style: { setProperty: (key: string, value: string) => panelStyles.set(key, value) },
+    setAttribute: (key: string, value: string) => panelAttributes.set(key, value),
+    removeAttribute: (key: string) => panelAttributes.delete(key),
     querySelector: () => ({ scrollHeight: 458, offsetHeight: 460, clientHeight: 458, querySelector: () => ({ scrollHeight: 458 }) }),
     getBoundingClientRect: () => ({ left: 1040, top: Number.parseFloat(panelStyles.get('--museum-observation-page-center-y') ?? '450') - 230, width: 368, height: 460 }),
   };
@@ -131,7 +134,7 @@ function harness() {
   const flushFrames = () => { const batch = [...frames.values()]; frames.clear(); batch.forEach(callback => callback()); };
   render(); flushFrames();
   return {
-    state, focus, timers, frames, observers, mediaListeners, imageListeners, panelStyles, render, flushFrames,
+    state, focus, timers, frames, observers, mediaListeners, imageListeners, panelStyles, panelAttributes, render, flushFrames,
     resize: () => observers.forEach(observer => observer.callback()),
     finishReturn: () => { const batch = [...timers.values()]; timers.clear(); batch.forEach(timer => timer.callback()); },
     unmount: () => effects.forEach(effect => effect.cleanup?.()),
@@ -146,7 +149,7 @@ test('activation from a manually moved camera coordinates guided mode, pose and 
   h.render().begin();
   assert.equal(h.state.mode, 'guided');
   assert.equal(h.render().active, true);
-  const expected = guidedCamera.getMuseumGuidedObservationPose({ width: 1440, height: 900, image: { x: 270, y: 140, width: 900, height: 490 }, focus: detail.focus, panel: { x: 1040, y: 220, width: 368, height: 460 } });
+  const expected = guidedCamera.getMuseumGuidedObservationPose({ width: 1440, height: 900, image: { x: 270, y: 140, width: 900, height: 490 }, focus: detail.focus, panel: { x: 1072, y: 220, width: 368, height: 460 } });
   assert.deepEqual(h.state.pose, expected);
   assert.ok(h.panelStyles.has('--museum-observation-page-center-y'));
   h.flushFrames();
@@ -155,18 +158,18 @@ test('activation from a manually moved camera coordinates guided mode, pose and 
   h.unmount();
 });
 
-test('a blocked page column declines the guide while preserving the open museum and focus fallback', () => {
+test('a blocked right page column moves the curator page to the free side', () => {
   const h = harness();
   h.render().begin(); h.flushFrames();
   const pose = h.state.pose;
   h.state.labels[0] = { x: (1050 - pose.x) / pose.scale, y: (350 - pose.y) / pose.scale, width: 164 / pose.scale, height: 200 / pose.scale };
   h.state.rendered = pose;
   h.resize(); h.flushFrames(); h.render(); h.flushFrames();
-  assert.equal(h.render().available, false);
-  assert.equal(h.render().active, false);
+  assert.equal(h.render().available, true);
+  assert.equal(h.render().active, true);
   assert.equal(h.state.roomOpen, true);
-  assert.deepEqual(h.state.pose, camera.RESTING_MUSEUM_CAMERA);
-  assert.equal(h.focus.at(-1), 'exit');
+  assert.equal(h.panelAttributes.get('data-observation-side'), 'left');
+  assert.notDeepEqual(h.state.pose, pose);
   h.unmount();
 });
 
