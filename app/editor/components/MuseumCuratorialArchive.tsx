@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type MouseEvent } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent, type MouseEvent } from 'react';
 import {
   getAllSeasonalArtworkCatalog,
   type SeasonId,
@@ -18,6 +18,7 @@ import {
   type MuseumDetailStatus,
   type MuseumLanguage,
 } from '@/lib/museum-curatorial-archive';
+import { getCuratorialPreviewEllipseSize, getCuratorialPreviewIrisRadii, getCuratorialPreviewMaxWidth, getNormalizedPreviewPoint } from '@/lib/museum-curatorial-preview';
 import styles from './MuseumCuratorialArchive.module.css';
 
 const STATUS_LABELS: Record<MuseumDetailStatus, string> = {
@@ -89,7 +90,7 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
   const [importText, setImportText] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
   const [saveError, setSaveError] = useState(false);
-  const imageRef = useRef<HTMLImageElement>(null);
+  const [loadedPreviewImage, setLoadedPreviewImage] = useState<{ src: string; width: number; height: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -140,6 +141,14 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
   const selectedArtwork = catalog.find((artwork) => artwork.id === activeArtworkId);
   const selectedRecords = records.filter((record) => record.artworkId === activeArtworkId);
   const selectedDetail = selectedRecords.find((record) => record.id === selectedDetailId) ?? selectedRecords[0];
+  const previewImageWidth = selectedArtwork && selectedDetail && loadedPreviewImage?.src === selectedArtwork.imageUrl
+    ? loadedPreviewImage.width : selectedDetail?.referenceImage.width ?? 1;
+  const previewImageHeight = selectedArtwork && selectedDetail && loadedPreviewImage?.src === selectedArtwork.imageUrl
+    ? loadedPreviewImage.height : selectedDetail?.referenceImage.height ?? 1;
+  const previewImageMaxWidth = getCuratorialPreviewMaxWidth(previewImageWidth, previewImageHeight);
+  const previewIrisRadii = selectedDetail ? getCuratorialPreviewIrisRadii(selectedDetail) : null;
+  const focusEllipseSize = selectedDetail ? getCuratorialPreviewEllipseSize(selectedDetail.focus) : null;
+  const irisEllipseSize = previewIrisRadii ? getCuratorialPreviewEllipseSize(previewIrisRadii) : null;
 
   const parsedPreview = useMemo<ParsedPreview | null>(() => {
     if (!importText.trim()) return null;
@@ -269,12 +278,12 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
     if (!selectedDetail || !selectedArtwork) return;
     const image = event.currentTarget;
     const bounds = image.getBoundingClientRect();
-    const focusX = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
-    const focusY = Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height));
+    const point = getNormalizedPreviewPoint(event.clientX, event.clientY, bounds);
+    if (!point) return;
     const width = image.naturalWidth || selectedDetail.referenceImage.width;
     const height = image.naturalHeight || selectedDetail.referenceImage.height;
     updateSelected({
-      focus: { ...selectedDetail.focus, focusX, focusY },
+      focus: { ...selectedDetail.focus, ...point },
       referenceImage: { src: selectedArtwork.imageUrl, width, height },
     });
   };
@@ -363,10 +372,12 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
                 {!selectedDetail ? <button type="button" className={styles.secondaryButton} onClick={addDetail}>Crea una bozza curatoriale</button> : (
                   <>
                     <div className={styles.previewImageFrame}>
-                      {/* One selected artwork image is loaded at a time; focal clicks update normalized coordinates. */}
-                      {/* eslint-disable-next-line @next/next/no-img-element -- only the selected existing seasonal asset is previewed */}
-                      <img ref={imageRef} src={selectedArtwork.imageUrl} alt={`Anteprima focale: ${selectedArtwork.title}`} loading="lazy" onClick={setFocusFromImage} />
-                      <span className={styles.focusMarker} style={{ left: `${selectedDetail.focus.focusX * 100}%`, top: `${selectedDetail.focus.focusY * 100}%`, width: `${selectedDetail.focus.radiusX * 200}%`, height: `${selectedDetail.focus.radiusY * 200}%` }} aria-hidden="true" />
+                      <div className={styles.previewArtwork} style={{ width: `${previewImageMaxWidth}px`, maxWidth: '100%', aspectRatio: `${previewImageWidth} / ${previewImageHeight}` }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element -- only the selected existing seasonal asset is previewed */}
+                        <img src={selectedArtwork.imageUrl} alt={`Anteprima focale: ${selectedArtwork.title}`} loading="lazy" onClick={setFocusFromImage} onLoad={(event) => setLoadedPreviewImage({ src: selectedArtwork.imageUrl, width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} style={{ visibility: loadedPreviewImage?.src === selectedArtwork.imageUrl ? 'visible' : 'hidden' }} />
+                        <span className={styles.focusMarker} style={{ left: `${selectedDetail.focus.focusX * 100}%`, top: `${selectedDetail.focus.focusY * 100}%`, width: `${focusEllipseSize!.width}%`, height: `${focusEllipseSize!.height}%` }} aria-hidden="true" />
+                        <span className={styles.irisMarker} style={{ left: `${selectedDetail.focus.focusX * 100}%`, top: `${selectedDetail.focus.focusY * 100}%`, width: `${irisEllipseSize!.width}%`, height: `${irisEllipseSize!.height}%` }} aria-hidden="true" />
+                      </div>
                       <small>Seleziona l’immagine per spostare il punto focale</small>
                     </div>
                     {isStale(selectedDetail, selectedArtwork) ? <p className={styles.validationWarning}>L’immagine di riferimento è diversa da quella attuale. Clicca l’immagine per riallineare il punto focale alla versione corrente.</p> : null}

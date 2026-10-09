@@ -81,8 +81,11 @@
 .detailTab small, .detailTabActive small { color: #8a7a61; font-size: 9px; }
 .detailTabActive { border-color: rgba(122, 97, 62, 0.48); background: rgba(230, 220, 202, 0.48); }
 .previewImageFrame { position: relative; display: grid; place-items: center; min-height: 160px; max-height: 320px; overflow: hidden; border: 1px solid rgba(90, 71, 47, 0.17); border-radius: 7px; background: #e8e0d0; }
-.previewImageFrame img { display: block; max-width: 100%; max-height: 300px; object-fit: contain; cursor: crosshair; }
-.focusMarker { position: absolute; transform: translate(-50%, -50%); border: 1px solid rgba(255, 250, 230, 0.95); border-radius: 50%; box-shadow: 0 0 0 1px rgba(59, 46, 29, 0.56), 0 0 12px rgba(255, 244, 206, 0.62); pointer-events: none; }
+.previewArtwork { position: relative; max-height: 300px; }
+.previewArtwork img { display: block; width: 100%; height: 100%; cursor: crosshair; }
+.focusMarker, .irisMarker { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; }
+.focusMarker { border: 1px dashed rgba(83, 65, 42, 0.88); background: rgba(247, 237, 213, 0.08); box-shadow: 0 0 0 1px rgba(250, 244, 230, 0.56); }
+.irisMarker { border: 1px solid rgba(255, 250, 230, 0.96); box-shadow: inset 0 0 0 1px rgba(59, 46, 29, 0.22), 0 0 7px rgba(255, 244, 206, 0.42); }
 .previewImageFrame > small { position: absolute; right: 7px; bottom: 7px; padding: 4px 6px; border-radius: 4px; background: rgba(39, 33, 26, 0.62); color: #fff8e7; font-size: 9px; pointer-events: none; }
 .detailFields { display: grid; gap: 9px; }
 .fullField { grid-column: 1 / -1; }
