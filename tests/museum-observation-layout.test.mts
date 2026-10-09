@@ -29,6 +29,14 @@ test('plaques outside the page column or naturally outside the viewport preserve
   }
 });
 
+test('a plaque touching only the clipped outer page edge does not disable the guide', () => {
+  const panel = { x: 806, y: 115, width: 340, height: 483 };
+  const labels = [{ x: 1143, y: 200, width: 300, height: 100 }];
+  assert.deepEqual(getMuseumObservationPanelPlacement({
+    width: 1146, height: 714, panel, labels, pose: { x: 0, y: 0, scale: 1 },
+  }), { centerY: 357, maxHeight: 483 });
+});
+
 test('the page uses its existing scroll when the free interval is shorter than the curator text', () => {
   const labels = [{ x: 1100, y: 200, width: 164, height: 190 }];
   assert.deepEqual(getMuseumObservationPanelPlacement({ ...base, labels }), { centerY: 622, maxHeight: 428 });

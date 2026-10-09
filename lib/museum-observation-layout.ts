@@ -22,7 +22,10 @@ export function getMuseumObservationPanelPlacement({ width, height, panel, label
     width: rect.width * pose.scale,
     height: rect.height * pose.scale,
   })).filter(rect => rect.width > 0 && rect.height > 0
-    && rect.x < width && rect.x + rect.width > panel.x - gap
+    // A plaque clipped by the viewport edge should not block the page for a
+    // negligible overlap at that same edge. Keep the existing 18px clearance
+    // wherever the plaque and page share a visible horizontal span.
+    && rect.x < panel.x + panel.width - gap && rect.x + rect.width > panel.x + gap
     && rect.y < height - edge && rect.y + rect.height > edge);
   const blocked = obstacles.map(rect => ({ top: Math.max(edge, rect.y - gap), bottom: Math.min(height - edge, rect.y + rect.height + gap) }))
     .sort((a, b) => a.top - b.top);
