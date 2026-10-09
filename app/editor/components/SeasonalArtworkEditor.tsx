@@ -7,6 +7,7 @@ import {
   getSeasonalArtwork,
   getSeasonalArtworkById,
   getSeasonalArtworkCollection,
+  getSeasonalArtworkDatesForYear,
   getSeasonalArtworkPeriods,
   getSeasonalArtworkPostcardPosition,
   sanitizeSeasonalArtworkConfig,
@@ -725,6 +726,21 @@ export default function SeasonalArtworkEditor() {
     () => getSeasonalArtwork(rotationSeason, rotationTestDate, config),
     [config, rotationSeason, rotationTestDate],
   );
+  const rotationYear = /^\d{4}-\d{2}-\d{2}$/u.test(rotationTestDate) ? Number(rotationTestDate.slice(0, 4)) : null;
+  const rotationArtworkId = selectedArtwork?.id;
+  const rotationArtworkIsActive = selectedArtwork?.active !== false;
+  const selectedArtworkRotationDates = useMemo(
+    () => rotationArtworkId && rotationYear !== null
+      ? getSeasonalArtworkDatesForYear(rotationArtworkId, rotationYear, config)
+      : [],
+    [config, rotationArtworkId, rotationYear],
+  );
+  const selectedArtworkIsAssigned = useMemo(
+    () => rotationArtworkId
+      ? SEASONS.some(({ id }) => getSeasonalArtworkPeriods(id, config).some((period) => period.artworkIds.includes(rotationArtworkId)))
+      : false,
+    [config, rotationArtworkId],
+  );
   const rotationSeasonLabel = SEASONS.find((item) => item.id === rotationSeason)?.label ?? rotationSeason;
   const postcardDate = useMemo(() => todayInRome(), []);
   const isDirty = JSON.stringify(config) !== savedSignature;
@@ -1209,6 +1225,24 @@ export default function SeasonalArtworkEditor() {
               <span className={styles.eyebrow}>ANTEPRIMA REALE</span>
               <h3>{selectedArtwork?.title || 'Seleziona un’opera'}</h3>
               <p>{selectedArtwork ? `${selectedArtwork.artist} · ${selectedArtwork.year}` : 'Nessun quadro disponibile in questo periodo.'}</p>
+              {selectedArtwork && rotationYear !== null ? <div className={styles.assignedRotation}>
+                <span className={styles.assignedRotationLabel}>Giorno assegnato ·</span>
+                {!rotationArtworkIsActive
+                  ? <span className={styles.assignedRotationEmpty}>Opera esclusa dalla rotazione</span>
+                  : !selectedArtworkIsAssigned
+                    ? <span className={styles.assignedRotationEmpty}>Opera non assegnata</span>
+                    : selectedArtworkRotationDates.length
+                      ? <div className={styles.assignedRotationDates} aria-label={`Date assegnate nel ${rotationYear}`}>
+                        {selectedArtworkRotationDates.map((date) => <button
+                          key={date}
+                          type="button"
+                          className={styles.assignedRotationDate}
+                          aria-pressed={rotationTestDate === date}
+                          onClick={() => setRotationTestDate(date)}
+                        >{rotationDateLabel(date)}</button>)}
+                      </div>
+                      : <span className={styles.assignedRotationEmpty}>Nessuna data prevista nel {rotationYear}</span>}
+              </div> : null}
             </div>
             {selectedArtwork ? <span className={styles.previewId}>{selectedArtwork.id}</span> : null}
           </div>

@@ -1,4 +1,5 @@
 import { getSeasonalArtworkStorageUrl, isSeasonalArtworkStoragePath } from './seasonal-artwork-storage.ts';
+import { getSeason } from './date-utils.ts';
 
 export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
 
@@ -2578,6 +2579,25 @@ export function getSeasonalArtwork(
   const utcDay = Math.floor(Date.UTC(Number(year), Number(month) - 1, Number(day)) / 86_400_000);
 
   return orderedArtworks[((utcDay % orderedArtworks.length) + orderedArtworks.length) % orderedArtworks.length];
+}
+
+/** Resolve every calendar date on which an artwork wins the public rotation in a reference year. */
+export function getSeasonalArtworkDatesForYear(
+  artworkId: string,
+  year: number,
+  config: SeasonalArtworkConfig = EMPTY_SEASONAL_ARTWORK_CONFIG,
+): string[] {
+  if (!artworkId || !Number.isInteger(year) || year < 1000 || year > 9999) return [];
+  const firstDay = Date.UTC(year, 0, 1);
+  const dayCount = (Date.UTC(year + 1, 0, 1) - firstDay) / 86_400_000;
+  const dates: string[] = [];
+
+  for (let offset = 0; offset < dayCount; offset += 1) {
+    const date = new Date(firstDay + offset * 86_400_000).toISOString().slice(0, 10);
+    if (getSeasonalArtwork(getSeason(date), date, config)?.id === artworkId) dates.push(date);
+  }
+
+  return dates;
 }
 
 const ARTWORK_TRANSLATIONS: Record<string, { title?: string; collection?: string; year?: string }> = {

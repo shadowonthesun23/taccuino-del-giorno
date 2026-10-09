@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import {
   getSeasonalArtwork,
   getSeasonalArtworkCollection,
+  getSeasonalArtworkDatesForYear,
   getSeasonalArtworkPostcardPosition,
   sanitizeSeasonalArtworkConfig,
   SEASONAL_ARTWORKS,
@@ -207,6 +208,28 @@ test('seasonal rotation follows the persisted pool order within each configured 
   assert.equal(getSeasonalArtwork('autumn', '2026-09-23', config)?.id, 'goya-vendimia-otono');
   assert.equal(getSeasonalArtwork('autumn', '2026-09-24', config)?.id, 'halle-vendanges-automne');
   assert.equal(getSeasonalArtwork('autumn', '2026-09-25', config)?.id, 'poussin-automne');
+});
+
+test('year dates use the effective rotation order, edited period bounds, and active exclusions', () => {
+  const config = sanitizeSeasonalArtworkConfig({
+    artworks: { 'goya-vendimia-otono': { active: false } },
+    periods: {
+      autumn: [{
+        id: 'early-autumn',
+        start: '09-24',
+        end: '09-27',
+        artworkIds: ['goya-vendimia-otono', 'poussin-automne', 'halle-vendanges-automne'],
+      }],
+    },
+  });
+
+  assert.deepEqual(
+    getSeasonalArtworkDatesForYear('poussin-automne', 2026, config),
+    ['2026-09-24', '2026-09-26'],
+  );
+  assert.deepEqual(getSeasonalArtworkDatesForYear('goya-vendimia-otono', 2026, config), []);
+  assert.deepEqual(getSeasonalArtworkDatesForYear('unassigned-work', 2026, config), []);
+  assert.deepEqual(getSeasonalArtworkDatesForYear('poussin-automne', 999, config), []);
 });
 
 test('seasonal configuration sanitizes unknown records without creating a parallel catalogue', () => {

@@ -84,6 +84,18 @@ test('seasonal workspace keeps the catalogue, period controls and real preview s
   assert.match(seasonalCss, /@media \(max-width: 520px\)/);
 });
 
+test('seasonal selected-artwork rotation dates use the reference year and can select the real rotation-test date', () => {
+  const seasonalSource = readFileSync(new URL('../app/editor/components/SeasonalArtworkEditor.tsx', import.meta.url), 'utf8');
+  assert.match(seasonalSource, /const rotationArtworkId = selectedArtwork\?\.id/);
+  assert.match(seasonalSource, /getSeasonalArtworkDatesForYear\(rotationArtworkId, rotationYear, config\)/);
+  assert.match(seasonalSource, /Giorno assegnato ·/);
+  assert.match(seasonalSource, /aria-pressed=\{rotationTestDate === date\}/);
+  assert.match(seasonalSource, /onClick=\{\(\) => setRotationTestDate\(date\)\}/);
+  assert.match(seasonalSource, /Opera esclusa dalla rotazione/);
+  assert.match(seasonalSource, /Opera non assegnata/);
+  assert.match(seasonalSource, /Nessuna data prevista nel/);
+});
+
 test('editor uses Day Atlas typography without Segoe UI and keeps compact sizing', () => {
   assert.match(workspaceCss, /--font-instrument-sans/);
   assert.match(workspaceCss, /--font-im-fell-double-pica/);
