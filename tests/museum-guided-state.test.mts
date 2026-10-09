@@ -139,6 +139,12 @@ function harness(details?: readonly typeof detail[]) {
   return {
     state, props, focus, timers, frames, observers, mediaListeners, imageListeners, panelStyles, panelAttributes, render, flushFrames,
     resize: () => observers.forEach(observer => observer.callback()),
+    runTimer: (duration: number) => {
+      const match = [...timers.entries()].find(([, timer]) => timer.duration === duration);
+      assert.ok(match, `expected a pending ${duration}ms timer`);
+      timers.delete(match[0]);
+      match[1].callback();
+    },
     finishReturn: () => { const batch = [...timers.values()]; timers.clear(); batch.forEach(timer => timer.callback()); },
     unmount: () => effects.forEach(effect => effect.cleanup?.()),
   };
@@ -161,35 +167,88 @@ test('activation from a manually moved camera coordinates guided mode, pose and 
   h.unmount();
 });
 
-test('multiple steps move directly between measured poses, stay guided, and clamp navigation without looping', () => {
+test('multi-step navigation fades before changing sides and content, then preserves direct camera travel', () => {
   const secondary = { ...detail, id: 'second', title: 'Second note', note: 'Second text', focus: { ...detail.focus, focusX: 0.25, focusY: 0.32 } };
   const third = { ...detail, id: 'third', focus: { ...detail.focus, focusX: 0.5, focusY: 0.45 } };
   const h = harness([detail, secondary, third]);
   h.render().begin(); h.render(); h.flushFrames();
   const firstPose = h.state.pose;
   h.state.rendered = firstPose;
-  h.render().navigate(1); h.render(); h.flushFrames();
+  const firstNavigation = h.render();
+  firstNavigation.navigate(1);
+  firstNavigation.navigate(1);
+  assert.equal(h.render().pageTransition, 'out');
+  assert.equal(h.render().index, 0, 'content stays on the old detail while it fades out');
+  assert.equal(h.panelAttributes.get('data-observation-side'), 'right');
+  h.runTimer(120);
+  const rightCandidate = guidedCamera.getMuseumGuidedObservationPose({ width: 1440, height: 900,
+    image: { x: 270, y: 140, width: 900, height: 490 }, focus: secondary.focus,
+    panel: { x: 1072, y: 220, width: 368, height: 460 } });
+  assert.ok(rightCandidate);
+  h.state.labels[0] = {
+    x: (1070 - rightCandidate.x) / rightCandidate.scale,
+    y: (64 - rightCandidate.y) / rightCandidate.scale,
+    width: 380 / rightCandidate.scale,
+    height: 772 / rightCandidate.scale,
+  };
+  h.render(); h.flushFrames();
   assert.equal(h.render().detail, secondary);
   assert.equal(h.render().index, 1);
+  assert.equal(h.render().pageTransition, 'out', 'new content stays hidden until geometry is measured');
+  assert.equal(h.panelAttributes.get('data-observation-side'), 'left');
+  h.flushFrames();
+  assert.equal(h.render().pageTransition, 'in');
+  const secondPose = h.state.pose;
+  assert.notDeepEqual(secondPose, firstPose);
+  assert.notDeepEqual(secondPose, camera.RESTING_MUSEUM_CAMERA);
+  assert.ok(Object.values(secondPose).every(Number.isFinite));
+  assert.equal(h.state.mode, 'guided');
+  h.render().navigate(1);
+  assert.equal(h.render().index, 1, 'clicks during either half of the transition are ignored');
+  h.runTimer(165); h.render();
+  h.render().navigate(1);
+  assert.equal(h.render().pageTransition, 'out');
+  h.runTimer(120); h.render(); h.flushFrames(); h.flushFrames();
+  assert.equal(h.render().index, 2);
+  h.runTimer(165); h.render();
+  assert.equal(h.render().detail, third);
+  assert.equal(h.render().index, 2, 'the final step cannot move beyond the end');
   assert.equal(h.state.mode, 'guided');
   assert.equal(h.render().active, true);
-  assert.notDeepEqual(h.state.pose, firstPose);
-  assert.notDeepEqual(h.state.pose, camera.RESTING_MUSEUM_CAMERA);
-  const expected = pageLayout.getMuseumGuidedObservationLayout({ width: 1440, height: 900,
-    image: { x: 270, y: 140, width: 900, height: 490 }, focus: secondary.focus,
-    panel: { x: 1072, y: 220, width: 368, height: 460 }, labels: h.state.labels });
-  assert.deepEqual(h.state.pose, expected?.pose);
-  // Repeated clicks, even before React commits, use the latest target index.
-  const handlers = h.render();
-  handlers.navigate(1); handlers.navigate(1);
-  h.render(); h.flushFrames();
-  assert.equal(h.render().index, 2);
-  assert.equal(h.state.mode, 'guided');
-  h.render().navigate(-1); h.render(); h.flushFrames();
+  h.unmount();
+});
+
+test('closing during fade-out or fade-in cancels the page transition and stale navigation timers', () => {
+  const secondary = { ...detail, id: 'second', focus: { ...detail.focus, focusX: 0.25 } };
+  for (const closeDuring of ['out', 'in'] as const) {
+    const h = harness([detail, secondary]);
+    h.render().begin(); h.flushFrames();
+    h.render().navigate(1);
+    if (closeDuring === 'in') {
+      h.runTimer(120); h.render(); h.flushFrames(); h.flushFrames();
+      assert.equal(h.render().pageTransition, 'in');
+    } else assert.equal(h.render().pageTransition, 'out');
+    h.render().close();
+    assert.equal(h.render().pageTransition, 'idle');
+    assert.equal(h.panelAttributes.has('data-observation-transition'), false);
+    assert.equal([...h.timers.values()].some(timer => timer.duration === 120 || timer.duration === 165), false);
+    assert.equal(h.state.mode, 'room');
+    assert.deepEqual(h.state.pose, camera.RESTING_MUSEUM_CAMERA);
+    h.finishReturn();
+    h.unmount();
+  }
+});
+
+test('reduced motion switches detail immediately without scheduling page fades', () => {
+  const secondary = { ...detail, id: 'second', focus: { ...detail.focus, focusX: 0.25 } };
+  const h = harness([detail, secondary]);
+  h.state.reduced = true;
+  h.render().begin(); h.flushFrames();
+  h.render().navigate(1);
   assert.equal(h.render().index, 1);
-  h.render().navigate(-1); h.render(); h.flushFrames();
-  h.render().navigate(-1);
-  assert.equal(h.render().index, 0);
+  assert.equal(h.render().detail, secondary);
+  assert.equal(h.render().pageTransition, 'idle');
+  assert.equal([...h.timers.values()].some(timer => timer.duration === 120 || timer.duration === 165), false);
   h.unmount();
 });
 
@@ -197,7 +256,11 @@ test('close mid-journey restores the room and reopening begins at the primary, i
   for (const reduced of [false, true]) {
     const h = harness([detail, { ...detail, focus: { ...detail.focus, focusX: 0.25 } }]);
     h.state.reduced = reduced;
-    h.render().begin(); h.render().navigate(1); h.render(); h.flushFrames();
+    h.render().begin(); h.render().navigate(1);
+    if (!reduced) {
+      h.runTimer(120); h.render(); h.flushFrames(); h.flushFrames(); h.runTimer(165);
+    }
+    h.render(); h.flushFrames();
     h.render().close();
     h.render().navigate(-1);
     h.render(); h.flushFrames();
@@ -219,11 +282,14 @@ test('new content height is measured after navigation and an unusable target pre
   h.render().begin(); h.render(); h.flushFrames();
   const originalHeight = h.panelStyles.get('--museum-observation-page-max-height');
   h.render().navigate(1);
+  h.runTimer(120);
   h.state.paperHeight = 660;
   h.render(); h.flushFrames();
+  h.flushFrames(); h.runTimer(165); h.render();
   assert.notEqual(h.panelStyles.get('--museum-observation-page-max-height'), originalHeight);
   const validPose = h.state.pose;
-  h.render().navigate(1); h.render(); h.flushFrames(); h.render(); h.flushFrames();
+  h.render().navigate(1); h.runTimer(120); h.render(); h.flushFrames();
+  h.render(); h.flushFrames(); h.flushFrames(); h.runTimer(165); h.render();
   assert.equal(h.render().index, 1);
   assert.equal(h.render().detail, secondary);
   assert.equal(h.state.mode, 'guided');

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Languages, CalendarDays, BookmarkCheck, Bookmark, Sun, Moon, Monitor, SlidersHorizontal, ChevronLeft, ChevronRight, X, Search, Feather, Quote, Type, Church, Music, Telescope, ExternalLink, FileDown, ChevronDown, Sparkles, BookOpen, Mail } from 'lucide-react';
@@ -38,7 +38,7 @@ import { formatDataItaliana, formatDataMultilingua, formatUtcDate, getRomeDateIs
 import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, proxiedImageUrl, type ThemeMode } from '@/lib/browser-utils';
 import { getCanonicalBaseUrl, getCanonicalDayUrl, getHomeDayEntry, getHomeDayNavigationUrl, parsePublicDayPath, type PublicDayLocation } from '@/lib/public-urls';
 import { scheduleDayArrival } from '@/lib/day-navigation';
-import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveRenderGroups, getPublicArchiveItems } from '@/lib/archive-utils';
+import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveRenderGroups, getPublicArchiveItems, getArchiveSelectionRestorePlan, getArchiveCenteredScrollTop } from '@/lib/archive-utils';
 import ArchivePortrait from './ArchivePortrait';
 import ArchiveAuthorName from './ArchiveAuthorName';
 import { extractTranslatableText, rebuildTranslatedData } from '@/lib/daily-translation';
@@ -532,6 +532,8 @@ function NotebookHomeContent({
   const archivioScrollRef = useRef<HTMLDivElement>(null);
   const archiveSentinelRef = useRef<HTMLDivElement>(null);
   const archiveSearchRef = useRef<HTMLInputElement>(null);
+  const archiveNavigationDateRef = useRef<string | null>(initialDay?.date ?? null);
+  const archiveRestoreDateRef = useRef<string | null | undefined>(undefined);
   const wasPopoverOpenRef = useRef(false);
   const footerRef = useRef<HTMLElement>(null);
   const journalMaterialRef = useCallback((element: HTMLDivElement | null) => {
@@ -897,6 +899,7 @@ function NotebookHomeContent({
   const caricaGiorno = (dataIso: string | null, usePageTurn = false, targetSection?: string) => {
     const requestId = ++latestDayRequestId;
     pendingDayArrival.current = { requestId, anchor: targetSection };
+    archiveNavigationDateRef.current = dataIso;
     setRequestedDate(dataIso);
     if (usePageTurn) {
       setIsPreloadExiting(false);
@@ -1211,8 +1214,7 @@ function NotebookHomeContent({
     lastArchiveTriggerRef.current = trigger;
     if (!popoverOpen) {
       setArchiveHasOpened(true);
-      setArchiveVisibleCount(ARCHIVE_BATCH_SIZE);
-      if (archivioScrollRef.current) archivioScrollRef.current.scrollTop = 0;
+      archiveRestoreDateRef.current = archiveNavigationDateRef.current;
       positionArchivePopover(trigger);
     }
     setPopoverOpen((current) => !current);
@@ -1282,6 +1284,40 @@ function NotebookHomeContent({
     archiveHasOpened ? (archivioQueryPulita ? Infinity : archiveVisibleCount) : 0),
   [groupedArchivio, archiveHasOpened, archivioQueryPulita, archiveVisibleCount]);
   const archiveHasMore = !archivioQueryPulita && archiveVisibleCount < archivioFiltrato.length;
+  useLayoutEffect(() => {
+    if (!popoverOpen || archiveRestoreDateRef.current === undefined || archivioLoading) return;
+    const selectedDate = archiveRestoreDateRef.current ?? oggi;
+    const plan = getArchiveSelectionRestorePlan(archivioFiltrato, selectedDate, archiveVisibleCount, ARCHIVE_BATCH_SIZE);
+    if (!plan) {
+      archiveRestoreDateRef.current = undefined;
+      return;
+    }
+    if (!archivioQueryPulita && plan.visibleCount > archiveVisibleCount) {
+      setArchiveVisibleCount(plan.visibleCount);
+      return;
+    }
+
+    const container = archivioScrollRef.current;
+    const target = container?.querySelector<HTMLElement>(`[data-archive-date="${selectedDate}"]`);
+    if (!container || !target) {
+      archiveRestoreDateRef.current = undefined;
+      return;
+    }
+
+    const containerRect = container.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight);
+    container.scrollTop = getArchiveCenteredScrollTop({
+      currentScrollTop: container.scrollTop,
+      containerTop: containerRect.top,
+      entryTop: targetRect.top,
+      containerHeight: container.clientHeight,
+      entryHeight: targetRect.height,
+      maxScrollTop,
+    });
+    archiveRestoreDateRef.current = undefined;
+    checkArchivioScroll();
+  }, [popoverOpen, archivioLoading, archivioFiltrato, archiveVisibleCount, archiveRenderGroups, archivioQueryPulita, oggi, checkArchivioScroll]);
   const archiveDateFormatter = useMemo(() => new Intl.DateTimeFormat(
     ({ IT: 'it', EN: 'en-GB', FR: 'fr', DE: 'de', ES: 'es', PT: 'pt' }[lingua]),
     { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }), [lingua]);
@@ -1386,6 +1422,7 @@ function NotebookHomeContent({
             ref={archiveSearchRef}
             value={archivioQuery}
             onChange={(event) => {
+              archiveRestoreDateRef.current = undefined;
               setArchivioQuery(event.target.value);
               setArchiveVisibleCount(ARCHIVE_BATCH_SIZE);
               if (archivioScrollRef.current) archivioScrollRef.current.scrollTop = 0;
@@ -1423,7 +1460,7 @@ function NotebookHomeContent({
                     const isVisited = visitedArchiveDates.has(item.data);
                     return (
                       <li key={item.data}>
-                        <button onClick={() => { if (!isSelezionato) caricaGiorno(item.data, Boolean(data)); else setPopoverOpen(false); }}
+                        <button data-archive-date={item.data} onClick={() => { if (!isSelezionato) caricaGiorno(item.data, Boolean(data)); else setPopoverOpen(false); }}
                           aria-label={`${item.autore_giorno}, ${formatDataItaliana(item.data)}${isVisited ? ', già consultato' : ''}`}
                           className={`archive-entry ${
                             isSelezionato ? 'is-selected text-[#DE6B58]' : isDark ? 'text-[#D2C9B9]' : 'text-[#2A2522]'

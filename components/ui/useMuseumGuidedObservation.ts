@@ -6,6 +6,10 @@ import { getMuseumGuidedObservationLayout } from '@/lib/museum-observation-layou
 
 export type MuseumViewMode = 'room' | 'manual' | 'guided';
 type ObservationPhase = 'idle' | 'open' | 'returning';
+type ObservationPageTransition = 'idle' | 'out' | 'in';
+
+const PAGE_FADE_OUT_MS = 120;
+const PAGE_FADE_IN_MS = 165;
 
 export function useMuseumGuidedObservation({
   detail: primary, details, roomOpen, roomRef, cameraRef, imageRef, exitRef, setCameraPose, setMode, resetInteraction,
@@ -33,20 +37,55 @@ export function useMuseumGuidedObservation({
   const [available, setAvailable] = useState(false);
   const [phase, setPhase] = useState<ObservationPhase>('idle');
   const phaseRef = useRef<ObservationPhase>('idle');
+  const [pageTransition, setPageTransition] = useState<ObservationPageTransition>('idle');
+  const pageTransitionRef = useRef<ObservationPageTransition>('idle');
   const activeArtworkRef = useRef<string | null>(null);
+  const navigationTargetRef = useRef<number | null>(null);
+  const revealAfterRollbackRef = useRef(false);
   const returnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pageTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const focusFrameRef = useRef<number | null>(null);
+  const pageFrameRef = useRef<number | null>(null);
 
   const updatePhase = useCallback((next: ObservationPhase) => {
     phaseRef.current = next;
     setPhase(next);
   }, []);
+  const updatePageTransition = useCallback((next: ObservationPageTransition) => {
+    pageTransitionRef.current = next;
+    if (next === 'idle') panelRef.current?.removeAttribute('data-observation-transition');
+    else panelRef.current?.setAttribute('data-observation-transition', next);
+    setPageTransition(next);
+  }, []);
   const cancelPending = useCallback(() => {
     if (returnTimerRef.current !== null) clearTimeout(returnTimerRef.current);
+    if (pageTimerRef.current !== null) clearTimeout(pageTimerRef.current);
     if (focusFrameRef.current !== null) cancelAnimationFrame(focusFrameRef.current);
+    if (pageFrameRef.current !== null) cancelAnimationFrame(pageFrameRef.current);
     returnTimerRef.current = null;
+    pageTimerRef.current = null;
     focusFrameRef.current = null;
-  }, []);
+    pageFrameRef.current = null;
+    navigationTargetRef.current = null;
+    revealAfterRollbackRef.current = false;
+    updatePageTransition('idle');
+  }, [updatePageTransition]);
+  const revealPage = useCallback(() => {
+    if (pageFrameRef.current !== null) cancelAnimationFrame(pageFrameRef.current);
+    pageFrameRef.current = requestAnimationFrame(() => {
+      pageFrameRef.current = null;
+      if (phaseRef.current !== 'open') return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        updatePageTransition('idle');
+        return;
+      }
+      updatePageTransition('in');
+      pageTimerRef.current = setTimeout(() => {
+        pageTimerRef.current = null;
+        if (phaseRef.current === 'open') updatePageTransition('idle');
+      }, PAGE_FADE_IN_MS);
+    });
+  }, [updatePageTransition]);
   const reset = useCallback(() => {
     cancelPending();
     activeArtworkRef.current = null;
@@ -172,15 +211,26 @@ export function useMuseumGuidedObservation({
   }, [measurePose, primary, cancelPending, resetInteraction, setMode, setCameraPose, updatePhase]);
 
   const navigate = useCallback((direction: -1 | 1) => {
-    if (phaseRef.current !== 'open' || !details) return;
+    if (phaseRef.current !== 'open' || !details || pageTransitionRef.current !== 'idle') return;
     const next = indexRef.current + direction;
     if (next < 0 || next >= details.length || details[next].artworkId !== activeArtworkRef.current) return;
-    // Only the target changes: the shared CSS camera transition starts from
-    // its currently rendered position, including an interrupted movement.
     previousIndexRef.current = confirmedIndexRef.current;
-    indexRef.current = next;
-    setIndex(next);
-  }, [details]);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      indexRef.current = next;
+      setIndex(next);
+      return;
+    }
+
+    navigationTargetRef.current = next;
+    updatePageTransition('out');
+    pageTimerRef.current = setTimeout(() => {
+      pageTimerRef.current = null;
+      if (phaseRef.current !== 'open' || navigationTargetRef.current !== next) return;
+      // The panel stays faded while the new content is committed and measured.
+      indexRef.current = next;
+      setIndex(next);
+    }, PAGE_FADE_OUT_MS);
+  }, [details, updatePageTransition]);
 
   useEffect(() => {
     let frame: number | null = null;
@@ -211,22 +261,36 @@ export function useMuseumGuidedObservation({
       const layout = measurePose();
       setAvailable(Boolean(layout));
       if (phaseRef.current !== 'open') return;
-      if (!layout && previousIndexRef.current !== null) {
+      if (!layout && previousIndexRef.current !== null && indexRef.current !== previousIndexRef.current) {
         // If the new note cannot fit, retain the last usable stage, not the room.
         indexRef.current = previousIndexRef.current;
-        previousIndexRef.current = null;
+        navigationTargetRef.current = null;
+        revealAfterRollbackRef.current = true;
         setIndex(indexRef.current);
       }
       else if (!layout) close();
       else {
-        previousIndexRef.current = null;
-        confirmedIndexRef.current = indexRef.current;
         panelRef.current?.setAttribute('data-observation-side', layout.panelSide);
         panelRef.current?.style.setProperty('--museum-observation-page-center-y', `${layout.panelCenterY}px`);
         panelRef.current?.style.setProperty('--museum-observation-page-max-height', `${layout.panelMaxHeight}px`);
         const { pose } = layout;
         setCameraPose(previous => previous.scale === pose.scale && Math.abs(previous.x - pose.x) < 0.1
           && Math.abs(previous.y - pose.y) < 0.1 ? previous : pose);
+
+        if (navigationTargetRef.current === indexRef.current && pageTransitionRef.current === 'out') {
+          navigationTargetRef.current = null;
+          previousIndexRef.current = null;
+          confirmedIndexRef.current = indexRef.current;
+          revealPage();
+        } else if (revealAfterRollbackRef.current) {
+          revealAfterRollbackRef.current = false;
+          previousIndexRef.current = null;
+          confirmedIndexRef.current = indexRef.current;
+          revealPage();
+        } else if (navigationTargetRef.current === null) {
+          previousIndexRef.current = null;
+          confirmedIndexRef.current = indexRef.current;
+        }
       }
     };
     const schedule = () => {
@@ -253,9 +317,14 @@ export function useMuseumGuidedObservation({
       desktop.removeEventListener('change', schedule);
       if (frame !== null) cancelAnimationFrame(frame);
     };
-  }, [roomOpen, detail, roomRef, imageRef, exitRef, measurePose, close, reset, resetInteraction, setMode, setCameraPose]);
+  }, [roomOpen, detail, roomRef, imageRef, exitRef, measurePose, close, reset, resetInteraction, setMode, setCameraPose, revealPage]);
 
-  useEffect(() => cancelPending, [cancelPending]);
+  useEffect(() => () => {
+    if (returnTimerRef.current !== null) clearTimeout(returnTimerRef.current);
+    if (pageTimerRef.current !== null) clearTimeout(pageTimerRef.current);
+    if (focusFrameRef.current !== null) cancelAnimationFrame(focusFrameRef.current);
+    if (pageFrameRef.current !== null) cancelAnimationFrame(pageFrameRef.current);
+  }, []);
 
-  return { available, detail, index, count, navigate, phase, active: phase === 'open', transitioning: phase !== 'idle', triggerRef, panelRef, headingRef, begin, close, reset };
+  return { available, detail, index, count, navigate, phase, pageTransition, active: phase === 'open', transitioning: phase !== 'idle', triggerRef, panelRef, headingRef, begin, close, reset };
 }

@@ -12,7 +12,13 @@ import { FileDown } from 'lucide-react';
 import type { MuseumRoomExportFormat } from './museumRoomExport';
 import { getMuseumRoomPreset } from '@/lib/museum-rooms';
 import { getMuseumGuidedObservation, type MuseumGuidedObservation } from '@/lib/museum-guided-observation';
-import { getMuseumCuratorialJourney, museumCuratorialDetailToObservation, type MuseumCuratorialDetail } from '@/lib/museum-curatorial-archive';
+import {
+  createMuseumCuratorialRequestCache,
+  getMuseumCuratorialObservationCacheKey,
+  resolveMuseumCuratorialObservationPayload,
+  type CachedMuseumObservation,
+  type MuseumCuratorialObservationPayload,
+} from '@/lib/museum-curatorial-prefetch';
 import { t } from '@/lib/translation';
 import { garamond } from '@/lib/fonts';
 import { MuseumObservationIris, MuseumObservationPanel } from './MuseumGuidedObservation';
@@ -132,6 +138,7 @@ export default function ParallaxBackground({
   const roomTriggerRef = useRef<HTMLElement | null>(null);
   const [dark, setDark] = useState(false);
   const [isArtworkSolo, setIsArtworkSolo] = useState(museumPreview && hasSeasonalReveal);
+  const [museumObservationCache] = useState(() => createMuseumCuratorialRequestCache<CachedMuseumObservation>(3000));
   const [loadedMuseumObservation, setLoadedMuseumObservation] = useState<{ key: string; detail?: MuseumGuidedObservation; details?: MuseumGuidedObservation[] } | null>(
     () => museumPreview && seasonalArtwork ? { key: `${seasonalArtwork.id}\u0000${seasonalArtwork.imageUrl}`, detail: getMuseumGuidedObservation(seasonalArtwork.id, seasonalArtwork.imageUrl) } : null,
   );
@@ -148,13 +155,21 @@ export default function ParallaxBackground({
   const suppressCameraClickRef = useRef(false);
   const prevSolo = useRef(isArtworkSolo);
   const prevSoloForTransition = useRef(isArtworkSolo);
-  const requestedMuseumObservationsRef = useRef(new Set<string>());
-  const completedMuseumObservationsRef = useRef(new Set<string>());
   const observationPanelId = useId();
-  const observationKey = seasonalArtwork ? `${seasonalArtwork.id}\u0000${seasonalArtwork.imageUrl}` : '';
-  const legacyObservation = getMuseumGuidedObservation(seasonalArtwork?.id, seasonalArtwork?.imageUrl);
+  const observationArtworkId = seasonalArtwork?.id ?? '';
+  const observationImageUrl = seasonalArtwork?.imageUrl ?? '';
+  const observationKey = observationArtworkId && observationImageUrl
+    ? getMuseumCuratorialObservationCacheKey(observationArtworkId, observationImageUrl)
+    : '';
+  const legacyObservation = getMuseumGuidedObservation(observationArtworkId, observationImageUrl);
+  const cachedMuseumObservation = observationArtworkId && observationImageUrl
+    ? museumObservationCache.get(observationArtworkId, observationImageUrl)
+    : undefined;
+  const activeLoadedMuseumObservation = loadedMuseumObservation?.key === observationKey
+    ? loadedMuseumObservation
+    : cachedMuseumObservation ? { key: observationKey, ...cachedMuseumObservation } : null;
   const primaryObservation = isArtworkSolo
-    ? (loadedMuseumObservation?.key === observationKey ? loadedMuseumObservation.detail : undefined)
+    ? activeLoadedMuseumObservation?.detail
     : legacyObservation;
   const resetCameraInteraction = useCallback(() => {
     const pointerId = cameraDragRef.current?.pointerId;
@@ -173,6 +188,7 @@ export default function ParallaxBackground({
     available: canObserveDetail,
     active: isGuidedObservationActive,
     transitioning: isGuidedObservationTransitioning,
+    pageTransition: observationPageTransition,
     triggerRef: observationTriggerRef,
     panelRef: observationPanelRef,
     headingRef: observationHeadingRef,
@@ -181,7 +197,7 @@ export default function ParallaxBackground({
     reset: resetGuidedObservation,
   } = useMuseumGuidedObservation({
     detail: primaryObservation,
-    details: loadedMuseumObservation?.key === observationKey ? loadedMuseumObservation.details : undefined,
+    details: activeLoadedMuseumObservation?.details,
     roomOpen: isArtworkSolo,
     roomRef: museumRoomRef,
     cameraRef,
@@ -193,43 +209,35 @@ export default function ParallaxBackground({
   });
 
   useEffect(() => {
-    const requested = requestedMuseumObservationsRef.current;
-    const completed = completedMuseumObservationsRef.current;
-    if (!isArtworkSolo || !seasonalArtwork || !observationKey
-      || completed.has(observationKey)
-      || requested.has(observationKey)) return;
-    const currentArtwork = seasonalArtwork;
-    requested.add(observationKey);
+    if (!observationArtworkId || !observationImageUrl || !observationKey
+      || museumObservationCache.get(observationArtworkId, observationImageUrl)) return;
+
     let cancelled = false;
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 3000);
-    const fallback = legacyObservation;
-    const demo = process.env.NODE_ENV === 'development' && new URLSearchParams(window.location.search).get('museumObservationDemo') === '1';
-    void fetch(`/api/museum/curatorial-detail?artworkId=${encodeURIComponent(currentArtwork.id)}${demo ? '&museumObservationDemo=1' : ''}`, {
-      cache: 'no-store', signal: controller.signal,
-    }).then(async (response) => {
-      if (!response.ok) throw new Error('Archivio curatoriale non disponibile.');
-      const payload = await response.json() as { available?: boolean; detail?: MuseumCuratorialDetail | null; details?: MuseumCuratorialDetail[] };
-      const detail = payload.available
-        ? museumCuratorialDetailToObservation(payload.detail, currentArtwork.imageUrl)
-        : museumCuratorialDetailToObservation(payload.detail, currentArtwork.imageUrl) ?? fallback;
-      const details = getMuseumCuratorialJourney(payload.details ?? (payload.detail ? [payload.detail] : []), currentArtwork.id, currentArtwork.imageUrl)
-        .flatMap(record => museumCuratorialDetailToObservation(record, currentArtwork.imageUrl, true) ?? []);
-      if (!cancelled) setLoadedMuseumObservation({ key: observationKey, detail, details: details.length ? details : undefined });
+    const fallback = getMuseumGuidedObservation(observationArtworkId, observationImageUrl);
+    const request = museumObservationCache.acquire(observationArtworkId, observationImageUrl, async signal => {
+      const demo = process.env.NODE_ENV === 'development'
+        && new URLSearchParams(window.location.search).get('museumObservationDemo') === '1';
+      try {
+        const response = await fetch(`/api/museum/curatorial-detail?artworkId=${encodeURIComponent(observationArtworkId)}${demo ? '&museumObservationDemo=1' : ''}`, {
+          cache: 'no-store', signal,
+        });
+        if (!response.ok) throw new Error('Archivio curatoriale non disponibile.');
+        const payload = await response.json() as MuseumCuratorialObservationPayload;
+        return resolveMuseumCuratorialObservationPayload(payload, observationArtworkId, observationImageUrl, fallback);
+      } catch {
+        return { detail: fallback, details: undefined };
+      }
+    });
+    void request.promise.then(result => {
+      if (!cancelled) setLoadedMuseumObservation({ key: observationKey, ...result });
     }).catch(() => {
       if (!cancelled) setLoadedMuseumObservation({ key: observationKey, detail: fallback });
-    }).finally(() => {
-      window.clearTimeout(timeout);
-      requested.delete(observationKey);
-      if (!cancelled) completed.add(observationKey);
     });
     return () => {
       cancelled = true;
-      window.clearTimeout(timeout);
-      controller.abort();
-      requested.delete(observationKey);
+      request.release();
     };
-  }, [isArtworkSolo, observationKey, seasonalArtwork, legacyObservation]);
+  }, [museumObservationCache, observationArtworkId, observationImageUrl, observationKey]);
 
   useEffect(() => {
     if (!isArtworkSolo) return;
@@ -858,6 +866,7 @@ export default function ParallaxBackground({
               onClose={() => closeGuidedObservation()}
               index={observationIndex}
               count={observationCount}
+              navigationDisabled={observationPageTransition !== 'idle'}
               onPrevious={() => navigateObservation(-1)}
               onNext={() => navigateObservation(1)}
             />

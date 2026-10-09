@@ -54,7 +54,7 @@ export function MuseumObservationIris({ detail, active }: { detail: MuseumGuided
   );
 }
 
-export function MuseumObservationPanel({ detail, language, active, panelId, panelRef, headingRef, onClose, index = 0, count = 1, onPrevious, onNext }: {
+export function MuseumObservationPanel({ detail, language, active, panelId, panelRef, headingRef, onClose, index = 0, count = 1, navigationDisabled = false, onPrevious, onNext }: {
   detail: MuseumGuidedObservation;
   language: LanguageCode;
   active: boolean;
@@ -64,6 +64,7 @@ export function MuseumObservationPanel({ detail, language, active, panelId, pane
   onClose: () => void;
   index?: number;
   count?: number;
+  navigationDisabled?: boolean;
   onPrevious?: () => void;
   onNext?: () => void;
 }) {
@@ -89,9 +90,9 @@ export function MuseumObservationPanel({ detail, language, active, panelId, pane
       onPointerDown={event => event.stopPropagation()}
     >
       {count > 1 ? <nav className="museum-observation-navigation" aria-label={t('museumObservationEyebrow', language)}>
-        <button type="button" aria-label={t('museumObservationPrevious', language)} disabled={index === 0} onClick={onPrevious}><span aria-hidden="true">←</span></button>
+        <button type="button" aria-label={t('museumObservationPrevious', language)} aria-disabled={navigationDisabled || index === 0} disabled={index === 0} onClick={onPrevious}><span aria-hidden="true">←</span></button>
         <span aria-live="polite" aria-atomic="true">{t('museumObservationStep', language).replace('{current}', String(index + 1)).replace('{total}', String(count))}</span>
-        <button type="button" aria-label={t('museumObservationNext', language)} disabled={index === count - 1} onClick={onNext}><span aria-hidden="true">→</span></button>
+        <button type="button" aria-label={t('museumObservationNext', language)} aria-disabled={navigationDisabled || index === count - 1} disabled={index === count - 1} onClick={onNext}><span aria-hidden="true">→</span></button>
       </nav> : null}
       <div className="museum-observation-page">
         <div ref={readingRef} className="museum-observation-reading">

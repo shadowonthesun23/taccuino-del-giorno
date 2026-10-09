@@ -6,6 +6,32 @@ export function getPublicArchiveItems(items: ArchivioItem[], today: string): Arc
   return items.filter((item) => item.data <= today);
 }
 
+export function getArchiveSelectionRestorePlan(
+  items: readonly Pick<ArchivioItem, 'data'>[],
+  selectedDate: string,
+  visibleCount: number,
+  batchSize: number,
+): { index: number; visibleCount: number } | null {
+  const index = items.findIndex((item) => item.data === selectedDate);
+  if (index < 0) return null;
+  return {
+    index,
+    visibleCount: Math.max(visibleCount, Math.min(items.length, Math.max(batchSize, index + 1))),
+  };
+}
+
+export function getArchiveCenteredScrollTop({ currentScrollTop, containerTop, entryTop, containerHeight, entryHeight, maxScrollTop }: {
+  currentScrollTop: number;
+  containerTop: number;
+  entryTop: number;
+  containerHeight: number;
+  entryHeight: number;
+  maxScrollTop: number;
+}): number {
+  const centered = currentScrollTop + entryTop - containerTop - (containerHeight - entryHeight) / 2;
+  return Math.max(0, Math.min(maxScrollTop, centered));
+}
+
 export function getArchiveMonthMood(dataIso: string, lingua: LanguageCode): string {
   const month = getMonthNumber(dataIso);
   const moods: Record<number, Record<LanguageCode, string>> = {

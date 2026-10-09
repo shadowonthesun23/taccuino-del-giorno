@@ -33,6 +33,11 @@ const dependencies: Record<string, unknown> = {
   '@/lib/museum-guided-camera': { MUSEUM_OBSERVATION_DURATION_MS: 1000 },
   '@/lib/museum-guided-observation': observations,
   '@/lib/museum-curatorial-archive': curatorialArchive,
+  '@/lib/museum-curatorial-prefetch': {
+    createMuseumCuratorialRequestCache: () => ({ get: () => undefined, acquire: () => ({ promise: Promise.resolve({}), release: () => undefined }) }),
+    getMuseumCuratorialObservationCacheKey: (artworkId: string, imageUrl: string) => `${artworkId}\u0000${imageUrl}`,
+    resolveMuseumCuratorialObservationPayload: () => ({}),
+  },
   '@/lib/museum-rooms': rooms,
   '@/lib/seasonal-artwork': seasonal,
   '@/lib/public-urls': { getCanonicalSiteLabel: () => 'Day Atlas' },
@@ -81,6 +86,16 @@ test('journey controls are absent for one detail and expose bounded localized na
       assert.equal($('.museum-observation-content > .museum-observation-return').length, 1);
     }
   }
+  const temporarilyLocked = load(renderToStaticMarkup(React.createElement(presentation.MuseumObservationPanel, {
+    detail, language: 'IT', active: true, panelId: 'journey-locked', panelRef: React.createRef<HTMLElement>(), headingRef: React.createRef<HTMLHeadingElement>(),
+    onClose: () => undefined, index: 1, count: 3, navigationDisabled: true, onPrevious: () => undefined, onNext: () => undefined,
+  })));
+  const lockedButtons = temporarilyLocked('.museum-observation-navigation button');
+  assert.equal(lockedButtons.length, 2);
+  lockedButtons.each((_index, element) => {
+    assert.equal(temporarilyLocked(element).attr('aria-disabled'), 'true');
+    assert.equal(temporarilyLocked(element).attr('disabled'), undefined, 'keep focus while a page transition temporarily locks navigation');
+  });
   const $ = load(renderToStaticMarkup(React.createElement(presentation.MuseumObservationPanel, {
     detail: primary, language: 'IT', active: true, panelId: 'single', panelRef: React.createRef<HTMLElement>(), headingRef: React.createRef<HTMLHeadingElement>(), onClose: () => undefined,
   })));
@@ -441,4 +456,23 @@ test('scroll fades stay inside the exported-away paper and the chevron occupies 
   const hint = declarations('.museum-observation-scroll-hint');
   assert.equal(hint['pointer-events'], 'none');
   assert.ok(Number.parseFloat(hint.right) + Number(page.find('.museum-observation-scroll-hint').attr('width')) < 27, 'indicator is outside the text column');
+});
+
+test('multi-detail transition only fades the page and capsule while their geometry is replaced', () => {
+  for (const selector of [
+    ".museum-observation-panel[data-observation-transition='out'] .museum-observation-page",
+    ".museum-observation-panel[data-observation-transition='out'] .museum-observation-navigation",
+  ]) {
+    const style = declarations(selector);
+    assert.equal(style.opacity, '0');
+    assert.equal(style.transition, 'opacity 120ms ease-out');
+  }
+  for (const selector of [
+    ".museum-observation-panel[data-observation-transition='in'] .museum-observation-page",
+    ".museum-observation-panel[data-observation-transition='in'] .museum-observation-navigation",
+  ]) {
+    const style = declarations(selector);
+    assert.equal(style.opacity, '1');
+    assert.equal(style.transition, 'opacity 165ms ease-out');
+  }
 });

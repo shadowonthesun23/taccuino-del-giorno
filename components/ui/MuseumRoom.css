@@ -809,6 +809,16 @@
   transition: opacity 160ms ease;
 }
 .museum-observation-panel.is-active .museum-observation-navigation { opacity: 1; }
+.museum-observation-panel[data-observation-transition='out'] .museum-observation-page,
+.museum-observation-panel[data-observation-transition='out'] .museum-observation-navigation {
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+.museum-observation-panel[data-observation-transition='in'] .museum-observation-page,
+.museum-observation-panel[data-observation-transition='in'] .museum-observation-navigation {
+  opacity: 1;
+  transition: opacity 165ms ease-out;
+}
 .museum-observation-navigation button {
   min-width: 40px;
   min-height: 40px;
