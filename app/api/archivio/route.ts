@@ -30,7 +30,7 @@ export async function GET(request: Request) {
 
     const { data, error } = await supabase
       .from('contenuti_giornalieri')
-      .select('data, autore_giorno')
+      .select('data, autore_giorno, tema_guida')
       .lte('data', getRomeDateIso())
       .order('data', { ascending: false });
 

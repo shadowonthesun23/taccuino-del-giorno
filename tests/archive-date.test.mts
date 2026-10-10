@@ -42,7 +42,10 @@ test('Rome day changes at local midnight, including winter offset', () => {
 test('archive API applies date bound in the data query and prevents stale caching', async () => {
   const source = readFileSync(new URL('../app/api/archivio/route.ts', import.meta.url), 'utf8');
   assert.match(source, /import \{ getRomeDateIso \} from '@\/lib\/date-utils'/);
-  assert.match(source, /\.select\('data, autore_giorno'\)\s*\.lte\('data', getRomeDateIso\(\)\)/);
+  assert.match(source, /\.select\('data, autore_giorno, tema_guida'\)\s*\.lte\('data', getRomeDateIso\(\)\)/);
+  const portraitBranch = source.slice(source.indexOf('if (portraitDate)'), source.indexOf('const { data, error }'));
+  assert.match(portraitBranch, /\.select\('autore_giorno'\)/);
+  assert.doesNotMatch(portraitBranch, /tema_guida/);
   assert.match(source, /'Cache-Control': 'no-store'/);
   let requestedUrl: URL | undefined;
   const client = createClient('https://example.supabase.co', 'test-anon-key', {
@@ -52,18 +55,18 @@ test('archive API applies date bound in the data query and prevents stale cachin
     } },
   });
   const { data, error } = await client.from('contenuti_giornalieri')
-    .select('data, autore_giorno').lte('data', '2026-09-30').order('data', { ascending: false });
+    .select('data, autore_giorno, tema_guida').lte('data', '2026-09-30').order('data', { ascending: false });
   assert.equal(error, null);
   assert.equal(requestedUrl?.searchParams.get('data'), 'lte.2026-09-30');
   assert.deepEqual(data, items.slice(0, 2));
+  assert.equal(Object.hasOwn(data[0], 'tema_guida'), false);
 });
 
 test('rendering filters before search/grouping and today uses exact canonical date', () => {
   const source = readFileSync(new URL('../app/components/NotebookHome.tsx', import.meta.url), 'utf8');
   assert.match(source, /const oggi = getRomeDateIso\(\)/);
   assert.match(source, /getPublicArchiveItems\(archivio, oggi\)/);
-  assert.match(source, /\? archivioPubblico\.filter/);
-  assert.match(source, /: archivioPubblico, \[archivioPubblico, archivioQueryPulita\]/);
+  assert.match(source, /filterArchiveItems\(\s*archivioPubblico, archivioQueryPulita, formatDataItaliana/);
   assert.match(source, /groupByMonth\(archivioFiltrato, lingua\)/);
   assert.match(source, /const isOggi = item\.data === oggi;/);
 });

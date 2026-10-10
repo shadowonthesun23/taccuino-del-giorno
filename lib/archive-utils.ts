@@ -1,9 +1,28 @@
 import type { LanguageCode, ArchivioItem, SavedCardItem } from './types';
-import { getMonthNumber, getDayOfYearInfo, getInitials } from './date-utils.ts';
+import { getMonthNumber, getDayOfYearInfo, getInitials, normalizeArchiveText } from './date-utils.ts';
 import { SAVED_CARDS_STORAGE_KEY } from './constants.ts';
+import { normalizeGuidingTheme } from './guiding-theme.ts';
 
 export function getPublicArchiveItems(items: ArchivioItem[], today: string): ArchivioItem[] {
   return items.filter((item) => item.data <= today);
+}
+
+export function getArchiveGuidingTheme(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value : null;
+}
+
+export function filterArchiveItems(
+  items: ArchivioItem[],
+  normalizedQuery: string,
+  formatDate: (dataIso: string) => string,
+): ArchivioItem[] {
+  if (!normalizedQuery) return items;
+  return items.filter((item) => {
+    const normalizedTheme = normalizeGuidingTheme(item.tema_guida);
+    const themeText = [normalizedTheme, item.tema_guida].filter(Boolean).join(' ');
+    return normalizeArchiveText(`${item.autore_giorno} ${formatDate(item.data)} ${item.data} ${themeText}`)
+      .includes(normalizedQuery);
+  });
 }
 
 export function getArchiveSelectionRestorePlan(

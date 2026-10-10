@@ -133,6 +133,7 @@ export interface DatiTaccuino {
 export interface ArchivioItem {
   data: string;
   autore_giorno: string;
+  tema_guida?: string | null;
   foto_autore_url?: string | null;
   authorArchivePosition?: { x: number; y: number; scale: number };
 }

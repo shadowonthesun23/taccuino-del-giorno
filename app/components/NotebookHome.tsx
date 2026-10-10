@@ -38,7 +38,7 @@ import { formatDataItaliana, formatDataMultilingua, formatUtcDate, getRomeDateIs
 import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, proxiedImageUrl, type ThemeMode } from '@/lib/browser-utils';
 import { getCanonicalBaseUrl, getCanonicalDayUrl, getHomeDayEntry, getHomeDayNavigationUrl, parsePublicDayPath, type PublicDayLocation } from '@/lib/public-urls';
 import { scheduleDayArrival } from '@/lib/day-navigation';
-import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveRenderGroups, getPublicArchiveItems, getArchiveSelectionRestorePlan, getArchiveCenteredScrollTop } from '@/lib/archive-utils';
+import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveRenderGroups, getPublicArchiveItems, getArchiveGuidingTheme, filterArchiveItems, getArchiveSelectionRestorePlan, getArchiveCenteredScrollTop } from '@/lib/archive-utils';
 import ArchivePortrait from './ArchivePortrait';
 import ArchiveAuthorName from './ArchiveAuthorName';
 import { extractTranslatableText, rebuildTranslatedData } from '@/lib/daily-translation';
@@ -1273,12 +1273,9 @@ function NotebookHomeContent({
 
   const archivioQueryPulita = normalizeArchiveText(archivioQuery.trim());
   const archivioPubblico = useMemo(() => getPublicArchiveItems(archivio, oggi), [archivio, oggi]);
-  const archivioFiltrato = useMemo(() => archivioQueryPulita
-    ? archivioPubblico.filter((item) => {
-      const haystack = normalizeArchiveText(`${item.autore_giorno} ${formatDataItaliana(item.data)} ${item.data}`);
-      return haystack.includes(archivioQueryPulita);
-    })
-    : archivioPubblico, [archivioPubblico, archivioQueryPulita]);
+  const archivioFiltrato = useMemo(() => filterArchiveItems(
+    archivioPubblico, archivioQueryPulita, formatDataItaliana,
+  ), [archivioPubblico, archivioQueryPulita]);
   const groupedArchivio = useMemo(() => groupByMonth(archivioFiltrato, lingua), [archivioFiltrato, lingua]);
   const archiveRenderGroups = useMemo(() => getArchiveRenderGroups(groupedArchivio,
     archiveHasOpened ? (archivioQueryPulita ? Infinity : archiveVisibleCount) : 0),
@@ -1427,7 +1424,7 @@ function NotebookHomeContent({
               setArchiveVisibleCount(ARCHIVE_BATCH_SIZE);
               if (archivioScrollRef.current) archivioScrollRef.current.scrollTop = 0;
             }}
-            placeholder={{ IT: 'Cerca figura o data', EN: 'Search figure or date', FR: 'Rechercher une figure ou une date', DE: 'Suche nach Persönlichkeit oder Datum', ES: 'Buscar figura o fecha', PT: 'Buscar figura ou data' }[lingua] || 'Search figure or date'}
+            placeholder={{ IT: 'Cerca figura, data o tema', EN: 'Search figure, date, or theme', FR: 'Chercher figure, date ou thème', DE: 'Figur, Datum oder Thema suchen', ES: 'Buscar figura, fecha o tema', PT: 'Buscar figura, data ou tema' }[lingua] || 'Search figure, date, or theme'}
             aria-label={{ IT: 'Cerca nell’archivio', EN: 'Search archive', FR: 'Rechercher dans les archives', DE: 'Im Archiv suchen', ES: 'Buscar en el archivo', PT: 'Pesquisar no arquivo' }[lingua] || 'Search archive'}
           />
         </label>
@@ -1458,10 +1455,13 @@ function NotebookHomeContent({
                     const isOggi = item.data === oggi;
                     const isSelezionato = item.data === dataSelezionata;
                     const isVisited = visitedArchiveDates.has(item.data);
+                    const guidingTheme = getArchiveGuidingTheme(item.tema_guida);
+                    const entryLabel = [item.autore_giorno, guidingTheme, formatDataItaliana(item.data), isVisited ? 'già consultato' : null]
+                      .filter(Boolean).join(', ');
                     return (
                       <li key={item.data}>
                         <button data-archive-date={item.data} onClick={() => { if (!isSelezionato) caricaGiorno(item.data, Boolean(data)); else setPopoverOpen(false); }}
-                          aria-label={`${item.autore_giorno}, ${formatDataItaliana(item.data)}${isVisited ? ', già consultato' : ''}`}
+                          aria-label={entryLabel}
                           className={`archive-entry ${
                             isSelezionato ? 'is-selected text-[#DE6B58]' : isDark ? 'text-[#D2C9B9]' : 'text-[#2A2522]'
                           } ${isOggi ? 'is-today' : ''} ${isVisited ? 'is-visited' : ''}`}
@@ -1469,6 +1469,7 @@ function NotebookHomeContent({
                           <ArchivePortrait key={item.foto_autore_url || 'initials'} source={item.foto_autore_url} initials={getInitials(item.autore_giorno).slice(0, 2)} eager={offset + index < 8} position={item.authorArchivePosition} />
                           <span className="archive-entry-copy">
                             <ArchiveAuthorName name={item.autore_giorno} />
+                            {guidingTheme && <span className="archive-entry-theme">{guidingTheme}</span>}
                             {isOggi && <span className="archive-entry-today">{({ IT: 'Oggi', EN: 'Today', FR: 'Aujourd’hui', DE: 'Heute', ES: 'Hoy', PT: 'Hoje' }[lingua])}</span>}
                           </span>
                           <span className="archive-entry-date">{archiveDateFormatter.format(new Date(`${item.data}T12:00:00Z`))}</span>
