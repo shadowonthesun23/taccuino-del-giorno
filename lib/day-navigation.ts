@@ -1,3 +1,23 @@
+export interface DayAtlasLogoClickIntent {
+  button: number;
+  metaKey?: boolean;
+  ctrlKey?: boolean;
+  shiftKey?: boolean;
+  altKey?: boolean;
+}
+
+export function shouldInterceptDayAtlasLogoClick(event: DayAtlasLogoClickIntent): boolean {
+  return event.button === 0
+    && !event.metaKey
+    && !event.ctrlKey
+    && !event.shiftKey
+    && !event.altKey;
+}
+
+export function isDuplicatePendingDayRequest(pendingDate: string | null, nextDate: string): boolean {
+  return pendingDate === nextDate;
+}
+
 /** Invoke after the day's React commit and loading/page-turn overlays have completed. */
 export function scheduleDayArrival(
   anchor: string | undefined,

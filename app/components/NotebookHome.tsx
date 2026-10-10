@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo, type MouseEvent as ReactMouseEvent } from 'react';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Languages, CalendarDays, BookmarkCheck, Bookmark, Sun, Moon, Monitor, SlidersHorizontal, ChevronLeft, ChevronRight, X, Search, Feather, Quote, Type, Church, Music, Telescope, ExternalLink, FileDown, ChevronDown, Sparkles, BookOpen, Mail } from 'lucide-react';
@@ -37,7 +37,7 @@ import { t } from '@/lib/translation';
 import { formatDataItaliana, formatDataMultilingua, formatUtcDate, getRomeDateIso, getSavedVisitedDates, getMonthNumber, getDisplayDate, getDayOfYearInfo, getInitials, getSeason, formatExLibrisDate, isSeasonId, getMarginalia, normalizeArchiveText, parseIsoUtc } from '@/lib/date-utils';
 import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, proxiedImageUrl, type ThemeMode } from '@/lib/browser-utils';
 import { getCanonicalBaseUrl, getCanonicalDayUrl, getHomeDayEntry, getHomeDayNavigationUrl, parsePublicDayPath, type PublicDayLocation } from '@/lib/public-urls';
-import { scheduleDayArrival } from '@/lib/day-navigation';
+import { isDuplicatePendingDayRequest, scheduleDayArrival, shouldInterceptDayAtlasLogoClick } from '@/lib/day-navigation';
 import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveRenderGroups, getPublicArchiveItems, getArchiveGuidingTheme, filterArchiveItems, getArchiveSelectionRestorePlan, getArchiveCenteredScrollTop } from '@/lib/archive-utils';
 import ArchivePortrait from './ArchivePortrait';
 import ArchiveAuthorName from './ArchiveAuthorName';
@@ -506,6 +506,7 @@ function NotebookHomeContent({
   const [contentKey, setContentKey] = useState(0);
   const [isMounted, setIsMounted] = useState(false);
   const pendingDayArrival = useRef<{ requestId: number; anchor?: string } | null>(null);
+  const activeDayRequest = useRef<{ requestId: number; date: string } | null>(null);
   const [editorArtworkPreview, setEditorArtworkPreview] = useState<ReturnType<typeof sanitizeSeasonalArtworkPreview>>(undefined);
   const [editorTavolaContentsHidden, setEditorTavolaContentsHidden] = useState(false);
   const tracePreviewEnabled = process.env.NODE_ENV === 'development'
@@ -897,7 +898,11 @@ function NotebookHomeContent({
   }, [isDark]);
 
   const caricaGiorno = (dataIso: string | null, usePageTurn = false, targetSection?: string) => {
+    const todayIso = getRomeDateIso();
+    const requestDate = dataIso ?? todayIso;
+    if (activeDayRequest.current && isDuplicatePendingDayRequest(activeDayRequest.current.date, requestDate)) return;
     const requestId = ++latestDayRequestId;
+    activeDayRequest.current = { requestId, date: requestDate };
     pendingDayArrival.current = { requestId, anchor: targetSection };
     archiveNavigationDateRef.current = dataIso;
     setRequestedDate(dataIso);
@@ -909,14 +914,14 @@ function NotebookHomeContent({
       setLoading(true);
       setIsPreloadExiting(false);
     }
-    setError(null); setPopoverOpen(false); setSavedDrawerOpen(false); setTranslationsCache({}); setErroreTraduzioni(null); setShowExportCard(false); setSocialStoriesOpen(false); setSaintArtwork(null); setReadingMedia({ poesia: null, bibbia: null }); setFailedPoemImage(null); setMusicCover(null); setEditorialMedia({}); setEditorialMediaCrops({}); setApod(null); setApodLoading(false); setIsApodExpanded(false);
+    setError(null); setPopoverOpen(false); setSavedDrawerOpen(false); setTranslationsCache({}); setErroreTraduzioni(null); setTraducendo(false); setShowExportCard(false); setSocialStoriesOpen(false); setSaintArtwork(null); setReadingMedia({ poesia: null, bibbia: null }); setFailedPoemImage(null); setMusicCover(null); setEditorialMedia({}); setEditorialMediaCrops({}); setApod(null); setApodLoading(false); setIsApodExpanded(false);
     document.documentElement.style.setProperty('--reading-progress-scale', '0'); setReadingComplete(false);
     const url = dataIso ? `/api/oggi?data=${dataIso}` : '/api/oggi';
     const minimumTurnDelay = usePageTurn
       ? new Promise(resolve => window.setTimeout(resolve, 760))
       : Promise.resolve();
     Promise.all([
-      fetch(url).then(res => {
+      fetch(url, { cache: 'no-store' }).then(res => {
         if (res.status === 404) throw new DayNotFoundError();
         if (!res.ok) throw new Error('Day request failed');
         return res.json();
@@ -925,12 +930,13 @@ function NotebookHomeContent({
     ])
       .then(([dati]) => {
         if (requestId !== latestDayRequestId) return;
+        const resolvedDate = dataIso ?? (typeof dati.data === 'string' ? dati.data : todayIso);
         const remoteEditorialMedia = sanitizeEditorialMediaOverrides(dati.editorial_media);
         const remoteEditorialMediaCrops = sanitizeEditorialMediaCrops(dati.editorial_media_crops);
         const remoteShareReveals = sanitizeEditorialShareReveals(dati.editorial_share_reveals);
         const remoteShareStyles = sanitizeEditorialShareStyles(dati.editorial_share_styles);
         const remoteQuotePortrait = sanitizeQuotePortraitConfig(dati.editorial_quote_portrait);
-        const localEditorialMediaDocument = getEditorialMediaDocument(dataIso ?? oggi);
+        const localEditorialMediaDocument = getEditorialMediaDocument(resolvedDate);
         const hasRemoteEditorialMedia = Object.keys(remoteEditorialMedia).length > 0
           || Object.keys(remoteEditorialMediaCrops).length > 0 || Object.keys(remoteShareReveals).length > 0 || Object.keys(remoteShareStyles).length > 0 || Object.keys(remoteQuotePortrait).length > 0;
         const editorialMediaForDay = hasRemoteEditorialMedia
@@ -956,7 +962,10 @@ function NotebookHomeContent({
             if (requestId === latestDayRequestId) setIsPreloadExiting(false);
           }, PRELOAD_EXIT_DURATION);
         }
-        const nextUrl = getHomeDayNavigationUrl(window.location.href, dataIso, targetSection, oggi);
+        const navigationUrl = getHomeDayNavigationUrl(window.location.href, dataIso, targetSection, resolvedDate);
+        const nextUrl = !dataIso
+          ? (() => { const url = new URL(navigationUrl); url.hash = ''; return url.href; })()
+          : navigationUrl;
         window.history.replaceState(window.history.state, '', nextUrl);
         const publicDay = parsePublicDayPath(new URL(nextUrl).pathname);
         const canonical = publicDay?.date ?? dataIso;
@@ -989,16 +998,21 @@ function NotebookHomeContent({
           .finally(() => {
             if (requestId === latestDayRequestId) setApodLoading(false);
           });
-        rememberVisitedDate(dataIso ?? oggi);
+        rememberVisitedDate(resolvedDate);
         if (usePageTurn) {
           window.requestAnimationFrame(() => {
-            window.requestAnimationFrame(() => setPageTurnPhase('revealing'));
+            window.requestAnimationFrame(() => {
+              if (requestId === latestDayRequestId) setPageTurnPhase('revealing');
+            });
           });
           window.setTimeout(() => {
+            if (requestId !== latestDayRequestId) return;
+            if (activeDayRequest.current?.requestId === requestId) activeDayRequest.current = null;
             setIsTurningPage(false);
             setPageTurnPhase('idle');
           }, 820);
         } else {
+          if (activeDayRequest.current?.requestId === requestId) activeDayRequest.current = null;
           setIsTurningPage(false);
           setPageTurnPhase('idle');
         }
@@ -1071,9 +1085,16 @@ function NotebookHomeContent({
       })
       .catch((err: unknown) => {
         if (requestId !== latestDayRequestId) return;
+        activeDayRequest.current = null;
         setError(err instanceof DayNotFoundError ? 'not-found' : 'unavailable');
         setLoading(false); setIsPreloadExiting(false); setIsTurningPage(false); setPageTurnPhase('idle');
       });
+  };
+
+  const handleDayAtlasLogoClick = (event: ReactMouseEvent<HTMLAnchorElement>) => {
+    if (!shouldInterceptDayAtlasLogoClick(event)) return;
+    event.preventDefault();
+    caricaGiorno(null, true);
   };
 
   const cambiaLingua = useCallback(async (targetLang: LanguageCode) => {
@@ -1091,6 +1112,7 @@ function NotebookHomeContent({
       setData(cached);
       return;
     }
+    const dayRequestId = latestDayRequestId;
     setTraducendo(true);
     setErroreTraduzioni(null);
     try {
@@ -1098,13 +1120,16 @@ function NotebookHomeContent({
       const res = await fetch('/api/traduci', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ testi, targetLang }) });
       if (!res.ok) throw new Error('Errore nella traduzione.');
       const { traduzioni } = await res.json();
+      if (dayRequestId !== latestDayRequestId) return;
       const tradotta = rebuildTranslatedData(dataOriginale, traduzioni);
       setTranslationsCache(prev => ({ ...prev, [cacheKey]: tradotta }));
       setData(tradotta);
       setLingua(targetLang);
     } catch (e: unknown) {
-      setErroreTraduzioni(e instanceof Error ? e.message : 'Traduzione non disponibile.');
-    } finally { setTraducendo(false); }
+      if (dayRequestId === latestDayRequestId) setErroreTraduzioni(e instanceof Error ? e.message : 'Traduzione non disponibile.');
+    } finally {
+      if (dayRequestId === latestDayRequestId) setTraducendo(false);
+    }
   }, [dataOriginale, dataSelezionata, translationsCache]);
 
   useEffect(() => {
@@ -2038,14 +2063,21 @@ function NotebookHomeContent({
           <header className="journal-hero text-center relative px-4" data-scene-safe="content">
             <div className="relative z-10" data-reveal-readability>
               <div className="journal-brand-lockup">
-                {/* eslint-disable-next-line @next/next/no-img-element -- preserve the original SVG asset and its intrinsic proportions */}
-                <img
-                  src="/brand/day-atlas-lockup-writers-blood.svg"
-                  alt="Day Atlas"
-                  width={1539.942}
-                  height={300.208}
-                  draggable={false}
-                />
+                {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- preserve native modified-click behavior while ordinary clicks use the in-app day transition */}
+                <a
+                  href="/"
+                  aria-label={{ IT: 'Vai alla Home del giorno corrente', EN: 'Go to today’s home', FR: 'Accéder à la page du jour', DE: 'Zur heutigen Startseite', ES: 'Ir a la página de hoy', PT: 'Ir para a página de hoje' }[lingua] || 'Vai alla Home del giorno corrente'}
+                  onClick={handleDayAtlasLogoClick}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- preserve the original SVG asset and its intrinsic proportions */}
+                  <img
+                    src="/brand/day-atlas-lockup-writers-blood.svg"
+                    alt="Day Atlas"
+                    width={1539.942}
+                    height={300.208}
+                    draggable={false}
+                  />
+                </a>
               </div>
               <h1
                 className="journal-hero-title text-[36px] sm:text-[44px] md:text-[48px] lg:text-[52px] font-medium tracking-tight mb-2"

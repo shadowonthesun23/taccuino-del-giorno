@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { BookOpenText, CalendarRange, Check, ChevronDown, ChevronUp, CircleOff, Download, ExternalLink, Eye, GripVertical, Image as ImageIcon, Landmark, Link2, LoaderCircle, Plus, Save, Trash2, Upload, X } from 'lucide-react';
+import { BookOpenText, CalendarRange, Check, ChevronDown, ChevronUp, CircleOff, Download, ExternalLink, Eye, GripVertical, Image as ImageIcon, Landmark, Link2, LoaderCircle, Plus, Save, Search, Trash2, Upload, X } from 'lucide-react';
 import {
   EMPTY_SEASONAL_ARTWORK_CONFIG,
   getAllSeasonalArtworkCatalog,
@@ -26,6 +26,7 @@ import { EditorPanelHeader } from './EditorShell';
 import { MuseumCuratorialArchive } from './MuseumCuratorialArchive';
 import styles from './SeasonalArtworkEditor.module.css';
 import { validateDayAtlasSeasonalBackup } from '@/lib/day-atlas-seasonal-backup';
+import { filterSeasonalArtworkSearch, normalizeSeasonalArtworkSearchText } from '@/lib/seasonal-artwork-search';
 
 const SEASONS: Array<{ id: SeasonId; label: string; note: string }> = [
   { id: 'spring', label: 'Primavera', note: '21 marzo — 20 giugno' },
@@ -721,6 +722,7 @@ export default function SeasonalArtworkEditor() {
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<'success' | 'error' | 'info'>('info');
   const [selectedArtworkId, setSelectedArtworkId] = useState('');
+  const [artworkSearchQuery, setArtworkSearchQuery] = useState('');
   const [cardNavigationRequest, setCardNavigationRequest] = useState<CardNavigationRequest | null>(null);
   const [archiveNavigationRequest, setArchiveNavigationRequest] = useState<ArchiveNavigationRequest | null>(null);
   const [navigationHighlightId, setNavigationHighlightId] = useState('');
@@ -757,6 +759,23 @@ export default function SeasonalArtworkEditor() {
     const assignedIds = new Set(collection.periods.flatMap((period) => period.artworkIds));
     return collection.artworks.filter((artwork) => !assignedIds.has(artwork.id));
   }, [collection]);
+  const hasArtworkSearch = normalizeSeasonalArtworkSearchText(artworkSearchQuery).length > 0;
+  const filteredArtworks = useMemo(
+    () => filterSeasonalArtworkSearch(collection.artworks, artworkSearchQuery),
+    [artworkSearchQuery, collection.artworks],
+  );
+  const filteredArtworkIds = useMemo(() => new Set(filteredArtworks.map((artwork) => artwork.id)), [filteredArtworks]);
+  const visiblePeriods = useMemo(() => collection.periods
+    .map((period) => ({
+      ...period,
+      artworks: period.artworks.filter((artwork) => filteredArtworkIds.has(artwork.id)),
+    }))
+    .filter((period) => !hasArtworkSearch || period.artworks.length > 0),
+  [collection.periods, filteredArtworkIds, hasArtworkSearch]);
+  const visibleUnassignedArtworks = useMemo(
+    () => unassignedArtworks.filter((artwork) => filteredArtworkIds.has(artwork.id)),
+    [filteredArtworkIds, unassignedArtworks],
+  );
   const selectedArtwork = useMemo(
     () => getSeasonalArtworkById(selectedArtworkId, config) ?? collection.artworks[0],
     [collection.artworks, config, selectedArtworkId],
@@ -789,6 +808,7 @@ export default function SeasonalArtworkEditor() {
     const artwork = allCatalog.find((candidate) => candidate.id === artworkId);
     const targetSeason = seasonHint ?? artwork?.season ?? season;
     const sequence = ++navigationSequenceRef.current;
+    setArtworkSearchQuery('');
     setSeason(targetSeason);
     setSelectedArtworkId(artworkId);
     setCardNavigationRequest({ artworkId, season: targetSeason, sequence });
@@ -1337,9 +1357,41 @@ export default function SeasonalArtworkEditor() {
         ))}
       </nav>
 
+      <div className={styles.artworkSearchBlock}>
+        <label className={styles.artworkSearch}>
+          <Search aria-hidden="true" />
+          <span className={styles.screenReaderOnly}>Cerca opere per titolo, artista o anno</span>
+          <input
+            type="search"
+            value={artworkSearchQuery}
+            onChange={(event) => setArtworkSearchQuery(event.target.value)}
+            placeholder="Cerca titolo, artista o anno"
+            aria-label="Cerca opere per titolo, artista o anno"
+          />
+          {artworkSearchQuery ? (
+            <button type="button" className={styles.clearArtworkSearch} onClick={() => setArtworkSearchQuery('')} aria-label="Cancella la ricerca delle opere">
+              <X aria-hidden="true" />
+            </button>
+          ) : null}
+        </label>
+        <p className={styles.artworkSearchStatus} role="status" aria-live="polite">
+          {hasArtworkSearch
+            ? `${filteredArtworks.length} ${filteredArtworks.length === 1 ? 'opera trovata' : 'opere trovate'}`
+            : `${collection.artworks.length} opere nella stagione selezionata`}
+        </p>
+      </div>
+
       <div className={styles.collectionLayout}>
         <div className={styles.catalogColumn}>
-          {collection.periods.map((period) => (
+          {hasArtworkSearch && filteredArtworks.length === 0 ? (
+            <div className={styles.searchEmptyState}>
+              <Search aria-hidden="true" />
+              <strong>Nessuna opera corrisponde alla ricerca</strong>
+              <span>Prova con un titolo, un artista o un anno.</span>
+            </div>
+          ) : null}
+
+          {visiblePeriods.map((period) => (
             <section key={period.id} className={styles.periodSection}>
               <header className={styles.periodHeader}>
                 <div>
@@ -1347,7 +1399,9 @@ export default function SeasonalArtworkEditor() {
                   <h3>{period.label}</h3>
                   <p><CalendarRange aria-hidden="true" /> {rangeLabel(period.start, period.end)}</p>
                 </div>
-                <span className={styles.periodCount}>{period.activeCount}/{period.artworks.length} attive</span>
+                <span className={styles.periodCount}>{hasArtworkSearch
+                  ? `${period.artworks.filter((artwork) => artwork.active !== false).length}/${period.artworks.length} risultati attivi`
+                  : `${period.activeCount}/${period.artworks.length} attive`}</span>
               </header>
 
               {season === 'autumn' || period.id === season ? (
@@ -1397,7 +1451,7 @@ export default function SeasonalArtworkEditor() {
                     <ArtworkCard
                       key={artwork.id}
                       artwork={artwork}
-                      position={artworkIndex + 1}
+                      position={!hasArtworkSearch ? artworkIndex + 1 : undefined}
                       periodId={period.id}
                       selected={selectedArtwork?.id === artwork.id}
                       navigationTarget={navigationHighlightId === artwork.id}
@@ -1405,9 +1459,9 @@ export default function SeasonalArtworkEditor() {
                       onSelect={() => setSelectedArtworkId(artwork.id)}
                       onToggle={() => setConfig((current) => updateArtworkConfig(current, artwork.id, { active: artwork.active === false }))}
                       onChange={(patch) => setConfig((current) => updateArtworkConfig(current, artwork.id, patch))}
-                      onMoveEarlier={artworkIndex > 0 ? () => setConfig((current) => moveArtworkInPeriod(current, season, period.id, artwork.id, -1)) : undefined}
-                      onMoveLater={artworkIndex < period.artworks.length - 1 ? () => setConfig((current) => moveArtworkInPeriod(current, season, period.id, artwork.id, 1)) : undefined}
-                      onReorder={(draggedArtworkId, targetArtworkId) => setConfig((current) => {
+                      onMoveEarlier={!hasArtworkSearch && artworkIndex > 0 ? () => setConfig((current) => moveArtworkInPeriod(current, season, period.id, artwork.id, -1)) : undefined}
+                      onMoveLater={!hasArtworkSearch && artworkIndex < period.artworks.length - 1 ? () => setConfig((current) => moveArtworkInPeriod(current, season, period.id, artwork.id, 1)) : undefined}
+                      onReorder={!hasArtworkSearch ? (draggedArtworkId, targetArtworkId) => setConfig((current) => {
                         const currentPeriod = getSeasonalArtworkPeriods(season, current).find((candidate) => candidate.id === period.id);
                         if (!currentPeriod || draggedArtworkId === targetArtworkId) return current;
                         const nextArtworkIds = currentPeriod.artworkIds.filter((id) => id !== draggedArtworkId);
@@ -1415,7 +1469,7 @@ export default function SeasonalArtworkEditor() {
                         if (targetIndex < 0) return current;
                         nextArtworkIds.splice(targetIndex, 0, draggedArtworkId);
                         return updatePeriodArtworkOrder(current, season, period.id, nextArtworkIds);
-                      })}
+                      }) : undefined}
                       periodOptions={collection.periods}
                       replacing={uploadingArtworkId === artwork.id}
                       onReplace={(file) => void replaceArtworkImage(artwork, file)}
@@ -1434,7 +1488,7 @@ export default function SeasonalArtworkEditor() {
             </section>
           ))}
 
-          {unassignedArtworks.length ? (
+          {visibleUnassignedArtworks.length ? (
             <section className={`${styles.periodSection} ${styles.unassignedSection}`}>
               <header className={styles.periodHeader}>
                 <div>
@@ -1442,10 +1496,10 @@ export default function SeasonalArtworkEditor() {
                   <h3>Catalogo non assegnato</h3>
                   <p><CircleOff aria-hidden="true" /> Presente nel catalogo, senza una finestra della rotazione attuale.</p>
                 </div>
-                <span className={styles.periodCount}>{unassignedArtworks.length} fuori rotazione</span>
+                <span className={styles.periodCount}>{hasArtworkSearch ? `${visibleUnassignedArtworks.length} risultati` : `${unassignedArtworks.length} fuori rotazione`}</span>
               </header>
               <div className={styles.artworkGrid}>
-                {unassignedArtworks.map((artwork) => (
+                {visibleUnassignedArtworks.map((artwork) => (
                   <ArtworkCard
                     key={artwork.id}
                     artwork={artwork}

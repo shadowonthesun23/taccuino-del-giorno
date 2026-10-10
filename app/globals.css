@@ -3729,6 +3729,18 @@ html:is(.is-scrolling, .has-scrolled) .daily-correspondences:not(.correspondence
   width: clamp(175px, 16vw, 225px);
 }
 
+.journal-brand-lockup a {
+  display: block;
+  width: 100%;
+  cursor: pointer;
+}
+
+.journal-brand-lockup a:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid #DE6B58;
+  outline-offset: 4px;
+}
+
 .journal-brand-lockup img {
   display: block;
   height: auto;
