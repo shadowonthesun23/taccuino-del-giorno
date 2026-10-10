@@ -1,12 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
-import { applyEditorialContentOverrides, sanitizeEditorialContentOverrides } from '@/lib/editorial-content';
-import { getStoredEditorialShareReveals, getStoredEditorialShareStyles, getStoredQuotePortraitConfig, sanitizeEditorialMediaCrops, sanitizeEditorialMediaOverrides } from '@/lib/editorial-media';
+import { resolvePublishedEditorialDay } from '@/lib/editorial-day';
 import { getAuthorMetadata } from '@/lib/author-metadata';
 import { getFallbackContent } from '@/lib/fallback-content';
 import { normalizeAuthorWorksName, sanitizeAuthorWorksCollection } from '@/lib/author-works';
 import { sanitizeDailyTrace } from '@/lib/manual-day';
 import { normalizeGuidingTheme } from '@/lib/guiding-theme';
+import type { DatiTaccuino } from '@/lib/types';
 
 function getRomeDateIso(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -85,34 +85,22 @@ export async function GET(request: Request) {
       console.error('Errore lettura opere autore:', authorWorksError);
     }
 
-    const editorialContent = sanitizeEditorialContentOverrides(editorialContentRow?.overrides);
-    const editorialMedia = sanitizeEditorialMediaOverrides(editorialMediaRow?.overrides);
-    const isManualDay = baseData.generation_mode === 'manual';
-
-    const dataWithContent = isManualDay
-      ? baseData
-      : applyEditorialContentOverrides(baseData, editorialContent);
+    const resolved = resolvePublishedEditorialDay(baseData as DatiTaccuino,
+      editorialContentRow?.overrides, editorialMediaRow?.overrides, editorialMediaRow?.crops, authorMetadata);
     const dataWithTrace = {
-      ...dataWithContent,
-      tema_guida: normalizeGuidingTheme(dataWithContent.tema_guida),
-      traccia_giorno: dataWithContent.traccia_giorno == null
+      ...resolved.data,
+      tema_guida: normalizeGuidingTheme(resolved.data.tema_guida),
+      traccia_giorno: resolved.data.traccia_giorno == null
         ? null
-        : sanitizeDailyTrace(dataWithContent.traccia_giorno),
+        : sanitizeDailyTrace(resolved.data.traccia_giorno),
     };
 
     return NextResponse.json(
       {
         ...dataWithTrace,
-        foto_autore_url: authorMetadata.imageUrl ?? dataWithTrace.foto_autore_url ?? null,
-        autore_data_nascita: authorMetadata.birthDate ?? dataWithTrace.autore_data_nascita ?? null,
-        autore_data_decesso: authorMetadata.deathDate ?? dataWithTrace.autore_data_decesso ?? null,
-        autore_genere: authorMetadata.gender,
-        editorial_media: editorialMedia,
-        editorial_media_crops: sanitizeEditorialMediaCrops(editorialMediaRow?.crops),
-        editorial_share_reveals: getStoredEditorialShareReveals(editorialMediaRow?.crops),
-        editorial_share_styles: getStoredEditorialShareStyles(editorialMediaRow?.crops),
-        editorial_quote_portrait: getStoredQuotePortraitConfig(editorialMediaRow?.crops),
-        editorial_content: isManualDay ? {} : editorialContent,
+        editorial_media: resolved.media,
+        editorial_media_crops: resolved.crops,
+        editorial_content: resolved.content,
         author_works_collection: sanitizeAuthorWorksCollection(
           authorWorksRow?.collection,
           baseData.autore_giorno,

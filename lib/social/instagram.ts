@@ -3,6 +3,7 @@ import type { AuthorMetadata } from '../author-metadata';
 import { getAuthorQualification } from '../author-description.ts';
 import { getAuthorAnniversaryContext } from '../author-presentation.ts';
 import type { SeasonalArtwork } from '../seasonal-artwork';
+import type { EditorialMediaCrops, EditorialMediaOverrides } from '../editorial-media';
 
 export const INSTAGRAM_STYLES = ['editoriale', 'riflessivo', 'essenziale'] as const;
 export type InstagramStyle = typeof INSTAGRAM_STYLES[number];
@@ -12,6 +13,8 @@ export type InstagramDay = {
   data: DatiTaccuino;
   authorMetadata: AuthorMetadata;
   seasonalArtwork: SeasonalArtwork | null;
+  editorialMedia?: EditorialMediaOverrides;
+  editorialMediaCrops?: EditorialMediaCrops;
 };
 
 export function normalizeInstagramHashtag(value: string) {

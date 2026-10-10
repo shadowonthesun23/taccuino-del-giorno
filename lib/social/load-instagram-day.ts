@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { createAdminClient } from '@/lib/supabase/admin';
-import { applyEditorialContentOverrides, sanitizeEditorialContentOverrides } from '@/lib/editorial-content';
+import { resolvePublishedEditorialDay } from '@/lib/editorial-day';
 import { getAuthorMetadata } from '@/lib/author-metadata';
 import { getSeason } from '@/lib/date-utils';
 import { getSeasonalArtwork } from '@/lib/seasonal-artwork';
@@ -15,17 +15,22 @@ export async function loadInstagramDay(date: string): Promise<InstagramDay | nul
   const { data: row, error } = await supabase.from('contenuti_giornalieri').select('*').eq('data', date).maybeSingle();
   if (error) throw error;
   if (!row) return null;
-  const [content, metadata, config] = await Promise.all([
+  const [content, media, metadata, config] = await Promise.all([
     row.generation_mode === 'manual' ? Promise.resolve(null)
       : supabase.from('editorial_content_overrides').select('overrides').eq('data', date).maybeSingle(),
+    supabase.from('editorial_media_overrides').select('overrides, crops').eq('data', date).maybeSingle(),
     getAuthorMetadata(row.autore_giorno || ''),
     getSeasonalArtworkConfig(),
   ]);
   if (content?.error) throw content.error;
-  const data = row.generation_mode === 'manual' ? row as DatiTaccuino
-    : applyEditorialContentOverrides(row as DatiTaccuino, sanitizeEditorialContentOverrides(content?.data?.overrides));
+  if (media.error) throw media.error;
+  const resolved = resolvePublishedEditorialDay(row as DatiTaccuino, content?.data?.overrides,
+    media.data?.overrides, media.data?.crops, metadata);
+  const data = resolved.data;
   return {
     date, data,
+    editorialMedia: resolved.media,
+    editorialMediaCrops: resolved.crops,
     authorMetadata: {
       ...metadata,
       birthDate: metadata.birthDate ?? data.autore_data_nascita ?? null,

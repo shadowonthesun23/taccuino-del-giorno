@@ -66,7 +66,7 @@ test('drag follows the finger at desktop and mobile preview scales and preserves
 
 test('opening /social has no Story rasterization; all sections share the same day and date-keyed lifetime', () => {
   const social = readFileSync(new URL('../app/social/SocialClient.tsx', import.meta.url), 'utf8');
-  assert.match(social, /<div key=\{date\}><InstagramCarousel day=\{day\} \/><InstagramCaption day=\{day\} \/><InstagramStory key=\{instagramStoryIdentity\(day\)\} day=\{day\} \/>/);
+  assert.match(social, /<div key=\{date\} id="opera-del-giorno"><InstagramCarousel day=\{day\} \/><InstagramCaption day=\{day\} \/><InstagramStory key=\{instagramStoryIdentity\(day\)\} day=\{day\} \/>/);
   const story = readFileSync(new URL('../app/social/InstagramStory.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(story, /SocialStories|social-preview|type="date"|loadInstagramDay|getSeasonalArtwork\(/);
   assert.equal((story.match(/renderInstagramStoryBlob\(source\)/gu) || []).length, 1);

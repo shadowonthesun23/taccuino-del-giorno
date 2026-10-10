@@ -74,6 +74,11 @@ function fixture(mode: 'manual' | 'automatic' = 'manual') {
         if (name === '@/lib/manual-day') return manualDay;
         if (name === '@/lib/editorial-content') return editorialContent;
         if (name === '@/lib/guiding-theme') return { normalizeGuidingTheme };
+        if (name === '@/lib/editorial-day') return { resolvePublishedEditorialDay: (row: Record<string, unknown>, overrides: unknown) => {
+          const content = row.generation_mode === 'manual' ? {} : editorialContent.sanitizeEditorialContentOverrides(overrides);
+          return { data: row.generation_mode === 'manual' ? row : editorialContent.applyEditorialContentOverrides(row as never, content),
+            media: {}, crops: {}, content };
+        } };
         if (name === '@/lib/editorial-media') return {
           sanitizeEditorialMediaOverrides: () => ({}), sanitizeEditorialMediaCrops: () => ({}),
           getStoredEditorialShareReveals: () => ({}), getStoredEditorialShareStyles: () => ({}), getStoredQuotePortraitConfig: () => ({}),

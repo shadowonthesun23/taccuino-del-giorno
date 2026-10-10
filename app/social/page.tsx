@@ -6,7 +6,7 @@ import SocialClient from './SocialClient';
 import { SOCIAL_BOOTSTRAP_SCRIPT } from '@/lib/social/client-bootstrap';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Social · Instagram | Day Atlas', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'Studio di esportazione | Day Atlas', robots: { index: false, follow: false } };
 
 export default async function SocialPage({ searchParams }: { searchParams: Promise<{ data?: string }> }) {
   const params = await searchParams;

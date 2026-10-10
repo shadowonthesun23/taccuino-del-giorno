@@ -20,6 +20,7 @@ const state = {
   userId: 'editor-test', day: fixture as InstagramDay | null, loads: [] as string[], prompts: [] as string[], response: validThought,
   savedRow: { ...fixture.data, generation_mode: 'automatic' } as Record<string, unknown> | null,
   overrides: { citazione: { testo: 'Testo editoriale corretto.' } }, tables: [] as string[], readError: false,
+  mediaDocument: { overrides: {} as Record<string, unknown>, crops: {} as Record<string, unknown> },
   aiErrors: [] as Array<{ status?: number; name?: string; message?: string }>, rawResponse: null as string | null,
   models: [] as string[], modelConfigs: [] as Record<string, unknown>[], dayError: false,
   hang: false, signals: [] as AbortSignal[],
@@ -31,7 +32,7 @@ const mocks: Record<string, string> = {
   '@/lib/social/load-instagram-day': 'export const loadInstagramDay = async (date) => {globalThis.instagramTestState.loads.push(date);if(globalThis.instagramTestState.dayError)throw new Error("private database failure");return globalThis.instagramTestState.day;};',
   '@google/generative-ai': 'export const SchemaType={OBJECT:"object",STRING:"string"};export class GoogleGenerativeAI {getGenerativeModel(config) {const s=globalThis.instagramTestState;s.models.push(config.model);s.modelConfigs.push(config.generationConfig);return {generateContent: async (prompt,options) => {s.prompts.push(prompt);s.signals.push(options.signal);if(s.hang)await new Promise(()=>{});if(s.aiErrors.length)throw s.aiErrors.shift();return {response:{text:()=>s.rawResponse??JSON.stringify({thought:s.response})}};}};}}',
   '@supabase/ssr': 'export const createServerClient = (url,key,options) => ({auth:{getClaims:async()=>{options.cookies.setAll([{name:"session",value:"fresh",options:{}}],{"cache-control":"private, no-store"});return {data:{claims:{sub:globalThis.instagramTestState.userId}}};}}});',
-  '@/lib/supabase/admin': 'export const createAdminClient = () => ({from:(table)=>{globalThis.instagramTestState.tables.push(table); const query={select:()=>query,eq:()=>query,maybeSingle:async()=>({data:table==="contenuti_giornalieri"?globalThis.instagramTestState.savedRow:{overrides:globalThis.instagramTestState.overrides},error:globalThis.instagramTestState.readError?new Error("Database read failed"):null})};return query;}});',
+  '@/lib/supabase/admin': 'export const createAdminClient = () => ({from:(table)=>{globalThis.instagramTestState.tables.push(table); const query={select:()=>query,eq:()=>query,maybeSingle:async()=>({data:table==="contenuti_giornalieri"?globalThis.instagramTestState.savedRow:table==="editorial_media_overrides"?globalThis.instagramTestState.mediaDocument:{overrides:globalThis.instagramTestState.overrides},error:globalThis.instagramTestState.readError?new Error("Database read failed"):null})};return query;}});',
   '@/lib/author-metadata': 'export const getAuthorMetadata = async () => ({birthDate:null,deathDate:null,imageUrl:null,gender:"unknown"});',
   '@/lib/seasonal-artwork-server': 'export const getSeasonalArtworkConfig = async () => ({artworks:{},periods:{}});',
 };
@@ -65,6 +66,7 @@ beforeEach(() => {
   delete process.env.GEMINI_MODEL;
   state.userId = 'editor-test'; state.day = fixture; state.loads = []; state.prompts = []; state.response = validThought;
   state.savedRow = { ...fixture.data, generation_mode: 'automatic' }; state.tables = []; state.readError = false;
+  state.mediaDocument = { overrides: {}, crops: {} };
   state.aiErrors = []; state.rawResponse = null; state.models = []; state.modelConfigs = []; state.dayError = false;
   state.hang = false; state.signals = [];
 });
@@ -251,16 +253,27 @@ test('thought API authorizes the actual browser host on localhost and arbitrary 
 });
 
 test('day loader reuses editorial overrides for automatic days and preserves exact manual content', async () => {
+  state.mediaDocument = { overrides: { autore: 'https://example.test/figure.webp', poesia: 'https://example.test/poem.webp',
+    santi: 'https://example.test/saint.webp', poesia_artwork_author: 'Fotografo' },
+  crops: { tavola_poesia: { x: 31, y: 60, zoom: 1.2 }, tavola_santi: { x: 42, y: 18, zoom: 1.3 },
+    share_styles: { poem: { classic: true, material: true, defaultStyle: 'material' } },
+    quote_portrait: { blendMode: 'darken' } } };
   const automatic = await loadInstagramDay('2026-09-30');
   assert.equal(automatic?.data.citazione.testo, 'Testo editoriale corretto.');
-  assert.deepEqual(state.tables, ['contenuti_giornalieri', 'editorial_content_overrides']);
+  assert.equal(automatic?.data.foto_autore_url, 'https://example.test/figure.webp');
+  assert.equal(automatic?.editorialMedia?.poesia, 'https://example.test/poem.webp');
+  assert.equal(automatic?.editorialMedia?.santi, 'https://example.test/saint.webp');
+  assert.deepEqual(automatic?.editorialMediaCrops?.tavola_poesia, { x: 31, y: 60, zoom: 1.2 });
+  assert.equal(automatic?.data.editorial_share_styles?.poem?.defaultStyle, 'material');
+  assert.equal(automatic?.data.editorial_quote_portrait?.blendMode, 'darken');
+  assert.deepEqual(state.tables, ['contenuti_giornalieri', 'editorial_content_overrides', 'editorial_media_overrides']);
   assert.ok(automatic?.seasonalArtwork?.imageUrl);
   const artwork = automatic!.seasonalArtwork!;
   assert.ok(composeInstagramCaption(automatic!).includes(`Opera del giorno: ${artwork.title}, ${artwork.artist} (${artwork.year}).`));
   state.savedRow = { ...fixture.data, generation_mode: 'manual' }; state.tables = [];
   const manual = await loadInstagramDay('2026-09-30');
   assert.equal(manual?.data.citazione.testo, fixture.data.citazione.testo);
-  assert.deepEqual(state.tables, ['contenuti_giornalieri']);
+  assert.deepEqual(state.tables, ['contenuti_giornalieri', 'editorial_media_overrides']);
 });
 
 test('day loader returns no day for missing records and fails explicitly on database errors', async () => {

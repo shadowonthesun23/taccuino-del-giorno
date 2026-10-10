@@ -29,13 +29,15 @@
 .root button:hover { background: rgb(115 94 59 / 0.08); }
 .root button:disabled { opacity: 0.5; cursor: default; }
 .root :is(button, input, textarea, a, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-.header, .dateNav, .section, .loadState, .root > .error { max-width: 1100px; margin-inline: auto; }
+.header, .dateNav, .sectionNav, .editorialSection, .section, .loadState, .root > .error { max-width: 1100px; margin-inline: auto; }
 .header { display: flex; flex-wrap: wrap; gap: 18px; justify-content: space-between; align-items: center; padding-bottom: 22px; border-bottom: 1px solid var(--rule); }
 .brand { color: var(--ink); font-size: 42px; line-height: 1.15; text-decoration: none; }
 .header h1 { font-size: 21px; font-weight: normal; margin: 6px 0 0; }
 .header h1 span { color: var(--muted); }
 .headerActions { display: flex; gap: 10px; align-items: center; }
-.dateNav { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px auto; gap: 8px; align-items: end; padding-block: 24px 8px; }
+.dateNav { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; padding-block: 24px 8px; }
+.dateNavDay { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; gap: 8px; align-items: end; width: 100%; }
+.dateNavActions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
 .dateNav button { padding-inline: 8px; }
 .dateNav label { min-width: 0; }
 .dateLabel { display: block; color: var(--muted); font-size: 14px; margin-bottom: 4px; }
@@ -79,13 +81,32 @@
 .future { opacity: 0.7; border-bottom: 0; }
 .future p { color: var(--muted); }
 .loadState { padding-block: 30px; }
+.sectionNav { display: flex; gap: 8px; padding-block: 16px; border-bottom: 1px solid var(--rule); }
+.sectionNav button { flex: 1 1 0; min-width: 0; font-size: 16px; }
+.sectionNav button[aria-current="page"] { color: var(--accent); border-color: var(--accent); background: rgb(138 73 51 / 0.08); }
+.editorialSection { padding-block: 28px 48px; }
+.editorialIntro { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 24px; margin-bottom: 18px; }
+.editorialIntro h2 { margin: 0; font-size: clamp(28px, 5vw, 38px); font-weight: normal; }
+.editorialIntro p { margin: 0; color: var(--muted); font-size: 16px; }
+.editorialList { display: grid; gap: 10px; }
+.editorialCard { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-width: 0; padding: 18px; border: 1px solid var(--rule); background: rgb(255 253 244 / 0.26); box-shadow: 0 3px 12px rgb(47 35 20 / 0.035); }
+.editorialIndex { align-self: start; color: var(--accent); font-size: 13px; padding-top: 5px; }
+.editorialCopy { min-width: 0; }
+.editorialCopy h3 { margin: 0 0 6px; font-size: 24px; font-weight: normal; }
+.editorialExcerpt { margin: 0; font-size: 18px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.editorialDetail { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+.editorialShare { min-width: 46px; text-align: center; }
+.editorialShare > span { display: inline-block; max-width: 110px; color: var(--muted); font-size: 13px; }
+.root .editorialShare :global(button.card-save-button) { position: relative; top: auto; right: auto; width: 46px; height: 46px; min-height: 46px; padding: 0; opacity: 1; pointer-events: auto; }
+:global(.dark) .editorialCard, :global([data-theme="dark"]) .editorialCard { background: rgb(255 245 220 / 0.025); }
 :global(.dark) .root, :global([data-theme="dark"]) .root { --paper: #211d18; --ink: #eadcc6; --muted: #baa98f; --rule: #605140; --accent: #c38a68; }
 :global(.dark) .caption, :global([data-theme="dark"]) .caption { background: rgb(12 10 8 / 0.16); }
 :global(.dark) .root button.primary, :global([data-theme="dark"]) .root button.primary { color: #211d18; }
 @media (min-width: 760px) {
   .root { padding: 40px; }
   .brand { font-size: 54px; }
-  .dateNav { grid-template-columns: 48px 240px 48px 80px; justify-content: start; }
+  .dateNavDay { grid-template-columns: 48px 240px 48px; width: auto; }
+  .dateNavActions { grid-template-columns: 80px 100px; width: auto; }
   .carouselLayout { grid-template-columns: minmax(0, 1fr) minmax(240px, 0.7fr); gap: 48px; }
   .styles { max-width: 520px; }
   .caption { min-height: 410px; }

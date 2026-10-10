@@ -13,6 +13,7 @@ import ThemeModeControl from '@/app/components/ThemeModeControl';
 import InstagramCarousel from './InstagramCarousel';
 import InstagramCaption from './InstagramCaption';
 import InstagramStory from './InstagramStory';
+import EditorialCards from './EditorialCards';
 import styles from './social.module.css';
 
 function adjacentDate(date: string, delta: number) {
@@ -27,6 +28,7 @@ export default function SocialClient({ initialDate }: { initialDate: string }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [retry, setRetry] = useState(0);
+  const [section, setSection] = useState<'artwork' | 'cards'>('artwork');
 
   useEffect(() => {
     markSocialClientMounted();
@@ -39,6 +41,16 @@ export default function SocialClient({ initialDate }: { initialDate: string }) {
     });
   }, [date, retry]);
 
+  useEffect(() => {
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setLoading(true); setError(''); setDay(null); setRetry(value => value + 1);
+      }
+    };
+    window.addEventListener('pageshow', restore);
+    return () => window.removeEventListener('pageshow', restore);
+  }, []);
+
   function selectDate(next: string) {
     if (!isValidIsoDate(next) || next === date) return;
     setLoading(true); setError(''); setDay(null);
@@ -46,25 +58,38 @@ export default function SocialClient({ initialDate }: { initialDate: string }) {
     window.history.replaceState(null, '', `/social?data=${next}`);
   }
 
+  function refresh() { setLoading(true); setError(''); setDay(null); setRetry(value => value + 1); }
+
   return <main id="social-client-root" className={`${styles.root} ${garamond.className} ${garamond.variable}`}>
     <header className={styles.header}>
-      <div><Link href="/" className={`${styles.brand} ${janeAust.className}`}>Day Atlas</Link><h1>Social <span>· Instagram</span></h1></div>
+      <div><Link href="/" className={`${styles.brand} ${janeAust.className}`}>Day Atlas</Link><h1>Studio di esportazione</h1></div>
       <div className={styles.headerActions}><Link href="/editor">Editor</Link><ThemeModeControl /></div>
     </header>
     <nav className={styles.dateNav} aria-label="Data della giornata">
-      <button type="button" onClick={() => selectDate(adjacentDate(date, -1))} aria-label="Giorno precedente">←</button>
-      <label><span className={styles.dateLabel}>Giornata</span><input type="date" value={date} aria-label="Scegli la data" onChange={(event) => selectDate(event.target.value)} /></label>
-      <button type="button" onClick={() => selectDate(adjacentDate(date, 1))} aria-label="Giorno successivo">→</button>
-      <button type="button" onClick={() => {
-        try { selectDate(getRomeDateIso()); }
-        catch { setLoading(false); setError(SOCIAL_OPEN_ERROR); }
-      }}>Oggi</button>
+      <div className={styles.dateNavDay}>
+        <button type="button" onClick={() => selectDate(adjacentDate(date, -1))} aria-label="Giorno precedente">←</button>
+        <label><span className={styles.dateLabel}>Giornata</span><input type="date" value={date} aria-label="Scegli la data" onChange={(event) => selectDate(event.target.value)} /></label>
+        <button type="button" onClick={() => selectDate(adjacentDate(date, 1))} aria-label="Giorno successivo">→</button>
+      </div>
+      <div className={styles.dateNavActions}>
+        <button type="button" onClick={() => {
+          try { selectDate(getRomeDateIso()); }
+          catch { setLoading(false); setError(SOCIAL_OPEN_ERROR); }
+        }}>Oggi</button>
+        <button type="button" onClick={refresh} aria-label="Aggiorna i dati pubblicati">Aggiorna</button>
+      </div>
+    </nav>
+    <nav className={styles.sectionNav} aria-label="Sezioni dello studio">
+      <button type="button" aria-current={section === 'artwork' ? 'page' : undefined} onClick={() => setSection('artwork')}>Opera del giorno</button>
+      <button type="button" aria-current={section === 'cards' ? 'page' : undefined} onClick={() => setSection('cards')}>Card editoriali</button>
     </nav>
     {loading ? <p id="social-initial-loading" role="status" className={styles.loadState}>Apro la giornata…</p> : null}
     <div id="social-bootstrap-error" hidden className={styles.error} role="alert" suppressHydrationWarning>
       <p>{SOCIAL_OPEN_ERROR}</p><a href={`/social?data=${date}`}>Riprova</a>
     </div>
     {error ? <div className={styles.error} role="alert"><p>{error}</p><button type="button" onClick={() => { setLoading(true); setError(''); setRetry((value) => value + 1); }}>Riprova</button></div> : null}
-    {day && day.date === date && !loading ? <div key={date}><InstagramCarousel day={day} /><InstagramCaption day={day} /><InstagramStory key={instagramStoryIdentity(day)} day={day} /></div> : null}
+    {day && day.date === date && !loading ? section === 'artwork'
+      ? <div key={date} id="opera-del-giorno"><InstagramCarousel day={day} /><InstagramCaption day={day} /><InstagramStory key={instagramStoryIdentity(day)} day={day} /></div>
+      : <EditorialCards key={date} day={day} /> : null}
   </main>;
 }

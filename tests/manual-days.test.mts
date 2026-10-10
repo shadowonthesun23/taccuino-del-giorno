@@ -230,7 +230,8 @@ test('generation guard executes before Gemini and external editorial retrieval',
 
 test('manual days ignore editorial content overrides in the public day API', () => {
   const source = readFileSync(new URL('../app/api/oggi/route.ts', import.meta.url), 'utf8');
-  assert.match(source, /const isManualDay = baseData\.generation_mode === 'manual'/);
-  assert.match(source, /isManualDay\s*\? baseData\s*:\s*applyEditorialContentOverrides/);
-  assert.match(source, /editorial_content: isManualDay \? \{\} : editorialContent/);
+  const resolver = readFileSync(new URL('../lib/editorial-day.ts', import.meta.url), 'utf8');
+  assert.match(source, /resolvePublishedEditorialDay\(baseData/);
+  assert.match(resolver, /row\.generation_mode === 'manual' \? row : applyEditorialContentOverrides\(row, content\)/);
+  assert.match(resolver, /row\.generation_mode === 'manual' \? \{\} : content/);
 });
