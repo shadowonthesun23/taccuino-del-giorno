@@ -2,6 +2,7 @@ import { getSeasonalArtworkStorageUrl, isSeasonalArtworkStoragePath } from './se
 import { getSeason } from './date-utils.ts';
 
 export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
+export const SEASONAL_ARTWORK_SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const satisfies readonly SeasonId[];
 
 export type SeasonalArtworkLinkKind = 'museum' | 'source';
 export type SeasonalArtworkTone = 'bright' | 'balanced' | 'dense';
@@ -92,6 +93,25 @@ export const EMPTY_SEASONAL_ARTWORK_CONFIG: SeasonalArtworkConfig = {
   artworks: {},
   periods: {},
 };
+
+export function removeUploadedArtworkConfig(
+  current: SeasonalArtworkConfig,
+  artworkId: string,
+): SeasonalArtworkConfig {
+  const remainingArtworks = Object.fromEntries(
+    Object.entries(current.artworks).filter(([id]) => id !== artworkId),
+  ) as SeasonalArtworkConfig['artworks'];
+  const periods = Object.fromEntries(
+    Object.entries(current.periods).map(([season, seasonPeriods]) => [
+      season,
+      seasonPeriods?.map((period) => ({
+        ...period,
+        ...(period.artworkIds ? { artworkIds: period.artworkIds.filter((id) => id !== artworkId) } : {}),
+      })),
+    ]),
+  ) as SeasonalArtworkConfig['periods'];
+  return { ...current, artworks: remainingArtworks, periods };
+}
 
 export const SEASONAL_ARTWORKS: Partial<Record<SeasonId, readonly SeasonalArtwork[]>> = {
   spring: [
@@ -2493,7 +2513,7 @@ export function getAllSeasonalArtworkCatalog(
   config: SeasonalArtworkConfig = EMPTY_SEASONAL_ARTWORK_CONFIG,
 ): SeasonalArtwork[] {
   const byId = new Map<string, SeasonalArtwork>();
-  for (const season of Object.keys(SEASONAL_ARTWORKS) as SeasonId[]) {
+  for (const season of SEASONAL_ARTWORK_SEASONS) {
     for (const artwork of getSeasonalArtworkCollection(season, config).artworks) {
       if (!byId.has(artwork.id)) byId.set(artwork.id, { ...artwork, season: artwork.season ?? season });
     }

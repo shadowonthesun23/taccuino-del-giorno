@@ -44,6 +44,7 @@ export async function GET(request: Request) {
       available: true,
       catalogReady,
       records: withMuseumCuratorialPrototypes(records),
+      persistedRecords: records,
       catalogCount: catalog.length,
       invalidRecords: (data?.length ?? 0) - records.length,
       message: catalogReady ? null : 'Catalogo stagionale non disponibile: importazione e salvataggio disabilitati.',

@@ -1,12 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { CalendarRange, Check, ChevronDown, ChevronUp, CircleOff, ExternalLink, Eye, GripVertical, Image as ImageIcon, Landmark, Link2, LoaderCircle, Plus, Save, Trash2, Upload, X } from 'lucide-react';
+import { BookOpenText, CalendarRange, Check, ChevronDown, ChevronUp, CircleOff, Download, ExternalLink, Eye, GripVertical, Image as ImageIcon, Landmark, Link2, LoaderCircle, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import {
   EMPTY_SEASONAL_ARTWORK_CONFIG,
+  getAllSeasonalArtworkCatalog,
   getSeasonalArtwork,
   getSeasonalArtworkById,
   getSeasonalArtworkCollection,
+  removeUploadedArtworkConfig,
   getSeasonalArtworkDatesForYear,
   getSeasonalArtworkPeriods,
   getSeasonalArtworkPostcardPosition,
@@ -23,6 +25,7 @@ import type { SeasonalArtworkStorageAsset } from '@/lib/seasonal-artwork-storage
 import { EditorPanelHeader } from './EditorShell';
 import { MuseumCuratorialArchive } from './MuseumCuratorialArchive';
 import styles from './SeasonalArtworkEditor.module.css';
+import { validateDayAtlasSeasonalBackup } from '@/lib/day-atlas-seasonal-backup';
 
 const SEASONS: Array<{ id: SeasonId; label: string; note: string }> = [
   { id: 'spring', label: 'Primavera', note: '21 marzo — 20 giugno' },
@@ -218,6 +221,17 @@ function moveArtworkInPeriod(
 function isUploadedArtwork(artwork: SeasonalArtwork) {
   return artwork.id.startsWith('seasonal-');
 }
+
+type CardNavigationRequest = { artworkId: string; season: SeasonId; sequence: number };
+type ArchiveNavigationRequest = { artworkId: string; sequence: number };
+type RemovalDialogState = {
+  artwork: SeasonalArtwork;
+  serverArtwork?: { id: string; title: string; artist: string };
+  detailCount: number | null;
+  status: 'checking' | 'ready' | 'error';
+  error?: string;
+  backupExported?: boolean;
+};
 
 function isHttpsUrl(value: string) {
   if (!value.trim()) return false;
@@ -447,6 +461,8 @@ function ArtworkCard({
   onReplace,
   onManageStorage,
   onRemoveFromCatalog,
+  onOpenCuratorialArchive,
+  navigationTarget = false,
 }: {
   artwork: SeasonalArtwork;
   selected: boolean;
@@ -465,6 +481,8 @@ function ArtworkCard({
   onReplace: (file: File) => void;
   onManageStorage?: () => void;
   onRemoveFromCatalog?: () => void;
+  onOpenCuratorialArchive: () => void;
+  navigationTarget?: boolean;
 }) {
   const imageSource = imageSourceLabel(artwork);
   const isExcluded = artwork.active === false;
@@ -473,7 +491,10 @@ function ArtworkCard({
 
   return (
     <article
-      className={`${styles.artworkCard} ${isExcluded ? styles.excludedCard : ''} ${outsideRotation ? styles.outsideRotationCard : ''} ${selected ? styles.selectedCard : ''}`}
+      id={`seasonal-artwork-${artwork.id}`}
+      data-artwork-id={artwork.id}
+      tabIndex={-1}
+      className={`${styles.artworkCard} ${isExcluded ? styles.excludedCard : ''} ${outsideRotation ? styles.outsideRotationCard : ''} ${selected ? styles.selectedCard : ''} ${navigationTarget ? styles.navigationTarget : ''}`}
       draggable={canReorder}
       onDragStart={(event) => {
         if (!canReorder || !dragHandleArmedRef.current) {
@@ -592,6 +613,9 @@ function ArtworkCard({
         </dl>
 
         <div className={styles.cardActions}>
+          <button type="button" className={styles.secondaryAction} onClick={onOpenCuratorialArchive}>
+            <BookOpenText aria-hidden="true" /> Archivio curatoriale
+          </button>
           <label className={styles.fileAction}>
             {replacing ? <LoaderCircle aria-hidden="true" className={styles.spinIcon} /> : <Upload aria-hidden="true" />}
             {replacing ? 'Caricamento…' : 'Sostituisci immagine'}
@@ -697,6 +721,16 @@ export default function SeasonalArtworkEditor() {
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<'success' | 'error' | 'info'>('info');
   const [selectedArtworkId, setSelectedArtworkId] = useState('');
+  const [cardNavigationRequest, setCardNavigationRequest] = useState<CardNavigationRequest | null>(null);
+  const [archiveNavigationRequest, setArchiveNavigationRequest] = useState<ArchiveNavigationRequest | null>(null);
+  const [navigationHighlightId, setNavigationHighlightId] = useState('');
+  const [pendingCuratorialArtworkIds, setPendingCuratorialArtworkIds] = useState<string[]>([]);
+  const [curatorialArchiveBusy, setCuratorialArchiveBusy] = useState(true);
+  const [curatorialRemovalNotice, setCuratorialRemovalNotice] = useState<ArchiveNavigationRequest | null>(null);
+  const [removalDialog, setRemovalDialog] = useState<RemovalDialogState | null>(null);
+  const [removalBusy, setRemovalBusy] = useState(false);
+  const [removalPhrase, setRemovalPhrase] = useState('');
+  const [backupBusy, setBackupBusy] = useState(false);
   const [previewDialog, setPreviewDialog] = useState<PreviewDialog | null>(null);
   const [tavolaContentsHidden, setTavolaContentsHidden] = useState(false);
   const [rotationTestDate, setRotationTestDate] = useState(todayInRome);
@@ -708,11 +742,17 @@ export default function SeasonalArtworkEditor() {
   const [storageVersionsArtworkId, setStorageVersionsArtworkId] = useState<string | null>(null);
   const [storageVersions, setStorageVersions] = useState<SeasonalArtworkStorageAsset[]>([]);
   const [storageVersionsLoading, setStorageVersionsLoading] = useState(false);
+  const navigationSequenceRef = useRef(0);
+  const navigationHighlightTimerRef = useRef<number | null>(null);
+  const removalBusyRef = useRef(false);
+  const removalCheckSequenceRef = useRef(0);
+  const backupBusyRef = useRef(false);
   const homePreviewFrameRef = useRef<HTMLIFrameElement>(null);
   const previewFrameViewportRef = useRef<HTMLDivElement>(null);
   const [previewFrameScale, setPreviewFrameScale] = useState(1);
 
   const collection = useMemo(() => getSeasonalArtworkCollection(season, config), [config, season]);
+  const allCatalog = useMemo(() => getAllSeasonalArtworkCatalog(config), [config]);
   const unassignedArtworks = useMemo(() => {
     const assignedIds = new Set(collection.periods.flatMap((period) => period.artworkIds));
     return collection.artworks.filter((artwork) => !assignedIds.has(artwork.id));
@@ -744,6 +784,57 @@ export default function SeasonalArtworkEditor() {
   const rotationSeasonLabel = SEASONS.find((item) => item.id === rotationSeason)?.label ?? rotationSeason;
   const postcardDate = useMemo(() => todayInRome(), []);
   const isDirty = JSON.stringify(config) !== savedSignature;
+
+  const navigateToSeasonalArtwork = useCallback((artworkId: string, seasonHint?: SeasonId) => {
+    const artwork = allCatalog.find((candidate) => candidate.id === artworkId);
+    const targetSeason = seasonHint ?? artwork?.season ?? season;
+    const sequence = ++navigationSequenceRef.current;
+    setSeason(targetSeason);
+    setSelectedArtworkId(artworkId);
+    setCardNavigationRequest({ artworkId, season: targetSeason, sequence });
+  }, [allCatalog, season]);
+
+  const navigateToCuratorialArchive = useCallback((artworkId: string) => {
+    setArchiveNavigationRequest({ artworkId, sequence: ++navigationSequenceRef.current });
+  }, []);
+
+  const reportPendingCuratorialChanges = useCallback((artworkIds: string[]) => {
+    setPendingCuratorialArtworkIds((current) => (
+      current.length === artworkIds.length && current.every((id, index) => id === artworkIds[index])
+        ? current
+        : artworkIds
+    ));
+  }, []);
+
+  const reportCuratorialArchiveActivity = useCallback((busy: boolean) => setCuratorialArchiveBusy(busy), []);
+
+  useEffect(() => {
+    if (!cardNavigationRequest) return undefined;
+    let attempts = 0;
+    let frame = 0;
+    const request = cardNavigationRequest;
+    const findAndScroll = () => {
+      const card = document.getElementById(`seasonal-artwork-${request.artworkId}`);
+      if (!card) {
+        if (attempts++ < 5) frame = window.requestAnimationFrame(findAndScroll);
+        return;
+      }
+      setNavigationHighlightId(request.artworkId);
+      card.focus({ preventScroll: true });
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      card.scrollIntoView({ behavior: reduceMotion ? 'instant' : 'smooth', block: 'center', inline: 'nearest' });
+      if (navigationHighlightTimerRef.current !== null) window.clearTimeout(navigationHighlightTimerRef.current);
+      navigationHighlightTimerRef.current = window.setTimeout(() => setNavigationHighlightId(''), 1700);
+    };
+    frame = window.requestAnimationFrame(() => {
+      frame = window.requestAnimationFrame(findAndScroll);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [cardNavigationRequest]);
+
+  useEffect(() => () => {
+    if (navigationHighlightTimerRef.current !== null) window.clearTimeout(navigationHighlightTimerRef.current);
+  }, []);
 
   useEffect(() => {
     if (!newArtworkDraft.file) {
@@ -911,24 +1002,109 @@ export default function SeasonalArtworkEditor() {
     setMessageTone('success');
   };
 
+  const verifyArtworkRemoval = async (artwork: SeasonalArtwork) => {
+    const checkSequence = ++removalCheckSequenceRef.current;
+    setRemovalDialog({ artwork, detailCount: null, status: 'checking' });
+    try {
+      const response = await fetch(`/api/editor/seasonal-artwork/removal?artworkId=${encodeURIComponent(artwork.id)}`, { cache: 'no-store' });
+      const payload = await response.json().catch(() => null) as {
+        artwork?: { id: string; title: string; artist: string };
+        detailCount?: number;
+        message?: string;
+      } | null;
+      if (!response.ok || !payload?.artwork || !Number.isInteger(payload.detailCount)) {
+        throw new Error(payload?.message || 'Verifica server non riuscita. La rimozione è stata bloccata.');
+      }
+      if (checkSequence !== removalCheckSequenceRef.current) return;
+      setRemovalDialog({ artwork, serverArtwork: payload.artwork, detailCount: payload.detailCount!, status: 'ready' });
+    } catch (error) {
+      if (checkSequence !== removalCheckSequenceRef.current) return;
+      setRemovalDialog({
+        artwork,
+        detailCount: null,
+        status: 'error',
+        error: error instanceof Error ? error.message : 'Verifica server non riuscita. La rimozione è stata bloccata.',
+      });
+    }
+  };
+
   const removeUploadedArtworkFromCatalog = (artwork: SeasonalArtwork) => {
-    if (!isUploadedArtwork(artwork) || !window.confirm(`Rimuovere “${artwork.title}” dal catalogo? Il file Storage resterà conservato.`)) return;
-    setConfig((current) => {
-      const { [artwork.id]: _removed, ...remainingArtworks } = current.artworks;
-      const periods = Object.fromEntries(
-        Object.entries(current.periods).map(([periodSeason, seasonPeriods]) => [
-          periodSeason,
-          seasonPeriods?.map((period) => ({
-            ...period,
-            ...(period.artworkIds ? { artworkIds: period.artworkIds.filter((id) => id !== artwork.id) } : {}),
-          })),
-        ]),
-      ) as SeasonalArtworkConfig['periods'];
-      return { ...current, artworks: remainingArtworks, periods };
-    });
-    setSelectedArtworkId('');
-    setMessage('Opera rimossa dal catalogo. Il file Storage resta disponibile per una successiva gestione esplicita. Pubblica le modifiche.');
+    if (!isUploadedArtwork(artwork) || removalBusyRef.current) return;
+    setRemovalPhrase('');
+    void verifyArtworkRemoval(artwork);
+  };
+
+  const cancelArtworkRemoval = () => {
+    if (removalBusyRef.current) return;
+    removalCheckSequenceRef.current += 1;
+    setRemovalDialog(null);
+    setRemovalPhrase('');
+  };
+
+  const removeArtworkConservatively = () => {
+    if (!removalDialog || removalDialog.status !== 'ready' || removalDialog.detailCount === null) return;
+    if (isDirty || curatorialArchiveBusy || uploadingArtworkId === removalDialog.artwork.id
+      || pendingCuratorialArtworkIds.includes(removalDialog.artwork.id)) return;
+    const artworkId = removalDialog.artwork.id;
+    setConfig((current) => removeUploadedArtworkConfig(current, artworkId));
+    setSelectedArtworkId((current) => current === artworkId ? '' : current);
+    setRemovalDialog(null);
+    setMessage(`Opera rimossa dalla bozza del catalogo. ${removalDialog.detailCount} ${removalDialog.detailCount === 1 ? 'approfondimento curatoriale resta conservato' : 'approfondimenti curatorali restano conservati'}. Pubblica le modifiche per completare la rimozione.`);
     setMessageTone('info');
+  };
+
+  const removeArtworkAndCuratorialDetails = async () => {
+    if (!removalDialog || removalDialog.status !== 'ready' || removalDialog.detailCount === null
+      || removalPhrase !== 'ELIMINA' || isDirty || curatorialArchiveBusy
+      || uploadingArtworkId === removalDialog.artwork.id
+      || pendingCuratorialArtworkIds.includes(removalDialog.artwork.id)
+      || removalBusyRef.current) return;
+    const { artwork, detailCount } = removalDialog;
+    removalBusyRef.current = true;
+    setRemovalBusy(true);
+    setRemovalDialog((current) => current ? { ...current, error: undefined } : current);
+    try {
+      const response = await fetch('/api/editor/seasonal-artwork/removal', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ artworkId: artwork.id, expectedDetailCount: detailCount }),
+      });
+      const payload = await response.json().catch(() => null) as {
+        config?: unknown;
+        removedCuratorialCount?: number;
+        currentDetailCount?: number;
+        message?: string;
+      } | null;
+      if (!response.ok) {
+        setRemovalDialog((current) => current ? {
+          ...current,
+          status: 'error',
+          detailCount: null,
+          error: payload?.message || 'La rimozione non è stata completata. Verifica di nuovo il conteggio.',
+        } : current);
+        return;
+      }
+      const nextConfig = sanitizeSeasonalArtworkConfig(payload?.config);
+      setConfig(nextConfig);
+      setSavedSignature(JSON.stringify(nextConfig));
+      setStorageReady(true);
+      setSelectedArtworkId((current) => current === artwork.id ? '' : current);
+      setRemovalDialog(null);
+      setRemovalPhrase('');
+      setCuratorialRemovalNotice({ artworkId: artwork.id, sequence: ++navigationSequenceRef.current });
+      setMessage(`Opera rimossa dal catalogo e ${payload?.removedCuratorialCount ?? detailCount} approfondimenti curatorali eliminati. I file WebP restano nello Storage.`);
+      setMessageTone('success');
+    } catch (error) {
+      setRemovalDialog((current) => current ? {
+        ...current,
+        status: 'error',
+        detailCount: null,
+        error: error instanceof Error ? error.message : 'Rimozione non riuscita. Verifica di nuovo il conteggio.',
+      } : current);
+    } finally {
+      removalBusyRef.current = false;
+      setRemovalBusy(false);
+    }
   };
 
   const postSelectedPreviewArtwork = useCallback(() => {
@@ -1020,6 +1196,69 @@ export default function SeasonalArtworkEditor() {
     }
   };
 
+  const downloadSeasonalBackup = async () => {
+    if (backupBusyRef.current) return false;
+    const hasUnsavedChanges = isDirty || pendingCuratorialArtworkIds.length > 0;
+    if (hasUnsavedChanges && !window.confirm('Sono presenti modifiche non pubblicate. Il backup includerà soltanto i dati attualmente salvati. Premi Annulla per salvare prima le modifiche.')) {
+      return false;
+    }
+    backupBusyRef.current = true;
+    setBackupBusy(true);
+    try {
+      const response = await fetch('/api/editor/seasonal-artwork/backup', { cache: 'no-store' });
+      const payload = await response.json().catch(() => null) as unknown;
+      if (!response.ok) {
+        const message = payload && typeof payload === 'object' && 'message' in payload
+          ? String((payload as { message?: unknown }).message ?? '')
+          : '';
+        throw new Error(message || 'Backup completo non disponibile.');
+      }
+      const validationErrors = validateDayAtlasSeasonalBackup(payload);
+      if (validationErrors.length) throw new Error(`Backup non valido: ${validationErrors.join(' ')}`);
+
+      const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `day-atlas-stagioni-backup-${todayInRome()}.json`;
+      anchor.style.display = 'none';
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      const orphanCount = (payload as { counts: { curatorialOrphanRecordCount: number } }).counts.curatorialOrphanRecordCount;
+      setMessage(orphanCount > 0
+        ? `Backup completo scaricato. Contiene ${orphanCount} approfondimenti curatorali collegati a opere assenti dal catalogo.`
+        : 'Backup completo scaricato e verificato.');
+      setMessageTone('success');
+      setRemovalDialog((current) => current ? { ...current, backupExported: true } : current);
+      return true;
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Backup completo non riuscito.';
+      setMessage(errorMessage);
+      setMessageTone('error');
+      setRemovalDialog((current) => current ? { ...current, error: errorMessage } : current);
+      return false;
+    } finally {
+      backupBusyRef.current = false;
+      setBackupBusy(false);
+    }
+  };
+
+  const removalBlockReason = removalDialog
+    ? isDirty
+      ? 'Sono presenti modifiche stagionali non pubblicate. Chiudi questo dialogo e pubblicale prima della rimozione.'
+      : curatorialArchiveBusy
+        ? 'L’Archivio curatoriale sta caricando o salvando dati. Attendi il completamento prima della rimozione.'
+        : uploadingArtworkId === removalDialog.artwork.id
+          ? 'È in corso l’aggiornamento dell’immagine di quest’opera. Attendi il completamento prima della rimozione.'
+          : pendingCuratorialArtworkIds.includes(removalDialog.artwork.id)
+          ? 'Quest’opera ha approfondimenti con modifiche locali non salvate. Salvali o annulla le modifiche prima della rimozione.'
+          : null
+    : null;
+  const removalCanProceed = Boolean(removalDialog?.status === 'ready'
+    && removalDialog.detailCount !== null && !removalBlockReason && !removalBusy);
+
   const tavolaPreviewQuery = selectedArtwork
     ? `/?data=${encodeURIComponent(postcardDate)}&editorSeasonalPreview=1&editorTavolaPreview=1&season=${season}&seasonalArtwork=${encodeURIComponent(selectedArtwork.id)}`
     : '/';
@@ -1055,6 +1294,10 @@ export default function SeasonalArtworkEditor() {
               <Plus aria-hidden="true" />
               Nuova opera
             </button>
+            <button type="button" className={styles.backupButton} disabled={backupBusy || loading} onClick={() => void downloadSeasonalBackup()}>
+              <Download aria-hidden="true" />
+              {backupBusy ? 'Esportazione…' : 'Esporta backup'}
+            </button>
             <button type="button" className={styles.saveButton} disabled={!isDirty || saving || loading || storageReady === false} onClick={() => void saveConfig()}>
               <Save aria-hidden="true" />
               {saving ? 'Pubblicazione…' : 'Pubblica modifiche'}
@@ -1074,7 +1317,14 @@ export default function SeasonalArtworkEditor() {
         </div>
       </div>
 
-      <MuseumCuratorialArchive config={config} />
+      <MuseumCuratorialArchive
+        config={config}
+        navigationRequest={archiveNavigationRequest}
+        removalNotice={curatorialRemovalNotice}
+        onNavigateToSeasonalArtwork={navigateToSeasonalArtwork}
+        onPendingChanges={reportPendingCuratorialChanges}
+        onActivityChange={reportCuratorialArchiveActivity}
+      />
 
       {message ? <p className={`${styles.message} ${messageTone === 'error' ? styles.errorMessage : ''} ${messageTone === 'success' ? styles.successMessage : ''}`} role="status">{message}</p> : null}
 
@@ -1150,6 +1400,8 @@ export default function SeasonalArtworkEditor() {
                       position={artworkIndex + 1}
                       periodId={period.id}
                       selected={selectedArtwork?.id === artwork.id}
+                      navigationTarget={navigationHighlightId === artwork.id}
+                      onOpenCuratorialArchive={() => navigateToCuratorialArchive(artwork.id)}
                       onSelect={() => setSelectedArtworkId(artwork.id)}
                       onToggle={() => setConfig((current) => updateArtworkConfig(current, artwork.id, { active: artwork.active === false }))}
                       onChange={(patch) => setConfig((current) => updateArtworkConfig(current, artwork.id, patch))}
@@ -1199,6 +1451,8 @@ export default function SeasonalArtworkEditor() {
                     artwork={artwork}
                     outsideRotation
                     selected={selectedArtwork?.id === artwork.id}
+                    navigationTarget={navigationHighlightId === artwork.id}
+                    onOpenCuratorialArchive={() => navigateToCuratorialArchive(artwork.id)}
                     onSelect={() => setSelectedArtworkId(artwork.id)}
                     onToggle={() => setConfig((current) => updateArtworkConfig(current, artwork.id, { active: artwork.active === false }))}
                     onChange={(patch) => setConfig((current) => updateArtworkConfig(current, artwork.id, patch))}
@@ -1278,12 +1532,95 @@ export default function SeasonalArtworkEditor() {
             <div className={styles.rotationResult}>
               <span>Scelta reale del sistema</span>
               <small>{rotationDateLabel(rotationTestDate)} · {rotationSeasonLabel}</small>
-              {rotationArtwork ? <><strong>{rotationArtwork.title}</strong><small>{rotationArtwork.artist}</small></> : <strong>Nessuna opera prevista</strong>}
+              {rotationArtwork ? <>
+                <strong>
+                  <button
+                    type="button"
+                    className={styles.rotationArtworkLink}
+                    onClick={() => navigateToSeasonalArtwork(rotationArtwork.id, rotationArtwork.season ?? rotationSeason)}
+                    aria-label={`Vai alla scheda stagionale di ${rotationArtwork.title}, ${rotationArtwork.artist}`}
+                  >{rotationArtwork.title}</button>
+                </strong>
+                <small>{rotationArtwork.artist}</small>
+              </> : <strong>Nessuna opera prevista</strong>}
             </div>
             <p>Questo controllo interroga la rotazione reale. Non cambia l’opera mostrata nelle anteprime selezionate.</p>
           </section>
         </aside>
       </div>
+
+      {removalDialog ? (
+        <div
+          className={`${styles.modalBackdrop} ${styles.removalModalBackdrop}`}
+          role="presentation"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) cancelArtworkRemoval(); }}
+          onKeyDown={(event) => { if (event.key === 'Escape') cancelArtworkRemoval(); }}
+        >
+          <section className={`${styles.modal} ${styles.removalModal}`} role="dialog" aria-modal="true" aria-labelledby="seasonal-removal-title" aria-busy={removalBusy || removalDialog.status === 'checking'}>
+            <header className={styles.modalHeader}>
+              <div>
+                <span className={styles.eyebrow}>RIMOZIONE PROTETTA</span>
+                <h3 id="seasonal-removal-title">Rimuovi dal catalogo</h3>
+                <p>{removalDialog.serverArtwork?.title ?? removalDialog.artwork.title} · {removalDialog.serverArtwork?.artist ?? removalDialog.artwork.artist}</p>
+              </div>
+              <button type="button" className={styles.modalClose} aria-label="Chiudi rimozione" disabled={removalBusy} onClick={cancelArtworkRemoval}><X aria-hidden="true" /></button>
+            </header>
+
+            {removalDialog.status === 'checking' ? (
+              <p className={styles.removalStatus} role="status"><LoaderCircle aria-hidden="true" className={styles.spinIcon} /> Verifica sul server i dettagli curatorali in tutti gli stati…</p>
+            ) : null}
+            {removalDialog.status === 'error' ? (
+              <div className={styles.removalError} role="alert">
+                <p>{removalDialog.error || 'Verifica non riuscita. La rimozione è bloccata.'}</p>
+                <button type="button" className={styles.secondaryAction} disabled={removalBusy} onClick={() => void verifyArtworkRemoval(removalDialog.artwork)}>Verifica di nuovo</button>
+              </div>
+            ) : null}
+            {removalDialog.status === 'ready' ? (
+              <>
+                <p className={styles.removalCount}>
+                  Il server ha trovato <strong>{removalDialog.detailCount}</strong> {removalDialog.detailCount === 1 ? 'approfondimento curatoriale' : 'approfondimenti curatorali'} associati all’ID <code>{removalDialog.artwork.id}</code>. Il conteggio comprende bozze, revisioni, pubblicati e rifiutati.
+                </p>
+                {removalBlockReason ? <p className={styles.removalWarning} role="status">{removalBlockReason}</p> : null}
+
+                <section className={styles.removalChoice} aria-labelledby="seasonal-removal-preserve-title">
+                  <div>
+                    <h4 id="seasonal-removal-preserve-title">Rimuovi conservando i dati</h4>
+                    <p>Rimuove l’opera e i suoi riferimenti dalla bozza del catalogo. Gli approfondimenti restano recuperabili nell’Archivio curatoriale; i file WebP restano nello Storage. La rimozione diventa effettiva dopo «Pubblica modifiche».</p>
+                  </div>
+                  <button type="button" className={styles.secondaryAction} disabled={!removalCanProceed} onClick={removeArtworkConservatively}>
+                    <Trash2 aria-hidden="true" /> Rimuovi e conserva i dati
+                  </button>
+                </section>
+
+                <section className={styles.removalChoiceDanger} aria-labelledby="seasonal-removal-delete-title">
+                  <div>
+                    <h4 id="seasonal-removal-delete-title">Rimuovi opera e dati curatorali</h4>
+                    <p>Operazione irreversibile senza un backup. Elimina tutti i record curatorali con questo ID in un’unica transazione. I file WebP nello Storage non vengono cancellati.</p>
+                  </div>
+                  <button type="button" className={styles.secondaryAction} disabled={backupBusy || loading} onClick={() => void downloadSeasonalBackup()}>
+                    <Download aria-hidden="true" />
+                    {backupBusy ? 'Esportazione…' : removalDialog.backupExported ? 'Backup esportato · esporta di nuovo' : 'Esporta backup completo'}
+                  </button>
+                  {removalDialog.backupExported ? <p className={styles.validationOkay} role="status">Backup completo scaricato e verificato.</p> : null}
+                  <label className={styles.removalConfirmation}>
+                    <span>Per confermare, digita <strong>ELIMINA</strong>.</span>
+                    <input value={removalPhrase} onChange={(event) => setRemovalPhrase(event.target.value)} autoComplete="off" spellCheck={false} disabled={removalBusy} />
+                  </label>
+                  <button type="button" className={styles.dangerConfirmButton} disabled={!removalCanProceed || removalPhrase !== 'ELIMINA'} onClick={() => void removeArtworkAndCuratorialDetails()}>
+                    {removalBusy ? <><LoaderCircle aria-hidden="true" className={styles.spinIcon} /> Rimozione atomica…</> : <><Trash2 aria-hidden="true" /> Rimuovi opera e dati curatorali</>}
+                  </button>
+                </section>
+                {removalDialog.error ? <p className={styles.removalError} role="alert">{removalDialog.error}</p> : null}
+              </>
+            ) : null}
+
+            <footer className={styles.removalFooter}>
+              <span>{removalBusy ? 'Attendi il completamento della transazione…' : 'Puoi annullare senza modificare i dati.'}</span>
+              <button type="button" className={styles.textButton} disabled={removalBusy} onClick={cancelArtworkRemoval}>Annulla</button>
+            </footer>
+          </section>
+        </div>
+      ) : null}
 
       {previewDialog && selectedArtwork ? (
         <div className={`${styles.modalBackdrop} ${styles.previewModalBackdrop}`} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreviewDialog(null); }}>

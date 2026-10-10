@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { ArrowUpRight, Download } from 'lucide-react';
 import {
   getAllSeasonalArtworkCatalog,
   type SeasonId,
@@ -51,6 +52,7 @@ type ArchiveReply = {
   available?: boolean;
   catalogReady?: boolean;
   records: MuseumCuratorialDetail[];
+  persistedRecords?: MuseumCuratorialDetail[];
   invalidRecords?: number;
   catalogCount?: number;
   message?: string | null;
@@ -59,6 +61,8 @@ type ParsedPreview = {
   result: MuseumCuratorialImportPreview;
   message?: string;
 };
+
+type ArchiveNavigationRequest = { artworkId: string; sequence: number };
 
 function newDetail(artwork: SeasonalArtwork, isPrimary: boolean): MuseumCuratorialDetail {
   const sourceUrl = artwork.imageSourceUrl || artwork.sourceUrl;
@@ -88,7 +92,21 @@ function downloadableName(scope: string) {
   return `day-atlas-archivio-curatoriale-${scope}.json`;
 }
 
-export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkConfig }) {
+export function MuseumCuratorialArchive({
+  config,
+  navigationRequest,
+  removalNotice,
+  onNavigateToSeasonalArtwork,
+  onPendingChanges,
+  onActivityChange,
+}: {
+  config: SeasonalArtworkConfig;
+  navigationRequest?: ArchiveNavigationRequest | null;
+  removalNotice?: ArchiveNavigationRequest | null;
+  onNavigateToSeasonalArtwork?: (artworkId: string, season?: SeasonId) => void;
+  onPendingChanges?: (artworkIds: string[]) => void;
+  onActivityChange?: (busy: boolean) => void;
+}) {
   const catalog = useMemo(() => getAllSeasonalArtworkCatalog(config), [config]);
   const [open, setOpen] = useState(false);
   const [records, setRecords] = useState<MuseumCuratorialDetail[]>([]);
@@ -109,6 +127,10 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
   const [saveError, setSaveError] = useState(false);
   const [confirmedImportSignature, setConfirmedImportSignature] = useState('');
   const busyRef = useRef(false);
+  const navigationHandledRef = useRef(0);
+  const navigationScrolledRef = useRef(0);
+  const removalHandledRef = useRef(0);
+  const detailEditorRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -118,7 +140,9 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
         if (!response.ok || !payload) throw new Error((payload as { message?: string } | null)?.message || 'Archivio curatoriale non disponibile.');
         if (cancelled) return;
         const loaded = Array.isArray(payload.records) ? payload.records : [];
-        const persisted = loaded.filter((record) => record.origin !== 'legacy');
+        const persisted = Array.isArray(payload.persistedRecords)
+          ? payload.persistedRecords
+          : loaded.filter((record) => record.origin !== 'legacy');
         setRecords((local) => mergeMuseumCuratorialRecordsPreservingDrafts(loaded, local, []));
         setPersistedRecords(persisted);
         setAvailable(payload.available === true);
@@ -144,8 +168,44 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
   const pendingEditCount = records.filter((record) => record.origin !== 'legacy'
     && (!persistedRecords.some((saved) => saved.id === record.id)
       || !sameMuseumCuratorialContent(persistedRecords.find((saved) => saved.id === record.id)!, record))).length;
+  const pendingArtworkIds = useMemo(() => [...new Set(records
+    .filter((record) => (record.origin !== 'legacy' || persistedRecords.some((saved) => saved.id === record.id))
+      && (!persistedRecords.some((saved) => saved.id === record.id)
+        || !sameMuseumCuratorialContent(persistedRecords.find((saved) => saved.id === record.id)!, record)))
+    .map((record) => record.artworkId))].sort(), [persistedRecords, records]);
+  const catalogIds = useMemo(() => new Set(catalog.map((artwork) => artwork.id)), [catalog]);
+  const orphanGroups = useMemo(() => {
+    const groups = new Map<string, MuseumCuratorialDetail[]>();
+    for (const record of persistedRecords) {
+      if (catalogIds.has(record.artworkId)) continue;
+      groups.set(record.artworkId, [...(groups.get(record.artworkId) ?? []), record]);
+    }
+    return [...groups.entries()].map(([artworkId, details]) => ({ artworkId, details }));
+  }, [catalogIds, persistedRecords]);
   const needsReview = invalidRecordCount + records.filter((record) => record.status === 'review'
     || catalog.some((artwork) => artwork.id === record.artworkId && isStale(record, artwork))).length;
+
+  useEffect(() => {
+    onPendingChanges?.(pendingArtworkIds);
+  }, [onPendingChanges, pendingArtworkIds]);
+
+  useEffect(() => {
+    onActivityChange?.(loading || busy);
+  }, [busy, loading, onActivityChange]);
+
+  useEffect(() => {
+    if (!removalNotice || removalHandledRef.current === removalNotice.sequence) return;
+    const frame = window.requestAnimationFrame(() => {
+      removalHandledRef.current = removalNotice.sequence;
+      setRecords((current) => current.filter((record) => record.artworkId !== removalNotice.artworkId));
+      setPersistedRecords((current) => current.filter((record) => record.artworkId !== removalNotice.artworkId));
+      setSelectedArtworkId((current) => current === removalNotice.artworkId ? '' : current);
+      setSelectedDetailId('');
+      setSaveMessage('Dati curatorali rimossi insieme all’opera.');
+      setSaveError(false);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [removalNotice]);
 
   const filteredCatalog = useMemo(() => filterMuseumCuratorialArtworks(catalog, records, persistedRecords, statusFilter).filter((artwork) => {
     const matchesQuery = `${artwork.artist} ${artwork.title}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
@@ -160,6 +220,48 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
   const selectedArtworkRecords = records.filter((record) => record.artworkId === activeArtworkId);
   const selectedRecords = filterMuseumCuratorialDetails(selectedArtworkRecords, persistedRecords, statusFilter);
   const selectedDetail = selectedRecords.find((record) => record.id === selectedDetailId) ?? selectedRecords[0];
+
+  useEffect(() => {
+    if (!navigationRequest || loading || navigationHandledRef.current === navigationRequest.sequence) return;
+    const artwork = catalog.find((candidate) => candidate.id === navigationRequest.artworkId);
+    if (!artwork) return;
+    const request = navigationRequest;
+    const frame = window.requestAnimationFrame(() => {
+      if (navigationHandledRef.current === request.sequence) return;
+      navigationHandledRef.current = request.sequence;
+      const statusVisible = filterMuseumCuratorialArtworks(catalog, records, persistedRecords, statusFilter)
+        .some((candidate) => candidate.id === artwork.id);
+      if (!statusVisible) setStatusFilter('all');
+      const queryVisible = `${artwork.artist} ${artwork.title}`.toLocaleLowerCase()
+        .includes(query.trim().toLocaleLowerCase());
+      if (!queryVisible) setQuery('');
+      if (seasonFilter !== 'all' && seasonFilter !== artwork.season) setSeasonFilter(artwork.season ?? 'all');
+      setSelectedArtworkId(artwork.id);
+      setOpen(true);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [catalog, loading, navigationRequest, persistedRecords, query, records, seasonFilter, statusFilter]);
+
+  useEffect(() => {
+    if (!navigationRequest || loading || !open || activeArtworkId !== navigationRequest.artworkId
+      || navigationScrolledRef.current === navigationRequest.sequence) return undefined;
+    navigationScrolledRef.current = navigationRequest.sequence;
+    let secondFrame = 0;
+    const firstFrame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => {
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        detailEditorRef.current?.scrollIntoView({
+          behavior: reduceMotion ? 'instant' : 'smooth',
+          block: 'center',
+          inline: 'nearest',
+        });
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(firstFrame);
+      window.cancelAnimationFrame(secondFrame);
+    };
+  }, [activeArtworkId, loading, navigationRequest, open]);
 
   const parsedPreview = useMemo<ParsedPreview | null>(() => {
     if (!importText.trim()) return null;
@@ -221,7 +323,9 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
       if (!response.ok || !payload) throw new Error('Rilettura dell’archivio non riuscita.');
     }
     const loaded = Array.isArray(payload.records) ? payload.records : [];
-    const persisted = loaded.filter((record) => record.origin !== 'legacy');
+    const persisted = Array.isArray(payload.persistedRecords)
+      ? payload.persistedRecords
+      : loaded.filter((record) => record.origin !== 'legacy');
     setRecords((local) => mergeMuseumCuratorialRecordsPreservingDrafts(loaded, local, persistedRecords));
     setPersistedRecords(persisted);
     setAvailable(payload.available === true);
@@ -391,6 +495,22 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
     URL.revokeObjectURL(url);
   };
 
+  const exportOrphanArtwork = (artworkId: string) => {
+    const details = persistedRecords.filter((record) => record.artworkId === artworkId && !catalogIds.has(artworkId));
+    if (!details.length) return;
+    const persistedBundle = {
+      schemaVersion: MUSEUM_CURATORIAL_SCHEMA_VERSION,
+      details: details.map((detail) => ({ ...detail })),
+    };
+    const blob = new Blob([`${JSON.stringify(persistedBundle, null, 2)}\n`], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `day-atlas-archivio-curatoriale-orfani-${artworkId}.json`;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+
   return (
     <details className={styles.archive} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary className={styles.archiveSummary}>
@@ -480,6 +600,31 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
           </div>
           {pendingEditCount > 0 ? <p className={styles.pendingEdits} role="status">{pendingEditCount} {pendingEditCount === 1 ? 'dettaglio ha' : 'dettagli hanno'} modifiche locali non salvate. Restano conservate mentre cambi filtro, opera o scheda.</p> : null}
 
+          {orphanGroups.length ? (
+            <section className={styles.orphanSection} aria-labelledby="museum-curatorial-orphans-title">
+              <div>
+                <span className={styles.kicker}>DATI PERSISTITI · NON ELIMINATI</span>
+                <h3 id="museum-curatorial-orphans-title">Opere non più presenti nel catalogo</h3>
+                <p>Questi approfondimenti sono stati letti da Supabase e conservano i loro ID originali. Se ripristini un’opera con lo stesso ID, si ricollegano automaticamente. Gli esempi locali non compaiono in questo elenco.</p>
+              </div>
+              <div className={styles.orphanList}>
+                {orphanGroups.map(({ artworkId, details }) => (
+                  <article className={styles.orphanCard} key={artworkId}>
+                    <div>
+                      <strong>{details[0]?.title || 'Approfondimenti curatorali'}</strong>
+                      <span>ID opera: <code>{artworkId}</code></span>
+                      <span>ID dettagli: {details.map((detail) => <code key={detail.id}>{detail.id}</code>)}</span>
+                      <small>{details.length} {details.length === 1 ? 'record salvato' : 'record salvati'} · {details.map((detail) => STATUS_LABELS[detail.status]).join(' · ')}</small>
+                    </div>
+                    <button type="button" className={styles.secondaryButton} onClick={() => exportOrphanArtwork(artworkId)}>
+                      <Download aria-hidden="true" /> Esporta JSON
+                    </button>
+                  </article>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
           <div className={styles.catalogLayout}>
             <div className={styles.artworkList} aria-label="Opere del catalogo">
               {filteredCatalog.map((artwork) => {
@@ -493,8 +638,13 @@ export function MuseumCuratorialArchive({ config }: { config: SeasonalArtworkCon
             </div>
 
             {selectedArtwork ? (
-              <section className={styles.detailEditor} aria-label={`Archivio curatoriale per ${selectedArtwork.title}`} aria-busy={busy}>
-                <div className={styles.artworkMeta}><strong>{selectedArtwork.title}</strong><span>{selectedArtwork.artist} · {selectedArtwork.year || 'data non indicata'}</span></div>
+              <section ref={detailEditorRef} className={styles.detailEditor} aria-label={`Archivio curatoriale per ${selectedArtwork.title}`} aria-busy={busy}>
+                <div className={styles.artworkMeta}>
+                  <div><strong>{selectedArtwork.title}</strong><span>{selectedArtwork.artist} · {selectedArtwork.year || 'data non indicata'}</span></div>
+                  <button type="button" className={styles.navigateArtworkButton} onClick={() => onNavigateToSeasonalArtwork?.(selectedArtwork.id, selectedArtwork.season)}>
+                    <ArrowUpRight aria-hidden="true" /> Vai alla scheda
+                  </button>
+                </div>
                 {selectedRecords.length ? <div className={styles.detailTabs} aria-label="Approfondimenti dell’opera">{selectedRecords.map((record, index) => {
                   const saved = persistedRecords.find((item) => item.id === record.id);
                   const savedStatus = getPersistedMuseumCuratorialStatus(record, persistedRecords);
