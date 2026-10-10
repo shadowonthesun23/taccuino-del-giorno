@@ -86,3 +86,15 @@ test('Archive receives the saved position; source replacement leaves it intact',
   const replace = editor.slice(editor.indexOf('function updateMediaOverride'), editor.indexOf('function updateMediaCrop'));
   assert.doesNotMatch(replace, /delete next\.autore_archivio/);
 });
+
+test('Archive crop preview fills its editor stage without changing public thumbnail geometry', () => {
+  const editorStyles = readFileSync(new URL('../app/editor/components/archivePortraitPosition.module.css', import.meta.url), 'utf8');
+  const globalStyles = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
+  const editorPortrait = editorStyles.match(/\.stage :global\(\.archive-entry-portrait\)\s*\{([^}]+)\}/u)?.[1] ?? '';
+  const publicPortrait = globalStyles.match(/\.archive-entry-portrait\s*\{([^}]+)\}/u)?.[1] ?? '';
+
+  assert.match(editorPortrait, /width:\s*100%/u);
+  assert.match(editorPortrait, /height:\s*100%/u);
+  assert.match(publicPortrait, /height:\s*72px/u);
+  assert.match(globalStyles, /\.archive-entry-portrait img\s*\{[\s\S]*?object-fit:\s*cover/u);
+});
