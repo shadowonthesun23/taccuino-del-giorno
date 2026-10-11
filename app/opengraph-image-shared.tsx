@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { t } from '@/lib/translation';
@@ -53,21 +54,75 @@ const OPEN_GRAPH_COPY: Record<OpenGraphLocale, OpenGraphCopy> = {
   },
 };
 
-const janeAustFont = readFile(join(process.cwd(), 'public/fonts/JaneAust.ttf'));
-const imFellRegularFont = readFile(join(process.cwd(), 'public/fonts/IMFellDoublePica-Regular.ttf'));
-const imFellItalicFont = readFile(join(process.cwd(), 'public/fonts/IMFellDoublePica-Italic.ttf'));
-const notebookBackgroundSource = readFile(
-  join(process.cwd(), 'public/images/sfondo-taccuino-og.jpg'),
-  'base64'
-).then((data) => `data:image/jpeg;base64,${data}`);
+const janeAustAsset = readFile(join(process.cwd(), 'public/fonts/JaneAust.ttf'));
+const imFellRegularAsset = readFile(join(process.cwd(), 'public/fonts/IMFellDoublePica-Regular.ttf'));
+const imFellItalicAsset = readFile(join(process.cwd(), 'public/fonts/IMFellDoublePica-Italic.ttf'));
+const janeAustFont = janeAustAsset;
+const imFellRegularFont = imFellRegularAsset;
+const imFellItalicFont = imFellItalicAsset;
+const dayAtlasLogoWidth = 320;
+const dayAtlasLogoHeight = dayAtlasLogoWidth * (300.208 / 1539.942);
+const dayAtlasLogoAsset = readFile(join(process.cwd(), 'public/brand/day-atlas-lockup-writers-blood.svg'));
+const dayAtlasLogoSource = dayAtlasLogoAsset.then((data) => `data:image/svg+xml;base64,${data.toString('base64')}`);
+const notebookBackgroundAsset = readFile(join(process.cwd(), 'public/images/sfondo-taccuino-og.jpg'));
+const notebookBackgroundSource = notebookBackgroundAsset.then((data) => `data:image/jpeg;base64,${data.toString('base64')}`);
+const openGraphRendererSource = readFile(join(process.cwd(), 'app/opengraph-image-shared.tsx'), 'utf8');
+const imageIdByLocale = new Map<OpenGraphLocale, Promise<string>>();
+
+function getOpenGraphImageId(locale: OpenGraphLocale) {
+  let imageId = imageIdByLocale.get(locale);
+  if (!imageId) {
+    imageId = Promise.all([
+      openGraphRendererSource,
+      dayAtlasLogoAsset,
+      janeAustAsset,
+      imFellRegularAsset,
+      imFellItalicAsset,
+      notebookBackgroundAsset,
+    ]).then(([renderer, logo, janeAust, imFellRegular, imFellItalic, background]) => {
+      const digest = createHash('sha256')
+        .update(renderer)
+        .update(logo)
+        .update(janeAust)
+        .update(imFellRegular)
+        .update(imFellItalic)
+        .update(background)
+        .update(JSON.stringify({
+          locale,
+          copy: OPEN_GRAPH_COPY[locale],
+          title: t('dayTitle', locale),
+          subtitle: t('dayHeroSubtitle', locale),
+          siteLabel: getCanonicalSiteLabel(),
+        }))
+        .digest('hex')
+        .slice(0, 16);
+      return `v${digest}`;
+    });
+    imageIdByLocale.set(locale, imageId);
+  }
+  return imageId;
+}
+
+export async function getOpenGraphImageMetadata(locale: OpenGraphLocale) {
+  const id = await getOpenGraphImageId(locale);
+  const title = t('dayTitle', locale);
+  const subtitle = t('dayHeroSubtitle', locale);
+  return [{
+    id,
+    alt: `${title}: ${subtitle}`,
+    size: { width: 1200, height: 630 },
+    contentType: 'image/png',
+  }];
+}
 
 export function renderOpenGraphImage(locale: OpenGraphLocale) {
   return Promise.all([
     janeAustFont,
     imFellRegularFont,
     imFellItalicFont,
+    dayAtlasLogoSource,
     notebookBackgroundSource,
-  ]).then(([janeAust, imFellRegular, imFellItalic, notebookBackground]) => {
+  ]).then(([janeAust, imFellRegular, imFellItalic, dayAtlasLogo, notebookBackground]) => {
     const copy = OPEN_GRAPH_COPY[locale];
 
     return new ImageResponse(
@@ -141,17 +196,18 @@ export function renderOpenGraphImage(locale: OpenGraphLocale) {
                 flexDirection: 'column',
               }}
             >
-              <div
+              <img
+                alt=""
+                height={dayAtlasLogoHeight}
+                src={dayAtlasLogo}
+                width={dayAtlasLogoWidth}
                 style={{
-                  color: '#754f40',
-                  display: 'flex',
-                  fontFamily: 'IM Fell Double Pica',
-                  fontSize: 22,
-                  letterSpacing: '0.19em',
+                  display: 'block',
+                  height: dayAtlasLogoHeight,
+                  objectFit: 'contain',
+                  width: dayAtlasLogoWidth,
                 }}
-              >
-                DAY ATLAS
-              </div>
+              />
               <div
                 style={{
                   background: '#a75545',

@@ -1,4 +1,4 @@
-import { renderOpenGraphImage } from '@/app/opengraph-image-shared';
+import { getOpenGraphImageMetadata, renderOpenGraphImage } from '@/app/opengraph-image-shared';
 import { t } from '@/lib/translation';
 
 export const alt = `${t('dayTitle', 'EN')}: ${t('dayHeroSubtitle', 'EN')}`;
@@ -9,6 +9,10 @@ export const size = {
 };
 
 export const contentType = 'image/png';
+
+export function generateImageMetadata() {
+  return getOpenGraphImageMetadata('EN');
+}
 
 export default function OpenGraphImage() {
   return renderOpenGraphImage('EN');
