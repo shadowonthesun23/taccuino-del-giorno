@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import './MuseumRoom.css';
 import { clampMuseumCamera, getMuseumCameraPose, museumCameraTransform, RESTING_MUSEUM_CAMERA, type MuseumCameraPose } from '@/lib/museum-camera';
 import SceneRenderer from '@/components/scene/SceneRenderer';
@@ -529,8 +529,11 @@ export default function ParallaxBackground({
     };
   }, [closeArtworkZoom, closeMuseumRoom, isArtworkSolo]);
 
-  useEffect(() => {
-    document.body.classList.toggle('museum-room-open', isArtworkSolo);
+  useLayoutEffect(() => {
+    // LoadingNotebook also mounts a background: only the open room owns this class.
+    // Apply it before paint and never let an inactive preload remove it on unmount.
+    if (!isArtworkSolo) return;
+    document.body.classList.add('museum-room-open');
     return () => document.body.classList.remove('museum-room-open');
   }, [isArtworkSolo]);
 

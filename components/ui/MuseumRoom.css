@@ -707,7 +707,9 @@
   overflow: hidden;
   border: 1px solid rgb(239 226 206 / 0.15);
   border-radius: 14px;
-  background: #514940;
+  background: rgb(66 58 49 / 0.91);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   box-shadow: 0 3px 10px rgb(0 0 0 / 0.1), 0 12px 30px -12px rgb(0 0 0 / 0.24);
   color: #e8dfcf;
   font-family: var(--font-im-fell-double-pica), Georgia, serif;
@@ -737,11 +739,11 @@
 }
 .museum-observation-scroll-fade.is-top {
   top: 0;
-  background: linear-gradient(to bottom, rgb(81 73 64 / 0.97), rgb(81 73 64 / 0));
+  background: linear-gradient(to bottom, rgb(66 58 49 / 0.28), rgb(66 58 49 / 0));
 }
 .museum-observation-scroll-fade.is-bottom {
   bottom: 0;
-  background: linear-gradient(to top, rgb(81 73 64 / 0.97), rgb(81 73 64 / 0));
+  background: linear-gradient(to top, rgb(66 58 49 / 0.28), rgb(66 58 49 / 0));
 }
 .museum-observation-scroll-hint {
   position: absolute;

@@ -427,7 +427,9 @@ test('the floating page retains stationary measured bounds and mirrored inset wh
   assert.equal(page['border-radius'], '14px');
   assert.equal(page.overflow, 'hidden');
   assert.equal(declarations('.museum-observation-reading')['overflow-y'], 'auto');
-  assert.equal(page.background.toLowerCase(), '#514940');
+  assert.equal(page.background, 'rgb(66 58 49 / 0.91)');
+  assert.equal(page['backdrop-filter'], 'blur(14px)');
+  assert.equal(page['-webkit-backdrop-filter'], 'blur(14px)');
   assert.ok(Number(panel['z-index']) > Number(declarations('.museum-gallery-room .museum-wall-label')['z-index'] ?? 20));
   assert.equal(declarations('.museum-observation-panel.is-active .museum-observation-page').transform, 'translateX(0)');
   // A transform on the panel itself would corrupt its measurements while hidden.
@@ -444,7 +446,8 @@ test('ivory text retains readable contrast on the warm panel and translucent cap
     const a = luminance(text), b = luminance(background);
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   };
-  const page = channels(declarations('.museum-observation-page').background);
+  const [, pr, pg, pb, pa] = declarations('.museum-observation-page').background.match(/rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/)!;
+  const page = [pr, pg, pb].map(value => Number(value) * Number(pa) + 255 * (1 - Number(pa)));
   for (const selector of ['.museum-observation-page', '.museum-observation-page h3', '.museum-observation-page .museum-observation-note',
     '.museum-observation-page .museum-observation-eyebrow', '.museum-observation-page .museum-observation-evidence',
     '.museum-observation-page .museum-observation-translation', '.museum-observation-source', '.museum-observation-return']) {
