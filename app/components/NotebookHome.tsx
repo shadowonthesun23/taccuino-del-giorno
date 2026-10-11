@@ -36,7 +36,7 @@ import { DAILY_SEAL_COLORS, TICKET_DOWNLOAD_EVENT, VISITED_ARCHIVE_STORAGE_KEY, 
 import { t } from '@/lib/translation';
 import { formatDataItaliana, formatDataMultilingua, formatUtcDate, getRomeDateIso, getSavedVisitedDates, getMonthNumber, getDisplayDate, getDayOfYearInfo, getInitials, getSeason, formatExLibrisDate, isSeasonId, getMarginalia, normalizeArchiveText, parseIsoUtc } from '@/lib/date-utils';
 import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, proxiedImageUrl, type ThemeMode } from '@/lib/browser-utils';
-import { getCanonicalBaseUrl, getCanonicalDayUrl, getHomeDayEntry, getHomeDayNavigationUrl, parsePublicDayPath, type PublicDayLocation } from '@/lib/public-urls';
+import { getCanonicalBaseUrl, getCanonicalDayUrl, getCanonicalMuseumUrl, getHomeDayEntry, getHomeDayNavigationUrl, parsePublicDayPath, type PublicDayLocation } from '@/lib/public-urls';
 import { isDuplicatePendingDayRequest, scheduleDayArrival, shouldInterceptDayAtlasLogoClick } from '@/lib/day-navigation';
 import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveRenderGroups, getPublicArchiveItems, getArchiveGuidingTheme, filterArchiveItems, getArchiveSelectionRestorePlan, getArchiveCenteredScrollTop } from '@/lib/archive-utils';
 import ArchivePortrait from './ArchivePortrait';
@@ -970,7 +970,7 @@ function NotebookHomeContent({
         const publicDay = parsePublicDayPath(new URL(nextUrl).pathname);
         const canonical = publicDay?.date ?? dataIso;
         document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute('href',
-          canonical ? getCanonicalDayUrl(canonical) : `${getCanonicalBaseUrl()}/`);
+          canonical ? (publicDay?.section === 'museo' ? getCanonicalMuseumUrl(canonical) : getCanonicalDayUrl(canonical)) : `${getCanonicalBaseUrl()}/`);
 
         // Caricamento asincrono in background dell'APOD
         setApodLoading(true);
@@ -1738,7 +1738,7 @@ function NotebookHomeContent({
   return (
     <>
       {loadingScreen}
-      <ParallaxBackground season={season} dataIso={dataExLibris} seasonalArtworkOverride={seasonalArtwork} showEspresso captionClassName={garamond.className} language={lingua} sealColor={currentSealColor} sceneDraft={sceneDraft} sceneViewport={sceneViewport} forceSeasonalArtwork={editorSeasonalPreview} editorHideContent={editorTavolaPreview && editorTavolaContentsHidden} museumPreview={editorMuseumPreview} homePaperSurface>
+      <ParallaxBackground season={season} dataIso={dataExLibris} seasonalArtworkOverride={seasonalArtwork} showEspresso captionClassName={garamond.className} language={lingua} sealColor={currentSealColor} sceneDraft={sceneDraft} sceneViewport={sceneViewport} forceSeasonalArtwork={editorSeasonalPreview} editorHideContent={editorTavolaPreview && editorTavolaContentsHidden} museumPreview={editorMuseumPreview} initialMuseum={initialDay?.section === 'museo'} homePaperSurface>
       <HomeMusicSync tracks={data.music_tracks} date={dataExLibris} />
       <div
         ref={journalMaterialRef}

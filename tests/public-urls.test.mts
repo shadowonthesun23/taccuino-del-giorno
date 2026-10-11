@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   getCanonicalBaseUrl, getCanonicalSiteLabel, getCanonicalDayUrl, getHomeDayEntry, getHomeDayNavigationUrl,
-  getPublicDayPath, getPublicShareUrl, isoToPublicDaySlug, isValidIsoDay,
+  getCanonicalMuseumUrl, getPublicDayPath, getPublicMuseumPath, getPublicShareUrl, isoToPublicDaySlug, isValidIsoDay,
   parsePublicDayPath, publicDaySlugToIso, PUBLIC_DAY_SECTIONS,
 } from '../lib/public-urls.ts';
 import { scheduleDayArrival } from '../lib/day-navigation.ts';
@@ -40,6 +40,17 @@ test('Dated routes accept only a valid day and one supported Italian section', (
     assert.equal(getHomeDayEntry(`http://192.168.1.75:3000${path}`).anchor, PUBLIC_DAY_SECTIONS[section]);
   }
   for (const path of ['/31-febbraio-2026', '/5-ottobre-2026/quote', '/5-ottobre-2026/santi', '/5-ottobre-2026/citazione/extra', '/bad', '/5-ottobre-2026//parola']) assert.equal(parsePublicDayPath(path), null);
+});
+
+test('Museum routes roundtrip as a dated destination without changing existing section routes', () => {
+  const museumPath = '/11-ottobre-2026/museo';
+  assert.equal(getPublicMuseumPath('2026-10-11'), museumPath);
+  assert.deepEqual(parsePublicDayPath(museumPath), { date: '2026-10-11', section: 'museo' });
+  assert.deepEqual(getHomeDayEntry(`https://dayatlas.vercel.app${museumPath}`), { date: '2026-10-11' });
+  assert.equal(getCanonicalMuseumUrl('2026-10-11'), `https://dayatlas.vercel.app${museumPath}`);
+  assert.equal(getHomeDayNavigationUrl(`https://dayatlas.vercel.app${museumPath}?preview=1`, '2026-10-12'), 'https://dayatlas.vercel.app/12-ottobre-2026/museo?preview=1');
+  assert.equal(getHomeDayNavigationUrl('https://dayatlas.vercel.app/11-ottobre-2026/poesia', '2026-10-12'), 'https://dayatlas.vercel.app/12-ottobre-2026');
+  for (const path of ['/11-ottobre-2026/museo/extra', '/31-febbraio-2026/museo', '/11-ottobre-2026/Museo']) assert.equal(parsePublicDayPath(path), null);
 });
 
 test('Explicit route date wins over query/client state, while old date/hash links resolve to the same ISO and anchor', () => {

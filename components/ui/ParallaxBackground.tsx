@@ -7,8 +7,8 @@ import SceneRenderer from '@/components/scene/SceneRenderer';
 import type { SceneDraft, SceneViewport } from '@/lib/scene-draft';
 import { getSeasonalArtwork, getLocalizedSeasonalArtwork, type SeasonId, type SeasonalArtwork } from '@/lib/seasonal-artwork';
 import { useAudio } from '@/app/components/AudioProvider';
-import { getCanonicalSiteLabel } from '@/lib/public-urls';
-import { FileDown } from 'lucide-react';
+import { getCanonicalDayUrl, getCanonicalMuseumUrl, getCanonicalSiteLabel, getPublicDayPath, getPublicMuseumPath, isPublicMuseumPath } from '@/lib/public-urls';
+import { FileDown, Share2 } from 'lucide-react';
 import type { MuseumRoomExportFormat } from './museumRoomExport';
 import { getMuseumRoomPreset } from '@/lib/museum-rooms';
 import { getMuseumGuidedObservation, type MuseumGuidedObservation } from '@/lib/museum-guided-observation';
@@ -90,6 +90,15 @@ const MUSEUM_DOWNLOAD_TRANSLATIONS = {
   PT: { action: 'Transferir', preparing: 'A preparar…', menu: 'Escolher formato', jpeg: 'JPEG · leve', png: 'PNG · qualidade máxima', recommended: 'Recomendado', error: 'Não foi possível exportar a sala. Tente novamente.' },
 } as const;
 
+const MUSEUM_SHARE_TRANSLATIONS = {
+  IT: { action: 'Condividi', copied: 'Link della Sala copiato.', error: 'Non è stato possibile copiare il link della Sala.' },
+  EN: { action: 'Share', copied: 'Room link copied.', error: 'The room link could not be copied.' },
+  FR: { action: 'Partager', copied: 'Lien de la salle copié.', error: 'Impossible de copier le lien de la salle.' },
+  DE: { action: 'Teilen', copied: 'Link zum Saal kopiert.', error: 'Der Saal-Link konnte nicht kopiert werden.' },
+  ES: { action: 'Compartir', copied: 'Enlace de la sala copiado.', error: 'No se pudo copiar el enlace de la sala.' },
+  PT: { action: 'Partilhar', copied: 'Ligação da sala copiada.', error: 'Não foi possível copiar a ligação da sala.' },
+} as const;
+
 export default function ParallaxBackground({
   children,
   season,
@@ -103,6 +112,7 @@ export default function ParallaxBackground({
   editorHideContent = false,
   museumPreview = false,
   homePaperSurface = false,
+  initialMuseum = false,
 }: {
   children: React.ReactNode;
   season?: SeasonId;
@@ -118,11 +128,13 @@ export default function ParallaxBackground({
   editorHideContent?: boolean;
   museumPreview?: boolean;
   homePaperSurface?: boolean;
+  initialMuseum?: boolean;
 }) {
   const rawArtwork = useMemo(() => seasonalArtworkOverride ?? (season ? getSeasonalArtwork(season, dataIso) : undefined), [dataIso, season, seasonalArtworkOverride]);
   const seasonalArtwork = useMemo(() => seasonalArtworkOverride ?? getLocalizedSeasonalArtwork(rawArtwork, language), [language, rawArtwork, seasonalArtworkOverride]);
   const museumRoom = getMuseumRoomPreset(dataIso, seasonalArtwork?.id);
   const hasSeasonalReveal = Boolean(seasonalArtwork?.imageUrl);
+  const langKey = (language as 'IT' | 'EN' | 'FR' | 'DE' | 'ES' | 'PT') || 'EN';
   const { setAmbience } = useAudio();
   const imageRef = useRef<HTMLDivElement>(null);
   const deskLayerRef = useRef<HTMLDivElement>(null);
@@ -137,7 +149,7 @@ export default function ParallaxBackground({
   const roomExitRef = useRef<HTMLButtonElement>(null);
   const roomTriggerRef = useRef<HTMLElement | null>(null);
   const [dark, setDark] = useState(false);
-  const [isArtworkSolo, setIsArtworkSolo] = useState(museumPreview && hasSeasonalReveal);
+  const [isArtworkSolo, setIsArtworkSolo] = useState((museumPreview || initialMuseum) && hasSeasonalReveal);
   const [museumObservationCache] = useState(() => createMuseumCuratorialRequestCache<CachedMuseumObservation>(3000));
   const [loadedMuseumObservation, setLoadedMuseumObservation] = useState<{ key: string; detail?: MuseumGuidedObservation; details?: MuseumGuidedObservation[] } | null>(
     () => museumPreview && seasonalArtwork ? { key: `${seasonalArtwork.id}\u0000${seasonalArtwork.imageUrl}`, detail: getMuseumGuidedObservation(seasonalArtwork.id, seasonalArtwork.imageUrl) } : null,
@@ -150,11 +162,13 @@ export default function ParallaxBackground({
   const [isExportingRoom, setIsExportingRoom] = useState(false);
   const [isDownloadMenuOpen, setIsDownloadMenuOpen] = useState(false);
   const [museumExportError, setMuseumExportError] = useState<string | null>(null);
+  const [museumShareStatus, setMuseumShareStatus] = useState('');
   const roomExportInFlightRef = useRef(false);
   const cameraDragRef = useRef<{ pointerId: number; startX: number; startY: number; pose: MuseumCameraPose; moved: boolean } | null>(null);
   const suppressCameraClickRef = useRef(false);
   const prevSolo = useRef(isArtworkSolo);
   const prevSoloForTransition = useRef(isArtworkSolo);
+  const museumHistoryState = useRef(isArtworkSolo);
   const observationPanelId = useId();
   const observationArtworkId = seasonalArtwork?.id ?? '';
   const observationImageUrl = seasonalArtwork?.imageUrl ?? '';
@@ -252,6 +266,58 @@ export default function ParallaxBackground({
     setMuseumMode('room');
     setCameraPose(RESTING_MUSEUM_CAMERA);
   }, [resetGuidedObservation, resetCameraInteraction]);
+
+  const closeMuseumRoom = useCallback(() => {
+    closeArtworkZoom();
+    setIsArtworkSolo(false);
+    setMuseumShareStatus('');
+    if (museumPreview || !dataIso || typeof window === 'undefined' || !isPublicMuseumPath(window.location.pathname)) return;
+    if ((window.history.state as { dayAtlasMuseumEntry?: boolean } | null)?.dayAtlasMuseumEntry) {
+      window.history.back();
+      return;
+    }
+    const url = new URL(window.location.href);
+    url.pathname = getPublicDayPath(dataIso);
+    url.searchParams.delete('data');
+    url.hash = '';
+    window.history.replaceState(window.history.state, '', url);
+    document.title = 'Il giorno da custodire';
+    document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute('href', getCanonicalDayUrl(dataIso));
+  }, [closeArtworkZoom, dataIso, museumPreview]);
+
+  const shareMuseumRoom = useCallback(async () => {
+    if (!dataIso || typeof window === 'undefined') return;
+    const shareCopy = MUSEUM_SHARE_TRANSLATIONS[langKey] || MUSEUM_SHARE_TRANSLATIONS.EN;
+    const url = getCanonicalMuseumUrl(dataIso);
+    try {
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title: seasonalArtwork?.title ?? 'Sala del giorno · Day Atlas', url });
+          setMuseumShareStatus('');
+          return;
+        } catch (error) {
+          if (error instanceof DOMException && error.name === 'AbortError') return;
+        }
+      }
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
+      else {
+        const input = document.createElement('textarea');
+        input.value = url;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.append(input);
+        input.select();
+        const copied = document.execCommand('copy');
+        input.remove();
+        if (!copied) throw new Error('clipboard_unavailable');
+      }
+      setMuseumShareStatus(shareCopy.copied);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      setMuseumShareStatus(shareCopy.error);
+    }
+  }, [dataIso, langKey, seasonalArtwork?.title]);
 
   useEffect(() => {
     if (museumPreview && hasSeasonalReveal) setIsArtworkSolo(true);
@@ -360,7 +426,6 @@ export default function ParallaxBackground({
   const imageFilter = dark
     ? 'brightness(0.52) saturate(0.42) contrast(0.72)'
     : 'saturate(0.72) brightness(1.04) contrast(0.94)';
-  const langKey = (language as 'IT' | 'EN' | 'FR' | 'DE' | 'ES' | 'PT') || 'EN';
   const { tooltipRef: artworkTooltipRef, enter: showArtworkTooltip, move: moveArtworkTooltip, hide: hideArtworkTooltip } = useMuseumArtworkTooltip(
     isArtworkSolo && !isGuidedObservationActive && !isGuidedObservationTransitioning && !isDraggingCamera, museumMode);
   const seasonalCaptionLabel = CAPTION_TRANSLATIONS.accessibilityLabel[langKey] || CAPTION_TRANSLATIONS.accessibilityLabel.EN;
@@ -441,10 +506,8 @@ export default function ParallaxBackground({
     };
     const handleToggle = () => {
       resetMuseumDownload();
-      setIsArtworkSolo((previous) => {
-        if (previous) closeArtworkZoom();
-        return !previous;
-      });
+      if (isArtworkSolo) closeMuseumRoom();
+      else setIsArtworkSolo(true);
     };
     const handleOpen = () => {
       resetMuseumDownload();
@@ -452,8 +515,7 @@ export default function ParallaxBackground({
     };
     const handleClose = () => {
       resetMuseumDownload();
-      closeArtworkZoom();
-      setIsArtworkSolo(false);
+      closeMuseumRoom();
     };
 
     window.addEventListener('toggle-artwork-solo', handleToggle);
@@ -465,12 +527,60 @@ export default function ParallaxBackground({
       window.removeEventListener('open-artwork-solo', handleOpen);
       window.removeEventListener('close-artwork-solo', handleClose);
     };
-  }, [closeArtworkZoom]);
+  }, [closeArtworkZoom, closeMuseumRoom, isArtworkSolo]);
 
   useEffect(() => {
     document.body.classList.toggle('museum-room-open', isArtworkSolo);
     return () => document.body.classList.remove('museum-room-open');
   }, [isArtworkSolo]);
+
+  useEffect(() => {
+    if (museumPreview || !dataIso) return;
+    const currentIsMuseum = isPublicMuseumPath(window.location.pathname);
+    if (isArtworkSolo && !museumHistoryState.current && !currentIsMuseum) {
+      const url = new URL(window.location.href);
+      url.pathname = getPublicMuseumPath(dataIso);
+      url.searchParams.delete('data');
+      url.hash = '';
+      window.history.pushState({ ...(window.history.state ?? {}), dayAtlasMuseumEntry: true }, '', url);
+      document.title = `${seasonalArtwork?.title ?? 'Sala del giorno'} · Sala del giorno | Day Atlas`;
+      document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute('href', getCanonicalMuseumUrl(dataIso));
+    } else if (!isArtworkSolo && currentIsMuseum && !hasSeasonalReveal) {
+      const url = new URL(window.location.href);
+      url.pathname = getPublicDayPath(dataIso);
+      url.searchParams.delete('data');
+      url.hash = '';
+      window.history.replaceState(window.history.state, '', url);
+      document.title = 'Il giorno da custodire';
+      document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute('href', getCanonicalDayUrl(dataIso));
+    }
+    museumHistoryState.current = isArtworkSolo;
+  }, [dataIso, hasSeasonalReveal, isArtworkSolo, museumPreview, seasonalArtwork?.title]);
+
+  useEffect(() => {
+    if (museumPreview || !dataIso) return;
+    const syncFromHistory = () => {
+      const shouldOpen = isPublicMuseumPath(window.location.pathname);
+      if (shouldOpen && !hasSeasonalReveal) {
+        const url = new URL(window.location.href);
+        url.pathname = getPublicDayPath(dataIso);
+        url.searchParams.delete('data');
+        url.hash = '';
+        window.history.replaceState(window.history.state, '', url);
+        document.title = 'Il giorno da custodire';
+        document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute('href', getCanonicalDayUrl(dataIso));
+        museumHistoryState.current = false;
+        setIsArtworkSolo(false);
+        return;
+      }
+      museumHistoryState.current = shouldOpen;
+      setIsArtworkSolo(shouldOpen);
+      document.title = shouldOpen ? `${seasonalArtwork?.title ?? 'Sala del giorno'} · Sala del giorno | Day Atlas` : 'Il giorno da custodire';
+      document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute('href', shouldOpen ? getCanonicalMuseumUrl(dataIso) : getCanonicalDayUrl(dataIso));
+    };
+    window.addEventListener('popstate', syncFromHistory);
+    return () => window.removeEventListener('popstate', syncFromHistory);
+  }, [dataIso, hasSeasonalReveal, museumPreview, seasonalArtwork?.title]);
 
   useEffect(() => {
     setAmbience(isArtworkSolo ? 'museum' : 'home');
@@ -794,8 +904,7 @@ export default function ParallaxBackground({
           } as React.CSSProperties}
           inert={!isArtworkSolo}
           onClick={isArtworkSolo && !museumPreview ? () => {
-            closeArtworkZoom();
-            setIsArtworkSolo(false);
+            closeMuseumRoom();
           } : undefined}
         >
           <div ref={artworkTooltipRef} className={`museum-artwork-tooltip ${garamond.variable}`} data-export-ignore aria-hidden="true">
@@ -809,8 +918,7 @@ export default function ParallaxBackground({
               className="museum-room-exit"
               onClick={(event) => {
                 event.stopPropagation();
-                closeArtworkZoom();
-                setIsArtworkSolo(false);
+                closeMuseumRoom();
               }}
             >
               {clickToShowText}
@@ -819,39 +927,46 @@ export default function ParallaxBackground({
 
           {!museumPreview ? (
             <div
-              className="museum-room-download"
+              className="museum-room-actions"
               data-export-ignore
               onClick={(event) => event.stopPropagation()}
             >
-              <button
-                type="button"
-                className="museum-room-download-trigger"
-                aria-expanded={isDownloadMenuOpen}
-                aria-haspopup="menu"
-                aria-label={isExportingRoom ? museumDownloadText.preparing : museumDownloadText.action}
-                disabled={isExportingRoom}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  if (roomExportInFlightRef.current) return;
-                  setMuseumExportError(null);
-                  setIsDownloadMenuOpen((open) => !open);
-                }}
-              >
-                <FileDown aria-hidden="true" size={15} strokeWidth={1.7} />
-                <span>{isExportingRoom ? museumDownloadText.preparing : museumDownloadText.action}</span>
+              <div className="museum-room-download">
+                <button
+                  type="button"
+                  className="museum-room-download-trigger"
+                  aria-expanded={isDownloadMenuOpen}
+                  aria-haspopup="menu"
+                  aria-label={isExportingRoom ? museumDownloadText.preparing : museumDownloadText.action}
+                  disabled={isExportingRoom}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    if (roomExportInFlightRef.current) return;
+                    setMuseumExportError(null);
+                    setIsDownloadMenuOpen((open) => !open);
+                  }}
+                >
+                  <FileDown aria-hidden="true" size={15} strokeWidth={1.7} />
+                  <span>{isExportingRoom ? museumDownloadText.preparing : museumDownloadText.action}</span>
+                </button>
+                {isDownloadMenuOpen && !isExportingRoom ? (
+                  <div className="museum-room-download-menu" role="menu" aria-label={museumDownloadText.menu}>
+                    <button type="button" role="menuitem" onClick={(event) => { event.stopPropagation(); void exportMuseumRoom('jpeg'); }}>
+                      {museumDownloadText.jpeg}
+                      <small>{museumDownloadText.recommended}</small>
+                    </button>
+                    <button type="button" role="menuitem" onClick={(event) => { event.stopPropagation(); void exportMuseumRoom('png'); }}>
+                      {museumDownloadText.png}
+                    </button>
+                  </div>
+                ) : null}
+                {museumExportError ? <p className="museum-room-download-error" role="alert">{museumExportError}</p> : null}
+              </div>
+              <button type="button" className="museum-room-share" onClick={() => void shareMuseumRoom()} aria-label={(MUSEUM_SHARE_TRANSLATIONS[langKey] || MUSEUM_SHARE_TRANSLATIONS.EN).action}>
+                <Share2 aria-hidden="true" size={15} strokeWidth={1.7} />
+                <span>{(MUSEUM_SHARE_TRANSLATIONS[langKey] || MUSEUM_SHARE_TRANSLATIONS.EN).action}</span>
               </button>
-              {isDownloadMenuOpen && !isExportingRoom ? (
-                <div className="museum-room-download-menu" role="menu" aria-label={museumDownloadText.menu}>
-                  <button type="button" role="menuitem" onClick={(event) => { event.stopPropagation(); void exportMuseumRoom('jpeg'); }}>
-                    {museumDownloadText.jpeg}
-                    <small>{museumDownloadText.recommended}</small>
-                  </button>
-                  <button type="button" role="menuitem" onClick={(event) => { event.stopPropagation(); void exportMuseumRoom('png'); }}>
-                    {museumDownloadText.png}
-                  </button>
-                </div>
-              ) : null}
-              {museumExportError ? <p className="museum-room-download-error" role="alert">{museumExportError}</p> : null}
+              <span className="museum-room-share-status" role="status" aria-live="polite">{museumShareStatus}</span>
             </div>
           ) : null}
 

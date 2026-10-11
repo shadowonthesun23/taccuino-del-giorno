@@ -12,7 +12,8 @@ export const PUBLIC_DAY_SECTIONS = {
 } as const;
 export type PublicDaySection = keyof typeof PUBLIC_DAY_SECTIONS;
 export type PublicDayAnchor = (typeof PUBLIC_DAY_SECTIONS)[PublicDaySection];
-export interface PublicDayLocation { date: string; section?: PublicDaySection }
+export type PublicDayRouteSection = PublicDaySection | 'museo';
+export interface PublicDayLocation { date: string; section?: PublicDayRouteSection }
 
 export const SHARE_DAY_SECTIONS = {
   poem: 'poesia', bible: 'bibbia', quote: 'citazione', word: 'parola', saint: 'santo',
@@ -56,14 +57,17 @@ export function parsePublicDayPath(pathname: string): PublicDayLocation | null {
   const match = /^\/([^/]+)(?:\/([^/]+))?\/?$/u.exec(pathname);
   if (!match) return null;
   const date = publicDaySlugToIso(match[1]);
-  if (!date || (match[2] !== undefined && !isPublicDaySection(match[2]))) return null;
-  return { date, ...(match[2] ? { section: match[2] as PublicDaySection } : {}) };
+  if (!date || (match[2] !== undefined && match[2] !== 'museo' && !isPublicDaySection(match[2]))) return null;
+  return { date, ...(match[2] ? { section: match[2] as PublicDayRouteSection } : {}) };
 }
 
-export function getPublicDayPath(date: string, section?: PublicDaySection): string {
-  if (section !== undefined && !isPublicDaySection(section)) throw new Error('Sezione Day Atlas non valida.');
+export function getPublicDayPath(date: string, section?: PublicDayRouteSection): string {
+  if (section !== undefined && section !== 'museo' && !isPublicDaySection(section)) throw new Error('Sezione Day Atlas non valida.');
   return `/${isoToPublicDaySlug(date)}${section ? `/${section}` : ''}`;
 }
+
+export function getPublicMuseumPath(date: string): string { return getPublicDayPath(date, 'museo'); }
+export function isPublicMuseumPath(pathname: string): boolean { return parsePublicDayPath(pathname)?.section === 'museo'; }
 
 const DEFAULT_CANONICAL_BASE_URL = 'https://dayatlas.vercel.app';
 
@@ -86,6 +90,10 @@ export function getCanonicalDayUrl(date: string, section?: PublicDaySection): st
   return `${getCanonicalBaseUrl()}${getPublicDayPath(date, section)}`;
 }
 
+export function getCanonicalMuseumUrl(date: string): string {
+  return `${getCanonicalBaseUrl()}${getPublicMuseumPath(date)}`;
+}
+
 /** Existing watermark typography omits the scheme; navigation URLs remain independent. */
 export function getCanonicalSiteLabel(): string {
   return getCanonicalBaseUrl().replace(/^https:\/\//u, '');
@@ -101,7 +109,7 @@ export function getHomeDayEntry(href: string, initial?: PublicDayLocation): { da
   const publicDay = initial ?? parsePublicDayPath(url.pathname);
   if (publicDay) return {
     date: publicDay.date,
-    ...(publicDay.section ? { anchor: PUBLIC_DAY_SECTIONS[publicDay.section] } : {}),
+    ...(publicDay.section && publicDay.section !== 'museo' ? { anchor: PUBLIC_DAY_SECTIONS[publicDay.section] } : {}),
   };
   const date = url.searchParams.get('data');
   const hash = url.hash.slice(1);
@@ -116,7 +124,8 @@ export function getHomeDayEntry(href: string, initial?: PublicDayLocation): { da
 export function getHomeDayNavigationUrl(href: string, date: string | null, anchor?: string, today = getRomeDateIso()): string {
   const url = new URL(href);
   if (parsePublicDayPath(url.pathname)) {
-    url.pathname = getPublicDayPath(date ?? today, anchor ? publicSectionForAnchor(anchor) : undefined);
+    const currentIsMuseum = isPublicMuseumPath(url.pathname);
+    url.pathname = getPublicDayPath(date ?? today, currentIsMuseum ? 'museo' : anchor ? publicSectionForAnchor(anchor) : undefined);
     url.searchParams.delete('data');
     url.hash = '';
   } else {

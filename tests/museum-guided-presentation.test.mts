@@ -16,6 +16,7 @@ import * as curatorialArchive from '../lib/museum-curatorial-archive.ts';
 import * as seasonal from '../lib/seasonal-artwork.ts';
 import * as rooms from '../lib/museum-rooms.ts';
 import * as translation from '../lib/translation.ts';
+import * as publicUrls from '../lib/public-urls.ts';
 import type { LanguageCode } from '../lib/types.ts';
 import type * as Presentation from '../components/ui/MuseumGuidedObservation.tsx';
 import type ParallaxBackground from '../components/ui/ParallaxBackground.tsx';
@@ -40,10 +41,10 @@ const dependencies: Record<string, unknown> = {
   },
   '@/lib/museum-rooms': rooms,
   '@/lib/seasonal-artwork': seasonal,
-  '@/lib/public-urls': { getCanonicalSiteLabel: () => 'Day Atlas' },
+  '@/lib/public-urls': { ...publicUrls, getCanonicalSiteLabel: () => 'Day Atlas' },
   '@/components/scene/SceneRenderer': { default: () => null },
   '@/app/components/AudioProvider': { useAudio: () => ({ setAmbience: () => undefined }) },
-  'lucide-react': { FileDown: () => null },
+  'lucide-react': { FileDown: () => null, Share2: () => null },
   './MuseumRoom.css': {},
 };
 function execute(code: string, extra: Record<string, unknown> = {}) {
@@ -60,6 +61,7 @@ dependencies['./useMuseumObservationIris'] = execute(compile('../components/ui/u
 dependencies['./useMuseumArtworkTooltip'] = execute(compile('../components/ui/useMuseumArtworkTooltip.ts'));
 const presentation = execute(compile('../components/ui/MuseumGuidedObservation.tsx')) as typeof Presentation;
 const roomCode = compile('../components/ui/ParallaxBackground.tsx');
+const roomSource = readFileSync(new URL('../components/ui/ParallaxBackground.tsx', import.meta.url), 'utf8');
 
 test('journey controls are absent for one detail and expose bounded localized navigation with updated content', () => {
   const primary = observations.MUSEUM_GUIDED_OBSERVATIONS['chase-gathering-autumn-flowers'];
@@ -109,7 +111,7 @@ test('journey controls are absent for one detail and expose bounded localized na
   assert.ok(Number.parseFloat(button['min-width']) >= 40 && Number.parseFloat(button['min-height']) >= 40);
   assert.ok(declarations('.museum-observation-navigation button:focus-visible').outline);
 });
-function renderRoom(language: LanguageCode, active: boolean, available = true, pose = camera.RESTING_MUSEUM_CAMERA, manual = false) {
+function renderRoom(language: LanguageCode, active: boolean, available = true, pose = camera.RESTING_MUSEUM_CAMERA, manual = false, museumPreview = true) {
   const api = execute(roomCode, {
     react: { ...React, useState: (initial: unknown) => React.useState(initial === camera.RESTING_MUSEUM_CAMERA ? pose : initial === 'room' ? (active ? 'guided' : manual ? 'manual' : 'room') : initial) },
     './MuseumGuidedObservation': presentation,
@@ -121,9 +123,28 @@ function renderRoom(language: LanguageCode, active: boolean, available = true, p
     }) },
   }) as { default: typeof ParallaxBackground };
   return load(renderToStaticMarkup(React.createElement(api.default, {
-    season: 'autumn', dataIso: '2026-10-08', language, museumPreview: true,
+    season: 'autumn', dataIso: '2026-10-08', language, museumPreview,
   } as React.ComponentProps<typeof ParallaxBackground>, null)));
 }
+
+test('public room exposes an accessible share action beside download while Editor preview keeps both actions absent', () => {
+  const $ = renderRoom('IT', false, true, camera.RESTING_MUSEUM_CAMERA, false, false);
+  assert.equal($('.museum-room-actions .museum-room-download-trigger span').text(), 'Download');
+  assert.equal($('.museum-room-actions .museum-room-share span').text(), 'Condividi');
+  assert.equal($('.museum-room-share-status').attr('role'), 'status');
+  assert.equal($('.museum-room-share-status').attr('aria-live'), 'polite');
+  assert.ok(Number.parseFloat(declarations('.museum-room-share')['min-height']) >= 44);
+  const preview = renderRoom('IT', false);
+  assert.equal(preview('.museum-room-actions').length, 0, 'Editor preview remains free of public room controls');
+  assert.match(roomSource, /initialMuseum\s*=\s*false/);
+  assert.match(roomSource, /window\.addEventListener\('popstate', syncFromHistory\)/);
+  assert.match(roomSource, /window\.history\.pushState\([\s\S]*dayAtlasMuseumEntry:\s*true/);
+  assert.match(roomSource, /navigator\.share\(\{ title:/);
+  assert.match(roomSource, /navigator\.clipboard\?\.writeText/);
+  assert.match(roomSource, /getCanonicalMuseumUrl\(dataIso\)/);
+  assert.match(roomSource, /\{hasSeasonalReveal && seasonalArtwork && \(/);
+  assert.match(roomSource, /currentIsMuseum && !hasSeasonalReveal/);
+});
 const sheet = postcss.parse(readFileSync(new URL('../components/ui/MuseumRoom.css', import.meta.url), 'utf8'));
 function declarations(selector: string) {
   const result: Record<string, string> = {};
