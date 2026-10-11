@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { RESTING_MUSEUM_CAMERA, type MuseumCameraPose } from '@/lib/museum-camera';
-import { getMuseumObservationWallBounds, MUSEUM_OBSERVATION_DESKTOP_QUERY, MUSEUM_OBSERVATION_DURATION_MS } from '@/lib/museum-guided-camera';
+import { getMuseumMobileObservationPose, getMuseumObservationWallBounds, MUSEUM_MOBILE_OBSERVATION_DURATION_MS, MUSEUM_OBSERVATION_DESKTOP_QUERY, MUSEUM_OBSERVATION_DURATION_MS } from '@/lib/museum-guided-camera';
 import type { MuseumGuidedObservation } from '@/lib/museum-guided-observation';
 import { getMuseumGuidedObservationLayout } from '@/lib/museum-observation-layout';
 
 export type MuseumViewMode = 'room' | 'manual' | 'guided';
+export type MuseumObservationPresentation = 'desktop' | 'mobile';
 type ObservationPhase = 'idle' | 'open' | 'returning';
 type ObservationPageTransition = 'idle' | 'out' | 'in';
 
@@ -12,7 +13,7 @@ const PAGE_FADE_OUT_MS = 120;
 const PAGE_FADE_IN_MS = 165;
 
 export function useMuseumGuidedObservation({
-  detail: primary, details, roomOpen, roomRef, cameraRef, imageRef, exitRef, setCameraPose, setMode, resetInteraction,
+  detail: primary, details, roomOpen, roomRef, cameraRef, imageRef, exitRef, setCameraPose, setMode, resetInteraction, allowMobile = true,
 }: {
   detail: MuseumGuidedObservation | undefined;
   details?: readonly MuseumGuidedObservation[];
@@ -24,6 +25,7 @@ export function useMuseumGuidedObservation({
   setCameraPose: Dispatch<SetStateAction<MuseumCameraPose>>;
   setMode: Dispatch<SetStateAction<MuseumViewMode>>;
   resetInteraction: () => void;
+  allowMobile?: boolean;
 }) {
   const [index, setIndex] = useState(0);
   const indexRef = useRef(0);
@@ -34,9 +36,16 @@ export function useMuseumGuidedObservation({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const mobileTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobilePanelRef = useRef<HTMLElement>(null);
+  const mobileHeadingRef = useRef<HTMLHeadingElement>(null);
+  const mobileStageRef = useRef<HTMLDivElement>(null);
   const [available, setAvailable] = useState(false);
+  const [mobileAvailable, setMobileAvailable] = useState(false);
   const [phase, setPhase] = useState<ObservationPhase>('idle');
   const phaseRef = useRef<ObservationPhase>('idle');
+  const [presentation, setPresentation] = useState<MuseumObservationPresentation>('desktop');
+  const presentationRef = useRef<MuseumObservationPresentation>('desktop');
   const [pageTransition, setPageTransition] = useState<ObservationPageTransition>('idle');
   const pageTransitionRef = useRef<ObservationPageTransition>('idle');
   const activeArtworkRef = useRef<string | null>(null);
@@ -51,10 +60,16 @@ export function useMuseumGuidedObservation({
     phaseRef.current = next;
     setPhase(next);
   }, []);
+  const updatePresentation = useCallback((next: MuseumObservationPresentation) => {
+    presentationRef.current = next;
+    setPresentation(next);
+  }, []);
   const updatePageTransition = useCallback((next: ObservationPageTransition) => {
     pageTransitionRef.current = next;
-    if (next === 'idle') panelRef.current?.removeAttribute('data-observation-transition');
-    else panelRef.current?.setAttribute('data-observation-transition', next);
+    for (const panel of [panelRef.current, mobilePanelRef.current]) {
+      if (next === 'idle') panel?.removeAttribute('data-observation-transition');
+      else panel?.setAttribute('data-observation-transition', next);
+    }
     setPageTransition(next);
   }, []);
   const cancelPending = useCallback(() => {
@@ -93,9 +108,13 @@ export function useMuseumGuidedObservation({
     confirmedIndexRef.current = 0;
     previousIndexRef.current = null;
     setIndex(0);
+    setAvailable(false);
+    setMobileAvailable(false);
+    updatePresentation('desktop');
     panelRef.current?.removeAttribute('data-observation-side');
+    mobilePanelRef.current?.removeAttribute('data-observation-side');
     updatePhase('idle');
-  }, [cancelPending, updatePhase]);
+  }, [cancelPending, updatePhase, updatePresentation]);
 
   const measurePose = useCallback((candidate = detail) => {
     const detail = candidate;
@@ -157,32 +176,81 @@ export function useMuseumGuidedObservation({
     });
   }, [roomOpen, detail, roomRef, cameraRef, imageRef]);
 
+  const measureMobilePose = useCallback((candidate = detail) => {
+    if (!roomOpen || !candidate || !allowMobile || window.matchMedia(MUSEUM_OBSERVATION_DESKTOP_QUERY).matches) return null;
+    const room = roomRef.current;
+    const camera = cameraRef.current;
+    const image = imageRef.current;
+    const stage = mobileStageRef.current;
+    if (!room || !camera || !image || !stage || image.getAttribute('src') !== candidate.referenceImage.src
+      || image.naturalWidth !== candidate.referenceImage.width || image.naturalHeight !== candidate.referenceImage.height) return null;
+    const roomRect = room.getBoundingClientRect();
+    const cameraRect = camera.getBoundingClientRect();
+    const imageRect = image.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const roomScale = roomRect.width / room.clientWidth;
+    const wallImage = getMuseumObservationWallBounds(
+      { x: imageRect.left, y: imageRect.top, width: imageRect.width, height: imageRect.height },
+      { x: cameraRect.left, y: cameraRect.top, width: cameraRect.width, height: cameraRect.height }, camera.offsetWidth,
+    );
+    if (!wallImage || roomScale <= 0) return null;
+    const left = Math.max(0, (stageRect.left - roomRect.left) / roomScale);
+    const top = Math.max(0, (stageRect.top - roomRect.top) / roomScale);
+    const right = Math.min(room.clientWidth, (stageRect.left + stageRect.width - roomRect.left) / roomScale);
+    const bottom = Math.min(room.clientHeight, (stageRect.top + stageRect.height - roomRect.top) / roomScale);
+    return getMuseumMobileObservationPose({ width: room.clientWidth, height: room.clientHeight,
+      image: wallImage, focus: candidate.focus,
+      viewport: { x: left, y: top, width: right - left, height: bottom - top },
+    });
+  }, [roomOpen, detail, allowMobile, roomRef, cameraRef, imageRef]);
+
+  const refreshMobileCamera = useCallback(() => {
+    if (phaseRef.current !== 'open' || presentationRef.current !== 'mobile') return;
+    const pose = measureMobilePose();
+    if (pose) setCameraPose(previous => Math.abs(previous.scale - pose.scale) < 0.001
+      && Math.abs(previous.x - pose.x) < 0.1 && Math.abs(previous.y - pose.y) < 0.1 ? previous : pose);
+  }, [measureMobilePose, setCameraPose]);
+
   const close = useCallback((restoreFocus = true) => {
     if (phaseRef.current !== 'open') return;
+    const mobile = presentationRef.current === 'mobile';
     cancelPending();
     resetInteraction();
     setMode('room');
     setCameraPose(RESTING_MUSEUM_CAMERA);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const returnFocus = () => {
+      focusFrameRef.current = requestAnimationFrame(() => {
+        focusFrameRef.current = null;
+        const target = mobile
+          ? !window.matchMedia(MUSEUM_OBSERVATION_DESKTOP_QUERY).matches
+            ? mobileTriggerRef.current ?? exitRef.current
+            : exitRef.current
+          : measurePose() ? triggerRef.current : exitRef.current ?? imageRef.current?.closest<HTMLElement>('[role="button"]');
+        target?.focus({ preventScroll: true });
+      });
+    };
     updatePhase(reducedMotion ? 'idle' : 'returning');
-    if (reducedMotion) activeArtworkRef.current = null;
-    if (reducedMotion) panelRef.current?.removeAttribute('data-observation-side');
+    if (reducedMotion) {
+      activeArtworkRef.current = null;
+      if (mobile) updatePresentation('desktop');
+      panelRef.current?.removeAttribute('data-observation-side');
+      mobilePanelRef.current?.removeAttribute('data-observation-side');
+    }
     if (!reducedMotion) {
       returnTimerRef.current = setTimeout(() => {
         returnTimerRef.current = null;
         activeArtworkRef.current = null;
+        if (mobile) updatePresentation('desktop');
         panelRef.current?.removeAttribute('data-observation-side');
+        mobilePanelRef.current?.removeAttribute('data-observation-side');
         updatePhase('idle');
-      }, MUSEUM_OBSERVATION_DURATION_MS);
+        // The mobile entry becomes visible again only after the camera return.
+        if (mobile && restoreFocus) returnFocus();
+      }, mobile ? MUSEUM_MOBILE_OBSERVATION_DURATION_MS : MUSEUM_OBSERVATION_DURATION_MS);
     }
-    if (restoreFocus) {
-      focusFrameRef.current = requestAnimationFrame(() => {
-        focusFrameRef.current = null;
-        const target = measurePose() ? triggerRef.current : exitRef.current ?? imageRef.current?.closest<HTMLElement>('[role="button"]');
-        target?.focus({ preventScroll: true });
-      });
-    }
-  }, [cancelPending, resetInteraction, setMode, setCameraPose, updatePhase, measurePose, exitRef, imageRef]);
+    if (restoreFocus && (!mobile || reducedMotion)) returnFocus();
+  }, [cancelPending, resetInteraction, setMode, setCameraPose, updatePhase, updatePresentation, measurePose, exitRef, imageRef]);
 
   const begin = useCallback(() => {
     const layout = measurePose(primary);
@@ -196,6 +264,7 @@ export function useMuseumGuidedObservation({
     confirmedIndexRef.current = 0;
     previousIndexRef.current = null;
     setIndex(0);
+    updatePresentation('desktop');
     activeArtworkRef.current = primary.artworkId;
     panelRef.current?.setAttribute('data-observation-side', layout.panelSide);
     panelRef.current?.style.setProperty('--museum-observation-page-center-y', `${layout.panelCenterY}px`);
@@ -208,7 +277,28 @@ export function useMuseumGuidedObservation({
       focusFrameRef.current = null;
       headingRef.current?.focus({ preventScroll: true });
     });
-  }, [measurePose, primary, cancelPending, resetInteraction, setMode, setCameraPose, updatePhase]);
+  }, [measurePose, primary, cancelPending, resetInteraction, setMode, setCameraPose, updatePhase, updatePresentation]);
+
+  const beginMobile = useCallback(() => {
+    if (!allowMobile || !mobileAvailable || !primary || window.matchMedia(MUSEUM_OBSERVATION_DESKTOP_QUERY).matches) return;
+    const pose = measureMobilePose(primary);
+    if (!pose) return;
+    cancelPending();
+    resetInteraction();
+    indexRef.current = 0;
+    confirmedIndexRef.current = 0;
+    previousIndexRef.current = null;
+    setIndex(0);
+    activeArtworkRef.current = primary.artworkId;
+    updatePresentation('mobile');
+    setMode('guided');
+    setCameraPose(pose);
+    updatePhase('open');
+    focusFrameRef.current = requestAnimationFrame(() => {
+      focusFrameRef.current = null;
+      mobileHeadingRef.current?.focus({ preventScroll: true });
+    });
+  }, [allowMobile, mobileAvailable, primary, measureMobilePose, cancelPending, resetInteraction, setMode, setCameraPose, updatePresentation, updatePhase]);
 
   const navigate = useCallback((direction: -1 | 1) => {
     if (phaseRef.current !== 'open' || !details || pageTransitionRef.current !== 'idle') return;
@@ -237,6 +327,7 @@ export function useMuseumGuidedObservation({
     if (!roomOpen || !detail) {
       frame = requestAnimationFrame(() => {
         setAvailable(false);
+        setMobileAvailable(false);
         if (phaseRef.current !== 'idle') {
           reset();
           resetInteraction();
@@ -258,6 +349,51 @@ export function useMuseumGuidedObservation({
           (exitRef.current ?? imageRef.current?.closest<HTMLElement>('[role="button"]'))?.focus({ preventScroll: true });
         }
       }
+      const image = imageRef.current;
+      const imageMatchesDetail = Boolean(image && image.getAttribute('src') === detail.referenceImage.src
+        && image.naturalWidth === detail.referenceImage.width && image.naturalHeight === detail.referenceImage.height);
+      setMobileAvailable(Boolean(allowMobile && !desktop.matches && imageMatchesDetail));
+
+      if (presentationRef.current === 'mobile') {
+        setAvailable(false);
+        if (phaseRef.current === 'open' && (desktop.matches || !allowMobile)) {
+          close();
+          return;
+        }
+        if (phaseRef.current !== 'open') return;
+        if (!measureMobilePose()) {
+          if (previousIndexRef.current !== null && indexRef.current !== previousIndexRef.current) {
+            indexRef.current = previousIndexRef.current;
+            navigationTargetRef.current = null;
+            revealAfterRollbackRef.current = true;
+            setIndex(indexRef.current);
+          } else close();
+          return;
+        }
+        refreshMobileCamera();
+        if (navigationTargetRef.current === indexRef.current && pageTransitionRef.current === 'out') {
+          navigationTargetRef.current = null;
+          previousIndexRef.current = null;
+          confirmedIndexRef.current = indexRef.current;
+          revealPage();
+        } else if (revealAfterRollbackRef.current) {
+          revealAfterRollbackRef.current = false;
+          previousIndexRef.current = null;
+          confirmedIndexRef.current = indexRef.current;
+          revealPage();
+        } else if (navigationTargetRef.current === null) {
+          previousIndexRef.current = null;
+          confirmedIndexRef.current = indexRef.current;
+        }
+        return;
+      }
+
+      if (!desktop.matches) {
+        setAvailable(false);
+        if (phaseRef.current === 'open') close();
+        return;
+      }
+      setMobileAvailable(false);
       const layout = measurePose();
       setAvailable(Boolean(layout));
       if (phaseRef.current !== 'open') return;
@@ -299,7 +435,7 @@ export function useMuseumGuidedObservation({
     };
     const observer = new ResizeObserver(schedule);
     const exhibit = imageRef.current?.closest<HTMLElement>('.museum-main-exhibit');
-    for (const node of [roomRef.current, imageRef.current, panelRef.current, triggerRef.current, exhibit,
+    for (const node of [roomRef.current, imageRef.current, panelRef.current, triggerRef.current, exhibit, mobileStageRef.current,
       panelRef.current?.querySelector('.museum-observation-content'),
       panelRef.current?.querySelector('.museum-observation-navigation'),
       exhibit?.querySelector<HTMLElement>('.museum-wall-label')]) {
@@ -317,7 +453,7 @@ export function useMuseumGuidedObservation({
       desktop.removeEventListener('change', schedule);
       if (frame !== null) cancelAnimationFrame(frame);
     };
-  }, [roomOpen, detail, roomRef, imageRef, exitRef, measurePose, close, reset, resetInteraction, setMode, setCameraPose, revealPage]);
+  }, [roomOpen, detail, allowMobile, roomRef, imageRef, exitRef, measurePose, measureMobilePose, refreshMobileCamera, close, reset, resetInteraction, setMode, setCameraPose, revealPage]);
 
   useEffect(() => () => {
     if (returnTimerRef.current !== null) clearTimeout(returnTimerRef.current);
@@ -326,5 +462,31 @@ export function useMuseumGuidedObservation({
     if (pageFrameRef.current !== null) cancelAnimationFrame(pageFrameRef.current);
   }, []);
 
-  return { available, detail, index, count, navigate, phase, pageTransition, active: phase === 'open', transitioning: phase !== 'idle', triggerRef, panelRef, headingRef, begin, close, reset };
+  return {
+    available,
+    mobileAvailable,
+    detail,
+    index,
+    count,
+    navigate,
+    phase,
+    pageTransition,
+    presentation,
+    active: phase === 'open',
+    mobileActive: phase === 'open' && presentation === 'mobile',
+    mobileTransitioning: phase !== 'idle' && presentation === 'mobile',
+    transitioning: phase !== 'idle',
+    triggerRef,
+    panelRef,
+    headingRef,
+    mobileTriggerRef,
+    mobilePanelRef,
+    mobileHeadingRef,
+    mobileStageRef,
+    refreshMobileCamera,
+    begin,
+    beginMobile,
+    close,
+    reset,
+  };
 }

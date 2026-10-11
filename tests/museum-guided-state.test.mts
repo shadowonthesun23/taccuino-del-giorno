@@ -30,7 +30,7 @@ function harness(details?: readonly typeof detail[]) {
     width: 1440, height: 900, desktop: true, reduced: false, roomOpen: true, panelInset: 0,
     imageSrc: detail.referenceImage.src, naturalWidth: 2400, naturalHeight: 1307,
     rendered: { scale: 1, x: 0, y: 0 }, pose: { scale: 1, x: 0, y: 0 }, mode: 'room', resets: 0, paperHeight: 460,
-    image: { x: 270, y: 140, width: 900, height: 490 },
+    image: { x: 270, y: 140, width: 900, height: 490 }, stageHeight: 532,
     labels: [{ x: 1150, y: 240, width: 160, height: 90 }, { x: 1150, y: 340, width: 160, height: 50 }],
   };
   const same = (left: unknown[], right: unknown[]) => left.length === right.length && right.every((value, i) => Object.is(value, left[i]));
@@ -132,6 +132,10 @@ function harness(details?: readonly typeof detail[]) {
     result.triggerRef.current = { ...focusNode('trigger'), getBoundingClientRect: () => labelRect(1) } as unknown as HTMLButtonElement;
     result.headingRef.current = focusNode('heading') as unknown as HTMLHeadingElement;
     result.panelRef.current = panel as unknown as HTMLElement;
+    result.mobileTriggerRef.current = focusNode('mobile-trigger') as unknown as HTMLButtonElement;
+    result.mobileHeadingRef.current = focusNode('mobile-heading') as unknown as HTMLHeadingElement;
+    result.mobilePanelRef.current = panel as unknown as HTMLElement;
+    result.mobileStageRef.current = { getBoundingClientRect: () => ({ left: 0, top: 0, width: state.width, height: state.stageHeight }) } as unknown as HTMLDivElement;
     return result;
   };
   const flushFrames = () => { const batch = [...frames.values()]; frames.clear(); batch.forEach(callback => callback()); };
@@ -375,6 +379,88 @@ test('return restores the exact room pose, fades the observation and gives focus
   assert.equal(h.focus.at(-1), 'trigger');
   h.finishReturn();
   assert.equal(h.render().transitioning, false);
+  h.unmount();
+});
+
+test('mobile observation moves the shared room camera directly between details and returns to the room', () => {
+  const secondary = { ...detail, id: 'second-mobile', title: 'Second mobile note', focus: { ...detail.focus, focusX: 0.25, focusY: 0.32 } };
+  const h = harness([detail, secondary]);
+  h.state.width = 390;
+  h.state.height = 844;
+  h.state.desktop = false;
+  h.state.image = { x: 38, y: 260, width: 314, height: 171 };
+  h.state.mode = 'manual';
+  h.state.pose = { scale: 2.1, x: -340, y: -170 };
+  h.state.rendered = { ...h.state.pose };
+  h.resize(); h.flushFrames();
+  assert.equal(h.render().available, false, 'the wide desktop solver is not offered on a phone');
+  assert.equal(h.render().mobileAvailable, true, 'the matching measured artwork enables the mobile entry');
+
+  h.render().beginMobile();
+  assert.equal(h.render().presentation, 'mobile');
+  assert.equal(h.render().mobileActive, true);
+  assert.equal(h.state.mode, 'guided');
+  const firstPose = { ...h.state.pose };
+  assert.ok(firstPose.scale > 1.25);
+  assert.equal(h.state.resets, 1);
+  h.flushFrames();
+  assert.equal(h.focus.at(-1), 'mobile-heading');
+  // Recover wall coordinates from an interrupted camera move, not its target.
+  h.state.rendered = { scale: 1.8, x: -130, y: -420 };
+
+  h.render().navigate(1);
+  assert.equal(h.render().pageTransition, 'out');
+  h.runTimer(120); h.render(); h.flushFrames(); h.flushFrames();
+  assert.equal(h.render().detail, secondary);
+  assert.equal(h.render().pageTransition, 'in');
+  assert.notDeepEqual(h.state.pose, firstPose);
+  assert.ok(h.state.pose.scale > 1.25, 'navigation approaches the new focus without a return to rest');
+  assert.equal(h.state.mode, 'guided');
+  h.runTimer(165); h.render();
+
+  const secondPose = { ...h.state.pose };
+  h.state.rendered = secondPose;
+  h.state.stageHeight = 220;
+  h.resize(); h.flushFrames();
+  assert.notDeepEqual(h.state.pose, secondPose, 'expanded card changes the camera composition');
+  const centerY = (h.state.image.y + secondary.focus.focusY * h.state.image.height) * h.state.pose.scale + h.state.pose.y;
+  assert.ok(centerY > 0 && centerY < 220);
+  h.state.stageHeight = 532;
+  h.resize(); h.flushFrames();
+  assert.ok(Math.abs(h.state.pose.y - secondPose.y) < 0.001, 'collapse restores the detail composition');
+
+  h.render().close();
+  assert.equal(h.render().phase, 'returning');
+  assert.equal([...h.timers.values()].some(timer => timer.duration === guidedCamera.MUSEUM_MOBILE_OBSERVATION_DURATION_MS), true);
+  assert.equal(h.state.mode, 'room');
+  assert.deepEqual(h.state.pose, camera.RESTING_MUSEUM_CAMERA);
+  h.flushFrames();
+  h.runTimer(guidedCamera.MUSEUM_MOBILE_OBSERVATION_DURATION_MS);
+  h.render(); h.flushFrames();
+  assert.equal(h.focus.at(-1), 'mobile-trigger');
+  assert.equal(h.render().mobileActive, false);
+  assert.equal(h.render().presentation, 'desktop');
+  assert.deepEqual(h.state.pose, camera.RESTING_MUSEUM_CAMERA);
+  h.unmount();
+});
+
+test('mobile reduced motion updates the shared camera and returns immediately without pending animations', () => {
+  const secondary = { ...detail, id: 'reduced-mobile', focus: { ...detail.focus, focusX: 0.25 } };
+  const h = harness([detail, secondary]);
+  h.state.width = 390; h.state.height = 844; h.state.desktop = false; h.state.reduced = true;
+  h.state.mode = 'manual'; h.state.pose = { scale: 2, x: -300, y: -100 };
+  h.state.image = { x: 38, y: 260, width: 314, height: 171 };
+  h.resize(); h.flushFrames();
+  h.render().beginMobile(); h.render().navigate(1);
+  assert.equal(h.render().index, 1);
+  assert.equal(h.render().detail, secondary);
+  assert.equal(h.render().pageTransition, 'idle');
+  h.render().close();
+  assert.equal(h.render().phase, 'idle');
+  assert.equal(h.render().presentation, 'desktop');
+  assert.equal(h.timers.size, 0);
+  assert.equal(h.state.mode, 'room');
+  assert.deepEqual(h.state.pose, camera.RESTING_MUSEUM_CAMERA);
   h.unmount();
 });
 

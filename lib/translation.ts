@@ -379,6 +379,15 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
   museumObserveDetail: {
     IT: 'Osserva un dettaglio', EN: 'Observe a detail', FR: 'Observer un détail', DE: 'Ein Detail betrachten', ES: 'Observar un detalle', PT: 'Observar um detalhe'
   },
+  museumObserveDetails: {
+    IT: 'Osserva i dettagli', EN: 'Observe the details', FR: 'Observer les détails', DE: 'Details betrachten', ES: 'Observar los detalles', PT: 'Observar os detalhes',
+  },
+  museumObservationExpandCard: {
+    IT: 'Espandi la scheda', EN: 'Expand the card', FR: 'Développer la fiche', DE: 'Karte erweitern', ES: 'Ampliar la ficha', PT: 'Expandir o cartão',
+  },
+  museumObservationCollapseCard: {
+    IT: 'Riduci la scheda', EN: 'Collapse the card', FR: 'Réduire la fiche', DE: 'Karte einklappen', ES: 'Reducir la ficha', PT: 'Recolher o cartão',
+  },
   museumObservationEyebrow: {
     IT: 'Nel particolare', EN: 'In detail', FR: 'Dans le détail', DE: 'Im Detail', ES: 'En el detalle', PT: 'No detalhe'
   },

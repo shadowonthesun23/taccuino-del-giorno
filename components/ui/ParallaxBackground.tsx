@@ -22,6 +22,7 @@ import {
 import { t } from '@/lib/translation';
 import { garamond } from '@/lib/fonts';
 import { MuseumObservationIris, MuseumObservationPanel } from './MuseumGuidedObservation';
+import { MuseumMobileGuidedObservation } from './MuseumMobileGuidedObservation';
 import { useMuseumGuidedObservation, type MuseumViewMode } from './useMuseumGuidedObservation';
 import { useMuseumArtworkTooltip } from './useMuseumArtworkTooltip';
 
@@ -158,6 +159,7 @@ export default function ParallaxBackground({
   const [museumMode, setMuseumMode] = useState<MuseumViewMode>('room');
   const isArtworkZoomed = museumMode === 'manual';
   const [cameraPose, setCameraPose] = useState<MuseumCameraPose>(RESTING_MUSEUM_CAMERA);
+  const [isMobileObservationCardExpanded, setIsMobileObservationCardExpanded] = useState(false);
   const [isDraggingCamera, setIsDraggingCamera] = useState(false);
   const [isExportingRoom, setIsExportingRoom] = useState(false);
   const [isDownloadMenuOpen, setIsDownloadMenuOpen] = useState(false);
@@ -170,6 +172,7 @@ export default function ParallaxBackground({
   const prevSoloForTransition = useRef(isArtworkSolo);
   const museumHistoryState = useRef(isArtworkSolo);
   const observationPanelId = useId();
+  const mobileObservationPanelId = `${observationPanelId}-mobile`;
   const observationArtworkId = seasonalArtwork?.id ?? '';
   const observationImageUrl = seasonalArtwork?.imageUrl ?? '';
   const observationKey = observationArtworkId && observationImageUrl
@@ -200,13 +203,23 @@ export default function ParallaxBackground({
     count: observationCount,
     navigate: navigateObservation,
     available: canObserveDetail,
+    mobileAvailable: canObserveMobileDetail,
     active: isGuidedObservationActive,
+    mobileActive: isMobileGuidedObservationActive,
+    mobileTransitioning: isMobileGuidedObservationTransitioning,
+    presentation: observationPresentation,
     transitioning: isGuidedObservationTransitioning,
     pageTransition: observationPageTransition,
     triggerRef: observationTriggerRef,
     panelRef: observationPanelRef,
     headingRef: observationHeadingRef,
+    mobileTriggerRef: mobileObservationTriggerRef,
+    mobilePanelRef: mobileObservationPanelRef,
+    mobileHeadingRef: mobileObservationHeadingRef,
+    mobileStageRef: mobileObservationStageRef,
+    refreshMobileCamera,
     begin: beginGuidedObservation,
+    beginMobile: beginMobileGuidedObservation,
     close: closeGuidedObservation,
     reset: resetGuidedObservation,
   } = useMuseumGuidedObservation({
@@ -220,6 +233,7 @@ export default function ParallaxBackground({
     setCameraPose,
     setMode: setMuseumMode,
     resetInteraction: resetCameraInteraction,
+    allowMobile: !museumPreview,
   });
 
   useEffect(() => {
@@ -899,7 +913,7 @@ export default function ParallaxBackground({
           aria-hidden={!isArtworkSolo}
           className={`museum-gallery-room safe-viewport-backdrop fixed inset-0 z-20 overflow-hidden ${
             isArtworkSolo ? 'is-open pointer-events-auto' : 'pointer-events-none'
-          } ${isExitingSolo ? 'is-exiting' : ''} ${isArtworkZoomed || isGuidedObservationActive ? 'is-close' : ''}`}
+          } ${isExitingSolo ? 'is-exiting' : ''} ${isArtworkZoomed || isGuidedObservationActive ? 'is-close' : ''} ${isMobileGuidedObservationTransitioning ? 'is-mobile-guided-observation' : ''}`}
           style={{
             '--museum-room-image': `url("${museumRoom.imageUrl}")`,
             '--museum-room-color': museumRoom.wallColor,
@@ -977,7 +991,7 @@ export default function ParallaxBackground({
             <MuseumObservationPanel
               detail={observationDetail}
               language={langKey}
-              active={isGuidedObservationActive}
+              active={isGuidedObservationActive && observationPresentation === 'desktop'}
               panelId={observationPanelId}
               panelRef={observationPanelRef}
               headingRef={observationHeadingRef}
@@ -990,10 +1004,35 @@ export default function ParallaxBackground({
             />
           ) : null}
 
+          {!museumPreview && observationDetail && canObserveMobileDetail ? (
+            <button
+              ref={mobileObservationTriggerRef}
+              data-export-ignore
+              type="button"
+              className={`museum-mobile-observation-trigger ${garamond.variable}`}
+              aria-controls={mobileObservationPanelId}
+              aria-expanded={isMobileGuidedObservationActive}
+              aria-label={t('museumObserveDetails', langKey)}
+              tabIndex={isArtworkSolo && !isMobileGuidedObservationActive ? 0 : -1}
+              onPointerDown={event => event.stopPropagation()}
+              onClick={event => {
+                event.stopPropagation();
+                if (!isMobileGuidedObservationActive) {
+                  setIsMobileObservationCardExpanded(false);
+                  beginMobileGuidedObservation();
+                }
+              }}
+            >
+              <span className="museum-mobile-observation-trigger-mark" aria-hidden="true">◉</span>
+              <span>{t('museumObserveDetails', langKey)}</span>
+            </button>
+          ) : null}
+
           {/* The wall, floor, frame and label share exactly one camera transform. */}
           <div
             ref={cameraRef}
             className={`museum-camera ${isGuidedObservationTransitioning ? 'is-guided-transition' : ''} ${isDraggingCamera ? 'is-dragging' : ''}`}
+            inert={isMobileGuidedObservationTransitioning}
             style={{
               transform: museumCameraTransform(cameraPose),
               // Compensate camera magnification: approximately 4 screen pixels.
@@ -1132,6 +1171,30 @@ export default function ParallaxBackground({
               />
             </div>
           </div>
+          {!museumPreview && observationDetail ? (
+            <MuseumMobileGuidedObservation
+              detail={observationDetail}
+              language={langKey}
+              active={isMobileGuidedObservationActive}
+              transitioning={isMobileGuidedObservationTransitioning}
+              panelId={mobileObservationPanelId}
+              panelRef={mobileObservationPanelRef}
+              headingRef={mobileObservationHeadingRef}
+              stageRef={mobileObservationStageRef}
+              onViewportChange={refreshMobileCamera}
+              cardExpanded={isMobileObservationCardExpanded}
+              onClose={() => {
+                setIsMobileObservationCardExpanded(false);
+                closeGuidedObservation();
+              }}
+              onCardExpandedChange={setIsMobileObservationCardExpanded}
+              index={observationIndex}
+              count={observationCount}
+              navigationDisabled={observationPageTransition !== 'idle'}
+              onPrevious={() => navigateObservation(-1)}
+              onNext={() => navigateObservation(1)}
+            />
+          ) : null}
         </div>
       )}
 

@@ -44,6 +44,7 @@ const dependencies: Record<string, unknown> = {
   '@/lib/public-urls': { ...publicUrls, getCanonicalSiteLabel: () => 'Day Atlas' },
   '@/components/scene/SceneRenderer': { default: () => null },
   '@/app/components/AudioProvider': { useAudio: () => ({ setAmbience: () => undefined }) },
+  './MuseumMobileGuidedObservation': { MuseumMobileGuidedObservation: () => null },
   'lucide-react': { FileDown: () => null, Share2: () => null },
   './MuseumRoom.css': {},
 };
@@ -117,9 +118,10 @@ function renderRoom(language: LanguageCode, active: boolean, available = true, p
     './MuseumGuidedObservation': presentation,
     './useMuseumGuidedObservation': { useMuseumGuidedObservation: ({ detail }: { detail: observations.MuseumGuidedObservation }) => ({
       detail, index: 0, count: 1, navigate: () => undefined,
-      available, active, transitioning: active,
+      available, active, transitioning: active, presentation: 'desktop', mobileAvailable: false, mobileActive: false, mobileTransitioning: false,
       triggerRef: { current: null }, panelRef: { current: null }, headingRef: { current: null },
-      begin: () => undefined, close: () => undefined, reset: () => undefined,
+      mobileTriggerRef: { current: null }, mobilePanelRef: { current: null }, mobileHeadingRef: { current: null },
+      begin: () => undefined, beginMobile: () => undefined, close: () => undefined, reset: () => undefined,
     }) },
   }) as { default: typeof ParallaxBackground };
   return load(renderToStaticMarkup(React.createElement(api.default, {
@@ -155,7 +157,85 @@ function declarations(selector: string) {
   });
   return result;
 }
+function exactRule(selector: string) {
+  let found: postcss.Rule | undefined;
+  sheet.walkRules(rule => { if (!found && rule.selector === selector) found = rule; });
+  return found;
+}
+function ruleValue(rule: postcss.Rule | undefined, property: string) {
+  let value: string | undefined;
+  rule?.walkDecls(property, declaration => { value = declaration.value; });
+  return value;
+}
+
+test('mobile observation shares curator content while providing a scrollable, touch-sized card', () => {
+  const detail = observations.MUSEUM_GUIDED_OBSERVATIONS['chase-gathering-autumn-flowers'];
+  const $ = load(renderToStaticMarkup(React.createElement(presentation.MuseumObservationPanel, {
+    detail, language: 'IT', active: true, panelId: 'mobile-guide', panelRef: React.createRef<HTMLElement>(), headingRef: React.createRef<HTMLHeadingElement>(),
+    onClose: () => undefined, index: 0, count: 2, onPrevious: () => undefined, onNext: () => undefined,
+    presentation: 'mobile', cardExpanded: false, onToggleCard: () => undefined,
+  })));
+  const panel = $('.museum-observation-panel--mobile');
+  assert.equal(panel.length, 1);
+  assert.equal(panel[0].tagName, 'aside');
+  assert.equal(panel.find('h3').text(), detail.title);
+  assert.equal(panel.find('.museum-observation-note').text(), detail.note);
+  assert.equal(panel.find('.museum-observation-source').attr('href'), detail.sourceUrl);
+  assert.equal(panel.find('.museum-observation-navigation > span').text(), '1 di 2');
+  assert.equal(panel.find('.museum-observation-return').text().trim(), '← Torna all’opera');
+  assert.equal(panel.find('.museum-observation-card-handle').attr('aria-label'), translation.t('museumObservationExpandCard', 'IT'));
+  assert.equal(panel.find('.museum-observation-card-handle').attr('aria-expanded'), 'false');
+
+  const card = exactRule('.museum-mobile-observation .museum-observation-panel--mobile');
+  const reading = exactRule('.museum-mobile-observation .museum-observation-panel--mobile .museum-observation-reading');
+  assert.equal(ruleValue(card, 'background'), 'rgb(66 58 49 / 0.91)');
+  assert.equal(ruleValue(card, 'backdrop-filter'), 'blur(14px)');
+  assert.equal(ruleValue(reading, 'overflow-y'), 'auto');
+  assert.equal(ruleValue(reading, 'touch-action'), 'pan-y');
+  assert.equal(ruleValue(reading, 'overscroll-behavior'), 'contain');
+  assert.equal(ruleValue(exactRule('.museum-gallery-room.is-mobile-guided-observation'), 'overflow'), 'clip',
+    'camera overscan must not turn the room into a focus-scrollable container');
+  const mobileCameraSource = readFileSync(new URL('../components/ui/MuseumMobileGuidedObservation.tsx', import.meta.url), 'utf8');
+  assert.match(roomSource, /stageRef=\{mobileObservationStageRef\}/u);
+  assert.match(mobileCameraSource, /onViewportChange\(\)/u);
+  assert.doesNotMatch(mobileCameraSource, /artwork\.style|paintingSurfaceRef|artworkRef/u);
+  assert.doesNotMatch(mobileCameraSource, /<Image\b|museum-mobile-observation-artwork/u, 'mobile viewing must not draw an unframed duplicate');
+  sheet.walkRules(rule => {
+    if (!rule.selector.includes('is-mobile-guided-observation')) return;
+    assert.doesNotMatch(rule.selector, /museum-frame-container|museum-frame-inner|museum-frame-image|museum-painting-surface|museum-camera/u,
+      'mobile observation must preserve physical exhibit geometry and the shared camera transform');
+  });
+  assert.match(roomSource, /is-mobile-guided-observation/u);
+  assert.match(roomSource, /allowMobile:\s*!museumPreview/u);
+  assert.match(roomSource, /!museumPreview\s*&&\s*observationDetail\s*&&\s*canObserveMobileDetail/u);
+  assert.match(roomSource, /beginMobileGuidedObservation\(\)/u);
+  assert.match(roomSource, /data-export-ignore[\s\S]*?museum-mobile-observation/u);
+});
+
 const irisStyle = declarations('.museum-observation-iris');
+test('touch guided viewing renders the original iris through approach and return without changing its desktop treatment', () => {
+  const mobileQuery = '(max-width: 1099px), (max-height: 599px), (hover: none), (pointer: coarse)';
+  const override = exactRule('.museum-gallery-room.is-open:not(.is-export-clone) .museum-observation-iris');
+  assert.ok(override);
+  assert.equal((override.parent as postcss.AtRule).params, mobileQuery);
+  const display = override.nodes.find(node => node.type === 'decl' && node.prop === 'display') as postcss.Declaration;
+  assert.equal(display.value, 'block');
+  assert.equal(display.important, true, 'the legacy touch rule uses !important');
+  assert.doesNotMatch(override.selector, /is-mobile-guided-observation|is-active/u,
+    'render the transparent SVG before guided activation so opening can fade in');
+  assert.deepEqual(override.nodes.filter(node => node.type === 'decl').map(node => node.prop), ['display'],
+    'reuse the desktop intensity, mask, opacity transition and painting geometry');
+  assert.equal(irisStyle.transition, 'opacity 1000ms cubic-bezier(0.4, 0, 0.2, 1)');
+  assert.equal(irisStyle.opacity, '0', 'closing fades the iris completely');
+  assert.equal(irisStyle['--museum-iris-strength'], '0.44');
+  assert.equal(irisStyle['--museum-iris-neutral-strength'], '0.04');
+  assert.equal(declarations('.museum-camera.is-guided-transition:not(.is-dragging)').transition,
+    'transform 1000ms cubic-bezier(0.4, 0, 0.2, 1)', 'iris and approved shared camera use the same timing');
+  const reduced = exactRule('.museum-gallery-room *, .museum-gallery-room *::before, .museum-gallery-room *::after');
+  assert.equal((reduced?.parent as postcss.AtRule).params, '(prefers-reduced-motion: reduce)');
+  assert.equal(ruleValue(reduced, 'transition'), 'none');
+});
+
 test('guided plaque hierarchy and the independent manual zoom hint are localized and excluded from export', () => {
   for (const language of ['IT', 'EN', 'FR', 'DE', 'ES', 'PT'] as LanguageCode[]) {
     for (const manual of [false, true]) {

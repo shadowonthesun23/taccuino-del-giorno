@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getMuseumGuidedObservationPose, getMuseumObservationWallBounds } from '../lib/museum-guided-camera.ts';
+import { getMuseumGuidedObservationPose, getMuseumMobileObservationPose, getMuseumObservationWallBounds } from '../lib/museum-guided-camera.ts';
 import { MUSEUM_GUIDED_OBSERVATIONS } from '../lib/museum-guided-observation.ts';
 import { RESTING_MUSEUM_CAMERA } from '../lib/museum-camera.ts';
 
@@ -37,6 +37,65 @@ test('guided approach places the particular in the free area, to the left of the
   assert.ok(focusX < base.width / 2 - 150);
   assert.deepEqual(getMuseumGuidedObservationPose(base), getMuseumGuidedObservationPose(base));
   assert.deepEqual(RESTING_MUSEUM_CAMERA, { scale: 1, x: 0, y: 0 });
+});
+
+test('mobile room camera keeps different artwork focuses above the card without exposing room edges', () => {
+  for (const detail of Object.values(MUSEUM_GUIDED_OBSERVATIONS)) {
+    for (const [width, height] of [[390, 844], [375, 667], [844, 390]]) {
+      const ratio = detail.referenceImage.width / detail.referenceImage.height;
+      const imageHeight = Math.min(height * 0.4, (width - 76) / ratio);
+      const image = { x: (width - imageHeight * ratio) / 2, y: height * (height < 500 ? 0.08 : 0.25), width: imageHeight * ratio, height: imageHeight };
+      for (const expanded of [false, true]) {
+        const cardHeight = height < 500
+          ? Math.min(height * (expanded ? 0.60 : 0.38), height - 156)
+          : expanded ? Math.min(height * 0.74, height - 214) : Math.max(226, Math.min(312, height * 0.37));
+        const viewport = { x: 0, y: 20, width, height: height - cardHeight - 20 };
+        const pose = getMuseumMobileObservationPose({ width, height, image, viewport, focus: detail.focus });
+        assert.ok(pose, `${detail.artworkId} ${width}x${height} expanded=${expanded}`);
+        assert.ok(pose.scale >= 1.25 && pose.scale <= 5);
+        assert.ok(pose.x <= 0 && pose.x >= width * (1 - pose.scale));
+        assert.ok(pose.y <= 0 && pose.y >= height * (1 - pose.scale));
+        const focusX = pose.x + (image.x + detail.focus.focusX * image.width) * pose.scale;
+        const focusY = pose.y + (image.y + detail.focus.focusY * image.height) * pose.scale;
+        const margin = Math.min(16, viewport.width * 0.04, viewport.height * 0.06);
+        const radiusX = Math.min(detail.focus.radiusX * image.width * pose.scale, (viewport.width - margin * 2) * 0.45);
+        const radiusY = Math.min(detail.focus.radiusY * image.height * pose.scale, (viewport.height - margin * 2) * 0.45);
+        assert.ok(focusX - radiusX >= viewport.x - 0.001 && focusX + radiusX <= viewport.x + viewport.width + 0.001);
+        assert.ok(focusY - radiusY >= viewport.y - 0.001 && focusY + radiusY <= viewport.y + viewport.height + 0.001);
+        const renderedCamera = { x: pose.x, y: pose.y, width: width * pose.scale, height: height * pose.scale };
+        const renderedImage = { x: image.x * pose.scale + pose.x, y: image.y * pose.scale + pose.y, width: image.width * pose.scale, height: image.height * pose.scale };
+        const recovered = getMuseumObservationWallBounds(renderedImage, renderedCamera, width)!;
+        for (const key of ['x', 'y', 'width', 'height'] as const) near(recovered[key], image[key]);
+        const recoveredPose = getMuseumMobileObservationPose({ width, height, image: recovered, viewport, focus: detail.focus })!;
+        for (const key of ['x', 'y', 'scale'] as const) near(recoveredPose[key], pose[key]);
+      }
+    }
+  }
+});
+
+test('mobile framing rejects invalid viewports and focus coordinates', () => {
+  const detail = MUSEUM_GUIDED_OBSERVATIONS['chase-gathering-autumn-flowers'];
+  const input = {
+    width: 390, height: 844,
+    image: { x: 38, y: 260, width: 314, height: 171 },
+    viewport: { x: 0, y: 20, width: 390, height: 512 },
+    focus: detail.focus,
+  };
+  assert.equal(getMuseumMobileObservationPose({ ...input, width: 0 }), null);
+  assert.equal(getMuseumMobileObservationPose({ ...input, image: { ...input.image, height: Infinity } }), null);
+  assert.equal(getMuseumMobileObservationPose({ ...input, viewport: { ...input.viewport, height: 844 } }), null);
+  assert.equal(getMuseumMobileObservationPose({ ...input, focus: { ...detail.focus, radiusY: 0.51 } }), null);
+});
+
+test('a broad detail near the resting landscape edge still moves the room camera to its focal point', () => {
+  const input = { width: 844, height: 390, image: { x: 240, y: -30, width: 363, height: 234 },
+    viewport: { x: 0, y: 0, width: 844, height: 156 },
+    focus: { focusX: 0.47, focusY: 0.48, radiusX: 0.15, radiusY: 0.34 } };
+  const pose = getMuseumMobileObservationPose(input)!;
+  assert.ok(pose);
+  near((input.image.x + input.image.width * input.focus.focusX) * pose.scale + pose.x, 422);
+  near((input.image.y + input.image.height * input.focus.focusY) * pose.scale + pose.y, 78);
+  assert.ok(pose.y <= 0 && pose.y >= input.height * (1 - pose.scale));
 });
 
 test('page width and location participate in the framing calculation', () => {

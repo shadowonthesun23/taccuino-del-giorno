@@ -876,12 +876,256 @@
 .museum-observation-navigation button:focus-visible { outline: 2px solid #e0cfad; outline-offset: 4px; }
 
 @media (max-width: 1099px), (max-height: 599px), (hover: none), (pointer: coarse) {
-  .museum-observation-trigger, .museum-observation-panel, .museum-observation-iris { display: none !important; }
+  .museum-observation-trigger, .museum-observation-panel:not(.museum-observation-panel--mobile), .museum-observation-iris { display: none !important; }
+  /* Render the original painting-local mask at zero opacity before approach.
+     Toggling display with guided mode would skip its opening opacity transition. */
+  .museum-gallery-room.is-open:not(.is-export-clone) .museum-observation-iris {
+    display: block !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .museum-gallery-room *, .museum-gallery-room *::before, .museum-gallery-room *::after {
     animation: none !important;
+    transition: none !important;
+  }
+}
+
+.museum-mobile-observation-trigger { display: none; }
+
+@media (max-width: 1099px), (max-height: 599px), (hover: none), (pointer: coarse) {
+  .museum-gallery-room .museum-mobile-observation-trigger {
+    position: absolute;
+    z-index: 46;
+    bottom: max(70px, calc(env(safe-area-inset-bottom) + 72px));
+    left: 50%;
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 10px 17px;
+    transform: translateX(-50%);
+    border: 1px solid rgb(239 226 206 / 0.2);
+    border-radius: 999px;
+    background: rgb(53 47 39 / 0.62);
+    -webkit-backdrop-filter: blur(12px) saturate(0.84);
+    backdrop-filter: blur(12px) saturate(0.84);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.09);
+    color: #f1e7d5;
+    font-family: var(--font-im-fell-double-pica), Georgia, serif;
+    font-size: 15px;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background-color 180ms ease-out, scale 180ms ease-out;
+    touch-action: manipulation;
+  }
+  .museum-gallery-room .museum-mobile-observation-trigger:active { scale: 0.96; }
+  .museum-gallery-room .museum-mobile-observation-trigger:focus-visible { outline: 2px solid #f4ead5; outline-offset: 4px; }
+  .museum-mobile-observation-trigger-mark { font-size: 13px; opacity: 0.75; }
+
+  /* The exhibit keeps its room geometry. Only outer controls yield to the card. */
+  .museum-gallery-room.is-mobile-guided-observation {
+    /* Camera overscan must not make Safari/keyboard focus scroll the room. */
+    overflow: clip;
+  }
+  .museum-gallery-room.is-mobile-guided-observation .museum-mobile-observation-trigger,
+  .museum-gallery-room.is-mobile-guided-observation .museum-room-exit,
+  .museum-gallery-room.is-mobile-guided-observation .museum-room-actions {
+    display: none !important;
+  }
+}
+
+.museum-mobile-observation {
+  --museum-mobile-card-height: clamp(226px, 37dvh, 312px);
+  position: fixed;
+  z-index: 80;
+  top: var(--museum-mobile-viewport-top, 0px);
+  right: 0;
+  left: 0;
+  height: var(--museum-mobile-viewport-height, 100dvh);
+  overflow: hidden;
+  background: transparent;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  touch-action: none;
+  transition: opacity 220ms ease-out, visibility 0s linear 240ms;
+}
+.museum-mobile-observation.is-visible { visibility: visible; pointer-events: auto; }
+.museum-mobile-observation.is-active {
+  opacity: 1;
+  pointer-events: auto;
+  background: transparent;
+  transition-delay: 0s;
+}
+.museum-mobile-observation[data-card-expanded='true'] {
+  --museum-mobile-card-height: min(74dvh, calc(var(--museum-mobile-viewport-height, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 214px));
+}
+.museum-mobile-observation-stage {
+  position: absolute;
+  top: env(safe-area-inset-top);
+  right: env(safe-area-inset-right);
+  bottom: calc(var(--museum-mobile-card-height) + env(safe-area-inset-bottom));
+  left: env(safe-area-inset-left);
+  background: transparent;
+  pointer-events: none;
+  /* Invisible measuring box adopts the destination immediately. The shared
+     camera makes one continuous trip while the card animates independently. */
+}
+.museum-mobile-observation .museum-observation-panel--mobile {
+  position: absolute;
+  z-index: 2;
+  top: auto;
+  right: 12px;
+  bottom: env(safe-area-inset-bottom);
+  left: 12px;
+  display: flex;
+  width: auto;
+  height: var(--museum-mobile-card-height);
+  max-height: calc(var(--museum-mobile-viewport-height, 100dvh) - env(safe-area-inset-top) - 12px);
+  flex-direction: column;
+  gap: 0;
+  padding: 0 12px 8px;
+  transform: translateY(24px);
+  overflow: hidden;
+  border: 1px solid rgb(239 226 206 / 0.15);
+  border-radius: 17px;
+  background: rgb(66 58 49 / 0.91);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.1), 0 12px 30px -12px rgb(0 0 0 / 0.24);
+  color: #e8dfcf;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0s linear 220ms, transform 320ms cubic-bezier(0.22, 1, 0.36, 1), height 360ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 240ms;
+}
+.museum-mobile-observation.is-active .museum-observation-panel--mobile {
+  transform: translateY(0);
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 220ms ease-out, transform 320ms cubic-bezier(0.22, 1, 0.36, 1), height 360ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
+}
+.museum-mobile-observation .museum-observation-card-handle {
+  display: grid;
+  width: 100%;
+  min-height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #e8dfcf;
+  cursor: grab;
+  touch-action: none;
+}
+.museum-observation-card-handle:active { cursor: grabbing; }
+.museum-observation-card-handle:focus-visible { outline: 2px solid #e0cfad; outline-offset: -3px; }
+.museum-observation-card-grip {
+  display: block;
+  width: 34px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(239 226 206 / 0.48);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.16);
+}
+.museum-mobile-observation .museum-observation-navigation {
+  width: fit-content;
+  min-height: 44px;
+  flex: 0 0 44px;
+  margin: 0 auto 5px;
+  padding: 0 5px;
+  background: rgb(66 58 49 / 0.42);
+  border-color: rgb(239 226 206 / 0.14);
+  box-shadow: none;
+}
+.museum-mobile-observation .museum-observation-navigation button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.museum-mobile-observation .museum-observation-panel--mobile .museum-observation-page,
+.museum-mobile-observation .museum-observation-panel--mobile.is-active .museum-observation-page {
+  display: flex;
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 auto;
+  flex-direction: column;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  opacity: 1;
+  transform: none;
+  transition: opacity 120ms ease-out;
+}
+.museum-mobile-observation .museum-observation-panel--mobile.is-active .museum-observation-page {
+  transition: opacity 165ms ease-out;
+}
+.museum-mobile-observation .museum-observation-panel--mobile[data-observation-transition='out'] .museum-observation-page,
+.museum-mobile-observation .museum-observation-panel--mobile[data-observation-transition='out'] .museum-observation-navigation { opacity: 0; }
+.museum-mobile-observation .museum-observation-panel--mobile[data-observation-transition='in'] .museum-observation-page,
+.museum-mobile-observation .museum-observation-panel--mobile[data-observation-transition='in'] .museum-observation-navigation { opacity: 1; }
+.museum-mobile-observation .museum-observation-panel--mobile .museum-observation-reading {
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 auto;
+  padding: 7px 3px 14px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-width: none;
+}
+.museum-mobile-observation .museum-observation-panel--mobile .museum-observation-reading::-webkit-scrollbar { display: none; }
+.museum-mobile-observation .museum-observation-panel--mobile .museum-observation-eyebrow { margin-bottom: 8px; font-size: 10px; }
+.museum-mobile-observation .museum-observation-panel--mobile h3 { margin-bottom: 10px; font-size: 24px; }
+.museum-mobile-observation .museum-observation-panel--mobile .museum-observation-note { margin-bottom: 13px; font-size: 16px; line-height: 1.48; }
+.museum-mobile-observation .museum-observation-panel--mobile .museum-observation-evidence,
+.museum-mobile-observation .museum-observation-panel--mobile .museum-observation-translation { font-size: 12px; }
+.museum-mobile-observation .museum-observation-panel--mobile .museum-observation-source {
+  min-height: 44px;
+  padding: 6px 0;
+  font-size: 14px;
+}
+.museum-mobile-observation .museum-observation-panel--mobile .museum-observation-return {
+  min-height: 48px;
+  margin-top: 7px;
+  padding: 10px 0 2px;
+  font-size: 15px;
+}
+.museum-mobile-observation .museum-observation-panel--mobile .museum-observation-scroll-fade.is-top {
+  background: linear-gradient(to bottom, rgb(66 58 49 / 0.72), rgb(66 58 49 / 0));
+}
+.museum-mobile-observation .museum-observation-panel--mobile .museum-observation-scroll-fade.is-bottom {
+  background: linear-gradient(to top, rgb(66 58 49 / 0.72), rgb(66 58 49 / 0));
+}
+
+@media (max-width: 380px) {
+  .museum-mobile-observation .museum-observation-panel--mobile { right: 8px; left: 8px; padding-right: 10px; padding-left: 10px; }
+  .museum-mobile-observation .museum-observation-panel--mobile h3 { font-size: 22px; }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .museum-mobile-observation {
+    --museum-mobile-card-height: min(38dvh, calc(var(--museum-mobile-viewport-height, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 156px));
+  }
+  .museum-mobile-observation[data-card-expanded='true'] {
+    --museum-mobile-card-height: min(60dvh, calc(var(--museum-mobile-viewport-height, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 156px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .museum-mobile-observation,
+  .museum-mobile-observation-stage,
+  .museum-mobile-observation .museum-observation-panel--mobile,
+  .museum-mobile-observation .museum-observation-panel--mobile .museum-observation-page,
+  .museum-mobile-observation .museum-observation-navigation,
+  .museum-gallery-room .museum-mobile-observation-trigger {
     transition: none !important;
   }
 }

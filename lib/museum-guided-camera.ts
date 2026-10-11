@@ -16,7 +16,76 @@ export interface MuseumObservationFocus {
 }
 
 export const MUSEUM_OBSERVATION_DURATION_MS = 1000;
+export const MUSEUM_MOBILE_OBSERVATION_DURATION_MS = 1000;
 export const MUSEUM_OBSERVATION_DESKTOP_QUERY = '(min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine)';
+
+/** Approach the physical exhibit with the shared room camera above the mobile card. */
+export function getMuseumMobileObservationPose({
+  width,
+  height,
+  image,
+  viewport,
+  focus,
+}: {
+  width: number;
+  height: number;
+  /** Original image bounds, recovered from the currently rendered room camera. */
+  image: MuseumObservationRect;
+  /** Safe viewing area in room coordinates; excludes the card and Safari chrome. */
+  viewport: MuseumObservationRect;
+  focus: MuseumObservationFocus;
+}): MuseumCameraPose | null {
+  const values = [width, height, ...Object.values(image), ...Object.values(viewport), ...Object.values(focus)];
+  if (!values.every(Number.isFinite) || width <= 0 || height <= 0 || image.width <= 0 || image.height <= 0
+    || viewport.width <= 0 || viewport.height <= 0 || viewport.x < 0 || viewport.y < 0
+    || viewport.x + viewport.width > width + 1 || viewport.y + viewport.height > height + 1
+    || focus.focusX < 0 || focus.focusX > 1 || focus.focusY < 0 || focus.focusY > 1
+    || focus.radiusX <= 0 || focus.radiusX > 0.5 || focus.radiusY <= 0 || focus.radiusY > 0.5) return null;
+
+  const margin = Math.min(16, viewport.width * 0.04, viewport.height * 0.06);
+  const free = { x: viewport.x + margin, y: viewport.y + margin,
+    width: viewport.width - 2 * margin, height: viewport.height - 2 * margin };
+  const centerX = image.x + image.width * focus.focusX;
+  const centerY = image.y + image.height * focus.focusY;
+  const radiusX = image.width * focus.radiusX;
+  const radiusY = image.height * focus.radiusY;
+  const minScale = 1.25;
+  // Size the authored detail against this vertical viewing area, rather than
+  // against the full screen or a desktop side rail. Frame and plaque follow it.
+  const targetScale = Math.max(minScale, Math.min(5, free.width * 0.72 / (radiusX * 2), free.height * 0.68 / (radiusY * 2)));
+  const targetX = free.x + free.width / 2;
+  const targetY = free.y + free.height / 2;
+  for (let step = 0; step <= 12; step += 1) {
+    const scale = targetScale - (targetScale - minScale) * step / 12;
+    // A very short landscape slot can crop the surrounding authored region,
+    // but must still show its focal point. This changes no exhibit dimensions.
+    const visibleRadiusX = Math.min(radiusX, free.width * 0.45 / scale);
+    const visibleRadiusY = Math.min(radiusY, free.height * 0.45 / scale);
+    const minX = Math.max(width * (1 - scale), free.x - (centerX - visibleRadiusX) * scale);
+    const maxX = Math.min(0, free.x + free.width - (centerX + visibleRadiusX) * scale);
+    const minY = Math.max(height * (1 - scale), free.y - (centerY - visibleRadiusY) * scale);
+    const maxY = Math.min(0, free.y + free.height - (centerY + visibleRadiusY) * scale);
+    if (minX > maxX || minY > maxY) continue;
+    return clampMuseumCamera({ scale,
+      x: Math.min(maxX, Math.max(minX, targetX - centerX * scale)),
+      y: Math.min(maxY, Math.max(minY, targetY - centerY * scale)),
+    }, width, height);
+  }
+  // The resting landscape exhibit may already touch the screen edge. In that
+  // case approach far enough to centre the point, accepting natural cropping
+  // of its context instead of reverting to a previous detail or moving the art.
+  const focalScale = Math.min(5, Math.max(targetScale,
+    centerX > 0 ? targetX / centerX : minScale,
+    centerY > 0 ? targetY / centerY : minScale,
+    centerX < width ? (width - targetX) / (width - centerX) : minScale,
+    centerY < height ? (height - targetY) / (height - centerY) : minScale,
+  ));
+  const pose = clampMuseumCamera({ scale: focalScale, x: targetX - centerX * focalScale, y: targetY - centerY * focalScale }, width, height);
+  const renderedX = centerX * pose.scale + pose.x;
+  const renderedY = centerY * pose.scale + pose.y;
+  if (renderedX >= free.x && renderedX <= free.x + free.width && renderedY >= free.y && renderedY <= free.y + free.height) return pose;
+  return null;
+}
 
 /** Undo the currently rendered shared camera, including an interrupted move. */
 export function getMuseumObservationWallBounds(

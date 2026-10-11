@@ -1,4 +1,4 @@
-import { useId, type RefObject } from 'react';
+import { useId, useRef, type PointerEvent, type RefObject } from 'react';
 import { garamond } from '@/lib/fonts';
 import type { MuseumGuidedObservation } from '@/lib/museum-guided-observation';
 import { t } from '@/lib/translation';
@@ -54,7 +54,7 @@ export function MuseumObservationIris({ detail, active }: { detail: MuseumGuided
   );
 }
 
-export function MuseumObservationPanel({ detail, language, active, panelId, panelRef, headingRef, onClose, index = 0, count = 1, navigationDisabled = false, onPrevious, onNext }: {
+export function MuseumObservationPanel({ detail, language, active, panelId, panelRef, headingRef, onClose, index = 0, count = 1, navigationDisabled = false, onPrevious, onNext, presentation = 'desktop', cardExpanded = false, onToggleCard }: {
   detail: MuseumGuidedObservation;
   language: LanguageCode;
   active: boolean;
@@ -67,7 +67,12 @@ export function MuseumObservationPanel({ detail, language, active, panelId, pane
   navigationDisabled?: boolean;
   onPrevious?: () => void;
   onNext?: () => void;
+  presentation?: 'desktop' | 'mobile';
+  cardExpanded?: boolean;
+  onToggleCard?: (expanded: boolean) => void;
 }) {
+  const handleStartY = useRef<number | null>(null);
+  const lastSwipeAt = useRef(0);
   const readingRef = useMuseumObservationScroll(active, detail.id ?? `${detail.artworkId}\u0000${detail.title}\u0000${detail.note}`, language);
   const translated = detail.translations?.[language];
   const title = translated?.title ?? detail.title;
@@ -85,10 +90,36 @@ export function MuseumObservationPanel({ detail, language, active, panelId, pane
       aria-labelledby={`${panelId}-title`}
       aria-hidden={!active}
       inert={!active}
-      className={`museum-observation-panel ${garamond.variable} ${active ? 'is-active' : ''}`}
+      className={`museum-observation-panel ${presentation === 'mobile' ? 'museum-observation-panel--mobile' : ''} ${garamond.variable} ${active ? 'is-active' : ''}`}
       onClick={event => event.stopPropagation()}
       onPointerDown={event => event.stopPropagation()}
     >
+      {presentation === 'mobile' ? <button
+        type="button"
+        className="museum-observation-card-handle"
+        aria-label={t(cardExpanded ? 'museumObservationCollapseCard' : 'museumObservationExpandCard', language)}
+        aria-expanded={cardExpanded}
+        onPointerDown={(event: PointerEvent<HTMLButtonElement>) => {
+          event.stopPropagation();
+          handleStartY.current = event.clientY;
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerUp={(event: PointerEvent<HTMLButtonElement>) => {
+          event.stopPropagation();
+          if (handleStartY.current === null) return;
+          const delta = event.clientY - handleStartY.current;
+          handleStartY.current = null;
+          if (Math.abs(delta) < 32) return;
+          lastSwipeAt.current = Date.now();
+          onToggleCard?.(delta < 0);
+        }}
+        onPointerCancel={() => { handleStartY.current = null; }}
+        onClick={event => {
+          event.stopPropagation();
+          if (event.detail !== 0 && Date.now() - lastSwipeAt.current < 450) return;
+          onToggleCard?.(!cardExpanded);
+        }}
+      ><span className="museum-observation-card-grip" aria-hidden="true" /></button> : null}
       {count > 1 ? <nav className="museum-observation-navigation" aria-label={t('museumObservationEyebrow', language)}>
         <button type="button" aria-label={t('museumObservationPrevious', language)} aria-disabled={navigationDisabled || index === 0} disabled={index === 0} onClick={onPrevious}><span aria-hidden="true">←</span></button>
         <span aria-live="polite" aria-atomic="true">{t('museumObservationStep', language).replace('{current}', String(index + 1)).replace('{total}', String(count))}</span>
