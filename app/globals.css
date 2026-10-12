@@ -8055,7 +8055,9 @@ body.museum-room-open :is(
 
 .archive-entry-today {
   color: var(--archive-accent);
-  justify-self: start;
+  display: block;
+  width: max-content;
+  margin-top: 4px;
   background: color-mix(in srgb, var(--archive-accent) 8%, transparent);
   font-size: 10px;
   font-style: normal;
@@ -8181,6 +8183,8 @@ body.museum-room-open :is(
   --archive-muted: var(--editorial-muted, #756b66);
   --archive-chevron-ink: #2a2522;
   --archive-portrait-paper: #f9f6ee;
+  --archive-selected-paper: rgba(222,107,88,0.045);
+  --archive-selected-ring: rgba(185,86,69,0.38);
 }
 
 .archive-days-panel.is-dark {
@@ -8188,6 +8192,19 @@ body.museum-room-open :is(
   --archive-muted: #b9ada2;
   --archive-chevron-ink: #d2c9b9;
   --archive-portrait-paper: #171614;
+  --archive-selected-paper: rgba(235,144,125,0.065);
+  --archive-selected-ring: rgba(235,144,125,0.42);
+}
+
+.archive-entry.is-selected::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: var(--archive-selected-paper);
+  box-shadow: inset 0 0 0 1px var(--archive-selected-ring);
+  border-radius: 4px;
 }
 
 .archive-entry-portrait {
@@ -23012,6 +23029,12 @@ body.museum-room-open :is(
 
 
 /* ── HOME PILOT: author + quote layered composition ── */
+@media (min-width: 1180px) and (hover: hover) and (pointer: fine) {
+  .author-feature-composition {
+    left: -14px;
+  }
+}
+
 /* Desktop-only composition test: biography is the primary sheet; the quote is
    a second physical note placed over its lower-right edge. Existing Card,
    save/export actions and AuthorWorksDialog remain untouched. */

@@ -1401,7 +1401,7 @@ function NotebookHomeContent({
                 <ul className="archive-list">
                   {items.map((item, index) => {
                     const isOggi = item.data === oggi;
-                    const isSelezionato = item.data === dataSelezionata;
+                    const isSelezionato = Boolean(dataOriginale) && item.data === (dataOriginale?.data || dataSelezionata || oggi);
                     const isVisited = visitedArchiveDates.has(item.data);
                     const guidingTheme = getArchiveGuidingTheme(item.tema_guida);
                     const entryLabel = [item.autore_giorno, guidingTheme, formatDataItaliana(item.data), isVisited ? 'già consultato' : null]
@@ -1410,6 +1410,7 @@ function NotebookHomeContent({
                       <li key={item.data}>
                         <button data-archive-date={item.data} onClick={() => { if (!isSelezionato) caricaGiorno(item.data, Boolean(data)); else closeHomePanel(); }}
                           aria-label={entryLabel}
+                          aria-current={isSelezionato ? 'date' : undefined}
                           className={`archive-entry ${
                             isSelezionato ? 'is-selected text-[#DE6B58]' : isDark ? 'text-[#D2C9B9]' : 'text-[#2A2522]'
                           } ${isOggi ? 'is-today' : ''} ${isVisited ? 'is-visited' : ''}`}
@@ -1418,9 +1419,11 @@ function NotebookHomeContent({
                           <span className="archive-entry-copy">
                             <ArchiveAuthorName name={item.autore_giorno} />
                             {guidingTheme && <span className="archive-entry-theme">{guidingTheme}</span>}
+                          </span>
+                          <span className="archive-entry-date">
+                            {archiveDateFormatter.format(new Date(`${item.data}T12:00:00Z`))}
                             {isOggi && <span className="archive-entry-today">{({ IT: 'Oggi', EN: 'Today', FR: 'Aujourd’hui', DE: 'Heute', ES: 'Hoy', PT: 'Hoje' }[lingua])}</span>}
                           </span>
-                          <span className="archive-entry-date">{archiveDateFormatter.format(new Date(`${item.data}T12:00:00Z`))}</span>
                           <span className="archive-entry-chevron" aria-hidden="true">›</span>
                         </button>
                       </li>
@@ -1879,7 +1882,7 @@ function NotebookHomeContent({
         />
 
         <section id="autore" className="author-feature scroll-mt-28 pt-0 pb-4 md:pb-5 relative px-4">
-  <div className="relative z-10">
+  <div className="author-feature-composition relative z-10">
     <div className="author-feature-layout mx-auto flex max-w-4xl flex-col items-center gap-10 md:flex-row md:items-center md:justify-center">
       {data.foto_autore_url && (
         <div className="author-photo-wrap relative z-20 flex-shrink-0" style={{ transform: 'rotate(-2.5deg)' }}>
