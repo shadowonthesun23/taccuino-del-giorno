@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { ExternalLink, ListMusic, Music2, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
 import { hasMusicMoments, LEGACY_MUSIC_TRACK } from '@/lib/music-tracks';
 import { t } from '@/lib/translation';
@@ -50,6 +50,7 @@ export default function GlobalAudioControl({ language }: { language: LanguageCod
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const playPauseRef = useRef<HTMLButtonElement>(null);
+  const focusFrameRef = useRef<number | null>(null);
   const titleId = useId();
   const momentsId = useId();
 
@@ -59,9 +60,19 @@ export default function GlobalAudioControl({ language }: { language: LanguageCod
   const moment = currentMusicTrack?.id === LEGACY_MUSIC_TRACK.id && currentMusicTrack.moment === LEGACY_MUSIC_TRACK.moment
     ? copy.home : currentMusicTrack?.moment;
 
+  const dismissHomeControl = useCallback(() => {
+    setOpen(false);
+    setMomentsOpen(false);
+    if (focusFrameRef.current !== null) window.cancelAnimationFrame(focusFrameRef.current);
+    focusFrameRef.current = null;
+    const activeElement = document.activeElement;
+    if (activeElement instanceof HTMLElement && rootRef.current?.contains(activeElement)) activeElement.blur();
+  }, []);
+
   useEffect(() => {
     if (!momentsOpen) return;
     const frame = window.requestAnimationFrame(() => {
+      if (document.body.classList.contains('museum-room-open')) return;
       const selected = momentsListRef.current?.querySelector<HTMLButtonElement>('[aria-current="true"]');
       (selected ?? momentsListRef.current?.querySelector('button'))?.focus();
     });
@@ -69,10 +80,18 @@ export default function GlobalAudioControl({ language }: { language: LanguageCod
   }, [momentsOpen]);
 
   useEffect(() => {
-    if (activeAmbience !== 'museum') return;
-    const frame = window.requestAnimationFrame(() => { setOpen(false); setMomentsOpen(false); });
-    return () => window.cancelAnimationFrame(frame);
-  }, [activeAmbience]);
+    const closeHomeControlInMuseum = () => {
+      if (document.body.classList.contains('museum-room-open')) dismissHomeControl();
+    };
+    const observer = new MutationObserver(closeHomeControlInMuseum);
+    observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    closeHomeControlInMuseum();
+    return () => observer.disconnect();
+  }, [dismissHomeControl]);
+
+  useEffect(() => {
+    if (activeAmbience === 'museum') dismissHomeControl();
+  }, [activeAmbience, dismissHomeControl]);
 
   useEffect(() => {
     if (activeAmbience === 'museum') return;
@@ -127,25 +146,32 @@ export default function GlobalAudioControl({ language }: { language: LanguageCod
 
   useEffect(() => {
     if (!open) return;
-    const focusFrame = window.requestAnimationFrame(() => playPauseRef.current?.focus());
+    if (document.body.classList.contains('museum-room-open')) {
+      dismissHomeControl();
+      return;
+    }
+    focusFrameRef.current = window.requestAnimationFrame(() => {
+      focusFrameRef.current = null;
+      if (!document.body.classList.contains('museum-room-open')) playPauseRef.current?.focus();
+    });
     const handlePointerDown = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) { setOpen(false); setMomentsOpen(false); }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       event.preventDefault();
-      setOpen(false);
-      setMomentsOpen(false);
-      triggerRef.current?.focus();
+      dismissHomeControl();
+      if (!document.body.classList.contains('museum-room-open')) triggerRef.current?.focus();
     };
     document.addEventListener('pointerdown', handlePointerDown, true);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      window.cancelAnimationFrame(focusFrame);
+      if (focusFrameRef.current !== null) window.cancelAnimationFrame(focusFrameRef.current);
+      focusFrameRef.current = null;
       document.removeEventListener('pointerdown', handlePointerDown, true);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open]);
+  }, [open, dismissHomeControl]);
 
   if (activeAmbience === 'museum') {
     const actionLabel = audible ? museumCopy.on : museumCopy.off;

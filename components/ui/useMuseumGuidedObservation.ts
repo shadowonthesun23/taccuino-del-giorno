@@ -11,6 +11,20 @@ type ObservationPageTransition = 'idle' | 'out' | 'in';
 
 const PAGE_FADE_OUT_MS = 120;
 const PAGE_FADE_IN_MS = 165;
+const MAX_BEGIN_GEOMETRY_RETRIES = 4;
+
+function isValidCameraPose(pose: MuseumCameraPose | null | undefined): pose is MuseumCameraPose {
+  return Boolean(pose && Number.isFinite(pose.x) && Number.isFinite(pose.y)
+    && Number.isFinite(pose.scale) && pose.scale > 0);
+}
+
+function isValidObservationLayout(
+  layout: ReturnType<typeof getMuseumGuidedObservationLayout>,
+): layout is NonNullable<ReturnType<typeof getMuseumGuidedObservationLayout>> {
+  return Boolean(layout && isValidCameraPose(layout.pose)
+    && Number.isFinite(layout.panelCenterY) && Number.isFinite(layout.panelMaxHeight)
+    && layout.panelMaxHeight > 0);
+}
 
 export function useMuseumGuidedObservation({
   detail: primary, details, roomOpen, roomRef, cameraRef, imageRef, exitRef, setCameraPose, setMode, resetInteraction, allowMobile = true,
@@ -53,6 +67,9 @@ export function useMuseumGuidedObservation({
   const revealAfterRollbackRef = useRef(false);
   const returnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pageTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const beginFrameRef = useRef<number | null>(null);
+  const beginRequestRef = useRef<{ artworkId: string; generation: number } | null>(null);
+  const beginGenerationRef = useRef(0);
   const focusFrameRef = useRef<number | null>(null);
   const pageFrameRef = useRef<number | null>(null);
 
@@ -72,7 +89,14 @@ export function useMuseumGuidedObservation({
     }
     setPageTransition(next);
   }, []);
+  const cancelBeginRetry = useCallback(() => {
+    beginGenerationRef.current += 1;
+    if (beginFrameRef.current !== null) cancelAnimationFrame(beginFrameRef.current);
+    beginFrameRef.current = null;
+    beginRequestRef.current = null;
+  }, []);
   const cancelPending = useCallback(() => {
+    cancelBeginRetry();
     if (returnTimerRef.current !== null) clearTimeout(returnTimerRef.current);
     if (pageTimerRef.current !== null) clearTimeout(pageTimerRef.current);
     if (focusFrameRef.current !== null) cancelAnimationFrame(focusFrameRef.current);
@@ -84,7 +108,7 @@ export function useMuseumGuidedObservation({
     navigationTargetRef.current = null;
     revealAfterRollbackRef.current = false;
     updatePageTransition('idle');
-  }, [updatePageTransition]);
+  }, [cancelBeginRetry, updatePageTransition]);
   const revealPage = useCallback(() => {
     if (pageFrameRef.current !== null) cancelAnimationFrame(pageFrameRef.current);
     pageFrameRef.current = requestAnimationFrame(() => {
@@ -169,11 +193,12 @@ export function useMuseumGuidedObservation({
       );
     });
     if (labels.some(rect => !rect)) return null;
-    return getMuseumGuidedObservationLayout({
+    const layout = getMuseumGuidedObservationLayout({
       width: room.clientWidth, height: room.clientHeight, image: wallImage,
       focus: detail.focus, panel: page, labels: labels as NonNullable<typeof labels[number]>[],
       navigationHeight,
     });
+    return isValidObservationLayout(layout) ? layout : null;
   }, [roomOpen, detail, roomRef, cameraRef, imageRef]);
 
   const measureMobilePose = useCallback((candidate = detail) => {
@@ -198,21 +223,25 @@ export function useMuseumGuidedObservation({
     const top = Math.max(0, (stageRect.top - roomRect.top) / roomScale);
     const right = Math.min(room.clientWidth, (stageRect.left + stageRect.width - roomRect.left) / roomScale);
     const bottom = Math.min(room.clientHeight, (stageRect.top + stageRect.height - roomRect.top) / roomScale);
-    return getMuseumMobileObservationPose({ width: room.clientWidth, height: room.clientHeight,
+    const pose = getMuseumMobileObservationPose({ width: room.clientWidth, height: room.clientHeight,
       image: wallImage, focus: candidate.focus,
       viewport: { x: left, y: top, width: right - left, height: bottom - top },
     });
+    return isValidCameraPose(pose) ? pose : null;
   }, [roomOpen, detail, allowMobile, roomRef, cameraRef, imageRef]);
 
   const refreshMobileCamera = useCallback(() => {
     if (phaseRef.current !== 'open' || presentationRef.current !== 'mobile') return;
     const pose = measureMobilePose();
-    if (pose) setCameraPose(previous => Math.abs(previous.scale - pose.scale) < 0.001
+    if (isValidCameraPose(pose)) setCameraPose(previous => Math.abs(previous.scale - pose.scale) < 0.001
       && Math.abs(previous.x - pose.x) < 0.1 && Math.abs(previous.y - pose.y) < 0.1 ? previous : pose);
   }, [measureMobilePose, setCameraPose]);
 
   const close = useCallback((restoreFocus = true) => {
-    if (phaseRef.current !== 'open') return;
+    if (phaseRef.current !== 'open') {
+      cancelBeginRetry();
+      return;
+    }
     const mobile = presentationRef.current === 'mobile';
     cancelPending();
     resetInteraction();
@@ -250,39 +279,71 @@ export function useMuseumGuidedObservation({
       }, mobile ? MUSEUM_MOBILE_OBSERVATION_DURATION_MS : MUSEUM_OBSERVATION_DURATION_MS);
     }
     if (restoreFocus && (!mobile || reducedMotion)) returnFocus();
-  }, [cancelPending, resetInteraction, setMode, setCameraPose, updatePhase, updatePresentation, measurePose, exitRef, imageRef]);
+  }, [cancelBeginRetry, cancelPending, resetInteraction, setMode, setCameraPose, updatePhase, updatePresentation, measurePose, exitRef, imageRef]);
 
   const begin = useCallback(() => {
-    const layout = measurePose(primary);
-    if (!layout || !primary) {
+    if (!roomOpen || !primary || phaseRef.current !== 'idle') return;
+    if (beginRequestRef.current?.artworkId === primary.artworkId) return;
+    cancelBeginRetry();
+
+    const generation = beginGenerationRef.current;
+    beginRequestRef.current = { artworkId: primary.artworkId, generation };
+    setAvailable(false);
+
+    const tryBegin = (retriesRemaining: number) => {
+      const request = beginRequestRef.current;
+      if (request?.generation !== generation || request.artworkId !== primary.artworkId) return;
+      if (!roomOpen || !document.body.classList.contains('museum-room-open') || phaseRef.current !== 'idle') {
+        cancelBeginRetry();
+        return;
+      }
+
+      const layout = measurePose(primary);
+      if (!isValidObservationLayout(layout)) {
+        if (retriesRemaining === 0) {
+          beginRequestRef.current = null;
+          return;
+        }
+        beginFrameRef.current = requestAnimationFrame(() => {
+          beginFrameRef.current = null;
+          tryBegin(retriesRemaining - 1);
+        });
+        return;
+      }
+
+      beginRequestRef.current = null;
+      setAvailable(true);
+      cancelPending();
+      resetInteraction();
+      indexRef.current = 0;
+      confirmedIndexRef.current = 0;
+      previousIndexRef.current = null;
+      setIndex(0);
+      updatePresentation('desktop');
+      activeArtworkRef.current = primary.artworkId;
+      panelRef.current?.setAttribute('data-observation-side', layout.panelSide);
+      panelRef.current?.style.setProperty('--museum-observation-page-center-y', `${layout.panelCenterY}px`);
+      panelRef.current?.style.setProperty('--museum-observation-page-max-height', `${layout.panelMaxHeight}px`);
+      setMode('guided');
+      // One React batch starts the shared camera, iris and delayed page together.
+      setCameraPose(layout.pose);
+      updatePhase('open');
+      focusFrameRef.current = requestAnimationFrame(() => {
+        focusFrameRef.current = null;
+        headingRef.current?.focus({ preventScroll: true });
+      });
+    };
+
+    tryBegin(MAX_BEGIN_GEOMETRY_RETRIES);
+  }, [roomOpen, measurePose, primary, cancelBeginRetry, cancelPending, resetInteraction, setMode, setCameraPose, updatePhase, updatePresentation]);
+
+  const beginMobile = useCallback(() => {
+    if (!allowMobile || !mobileAvailable || !primary || window.matchMedia(MUSEUM_OBSERVATION_DESKTOP_QUERY).matches || phaseRef.current !== 'idle') return;
+    const pose = measureMobilePose(primary);
+    if (!isValidCameraPose(pose)) {
       setAvailable(false);
       return;
     }
-    cancelPending();
-    resetInteraction();
-    indexRef.current = 0;
-    confirmedIndexRef.current = 0;
-    previousIndexRef.current = null;
-    setIndex(0);
-    updatePresentation('desktop');
-    activeArtworkRef.current = primary.artworkId;
-    panelRef.current?.setAttribute('data-observation-side', layout.panelSide);
-    panelRef.current?.style.setProperty('--museum-observation-page-center-y', `${layout.panelCenterY}px`);
-    panelRef.current?.style.setProperty('--museum-observation-page-max-height', `${layout.panelMaxHeight}px`);
-    setMode('guided');
-    // One React batch starts the shared camera, iris and delayed page together.
-    setCameraPose(layout.pose);
-    updatePhase('open');
-    focusFrameRef.current = requestAnimationFrame(() => {
-      focusFrameRef.current = null;
-      headingRef.current?.focus({ preventScroll: true });
-    });
-  }, [measurePose, primary, cancelPending, resetInteraction, setMode, setCameraPose, updatePhase, updatePresentation]);
-
-  const beginMobile = useCallback(() => {
-    if (!allowMobile || !mobileAvailable || !primary || window.matchMedia(MUSEUM_OBSERVATION_DESKTOP_QUERY).matches) return;
-    const pose = measureMobilePose(primary);
-    if (!pose) return;
     cancelPending();
     resetInteraction();
     indexRef.current = 0;
@@ -325,6 +386,7 @@ export function useMuseumGuidedObservation({
   useEffect(() => {
     let frame: number | null = null;
     if (!roomOpen || !detail) {
+      cancelBeginRetry();
       frame = requestAnimationFrame(() => {
         setAvailable(false);
         setMobileAvailable(false);
@@ -335,7 +397,10 @@ export function useMuseumGuidedObservation({
           setCameraPose(RESTING_MUSEUM_CAMERA);
         }
       });
-      return () => { if (frame !== null) cancelAnimationFrame(frame); };
+      return () => {
+        if (frame !== null) cancelAnimationFrame(frame);
+        cancelBeginRetry();
+      };
     }
     const desktop = window.matchMedia(MUSEUM_OBSERVATION_DESKTOP_QUERY);
     const refresh = () => {
@@ -452,10 +517,12 @@ export function useMuseumGuidedObservation({
       image?.removeEventListener('error', schedule);
       desktop.removeEventListener('change', schedule);
       if (frame !== null) cancelAnimationFrame(frame);
+      cancelBeginRetry();
     };
-  }, [roomOpen, detail, allowMobile, roomRef, imageRef, exitRef, measurePose, measureMobilePose, refreshMobileCamera, close, reset, resetInteraction, setMode, setCameraPose, revealPage]);
+  }, [roomOpen, detail, primary?.artworkId, allowMobile, roomRef, imageRef, exitRef, measurePose, measureMobilePose, refreshMobileCamera, close, reset, resetInteraction, setMode, setCameraPose, revealPage, cancelBeginRetry]);
 
   useEffect(() => () => {
+    if (beginFrameRef.current !== null) cancelAnimationFrame(beginFrameRef.current);
     if (returnTimerRef.current !== null) clearTimeout(returnTimerRef.current);
     if (pageTimerRef.current !== null) clearTimeout(pageTimerRef.current);
     if (focusFrameRef.current !== null) cancelAnimationFrame(focusFrameRef.current);

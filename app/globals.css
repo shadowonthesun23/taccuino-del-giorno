@@ -3448,6 +3448,13 @@ html:is(.is-scrolling, .has-scrolled) .daily-correspondences:not(.correspondence
   font-family: var(--font-geist-sans), ui-sans-serif, sans-serif;
 }
 
+body.museum-room-open .global-audio-control {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
 .global-audio-popover,
 .global-audio-moments,
 .global-audio-volume-adjustment {
