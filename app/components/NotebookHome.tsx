@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo, type MouseEvent as ReactMouseEvent } from 'react';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { Languages, CalendarDays, BookmarkCheck, Bookmark, Sun, Moon, Monitor, SlidersHorizontal, ChevronLeft, ChevronRight, X, Search, Feather, Quote, Type, Church, Music, Telescope, ExternalLink, FileDown, ChevronDown, Sparkles, BookOpen, Mail } from 'lucide-react';
+import { Settings, Languages, CalendarDays, BookmarkCheck, Bookmark, Sun, Moon, Monitor, SlidersHorizontal, ChevronLeft, ChevronRight, X, Search, Feather, Quote, Type, Church, Music, Telescope, ExternalLink, FileDown, ChevronDown, Sparkles, BookOpen, Mail } from 'lucide-react';
 
 // Custom components
 import AuthorExportCard from './AuthorExportCard';
@@ -14,6 +14,7 @@ import { ShareButton } from '@/components/share/ShareButton';
 import ParallaxBackground from '@/components/ui/ParallaxBackground';
 import SeasonalBookmark from './SeasonalBookmark';
 import DailyPostcard from './DailyPostcard';
+import DailySurfaceSelector from './DailySurfaceSelector';
 import DailyCorrespondences from './DailyCorrespondences';
 import AnnotatedText from './AnnotatedText';
 import DailyTraceCard from './DailyTraceCard';
@@ -26,7 +27,8 @@ import AuthorWorksDialog from './AuthorWorksDialog';
 import { TypewriterText, DecorativeInitialText, EditorialQuoteText } from '@/components/ui/Typography';
 import { XIcon, InstagramIcon, CoffeeIcon, SpotifyIcon, YouTubeIcon } from '@/components/ui/Icons';
 import WatercolorDivider from '@/components/ui/WatercolorDivider';
-import GlobalAudioControl from './GlobalAudioControl';
+import GlobalAudioControl, { HomeMusicButton } from './GlobalAudioControl';
+import { useHomePanelPosition } from './useHomePanelPosition';
 import { AudioProvider, HomeMusicSync } from './AudioProvider';
 
 // Library utilities & types
@@ -171,31 +173,27 @@ interface LanguageConfig {
 
 type DailySurfaceMode = 'postcard' | 'ticket';
 
-const DAILY_SURFACE_COPY: Record<LanguageCode, {
-  label: string;
-  postcard: string;
-  ticket: string;
-}> = {
-  IT: { label: 'Vista del giorno', postcard: 'Cartolina', ticket: 'Biglietto' },
-  EN: { label: 'Day view', postcard: 'Postcard', ticket: 'Ticket' },
-  FR: { label: 'Vue du jour', postcard: 'Carte', ticket: 'Billet' },
-  DE: { label: 'Tagesansicht', postcard: 'Postkarte', ticket: 'Ticket' },
-  ES: { label: 'Vista del día', postcard: 'Postal', ticket: 'Billete' },
-  PT: { label: 'Vista do dia', postcard: 'Postal', ticket: 'Bilhete' },
-};
-
 const THEME_MODE_COPY: Record<LanguageCode, {
   label: string;
   light: string;
   dark: string;
   system: string;
 }> = {
-  IT: { label: 'Tema', light: 'Chiaro', dark: 'Scuro', system: 'Come il sistema' },
+  IT: { label: 'Tema', light: 'Chiaro', dark: 'Scuro', system: 'Sistema' },
   EN: { label: 'Theme', light: 'Light', dark: 'Dark', system: 'System' },
-  FR: { label: 'Thème', light: 'Clair', dark: 'Sombre', system: 'Comme le système' },
-  DE: { label: 'Thema', light: 'Hell', dark: 'Dunkel', system: 'Wie das System' },
-  ES: { label: 'Tema', light: 'Claro', dark: 'Oscuro', system: 'Como el sistema' },
-  PT: { label: 'Tema', light: 'Claro', dark: 'Escuro', system: 'Como o sistema' },
+  FR: { label: 'Thème', light: 'Clair', dark: 'Sombre', system: 'Système' },
+  DE: { label: 'Thema', light: 'Hell', dark: 'Dunkel', system: 'System' },
+  ES: { label: 'Tema', light: 'Claro', dark: 'Oscuro', system: 'Sistema' },
+  PT: { label: 'Tema', light: 'Claro', dark: 'Escuro', system: 'Sistema' },
+};
+
+const SYSTEM_THEME_DESCRIPTION: Record<LanguageCode, string> = {
+  IT: 'Sistema: segui il tema del dispositivo',
+  EN: 'System: follow the device theme',
+  FR: 'Système : suivre le thème de l’appareil',
+  DE: 'System: dem Gerätedesign folgen',
+  ES: 'Sistema: seguir el tema del dispositivo',
+  PT: 'Sistema: seguir o tema do dispositivo',
 };
 
 const THEME_MODES: ThemeMode[] = ['light', 'dark', 'system'];
@@ -272,92 +270,14 @@ const LANGUAGES: LanguageConfig[] = [
   },
 ];
 
-function LanguageSelector({
-  lingua,
-  onChange,
-  disabled,
-  isDark,
-}: {
-  lingua: LanguageCode;
-  onChange: (code: LanguageCode) => void;
-  disabled: boolean;
-  isDark: boolean;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    if (isOpen) {
-      document.addEventListener('click', handleOutsideClick);
-    }
-    return () => {
-      document.removeEventListener('click', handleOutsideClick);
-    };
-  }, [isOpen]);
-
-  return (
-    <div ref={containerRef} className={`${garamond.className} relative inline-block text-left select-none`}>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => setIsOpen(!isOpen)}
-        className={`top-control-button notebook-action notebook-action-icon tab-language p-2 rounded-full border backdrop-blur-sm transition-colors ${
-          isOpen
-            ? 'border-[#DE6B58] text-[#DE6B58]'
-            : isDark
-              ? 'border-white/10 text-[#A0A0A0] bg-[#1E1E1E]/55 hover:text-[#DE6B58] hover:border-[#DE6B58]/70'
-              : 'border-[#EBE5DB] text-[#8A817C] bg-[#F4F0E6]/60 hover:text-[#DE6B58] hover:border-[#DE6B58]'
-        } disabled:opacity-50 disabled:cursor-not-allowed`}
-        aria-expanded={isOpen}
-        aria-haspopup="listbox"
-        aria-label="Seleziona lingua / Select language"
-        data-tooltip={{ IT: 'Lingua', EN: 'Language', FR: 'Langue', DE: 'Sprache', ES: 'Idioma', PT: 'Idioma' }[lingua] || 'Language'}
-      >
-        <Languages className="w-5 h-5" />
-      </button>
-
-      <div
-        className={`archive-popover ${isOpen ? 'is-open' : ''} ${
-          isDark ? 'is-dark' : ''
-        } absolute right-0 mt-2 w-44 z-50 overflow-hidden flex flex-col`}
-        style={{
-          transformOrigin: 'top right',
-        }}
-        role="listbox"
-      >
-        <div className="p-2 flex flex-col gap-1">
-          {LANGUAGES.map((lang) => (
-            <button
-              key={lang.code}
-              type="button"
-              onClick={() => {
-                onChange(lang.code);
-                setIsOpen(false);
-              }}
-              className={`flex items-center gap-2.5 w-full px-3 py-2 text-xs font-semibold transition-all duration-200 text-left rounded-lg ${
-                lingua === lang.code
-                  ? 'text-[#DE6B58] font-bold bg-[#DE6B58]/5'
-                  : isDark
-                    ? 'text-[#bbb2ad] hover:bg-white/5 hover:text-white hover:translate-x-0.5'
-                    : 'text-[#746b66] hover:bg-black/5 hover:text-black hover:translate-x-0.5'
-              }`}
-              role="option"
-              aria-selected={lingua === lang.code}
-            >
-              {lang.flag}
-              <span>{lang.name}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
+const PREFERENCES_COPY = {
+  IT: { title: 'Preferenze', language: 'Lingua', appearance: 'Aspetto' },
+  EN: { title: 'Preferences', language: 'Language', appearance: 'Appearance' },
+  FR: { title: 'Préférences', language: 'Langue', appearance: 'Apparence' },
+  DE: { title: 'Einstellungen', language: 'Sprache', appearance: 'Darstellung' },
+  ES: { title: 'Preferencias', language: 'Idioma', appearance: 'Aspecto' },
+  PT: { title: 'Preferências', language: 'Idioma', appearance: 'Aparência' },
+} as const;
 
 function ThemeModeIcon({ mode, className }: { mode: ThemeMode; className?: string }) {
   if (mode === 'light') return <Sun className={className} aria-hidden="true" />;
@@ -365,86 +285,60 @@ function ThemeModeIcon({ mode, className }: { mode: ThemeMode; className?: strin
   return <Monitor className={className} aria-hidden="true" />;
 }
 
-function ThemeModeSelector({
-  lingua,
-  mode,
-  isDark,
-  onChange,
-}: {
-  lingua: LanguageCode;
-  mode: ThemeMode;
-  isDark: boolean;
-  onChange: (mode: ThemeMode) => void;
+function PreferencesPanel({ lingua, mode, disabled, open, onLanguage, onTheme, onClose, triggerRef }: {
+  lingua: LanguageCode; mode: ThemeMode; disabled: boolean; open: boolean;
+  onLanguage: (code: LanguageCode) => void; onTheme: (mode: ThemeMode) => void; onClose: () => void;
+  triggerRef: React.RefObject<HTMLButtonElement | null>;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const copy = THEME_MODE_COPY[lingua];
-
+  const panelRef = useRef<HTMLElement>(null);
+  const position = useHomePanelPosition(open, triggerRef);
   useEffect(() => {
-    const handleOutsideClick = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    if (isOpen) document.addEventListener('click', handleOutsideClick);
-    return () => document.removeEventListener('click', handleOutsideClick);
-  }, [isOpen]);
-
+    if (!open) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (document.body.classList.contains('museum-room-open')) return;
+      const selected = panelRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]:not(:disabled)');
+      (selected ?? panelRef.current?.querySelector('button'))?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [open]);
+  if (!open) return null;
+  const copy = PREFERENCES_COPY[lingua];
   return (
-    <div ref={containerRef} className={`${garamond.className} relative inline-block text-left select-none`}>
-      <button
-        type="button"
-        onClick={() => setIsOpen((current) => !current)}
-        className={`top-control-button notebook-action notebook-action-icon tab-theme p-2 rounded-full border backdrop-blur-sm transition-colors ${
-          isOpen
-            ? 'border-[#DE6B58] text-[#DE6B58]'
-            : isDark
-              ? 'border-white/10 text-[#A0A0A0] bg-[#1E1E1E]/55 hover:text-[#DE6B58] hover:border-[#DE6B58]/70'
-              : 'border-[#EBE5DB] text-[#8A817C] bg-[#F4F0E6]/60 hover:text-[#DE6B58] hover:border-[#DE6B58]'
-        }`}
-        aria-expanded={isOpen}
-        aria-haspopup="listbox"
-        aria-label={copy.label}
-        data-tooltip={copy.label}
-      >
-        <ThemeModeIcon mode={mode} className="w-5 h-5" />
-      </button>
-
-      <div
-        className={`archive-popover theme-mode-popover ${isOpen ? 'is-open' : ''} ${isDark ? 'is-dark' : ''} absolute right-0 mt-2 w-48 z-50 overflow-hidden flex flex-col`}
-        style={{ transformOrigin: 'top right' }}
-        role="listbox"
-        aria-label={copy.label}
-      >
-        <div className="p-2 flex flex-col gap-1">
-          {THEME_MODES.map((themeMode) => (
-            <button
-              key={themeMode}
-              type="button"
-              onClick={() => {
-                onChange(themeMode);
-                setIsOpen(false);
-              }}
-              className={`flex items-center gap-2.5 w-full px-3 py-2 text-xs font-semibold transition-all duration-200 text-left rounded-lg ${
-                mode === themeMode
-                  ? 'text-[#DE6B58] font-bold bg-[#DE6B58]/5'
-                  : isDark
-                    ? 'text-[#bbb2ad] hover:bg-white/5 hover:text-white hover:translate-x-0.5'
-                    : 'text-[#746b66] hover:bg-black/5 hover:text-black hover:translate-x-0.5'
-              }`}
-              role="option"
-              aria-selected={mode === themeMode}
-            >
-              <ThemeModeIcon mode={themeMode} className="h-4 w-4 shrink-0" />
-              <span>{copy[themeMode]}</span>
+    <section ref={panelRef} id="home-preferences-panel" role="dialog" aria-modal="false" aria-label={copy.title}
+      data-home-panel="preferences" data-scene-safe="interactive"
+      className={`home-control-popover home-preferences-panel ${garamond.className}`} style={position}>
+      <header className="home-panel-heading">
+        <h2>{copy.title}</h2>
+        <button type="button" className="global-audio-action" onClick={onClose} aria-label={t('close', lingua)}><X aria-hidden="true" /></button>
+      </header>
+      <fieldset className="home-preferences-section">
+        <legend>{copy.language}</legend>
+        <div className="home-preferences-languages">
+          {LANGUAGES.map((lang) => (
+            <button key={lang.code} type="button" className="home-panel-option" disabled={disabled}
+              aria-pressed={lingua === lang.code} onClick={() => onLanguage(lang.code)}>
+              {lang.flag}<span>{lang.name}</span>
             </button>
           ))}
         </div>
-      </div>
-    </div>
+      </fieldset>
+      <fieldset className="home-preferences-section">
+        <legend>{copy.appearance}</legend>
+        <div className="home-preferences-appearance">
+          {THEME_MODES.map((nextMode) => (
+            <button key={nextMode} type="button" className="home-panel-option"
+              aria-label={nextMode === 'system' ? SYSTEM_THEME_DESCRIPTION[lingua] : undefined}
+              aria-pressed={mode === nextMode} onClick={() => onTheme(nextMode)}>
+              <ThemeModeIcon mode={nextMode} className="h-4 w-4" /><span>{THEME_MODE_COPY[lingua][nextMode]}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+    </section>
   );
 }
+
+type HomePanel = 'archive' | 'saved' | 'music' | 'preferences' | null;
 
 interface NotebookHomeProps {
   initialDay?: PublicDayLocation;
@@ -478,12 +372,25 @@ function NotebookHomeContent({
   const [loading, setLoading] = useState(true);
   const [isPreloadExiting, setIsPreloadExiting] = useState(false);
   const [dailySurfaceMode, setDailySurfaceMode] = useState<DailySurfaceMode>('postcard');
-  const [popoverOpen, setPopoverOpen] = useState(false);
-  const [savedDrawerOpen, setSavedDrawerOpen] = useState(false);
+  const [activeHomePanel, setActiveHomePanel] = useState<HomePanel>(null);
+  const popoverOpen = activeHomePanel === 'archive';
+  const savedDrawerOpen = activeHomePanel === 'saved';
+  // Retain the archive's internal open/close call sites and restoration logic.
+  const setPopoverOpen = useCallback((value: boolean | ((open: boolean) => boolean)) => {
+    setActiveHomePanel((current) => {
+      const next = typeof value === 'function' ? value(current === 'archive') : value;
+      return next ? 'archive' : current === 'archive' ? null : current;
+    });
+  }, []);
+  const setSavedDrawerOpen = useCallback((value: boolean | ((open: boolean) => boolean)) => {
+    setActiveHomePanel((current) => {
+      const next = typeof value === 'function' ? value(current === 'saved') : value;
+      return next ? 'saved' : current === 'saved' ? null : current;
+    });
+  }, []);
   const [savedCards, setSavedCards] = useState<SavedCardItem[]>(getSavedCards);
   const [popoverPos, setPopoverPos] = useState({ top: 0, right: 16 });
   const [archivePopoverMaxHeight, setArchivePopoverMaxHeight] = useState(ARCHIVE_POPOVER_MAX_HEIGHT);
-  const [savedDrawerPos, setSavedDrawerPos] = useState({ top: 0, right: 16 });
   const [archivio, setArchivio] = useState<ArchivioItem[]>([]);
   const [archivioLoading, setArchivioLoading] = useState(true);
   const [visitedArchiveDates, setVisitedArchiveDates] = useState<Set<string>>(getSavedVisitedDates);
@@ -535,7 +442,22 @@ function NotebookHomeContent({
   const archiveSearchRef = useRef<HTMLInputElement>(null);
   const archiveNavigationDateRef = useRef<string | null>(initialDay?.date ?? null);
   const archiveRestoreDateRef = useRef<string | null | undefined>(undefined);
-  const wasPopoverOpenRef = useRef(false);
+  const lastHomePanelTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const savedPanelPosition = useHomePanelPosition(savedDrawerOpen, lastHomePanelTriggerRef);
+  const closeHomePanel = useCallback(() => {
+    setActiveHomePanel(null);
+    if (document.body.classList.contains('museum-room-open')) return;
+    setControlsHidden(false);
+    const trigger = lastHomePanelTriggerRef.current;
+    (trigger?.getClientRects().length && !trigger.closest('[inert]') ? trigger : mobileToolsTriggerRef.current)?.focus({ preventScroll: true });
+  }, []);
+  const dismissHomePanel = useCallback(() => setActiveHomePanel(null), []);
+  const toggleHomePanel = (panel: HomePanel, trigger: HTMLButtonElement) => {
+    lastHomePanelTriggerRef.current = trigger;
+    setMobileToolsOpen(false);
+    setMobileNavOpen(false);
+    setActiveHomePanel((current) => current === panel ? null : panel);
+  };
   const footerRef = useRef<HTMLElement>(null);
   const journalMaterialRef = useCallback((element: HTMLDivElement | null) => {
     if (!element) return;
@@ -705,39 +627,45 @@ function NotebookHomeContent({
 
   useEffect(() => {
     if (popoverOpen) {
-      wasPopoverOpenRef.current = true;
       const focusTimer = window.setTimeout(() => archiveSearchRef.current?.focus({ preventScroll: true }), 80);
       return () => window.clearTimeout(focusTimer);
-    }
-    if (wasPopoverOpenRef.current) {
-      wasPopoverOpenRef.current = false;
-      lastArchiveTriggerRef.current?.focus({ preventScroll: true });
     }
   }, [popoverOpen]);
 
   useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      const target = e.target as Node;
-      const clickedArchiveTrigger =
-        desktopArchiveTriggerRef.current?.contains(target) ||
-        mobileArchiveTriggerRef.current?.contains(target);
-      const clickedSavedTrigger =
-        desktopSavedTriggerRef.current?.contains(target) ||
-        mobileSavedTriggerRef.current?.contains(target);
-
-      if (popoverRef.current && !popoverRef.current.contains(target) && !clickedArchiveTrigger) {
-        setPopoverOpen(false);
-      }
-      if (savedDrawerRef.current && !savedDrawerRef.current.contains(target) && !clickedSavedTrigger) {
-        setSavedDrawerOpen(false);
-      }
-      if (mobileToolsRef.current && !mobileToolsRef.current.contains(target)) {
-        setMobileToolsOpen(false);
-      }
+    const isPanelTarget = (target: Element) => Boolean(target.closest('[data-home-panel], [data-home-panel-trigger]'));
+    const handleOutside = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (!isPanelTarget(target)) setActiveHomePanel(null);
+      if (!mobileToolsRef.current?.contains(target)) setMobileToolsOpen(false);
+    };
+    const handleFocus = (event: FocusEvent) => {
+      if (event.target instanceof Element && !isPanelTarget(event.target)) setActiveHomePanel(null);
+    };
+    if (activeHomePanel || mobileToolsOpen) {
+      document.addEventListener('pointerdown', handleOutside);
+      document.addEventListener('focusin', handleFocus);
     }
-    if (popoverOpen || savedDrawerOpen || mobileToolsOpen) document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [popoverOpen, savedDrawerOpen, mobileToolsOpen]);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      document.removeEventListener('focusin', handleFocus);
+    };
+  }, [activeHomePanel, mobileToolsOpen]);
+
+  useEffect(() => {
+    const dismissInMuseum = () => {
+      if (!document.body.classList.contains('museum-room-open')) return;
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active.closest('[data-home-panel], .top-control-panel, .mobile-tools')) active.blur();
+      setActiveHomePanel(null);
+      setMobileToolsOpen(false);
+    };
+    const observer = new MutationObserver(dismissInMuseum);
+    observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    dismissInMuseum();
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!mobileToolsOpen) {
@@ -750,16 +678,20 @@ function NotebookHomeContent({
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        setPopoverOpen(false);
-        setSavedDrawerOpen(false);
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (activeHomePanel) {
+        e.preventDefault();
+        closeHomePanel();
+      } else if (mobileToolsOpen) {
+        e.preventDefault();
         setMobileToolsOpen(false);
-        setGuestbookOpen(false);
+        mobileToolsTriggerRef.current?.focus({ preventScroll: true });
       }
+      setGuestbookOpen(false);
     }
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [activeHomePanel, mobileToolsOpen, closeHomePanel]);
 
   useEffect(() => {
     if (!data) return;
@@ -914,7 +846,7 @@ function NotebookHomeContent({
       setLoading(true);
       setIsPreloadExiting(false);
     }
-    setError(null); setPopoverOpen(false); setSavedDrawerOpen(false); setTranslationsCache({}); setErroreTraduzioni(null); setTraducendo(false); setShowExportCard(false); setSocialStoriesOpen(false); setSaintArtwork(null); setReadingMedia({ poesia: null, bibbia: null }); setFailedPoemImage(null); setMusicCover(null); setEditorialMedia({}); setEditorialMediaCrops({}); setApod(null); setApodLoading(false); setIsApodExpanded(false);
+    setError(null); setActiveHomePanel(null); setTranslationsCache({}); setErroreTraduzioni(null); setTraducendo(false); setShowExportCard(false); setSocialStoriesOpen(false); setSaintArtwork(null); setReadingMedia({ poesia: null, bibbia: null }); setFailedPoemImage(null); setMusicCover(null); setEditorialMedia({}); setEditorialMediaCrops({}); setApod(null); setApodLoading(false); setIsApodExpanded(false);
     document.documentElement.style.setProperty('--reading-progress-scale', '0'); setReadingComplete(false);
     const url = dataIso ? `/api/oggi?data=${dataIso}` : '/api/oggi';
     const minimumTurnDelay = usePageTurn
@@ -1188,6 +1120,7 @@ function NotebookHomeContent({
     if (!trigger) return;
 
     const rect = trigger.getBoundingClientRect();
+    const anchorBottom = trigger.closest<HTMLElement>('.top-control-panel')?.getBoundingClientRect().bottom ?? rect.bottom;
     // Fixed panels use the layout viewport, excluding classic scrollbars.
     const viewportWidth = document.documentElement.clientWidth;
     const availableAbove = Math.max(
@@ -1196,7 +1129,7 @@ function NotebookHomeContent({
     );
     const availableBelow = Math.max(
       0,
-      window.innerHeight - rect.bottom - ARCHIVE_POPOVER_VIEWPORT_MARGIN - ARCHIVE_POPOVER_GAP,
+      window.innerHeight - anchorBottom - ARCHIVE_POPOVER_VIEWPORT_MARGIN - ARCHIVE_POPOVER_GAP,
     );
     const preferredHeight = Math.min(
       ARCHIVE_POPOVER_MAX_HEIGHT,
@@ -1213,7 +1146,7 @@ function NotebookHomeContent({
       : Math.max(
         ARCHIVE_POPOVER_VIEWPORT_MARGIN,
         Math.min(
-          rect.bottom + ARCHIVE_POPOVER_GAP,
+          anchorBottom + ARCHIVE_POPOVER_GAP,
           window.innerHeight - ARCHIVE_POPOVER_VIEWPORT_MARGIN - maxHeight,
         ),
       );
@@ -1237,6 +1170,9 @@ function NotebookHomeContent({
 
   const toggleArchive = (trigger: HTMLButtonElement) => {
     lastArchiveTriggerRef.current = trigger;
+    lastHomePanelTriggerRef.current = trigger;
+    setMobileToolsOpen(false);
+    setMobileNavOpen(false);
     if (!popoverOpen) {
       setArchiveHasOpened(true);
       archiveRestoreDateRef.current = archiveNavigationDateRef.current;
@@ -1246,16 +1182,14 @@ function NotebookHomeContent({
   };
 
   const toggleSavedDrawer = (trigger: HTMLButtonElement) => {
-    setPopoverOpen(false);
-    if (!savedDrawerOpen) {
-      const rect = trigger.getBoundingClientRect();
-      setSavedDrawerPos({
-        top: rect.bottom + 10,
-        right: document.documentElement.clientWidth - rect.right,
-      });
-    }
-    setSavedDrawerOpen((current) => !current);
+    toggleHomePanel('saved', trigger);
   };
+
+  useEffect(() => {
+    if (!savedDrawerOpen) return;
+    const frame = window.requestAnimationFrame(() => savedDrawerRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true }));
+    return () => window.cancelAnimationFrame(frame);
+  }, [savedDrawerOpen]);
 
   useEffect(() => {
     if (!popoverOpen) return;
@@ -1409,10 +1343,14 @@ function NotebookHomeContent({
   const archivioPopover = isMounted ? createPortal(
     <div
       ref={popoverRef}
+      id="home-archive-panel"
+      data-home-panel="archive"
+      aria-hidden={!popoverOpen}
+      inert={!popoverOpen ? true : undefined}
       role="dialog"
       aria-modal="false"
       aria-label="Archivio dei giorni"
-      className={`archive-popover archive-days-panel ${popoverOpen ? 'is-open' : ''} ${isDark ? 'is-dark' : ''} fixed z-[9999] flex flex-col overflow-hidden ${garamond.className}`}
+      className={`archive-popover home-control-popover archive-days-panel ${popoverOpen ? 'is-open' : ''} ${isDark ? 'is-dark' : ''} fixed z-[9999] flex flex-col overflow-hidden ${garamond.className}`}
       style={{
         top: `${popoverPos.top}px`,
         right: `${popoverPos.right}px`,
@@ -1430,7 +1368,7 @@ function NotebookHomeContent({
           <CalendarDays className="archive-heading-icon" strokeWidth={1.45} aria-hidden="true" />
           <span className={`${janeAust.className} archive-heading-title`}>{t('archiveTitle', lingua)}</span>
         </div>
-        <button onClick={() => setPopoverOpen(false)} className="archive-close notebook-action notebook-action-compact notebook-action-icon" aria-label="Chiudi archivio"><X aria-hidden="true" /></button>
+        <button onClick={closeHomePanel} className="archive-close notebook-action notebook-action-compact notebook-action-icon" aria-label="Chiudi archivio"><X aria-hidden="true" /></button>
       </div>
       {dataSelezionata && dataSelezionata !== oggi && (
         <div className="archive-today-row">
@@ -1485,7 +1423,7 @@ function NotebookHomeContent({
                       .filter(Boolean).join(', ');
                     return (
                       <li key={item.data}>
-                        <button data-archive-date={item.data} onClick={() => { if (!isSelezionato) caricaGiorno(item.data, Boolean(data)); else setPopoverOpen(false); }}
+                        <button data-archive-date={item.data} onClick={() => { if (!isSelezionato) caricaGiorno(item.data, Boolean(data)); else closeHomePanel(); }}
                           aria-label={entryLabel}
                           className={`archive-entry ${
                             isSelezionato ? 'is-selected text-[#DE6B58]' : isDark ? 'text-[#D2C9B9]' : 'text-[#2A2522]'
@@ -1518,21 +1456,22 @@ function NotebookHomeContent({
   const savedCardsDrawer = isMounted ? createPortal(
     <aside
       ref={savedDrawerRef}
+      id="home-saved-panel"
+      data-home-panel="saved"
+      aria-hidden={!savedDrawerOpen}
+      inert={!savedDrawerOpen ? true : undefined}
       role="dialog"
       aria-modal="false"
       aria-label={{ IT: 'Cose custodite', EN: 'Saved pages', FR: 'Pages sauvegardées', DE: 'Gespeicherte Seiten', ES: 'Páginas guardadas', PT: 'Páginas salvas' }[lingua] || 'Saved pages'}
-      className={`saved-cards-drawer ${savedDrawerOpen ? 'is-open' : ''} ${isDark ? 'is-dark' : ''} ${garamond.className}`}
-      style={{
-        top: `${savedDrawerPos.top}px`,
-        right: `${savedDrawerPos.right}px`,
-      }}
+      className={`saved-cards-drawer home-control-popover ${savedDrawerOpen ? 'is-open' : ''} ${isDark ? 'is-dark' : ''} ${garamond.className}`}
+      style={savedPanelPosition}
     >
       <header className="saved-cards-header">
         <div>
           <span className="saved-cards-kicker">{{ IT: 'Il tuo cassetto', EN: 'Your drawer', FR: 'Votre tiroir', DE: 'Deine Schublade', ES: 'Tu cajón', PT: 'Sua gaveta' }[lingua] || 'Your drawer'}</span>
           <h2 className={`${garamond.className} italic font-bold`}>{t('savedPages', lingua)}</h2>
         </div>
-        <button type="button" className="notebook-action notebook-action-compact notebook-action-icon" onClick={() => setSavedDrawerOpen(false)} aria-label={t('close', lingua)}>
+        <button type="button" className="notebook-action notebook-action-compact notebook-action-icon" onClick={closeHomePanel} aria-label={t('close', lingua)}>
           <X aria-hidden="true" />
         </button>
       </header>
@@ -1608,6 +1547,11 @@ function NotebookHomeContent({
   const pendingDayArchiveAction = (
     <button
       ref={desktopArchiveTriggerRef}
+      type="button"
+      data-home-panel-trigger="archive"
+      aria-expanded={popoverOpen}
+      aria-controls={popoverOpen ? 'home-archive-panel' : undefined}
+      aria-haspopup="dialog"
       onClick={(event) => toggleArchive(event.currentTarget)}
       className="notebook-action notebook-action-secondary notebook-missing-archive-action"
     >
@@ -1772,6 +1716,7 @@ function NotebookHomeContent({
           onToggle={() => {
             setControlsHidden(false);
             setMobileToolsOpen(false);
+            setActiveHomePanel(null);
             setMobileNavOpen((current) => !current);
           }}
           onNavigate={() => setMobileNavOpen(false)}
@@ -1779,93 +1724,70 @@ function NotebookHomeContent({
           document.body,
         ) : null}
         {isMounted ? createPortal(
-          <div className="top-control-panel fixed top-4 right-4 z-50 flex items-center gap-2" data-scene-safe="interactive">
-          <LanguageSelector
-            lingua={lingua}
-            onChange={cambiaLingua}
-            disabled={traducendo}
-            isDark={isDark}
-          />
-
+          <div className="top-control-panel fixed top-4 right-4 z-50 flex" data-scene-safe="interactive">
+            <div className="top-control-primary-row">
             <button
               ref={desktopArchiveTriggerRef}
+              type="button"
+              data-home-panel-trigger="archive"
+              aria-controls={popoverOpen ? 'home-archive-panel' : undefined}
               onClick={(event) => toggleArchive(event.currentTarget)}
-              className={`top-control-button notebook-action notebook-action-icon tab-archive p-2 rounded-full border backdrop-blur-sm transition-colors ${
-                popoverOpen
-                  ? 'border-[#DE6B58] text-[#DE6B58]'
-                  : isDark
-                    ? 'border-white/10 text-[#A0A0A0] bg-[#1E1E1E]/55 hover:text-[#DE6B58] hover:border-[#DE6B58]/70'
-                    : 'border-[#EBE5DB] text-[#8A817C] bg-[#F4F0E6]/60 hover:text-[#DE6B58] hover:border-[#DE6B58]'
-              }`}
-              aria-label="Archivio"
+              className="top-control-button notebook-action notebook-action-icon tab-archive"
+              aria-label={{ IT: 'Archivio', EN: 'Archive', FR: 'Archives', DE: 'Archiv', ES: 'Archivo', PT: 'Arquivo' }[lingua]}
               data-tooltip={{ IT: 'Archivio', EN: 'Archive', FR: 'Archives', DE: 'Archiv', ES: 'Archivo', PT: 'Arquivo' }[lingua] || 'Archive'}
               aria-expanded={popoverOpen}
-              aria-haspopup="true"
+              aria-haspopup="dialog"
             >
-              <CalendarDays className="w-5 h-5" />
+              <CalendarDays className="w-5 h-5" aria-hidden="true" />
             </button>
 
           <button
             ref={desktopSavedTriggerRef}
+            data-home-panel-trigger="saved"
+            aria-controls={savedDrawerOpen ? 'home-saved-panel' : undefined}
             type="button"
             onClick={(event) => {
               toggleSavedDrawer(event.currentTarget);
             }}
-            className={`top-control-button notebook-action notebook-action-icon tab-saved p-2 rounded-full border backdrop-blur-sm transition-colors ${
-              savedDrawerOpen
-                ? 'border-[#DE6B58] text-[#DE6B58]'
-                : isDark
-                  ? 'border-white/10 text-[#A0A0A0] bg-[#1E1E1E]/55 hover:text-[#DE6B58] hover:border-[#DE6B58]/70'
-                  : 'border-[#EBE5DB] text-[#8A817C] bg-[#F4F0E6]/60 hover:text-[#DE6B58] hover:border-[#DE6B58]'
-            }`}
+            className="top-control-button notebook-action notebook-action-icon tab-saved"
             aria-label={{ IT: 'Cose custodite', EN: 'Saved pages', FR: 'Pages sauvegardées', DE: 'Gespeicherte Seiten', ES: 'Páginas guardadas', PT: 'Páginas salvas' }[lingua] || 'Saved pages'}
             data-tooltip={{ IT: 'Cose custodite', EN: 'Saved', FR: 'Pages sauvegardées', DE: 'Gespeichert', ES: 'Guardado', PT: 'Salvo' }[lingua] || 'Saved'}
             aria-expanded={savedDrawerOpen}
             aria-haspopup="dialog"
           >
-            {savedCards.length > 0 ? <BookmarkCheck className="w-5 h-5" /> : <Bookmark className="w-5 h-5" />}
+            {savedCards.length > 0 ? <BookmarkCheck className="w-5 h-5" aria-hidden="true" /> : <Bookmark className="w-5 h-5" aria-hidden="true" />}
           </button>
 
-          <ThemeModeSelector
-            lingua={lingua}
-            mode={themeMode}
-            isDark={isDark}
-            onChange={setThemeMode}
-          />
-
-          <div
-            className={`daily-surface-switch ${dailySurfaceMode === 'ticket' ? 'is-ticket' : 'is-postcard'} ${garamond.className}`}
-            role="group"
-            aria-label={DAILY_SURFACE_COPY[lingua].label}
-          >
-            <span className="daily-surface-switch-thumb" aria-hidden="true" />
-            <button
-              type="button"
-              className={`daily-surface-switch-option ${dailySurfaceMode === 'postcard' ? 'is-selected' : ''}`}
-              aria-pressed={dailySurfaceMode === 'postcard'}
-              onClick={() => setDailySurfaceMode('postcard')}
-            >
-              {DAILY_SURFACE_COPY[lingua].postcard}
-            </button>
-            <button
-              type="button"
-              className={`daily-surface-switch-option ${dailySurfaceMode === 'ticket' ? 'is-selected' : ''}`}
-              aria-pressed={dailySurfaceMode === 'ticket'}
-              onClick={() => setDailySurfaceMode('ticket')}
-            >
-              {DAILY_SURFACE_COPY[lingua].ticket}
-            </button>
-          </div>
+          <HomeMusicButton language={lingua} open={activeHomePanel === 'music'} onClick={(trigger) => toggleHomePanel('music', trigger)} />
+          <span className="home-control-separator" aria-hidden="true" />
+          <button type="button" data-home-panel-trigger="preferences"
+            className="top-control-button notebook-action notebook-action-icon"
+            aria-label={PREFERENCES_COPY[lingua].title} data-tooltip={PREFERENCES_COPY[lingua].title}
+            aria-expanded={activeHomePanel === 'preferences'}
+            aria-controls={activeHomePanel === 'preferences' ? 'home-preferences-panel' : undefined} aria-haspopup="dialog"
+            onClick={(event) => toggleHomePanel('preferences', event.currentTarget)}>
+            <Settings className="h-5 w-5" aria-hidden="true" />
+          </button>
+            </div>
+            <DailySurfaceSelector
+              mode={dailySurfaceMode}
+              language={lingua}
+              onChange={setDailySurfaceMode}
+            />
           </div>,
           document.body
         ) : null}
         {isMounted ? createPortal(
-          <GlobalAudioControl language={lingua} />,
+          <>
+            <GlobalAudioControl language={lingua} open={activeHomePanel === 'music'} onClose={closeHomePanel} onDismiss={dismissHomePanel} triggerRef={lastHomePanelTriggerRef} />
+            <PreferencesPanel lingua={lingua} mode={themeMode} disabled={traducendo} open={activeHomePanel === 'preferences'}
+              onLanguage={cambiaLingua} onTheme={setThemeMode} onClose={closeHomePanel} triggerRef={lastHomePanelTriggerRef} />
+          </>,
           document.body,
         ) : null}
         {isMounted ? createPortal(<div
           ref={mobileToolsRef}
-          className={`mobile-tools ${garamond.className} ${isDark ? 'is-dark' : ''} ${mobileToolsOpen ? 'is-open' : ''} ${controlsHidden && !mobileToolsOpen && !popoverOpen && !savedDrawerOpen ? 'is-hidden' : ''}`}
+          className={`mobile-tools ${garamond.className} ${isDark ? 'is-dark' : ''} ${mobileToolsOpen ? 'is-open' : ''} ${controlsHidden && !mobileToolsOpen && !activeHomePanel ? 'is-hidden' : ''}`}
         >
           <div
             id="mobile-tools-menu"
@@ -1891,6 +1813,8 @@ function NotebookHomeContent({
                 </button>
                   <button
                     ref={mobileArchiveTriggerRef}
+                    data-home-panel-trigger="archive"
+                    aria-controls={popoverOpen ? 'home-archive-panel' : undefined}
                     type="button"
                     onClick={(event) => {
                       setMobileToolsOpen(false);
@@ -1904,10 +1828,12 @@ function NotebookHomeContent({
                   </button>
                 <button
                   ref={mobileSavedTriggerRef}
+                  data-home-panel-trigger="saved"
+                  aria-controls={savedDrawerOpen ? 'home-saved-panel' : undefined}
                   type="button"
                   onClick={(event) => {
                     setMobileToolsOpen(false);
-                    toggleSavedDrawer(event.currentTarget);
+                    toggleSavedDrawer(mobileToolsTriggerRef.current ?? event.currentTarget);
                   }}
                   aria-expanded={savedDrawerOpen}
                   aria-haspopup="dialog"
@@ -1915,6 +1841,8 @@ function NotebookHomeContent({
                   {savedCards.length > 0 ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
                   <span>{{ IT: 'Cose custodite', EN: 'Saved pages', FR: 'Pages sauvegardées', DE: 'Gespeicherte Seiten', ES: 'Páginas guardadas', PT: 'Páginas salvas' }[lingua] || 'Saved pages'}</span>
                 </button>
+                <HomeMusicButton language={lingua} mobile open={activeHomePanel === 'music'}
+                  onClick={(trigger) => toggleHomePanel('music', mobileToolsTriggerRef.current ?? trigger)} />
                 <button
                   type="button"
                   onClick={() => {
@@ -1985,6 +1913,7 @@ function NotebookHomeContent({
                     key={nextMode}
                     type="button"
                     aria-pressed={themeMode === nextMode}
+                    aria-label={nextMode === 'system' ? SYSTEM_THEME_DESCRIPTION[lingua] : undefined}
                     className={themeMode === nextMode ? 'mobile-tools-lang-active' : 'hover:translate-x-0.5'}
                     onClick={() => {
                       setThemeMode(nextMode);
@@ -2038,6 +1967,7 @@ function NotebookHomeContent({
           </div>
           <button
             ref={mobileToolsTriggerRef}
+            data-home-panel-trigger="tools"
             type="button"
             className="mobile-tools-trigger notebook-action notebook-action-icon"
             aria-label={{ IT: 'Apri strumenti', EN: 'Open tools', FR: 'Ouvrir les outils', DE: 'Werkzeuge öffnen', ES: 'Abrir herramientas', PT: 'Abrir ferramentas' }[lingua] || 'Open tools'}
@@ -2046,6 +1976,7 @@ function NotebookHomeContent({
             onClick={() => {
               setControlsHidden(false);
               setMobileNavOpen(false);
+              setActiveHomePanel(null);
               setMobileToolsOpen((current) => !current);
             }}
           >

@@ -42,6 +42,8 @@ interface AudioContextValue {
 }
 
 interface HomeMusicContextValue {
+  musicPlaying: boolean;
+  musicActivated: boolean;
   musicTracks: MusicTrack[];
   currentMusicTrack: MusicTrack | null;
   musicCurrentTime: number;
@@ -63,6 +65,8 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   const [currentMusicTrack, setCurrentMusicTrack] = useState<MusicTrack | null>(musicTracks[0]);
   const [musicCurrentTime, setMusicCurrentTime] = useState(0);
   const [musicDuration, setMusicDuration] = useState(0);
+  const [musicPlaying, setMusicPlaying] = useState(false);
+  const [musicActivated, setMusicActivated] = useState(false);
   const musicTracksRef = useRef(musicTracks);
   const homeSequenceRef = useRef<MusicPlaybackSequence | null>(null);
   const homeLibraryKeyRef = useRef('');
@@ -170,6 +174,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   const activateFromGesture = useCallback(() => {
     if (!enabledRef.current || mutedRef.current) return;
     activatedRef.current = true;
+    setMusicActivated(true);
     const activeTrack = activeAmbienceRef.current;
     const activeAudio = ambienceRef.current[activeTrack];
     const revision = homeSequenceRef.current?.revision;
@@ -222,6 +227,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       return;
     }
     activatedRef.current = false;
+    setMusicActivated(false);
     fadeOutAll();
   }, [activateFromGesture, fadeOutAll, persistSettings]);
 
@@ -310,6 +316,8 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       ambienceRef.current[track] = audio;
     }
     const homeAudio = ambienceRef.current.home;
+    const markPlaying = () => setMusicPlaying(true);
+    const markStopped = () => setMusicPlaying(false);
     const syncProgress = () => {
       setMusicCurrentTime(homeAudio?.currentTime ?? 0);
       setMusicDuration(homeAudio && Number.isFinite(homeAudio.duration) ? homeAudio.duration : 0);
@@ -323,6 +331,8 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       homeAudio.addEventListener('timeupdate', syncProgress);
       homeAudio.addEventListener('loadedmetadata', syncProgress);
       homeAudio.addEventListener('durationchange', syncProgress);
+      homeAudio.addEventListener('playing', markPlaying);
+      for (const event of ['pause', 'waiting', 'ended', 'emptied']) homeAudio.addEventListener(event, markStopped);
     }
     const handleMusicEnded = () => {
       if (activeAmbienceRef.current !== 'home' || !enabledRef.current) return;
@@ -364,6 +374,8 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       homeAudio?.removeEventListener('loadedmetadata', syncProgress);
       homeAudio?.removeEventListener('durationchange', syncProgress);
       homeAudio?.removeEventListener('ended', handleMusicEnded);
+      homeAudio?.removeEventListener('playing', markPlaying);
+      for (const event of ['pause', 'waiting', 'ended', 'emptied']) homeAudio?.removeEventListener(event, markStopped);
       homeSequenceRef.current = null;
       for (const audio of [...Object.values(ambienceRef.current), ...Object.values(effectsRef.current)]) {
         audio.pause();
@@ -387,9 +399,15 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!enabled || muted || activatedRef.current) return;
-    const handleFirstGesture = () => activateFromGesture();
-    document.addEventListener('pointerdown', handleFirstGesture, { capture: true, once: true });
-    document.addEventListener('keydown', handleFirstGesture, { capture: true, once: true });
+    const handleFirstGesture = (event: Event) => {
+      // Opening the music disclosure must never start a restored audio session.
+      if (event.target instanceof Element && event.target.closest('[data-audio-disclosure]')) return;
+      activateFromGesture();
+      document.removeEventListener('pointerdown', handleFirstGesture, true);
+      document.removeEventListener('keydown', handleFirstGesture, true);
+    };
+    document.addEventListener('pointerdown', handleFirstGesture, { capture: true });
+    document.addEventListener('keydown', handleFirstGesture, { capture: true });
     return () => {
       document.removeEventListener('pointerdown', handleFirstGesture, true);
       document.removeEventListener('keydown', handleFirstGesture, true);
@@ -426,6 +444,8 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 
   // Progress events must not re-render the museum, postcards or paper effects.
   const musicValue = useMemo<HomeMusicContextValue>(() => ({
+    musicPlaying,
+    musicActivated,
     musicTracks,
     currentMusicTrack,
     musicCurrentTime,
@@ -433,7 +453,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     setHomeMusic,
     selectMusicTrack,
     seekMusic,
-  }), [musicTracks, currentMusicTrack, musicCurrentTime, musicDuration, setHomeMusic, selectMusicTrack, seekMusic]);
+  }), [musicPlaying, musicActivated, musicTracks, currentMusicTrack, musicCurrentTime, musicDuration, setHomeMusic, selectMusicTrack, seekMusic]);
 
   return <AudioContext.Provider value={value}><HomeMusicContext.Provider value={musicValue}>{children}</HomeMusicContext.Provider></AudioContext.Provider>;
 }
