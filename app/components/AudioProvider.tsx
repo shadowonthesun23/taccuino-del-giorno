@@ -77,6 +77,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   const masterVolumeRef = useRef<number>(AUDIO_LEVELS.master);
   const mutedRef = useRef(false);
   const activatedRef = useRef(false);
+  const homePlaybackAllowedRef = useRef(true);
   const mountedRef = useRef(false);
   const transitionFrameRef = useRef<number | null>(null);
   const transitionIntentRef = useRef(0);
@@ -128,6 +129,12 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 
   const transitionTo = useCallback((track: AmbientTrack) => {
     if (!enabledRef.current || mutedRef.current || !activatedRef.current || document.hidden) return;
+    // Mobile Home has no music controls. Keep its ambience silent without
+    // changing saved preferences or the museum's separate ambience.
+    if (track === 'home' && !homePlaybackAllowedRef.current) {
+      fadeOutAll();
+      return;
+    }
     if (track === 'home' && !homeSequenceRef.current?.currentTrack) return;
 
     stopTransition();
@@ -169,7 +176,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     };
 
     transitionFrameRef.current = window.requestAnimationFrame(paint);
-  }, [stopTransition]);
+  }, [fadeOutAll, stopTransition]);
 
   const activateFromGesture = useCallback(() => {
     if (!enabledRef.current || mutedRef.current) return;
@@ -182,6 +189,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 
     for (const [track, audio] of Object.entries(ambienceRef.current) as [AmbientTrack, HTMLAudioElement][]) {
       if (track === activeTrack) continue;
+      if (track === 'home' && !homePlaybackAllowedRef.current) continue;
       audio.volume = 0;
       void audio.play()
         .then(() => {
@@ -195,6 +203,10 @@ export function AudioProvider({ children }: { children: ReactNode }) {
           audio.volume = 0;
         });
     }
+
+    // Keep the gesture unlock for museum ambience, but never start the Home
+    // track on a viewport where its music controls are absent.
+    if (activeTrack === 'home' && !homePlaybackAllowedRef.current) return;
 
     if (!activeAudio) {
       transitionTo(activeTrack);
@@ -253,7 +265,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     if (!homeSequenceRef.current?.tracks.some((track) => track.id === id)) return;
     if (homeSequenceRef.current.currentTrack?.id === id) return;
     stopTransition();
-    const continuePlaying = activeAmbienceRef.current === 'home' && enabledRef.current
+    const continuePlaying = homePlaybackAllowedRef.current && activeAmbienceRef.current === 'home' && enabledRef.current
       && activatedRef.current && !mutedRef.current && !document.hidden;
     homeSequenceRef.current.select(id, continuePlaying);
   }, [stopTransition]);
@@ -266,7 +278,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     musicTracksRef.current = tracks;
     setMusicTracks(tracks);
     stopTransition();
-    const continuePlaying = activeAmbienceRef.current === 'home' && enabledRef.current
+    const continuePlaying = homePlaybackAllowedRef.current && activeAmbienceRef.current === 'home' && enabledRef.current
       && activatedRef.current && !mutedRef.current && !document.hidden;
     homeSequenceRef.current?.replace(tracks, continuePlaying);
     if (!tracks.length && activeAmbienceRef.current === 'home') setEnabled(false);
@@ -306,6 +318,8 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     mountedRef.current = true;
+    const desktopHome = window.matchMedia('(min-width: 761px)');
+    homePlaybackAllowedRef.current = desktopHome.matches;
 
     for (const [track, src] of Object.entries(AUDIO_ASSETS.ambience) as [AmbientTrack, string | null][]) {
       if (!src) continue;
@@ -316,6 +330,12 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       ambienceRef.current[track] = audio;
     }
     const homeAudio = ambienceRef.current.home;
+    const syncHomeAvailability = () => {
+      homePlaybackAllowedRef.current = desktopHome.matches;
+      if (activeAmbienceRef.current === 'home') transitionTo('home');
+      else if (!desktopHome.matches && homeAudio) { homeAudio.pause(); homeAudio.volume = 0; }
+    };
+    desktopHome.addEventListener('change', syncHomeAvailability);
     const markPlaying = () => setMusicPlaying(true);
     const markStopped = () => setMusicPlaying(false);
     const syncProgress = () => {
@@ -335,7 +355,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       for (const event of ['pause', 'waiting', 'ended', 'emptied']) homeAudio.addEventListener(event, markStopped);
     }
     const handleMusicEnded = () => {
-      if (activeAmbienceRef.current !== 'home' || !enabledRef.current) return;
+      if (!homePlaybackAllowedRef.current || activeAmbienceRef.current !== 'home' || !enabledRef.current) return;
       stopTransition();
       if (!homeSequenceRef.current?.ended(!mutedRef.current && !document.hidden)) setEnabled(false);
     };
@@ -368,6 +388,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 
     return () => {
       mountedRef.current = false;
+      desktopHome.removeEventListener('change', syncHomeAvailability);
       window.cancelAnimationFrame(preferenceFrame);
       stopTransition();
       homeAudio?.removeEventListener('timeupdate', syncProgress);
@@ -385,7 +406,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       ambienceRef.current = {};
       effectsRef.current = {};
     };
-  }, [activateFromGesture, setEnabled, stopTransition]);
+  }, [activateFromGesture, setEnabled, stopTransition, transitionTo]);
 
   useEffect(() => {
     const handleSurfaceSwitch = (event: MouseEvent) => {

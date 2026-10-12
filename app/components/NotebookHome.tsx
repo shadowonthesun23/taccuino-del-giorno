@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo, type MouseEvent as ReactMouseEvent } from 'react';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { Settings, Languages, CalendarDays, BookmarkCheck, Bookmark, Sun, Moon, Monitor, SlidersHorizontal, ChevronLeft, ChevronRight, X, Search, Feather, Quote, Type, Church, Music, Telescope, ExternalLink, FileDown, ChevronDown, Sparkles, BookOpen, Mail } from 'lucide-react';
+import { Settings, CalendarDays, BookmarkCheck, Bookmark, Sun, Moon, Monitor, SlidersHorizontal, ChevronLeft, X, Search, Feather, Quote, Type, Church, Music, Telescope, ExternalLink, FileDown, ChevronDown, Sparkles, BookOpen, Mail } from 'lucide-react';
 
 // Custom components
 import AuthorExportCard from './AuthorExportCard';
@@ -15,6 +15,7 @@ import ParallaxBackground from '@/components/ui/ParallaxBackground';
 import SeasonalBookmark from './SeasonalBookmark';
 import DailyPostcard from './DailyPostcard';
 import DailySurfaceSelector from './DailySurfaceSelector';
+import MobileToolsPanel from './MobileToolsPanel';
 import DailyCorrespondences from './DailyCorrespondences';
 import AnnotatedText from './AnnotatedText';
 import DailyTraceCard from './DailyTraceCard';
@@ -34,7 +35,7 @@ import { AudioProvider, HomeMusicSync } from './AudioProvider';
 // Library utilities & types
 import type { SaintArtwork } from '@/lib/saint-artwork';
 import type { LanguageCode, SaintArtworkResult, ApodData, DatiTaccuino, DailyTrace, ArchivioItem, SavedSectionId, SavedCardItem, ReadingMedia, ReadingMediaResult } from '@/lib/types';
-import { DAILY_SEAL_COLORS, TICKET_DOWNLOAD_EVENT, VISITED_ARCHIVE_STORAGE_KEY, DEFAULT_DAILY_ACCENT, SEAL_COLOR_MAP, notebookNavItems, SHOW_LEGACY_QUOTE_IMAGE_EXPORT } from '@/lib/constants';
+import { DAILY_SEAL_COLORS, VISITED_ARCHIVE_STORAGE_KEY, DEFAULT_DAILY_ACCENT, SEAL_COLOR_MAP, notebookNavItems, SHOW_LEGACY_QUOTE_IMAGE_EXPORT } from '@/lib/constants';
 import { t } from '@/lib/translation';
 import { formatDataItaliana, formatDataMultilingua, formatUtcDate, getRomeDateIso, getSavedVisitedDates, getMonthNumber, getDisplayDate, getDayOfYearInfo, getInitials, getSeason, formatExLibrisDate, isSeasonId, getMarginalia, normalizeArchiveText, parseIsoUtc } from '@/lib/date-utils';
 import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, proxiedImageUrl, type ThemeMode } from '@/lib/browser-utils';
@@ -338,7 +339,7 @@ function PreferencesPanel({ lingua, mode, disabled, open, onLanguage, onTheme, o
   );
 }
 
-type HomePanel = 'archive' | 'saved' | 'music' | 'preferences' | null;
+type HomePanel = 'archive' | 'saved' | 'music' | 'preferences' | 'tools' | null;
 
 interface NotebookHomeProps {
   initialDay?: PublicDayLocation;
@@ -421,21 +422,16 @@ function NotebookHomeContent({
     && new URLSearchParams(window.location.search).get('previewTrace') === '1';
   const [activeSection, setActiveSection] = useState('autore');
   const [readingComplete, setReadingComplete] = useState(false);
-  const [controlsHidden, setControlsHidden] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileReadingVisible, setMobileReadingVisible] = useState(false);
-  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
-  const [mobileMenuTab, setMobileMenuTab] = useState<'main' | 'lang' | 'theme'>('main');
+  const mobileToolsOpen = activeHomePanel === 'tools';
   const [footerInView, setFooterInView] = useState(false);
   const [ambientLightStyle, setAmbientLightStyle] = useState<CSSProperties>(() => getAmbientLightStyle(new Date(), false));
   const popoverRef = useRef<HTMLDivElement>(null);
   const savedDrawerRef = useRef<HTMLDivElement>(null);
   const desktopArchiveTriggerRef = useRef<HTMLButtonElement>(null);
-  const mobileArchiveTriggerRef = useRef<HTMLButtonElement>(null);
   const desktopSavedTriggerRef = useRef<HTMLButtonElement>(null);
-  const mobileSavedTriggerRef = useRef<HTMLButtonElement>(null);
   const lastArchiveTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const mobileToolsRef = useRef<HTMLDivElement>(null);
   const mobileToolsTriggerRef = useRef<HTMLButtonElement>(null);
   const archivioScrollRef = useRef<HTMLDivElement>(null);
   const archiveSentinelRef = useRef<HTMLDivElement>(null);
@@ -447,17 +443,26 @@ function NotebookHomeContent({
   const closeHomePanel = useCallback(() => {
     setActiveHomePanel(null);
     if (document.body.classList.contains('museum-room-open')) return;
-    setControlsHidden(false);
     const trigger = lastHomePanelTriggerRef.current;
     (trigger?.getClientRects().length && !trigger.closest('[inert]') ? trigger : mobileToolsTriggerRef.current)?.focus({ preventScroll: true });
   }, []);
   const dismissHomePanel = useCallback(() => setActiveHomePanel(null), []);
   const toggleHomePanel = (panel: HomePanel, trigger: HTMLButtonElement) => {
     lastHomePanelTriggerRef.current = trigger;
-    setMobileToolsOpen(false);
     setMobileNavOpen(false);
     setActiveHomePanel((current) => current === panel ? null : panel);
   };
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 761px)');
+    const syncControls = () => {
+      setActiveHomePanel((current) => desktop.matches
+        ? current === 'tools' ? null : current
+        : current === 'music' || current === 'preferences' ? null : current);
+    };
+    desktop.addEventListener('change', syncControls);
+    return () => desktop.removeEventListener('change', syncControls);
+  }, []);
+
   const footerRef = useRef<HTMLElement>(null);
   const journalMaterialRef = useCallback((element: HTMLDivElement | null) => {
     if (!element) return;
@@ -627,6 +632,10 @@ function NotebookHomeContent({
 
   useEffect(() => {
     if (popoverOpen) {
+      if (window.matchMedia('(max-width: 760px)').matches) {
+        const frame = window.requestAnimationFrame(() => archiveSearchRef.current?.focus({ preventScroll: true }));
+        return () => window.cancelAnimationFrame(frame);
+      }
       const focusTimer = window.setTimeout(() => archiveSearchRef.current?.focus({ preventScroll: true }), 80);
       return () => window.clearTimeout(focusTimer);
     }
@@ -638,12 +647,14 @@ function NotebookHomeContent({
       const target = event.target;
       if (!(target instanceof Element)) return;
       if (!isPanelTarget(target)) setActiveHomePanel(null);
-      if (!mobileToolsRef.current?.contains(target)) setMobileToolsOpen(false);
     };
     const handleFocus = (event: FocusEvent) => {
+      // The mobile modal owns its focus trap; focus leaving it must not race
+      // with a second global close handler.
+      if (activeHomePanel === 'tools') return;
       if (event.target instanceof Element && !isPanelTarget(event.target)) setActiveHomePanel(null);
     };
-    if (activeHomePanel || mobileToolsOpen) {
+    if (activeHomePanel) {
       document.addEventListener('pointerdown', handleOutside);
       document.addEventListener('focusin', handleFocus);
     }
@@ -651,7 +662,7 @@ function NotebookHomeContent({
       document.removeEventListener('pointerdown', handleOutside);
       document.removeEventListener('focusin', handleFocus);
     };
-  }, [activeHomePanel, mobileToolsOpen]);
+  }, [activeHomePanel]);
 
   useEffect(() => {
     const dismissInMuseum = () => {
@@ -659,7 +670,6 @@ function NotebookHomeContent({
       const active = document.activeElement;
       if (active instanceof HTMLElement && active.closest('[data-home-panel], .top-control-panel, .mobile-tools')) active.blur();
       setActiveHomePanel(null);
-      setMobileToolsOpen(false);
     };
     const observer = new MutationObserver(dismissInMuseum);
     observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
@@ -668,30 +678,17 @@ function NotebookHomeContent({
   }, []);
 
   useEffect(() => {
-    if (!mobileToolsOpen) {
-      const timer = setTimeout(() => {
-        setMobileMenuTab('main');
-      }, 200);
-      return () => clearTimeout(timer);
-    }
-  }, [mobileToolsOpen]);
-
-  useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (activeHomePanel) {
         e.preventDefault();
         closeHomePanel();
-      } else if (mobileToolsOpen) {
-        e.preventDefault();
-        setMobileToolsOpen(false);
-        mobileToolsTriggerRef.current?.focus({ preventScroll: true });
       }
       setGuestbookOpen(false);
     }
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [activeHomePanel, mobileToolsOpen, closeHomePanel]);
+  }, [activeHomePanel, closeHomePanel]);
 
   useEffect(() => {
     if (!data) return;
@@ -734,6 +731,9 @@ function NotebookHomeContent({
     };
 
     const updateReadingProgress = () => {
+      // A modal body lock changes window.scrollY without moving the document.
+      // Ignore that temporary coordinate so closing restores the reading state.
+      if (document.querySelector('.mobile-tools-overlay.is-open')) { frame = null; return; }
       const nextProgress = scrollableHeight <= 0
         ? 100
         : Math.min(100, Math.max(0, (window.scrollY / scrollableHeight) * 100));
@@ -754,24 +754,10 @@ function NotebookHomeContent({
       if (!nextMobileReadingVisible) {
         setMobileNavOpen((current) => current ? false : current);
       }
-      if (window.scrollY < 120 || scrollDelta < -8) {
-        setControlsHidden((prev) => {
-          if (!prev) return prev;
-          return false;
-        });
-      } else if (scrollDelta > 8) {
-        setControlsHidden((prev) => {
-          if (prev) return prev;
-          return true;
-        });
-        setMobileNavOpen((prev) => {
-          if (!prev) return prev;
-          return false;
-        });
-        setMobileToolsOpen((prev) => {
-          if (!prev) return prev;
-          return false;
-        });
+      // Keep section navigation's existing scroll behavior. Tools stays
+      // visible and its open state is never changed by page scrolling.
+      if (window.scrollY >= 120 && scrollDelta > 8) {
+        setMobileNavOpen((prev) => prev ? false : prev);
       }
       lastScrollY = window.scrollY;
       frame = null;
@@ -1171,7 +1157,6 @@ function NotebookHomeContent({
   const toggleArchive = (trigger: HTMLButtonElement) => {
     lastArchiveTriggerRef.current = trigger;
     lastHomePanelTriggerRef.current = trigger;
-    setMobileToolsOpen(false);
     setMobileNavOpen(false);
     if (!popoverOpen) {
       setArchiveHasOpened(true);
@@ -1714,8 +1699,6 @@ function NotebookHomeContent({
           open={mobileNavOpen}
           hidden={footerInView || !mobileReadingVisible}
           onToggle={() => {
-            setControlsHidden(false);
-            setMobileToolsOpen(false);
             setActiveHomePanel(null);
             setMobileNavOpen((current) => !current);
           }}
@@ -1785,204 +1768,44 @@ function NotebookHomeContent({
           </>,
           document.body,
         ) : null}
-        {isMounted ? createPortal(<div
-          ref={mobileToolsRef}
-          className={`mobile-tools ${garamond.className} ${isDark ? 'is-dark' : ''} ${mobileToolsOpen ? 'is-open' : ''} ${controlsHidden && !mobileToolsOpen && !activeHomePanel ? 'is-hidden' : ''}`}
-        >
-          <div
-            id="mobile-tools-menu"
-            className="mobile-tools-menu"
-            aria-hidden={!mobileToolsOpen}
-            inert={!mobileToolsOpen ? true : undefined}
-          >
-            {mobileMenuTab === 'main' ? (
-              <div className="flex flex-col gap-[3px] animate-menu-fade">
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuTab('lang')}
-                  className="w-full"
-                >
-                  <Languages className="h-4 w-4" />
-                  <div className="flex items-center justify-between w-full pr-1">
-                    <span>{{ IT: 'Lingua', EN: 'Language', FR: 'Langue', DE: 'Sprache', ES: 'Idioma', PT: 'Idioma' }[lingua] || 'Language'}</span>
-                    <span className="text-[10px] uppercase tracking-wider opacity-60 flex items-center gap-0.5 not-italic font-sans">
-                      {lingua}
-                      <ChevronRight className="w-3 h-3 text-[#DE6B58]" />
-                    </span>
-                  </div>
-                </button>
-                  <button
-                    ref={mobileArchiveTriggerRef}
-                    data-home-panel-trigger="archive"
-                    aria-controls={popoverOpen ? 'home-archive-panel' : undefined}
-                    type="button"
-                    onClick={(event) => {
-                      setMobileToolsOpen(false);
-                      toggleArchive(mobileToolsTriggerRef.current ?? event.currentTarget);
-                    }}
-                    aria-expanded={popoverOpen}
-                    aria-haspopup="dialog"
-                  >
-                    <CalendarDays className="h-4 w-4" />
-                    <span>{{ IT: 'Archivio', EN: 'Archive', FR: 'Archives', DE: 'Archiv', ES: 'Archivo', PT: 'Arquivo' }[lingua] || 'Archive'}</span>
-                  </button>
-                <button
-                  ref={mobileSavedTriggerRef}
-                  data-home-panel-trigger="saved"
-                  aria-controls={savedDrawerOpen ? 'home-saved-panel' : undefined}
-                  type="button"
-                  onClick={(event) => {
-                    setMobileToolsOpen(false);
-                    toggleSavedDrawer(mobileToolsTriggerRef.current ?? event.currentTarget);
-                  }}
-                  aria-expanded={savedDrawerOpen}
-                  aria-haspopup="dialog"
-                >
-                  {savedCards.length > 0 ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
-                  <span>{{ IT: 'Cose custodite', EN: 'Saved pages', FR: 'Pages sauvegardées', DE: 'Gespeicherte Seiten', ES: 'Páginas guardadas', PT: 'Páginas salvas' }[lingua] || 'Saved pages'}</span>
-                </button>
-                <HomeMusicButton language={lingua} mobile open={activeHomePanel === 'music'}
-                  onClick={(trigger) => toggleHomePanel('music', mobileToolsTriggerRef.current ?? trigger)} />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileToolsOpen(false);
-                    window.dispatchEvent(new Event(TICKET_DOWNLOAD_EVENT));
-                  }}
-                  aria-label={{ IT: 'Scarica il biglietto', EN: 'Download ticket', FR: 'Télécharger le billet', DE: 'Ticket herunterladen', ES: 'Descargar billete', PT: 'Descarregar bilhete' }[lingua] || 'Download ticket'}
-                >
-                  <FileDown className="h-4 w-4" />
-                  <span>{{ IT: 'Scarica il biglietto', EN: 'Download ticket', FR: 'Télécharger le billet', DE: 'Ticket herunterladen', ES: 'Descargar billete', PT: 'Descarregar bilhete' }[lingua] || 'Download ticket'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileToolsOpen(false);
-                    window.dispatchEvent(new CustomEvent('taccuino:download-postcard', { detail: { face: 'front' } }));
-                  }}
-                  aria-label={{ IT: 'Scarica cartolina · fronte', EN: 'Download postcard · front', FR: 'Télécharger la carte · recto', DE: 'Postkarte herunterladen · Vorderseite', ES: 'Descargar postal · anverso', PT: 'Descarregar postal · frente' }[lingua] || 'Download postcard · front'}
-                >
-                  <FileDown className="h-4 w-4" />
-                  <span>{{ IT: 'Cartolina · fronte', EN: 'Postcard · front', FR: 'Carte · recto', DE: 'Postkarte · vorne', ES: 'Postal · anverso', PT: 'Postal · frente' }[lingua] || 'Postcard · front'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileToolsOpen(false);
-                    window.dispatchEvent(new CustomEvent('taccuino:download-postcard', { detail: { face: 'back' } }));
-                  }}
-                  aria-label={{ IT: 'Scarica cartolina · retro', EN: 'Download postcard · back', FR: 'Télécharger la carte · verso', DE: 'Postkarte herunterladen · Rückseite', ES: 'Descargar postal · reverso', PT: 'Descarregar postal · verso' }[lingua] || 'Download postcard · back'}
-                >
-                  <FileDown className="h-4 w-4" />
-                  <span>{{ IT: 'Cartolina · retro', EN: 'Postcard · back', FR: 'Carte · verso', DE: 'Postkarte · hinten', ES: 'Postal · reverso', PT: 'Postal · verso' }[lingua] || 'Postcard · back'}</span>
-                </button>
-                <button
-                  type="button"
-                  className="mobile-tools-theme-row"
-                  onClick={() => setMobileMenuTab('theme')}
-                >
-                  <ThemeModeIcon mode={themeMode} className="h-4 w-4" />
-                  <div className="mobile-tools-theme-copy">
-                    <span>{THEME_MODE_COPY[lingua].label}</span>
-                    <span className="mobile-tools-theme-value">
-                      {THEME_MODE_COPY[lingua][themeMode]}
-                    </span>
-                  </div>
-                  <ChevronRight className="mobile-tools-theme-chevron w-3 h-3 text-[#DE6B58]" />
-                </button>
-              </div>
-            ) : mobileMenuTab === 'theme' ? (
-              <div className="flex flex-col gap-[3px] animate-menu-fade">
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuTab('main')}
-                  className="mobile-tools-back-btn w-full flex items-center justify-between text-left border-b border-stone-200 dark:border-white/5 pb-2.5 mb-1.5 rounded-none"
-                >
-                  <ChevronLeft className="h-4 w-4 text-[#DE6B58]" />
-                  <div className="flex items-center justify-between w-full pr-1">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8A817C] dark:text-[#A0A0A0] not-italic font-sans">
-                      {THEME_MODE_COPY[lingua].label}
-                    </span>
-                    <span className="text-[10px] uppercase tracking-wider opacity-60 flex items-center gap-0.5 not-italic font-sans">
-                      {{ IT: 'Indietro', EN: 'Back', FR: 'Retour', DE: 'Zurück', ES: 'Atrás', PT: 'Voltar' }[lingua] || 'Back'}
-                    </span>
-                  </div>
-                </button>
-                {THEME_MODES.map((nextMode) => (
-                  <button
-                    key={nextMode}
-                    type="button"
-                    aria-pressed={themeMode === nextMode}
-                    aria-label={nextMode === 'system' ? SYSTEM_THEME_DESCRIPTION[lingua] : undefined}
-                    className={themeMode === nextMode ? 'mobile-tools-lang-active' : 'hover:translate-x-0.5'}
-                    onClick={() => {
-                      setThemeMode(nextMode);
-                      setMobileToolsOpen(false);
-                      setMobileMenuTab('main');
-                    }}
-                  >
-                    <ThemeModeIcon mode={nextMode} className="h-4 w-4" />
-                    <span>{THEME_MODE_COPY[lingua][nextMode]}</span>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="flex flex-col gap-[3px] animate-menu-fade">
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuTab('main')}
-                  className="mobile-tools-back-btn w-full flex items-center justify-between text-left border-b border-stone-200 dark:border-white/5 pb-2.5 mb-1.5 rounded-none"
-                >
-                  <ChevronLeft className="h-4 w-4 text-[#DE6B58]" />
-                  <div className="flex items-center justify-between w-full pr-1">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8A817C] dark:text-[#A0A0A0] not-italic font-sans">
-                      {{ IT: 'Lingua', EN: 'Language', FR: 'Langue', DE: 'Sprache', ES: 'Idioma', PT: 'Idioma' }[lingua] || 'Language'}
-                    </span>
-                    <span className="text-[10px] uppercase tracking-wider opacity-60 flex items-center gap-0.5 not-italic font-sans">
-                      {{ IT: 'Indietro', EN: 'Back', FR: 'Retour', DE: 'Zurück', ES: 'Atrás', PT: 'Voltar' }[lingua] || 'Back'}
-                    </span>
-                  </div>
-                </button>
-                {LANGUAGES.map((lang) => (
-                  <button
-                    key={lang.code}
-                    type="button"
-                    disabled={traducendo}
-                    onClick={() => {
-                      setMobileToolsOpen(false);
-                      void cambiaLingua(lang.code);
-                    }}
-                    className={
-                      lingua === lang.code
-                        ? 'mobile-tools-lang-active'
-                        : 'hover:translate-x-0.5'
-                    }
-                  >
-                    {lang.flag}
-                    <span>{lang.name}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          <button
-            ref={mobileToolsTriggerRef}
-            data-home-panel-trigger="tools"
-            type="button"
-            className="mobile-tools-trigger notebook-action notebook-action-icon"
-            aria-label={{ IT: 'Apri strumenti', EN: 'Open tools', FR: 'Ouvrir les outils', DE: 'Werkzeuge öffnen', ES: 'Abrir herramientas', PT: 'Abrir ferramentas' }[lingua] || 'Open tools'}
-            aria-expanded={mobileToolsOpen}
-            aria-controls="mobile-tools-menu"
-            onClick={() => {
-              setControlsHidden(false);
-              setMobileNavOpen(false);
-              setActiveHomePanel(null);
-              setMobileToolsOpen((current) => !current);
-            }}
-          >
-            <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={1.7} aria-hidden="true" />
-          </button>
-        </div>, document.body) : null}
+        {isMounted ? createPortal(
+          <>
+            <div className={`mobile-tools ${garamond.className} ${isDark ? 'is-dark' : ''} ${mobileToolsOpen ? 'is-open' : ''}`}>
+              <button
+                ref={mobileToolsTriggerRef}
+                data-home-panel-trigger="tools"
+                type="button"
+                className="mobile-tools-trigger notebook-action notebook-action-icon"
+                aria-label={{ IT: 'Strumenti', EN: 'Tools', FR: 'Outils', DE: 'Werkzeuge', ES: 'Herramientas', PT: 'Ferramentas' }[lingua]}
+                aria-expanded={mobileToolsOpen}
+                aria-haspopup="dialog"
+                aria-controls="mobile-tools-panel"
+                onClick={(event) => {
+                  toggleHomePanel('tools', event.currentTarget);
+                }}
+              >
+                <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={1.7} aria-hidden="true" />
+              </button>
+            </div>
+            <MobileToolsPanel
+              open={mobileToolsOpen}
+              handoff={activeHomePanel === 'archive' || activeHomePanel === 'saved'}
+              language={lingua}
+              theme={themeMode}
+              languages={LANGUAGES}
+              themeLabels={THEME_MODE_COPY[lingua]}
+              systemDescription={SYSTEM_THEME_DESCRIPTION[lingua]}
+              translating={traducendo}
+              triggerRef={mobileToolsTriggerRef}
+              onClose={closeHomePanel}
+              onArchive={() => { if (mobileToolsTriggerRef.current) toggleArchive(mobileToolsTriggerRef.current); }}
+              onSaved={() => { if (mobileToolsTriggerRef.current) toggleSavedDrawer(mobileToolsTriggerRef.current); }}
+              onLanguage={cambiaLingua}
+              onTheme={setThemeMode}
+            />
+          </>,
+          document.body,
+        ) : null}
         <span className="sr-only" role="status" aria-live="polite">
           {isTurningPage ? ({ IT: 'Cambio giorno in corso', EN: 'Changing day', FR: 'Changement de jour...', DE: 'Tag wird gewechselt...', ES: 'Cambiando de día...', PT: 'Alterando o dia...' }[lingua] || 'Changing day') : ''}
         </span>
