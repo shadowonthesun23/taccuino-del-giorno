@@ -10,8 +10,9 @@ Backup del **14 ottobre 2026**, fuso `Europe/Rome`. Questo documento predispone 
 - URL originale: <https://taccuino-del-giorno-qsjj5pqkz-shadowonthesun23s-projects.vercel.app>.
 - Alias verificato prima del rilascio: <https://dayatlas.vercel.app>, deployment `READY`, `gitSource.ref=main`, SHA corrispondente al backup. Il browser pubblico mostrava il footer con ceralacca.
 - Commit funzionale del nuovo footer: **`48d51a657ecfe8f5ea05c188baeff9546219f319`**, `feat: introduce editorial colophon footer`.
+- Rifiniture successive del footer: **`dd9e6db05cf4a58be9e03118d775728b4184b58d`**, `fix: refine colophon fade and dark seal` (sfumatura ovale e timbro destro knockout in dark mode).
 
-Il rilascio contiene il commit funzionale e un successivo commit dedicato a questo documento. Per il rollback annullare **soltanto il commit funzionale**; conservare la documentazione come registro del backup.
+Il rilascio contiene il commit funzionale, il commit delle rifiniture e i commit documentali. Per ripristinare il footer originale, annullare prima il commit delle rifiniture e poi **soltanto il commit funzionale**; conservare la documentazione come registro del backup.
 
 ## Perimetro del commit da annullare
 
@@ -35,6 +36,7 @@ Operare da un checkout pulito e isolato, aggiornato a `origin/main`. Preservare 
 git fetch origin --tags
 git worktree add -b codex/footer-original-rollback /tmp/day-atlas-footer-rollback origin/main
 cd /tmp/day-atlas-footer-rollback
+git revert --no-commit dd9e6db05cf4a58be9e03118d775728b4184b58d
 git revert --no-commit 48d51a657ecfe8f5ea05c188baeff9546219f319
 git diff --cached --check
 git diff --cached --stat
