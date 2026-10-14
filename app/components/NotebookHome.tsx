@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo, type MouseEvent as ReactMouseEvent } from 'react';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { Settings, CalendarDays, BookmarkCheck, Bookmark, Sun, Moon, Monitor, SlidersHorizontal, ChevronLeft, X, Search, Feather, Quote, Type, Church, Music, Telescope, ExternalLink, FileDown, ChevronDown, Sparkles, BookOpen, Mail } from 'lucide-react';
+import { Settings, CalendarDays, BookmarkCheck, Bookmark, Sun, Moon, Monitor, SlidersHorizontal, ChevronLeft, X, Search, Feather, Quote, Type, Church, Music, Telescope, ExternalLink, ChevronDown, Sparkles, BookOpen } from 'lucide-react';
 
 // Custom components
 import AuthorExportCard from './AuthorExportCard';
@@ -22,11 +22,12 @@ import DailyTraceCard from './DailyTraceCard';
 import { SocialStoriesModal } from './SocialStories';
 import LoadingNotebook from './LoadingNotebook';
 import NotebookQuickNav from './NotebookQuickNav';
+import NotebookColophon from './NotebookColophon';
 import MobileReadingThread from './MobileReadingThread';
 import GuestbookModal from './GuestbookModal';
 import AuthorWorksDialog from './AuthorWorksDialog';
 import { TypewriterText, DecorativeInitialText, EditorialQuoteText } from '@/components/ui/Typography';
-import { XIcon, InstagramIcon, CoffeeIcon, SpotifyIcon, YouTubeIcon } from '@/components/ui/Icons';
+import { SpotifyIcon, YouTubeIcon } from '@/components/ui/Icons';
 import WatercolorDivider from '@/components/ui/WatercolorDivider';
 import GlobalAudioControl, { HomeMusicButton } from './GlobalAudioControl';
 import { useHomePanelPosition } from './useHomePanelPosition';
@@ -50,7 +51,7 @@ import { activeAnnotations } from '@/lib/annotations';
 import { sanitizeAuthorWorksCollection } from '@/lib/author-works';
 import { isValidApodData } from '@/lib/apod';
 import { getRenderableDailyTrace, hasDailyTrace } from '@/lib/manual-day';
-import { garamond, caveat, janeAust, masterSignature } from '@/lib/fonts';
+import { garamond, caveat, janeAust } from '@/lib/fonts';
 import {
   EMPTY_SEASONAL_ARTWORK_CONFIG,
   getLocalizedSeasonalArtwork,
@@ -426,6 +427,7 @@ function NotebookHomeContent({
   const [mobileReadingVisible, setMobileReadingVisible] = useState(false);
   const mobileToolsOpen = activeHomePanel === 'tools';
   const [footerInView, setFooterInView] = useState(false);
+  const [footerHeight, setFooterHeight] = useState(0);
   const [ambientLightStyle, setAmbientLightStyle] = useState<CSSProperties>(() => getAmbientLightStyle(new Date(), false));
   const popoverRef = useRef<HTMLDivElement>(null);
   const savedDrawerRef = useRef<HTMLDivElement>(null);
@@ -797,7 +799,14 @@ function NotebookHomeContent({
     );
 
     observer.observe(footer);
-    return () => observer.disconnect();
+    // Only layout changes resize the background veil; scrolling needs no new
+    // listener or animation and the existing parallax loop remains untouched.
+    const resizeObserver = new ResizeObserver(() => setFooterHeight(footer.offsetHeight));
+    resizeObserver.observe(footer);
+    return () => {
+      observer.disconnect();
+      resizeObserver.disconnect();
+    };
   }, [data, contentKey]);
 
   useEffect(() => {
@@ -1277,7 +1286,7 @@ function NotebookHomeContent({
   const poemImageUrl = getRenderableImageUrl(readingMedia.poesia?.imageUrl);
   const hasPoemImage = Boolean(poemImageUrl && !(failedPoemImage?.date === dataExLibris && failedPoemImage.url === poemImageUrl));
   const inizialiExLibris = data ? getInitials(data.autore_giorno) : 'TDG';
-  const { day: dayOfYear, total: totalDays } = getDayOfYearInfo(dataExLibris);
+  const { day: dayOfYear } = getDayOfYearInfo(dataExLibris);
   const currentSealColor = DAILY_SEAL_COLORS[(dayOfYear - 1) % DAILY_SEAL_COLORS.length];
 
   const tapeFilters = [
@@ -1670,7 +1679,7 @@ function NotebookHomeContent({
   return (
     <>
       {loadingScreen}
-      <ParallaxBackground season={season} dataIso={dataExLibris} seasonalArtworkOverride={seasonalArtwork} showEspresso captionClassName={garamond.className} language={lingua} sealColor={currentSealColor} sceneDraft={sceneDraft} sceneViewport={sceneViewport} forceSeasonalArtwork={editorSeasonalPreview} editorHideContent={editorTavolaPreview && editorTavolaContentsHidden} museumPreview={editorMuseumPreview} initialMuseum={initialDay?.section === 'museo'} homePaperSurface>
+      <ParallaxBackground season={season} dataIso={dataExLibris} seasonalArtworkOverride={seasonalArtwork} showEspresso captionClassName={garamond.className} language={lingua} sealColor={currentSealColor} sceneDraft={sceneDraft} sceneViewport={sceneViewport} forceSeasonalArtwork={editorSeasonalPreview} editorHideContent={editorTavolaPreview && editorTavolaContentsHidden} museumPreview={editorMuseumPreview} initialMuseum={initialDay?.section === 'museo'} footerInView={footerInView} footerHeight={footerHeight} homePaperSurface>
       <HomeMusicSync tracks={data.music_tracks} date={dataExLibris} />
       <div
         ref={journalMaterialRef}
@@ -1690,6 +1699,7 @@ function NotebookHomeContent({
           activeSection={activeSection}
           readingComplete={readingComplete}
           isMounted={isMounted}
+          hidden={footerInView}
         />
         {isMounted ? createPortal(
         <MobileReadingThread
@@ -2491,62 +2501,14 @@ function NotebookHomeContent({
 
           </div>
 
-          {/* ── FOOTER ── */}
-          <footer ref={footerRef} className={`journal-footer ${isDark ? 'is-dark' : ''} ${themeClasses.textMuted}`}>
-            <div className="journal-footer-inner" data-reveal-readability>
-              <div className={`daily-wax-seal seal-${currentSealColor}`} aria-label={`${t('waxSealAria', lingua)}: ${data.autore_giorno}`}>
-                <div className="daily-wax-seal-inner">
-                  <span className="seal-initials">{inizialiExLibris}</span>
-                  <span className="seal-date">{formatExLibrisDate(dataExLibris)}</span>
-                  <span className="seal-edition">
-                    {t('edition', lingua)}
-                    <br />
-                    {`${t('number', lingua)} ${dayOfYear} ${t('of', lingua)} ${totalDays}`}
-                  </span>
-                </div>
-              </div>
-              <p className={`journal-footer-title ${masterSignature.className} notebook-wordmark`}>
-                {t('dayTitle', lingua)}
-              </p>
-              <p className="journal-footer-note">
-                {t('footerText', lingua)}
-                <br />
-                {t('madeWithLove', lingua)}
-              </p>
-              <nav className="journal-footer-socials" aria-label={t('socialLinks', lingua)}>
-                <a href="https://x.com/antonello23" target="_blank" rel="noopener noreferrer" className="journal-footer-link notebook-action notebook-action-compact notebook-action-secondary" aria-label="X (Twitter)">
-                  <XIcon className="w-4 h-4" />
-                  <span>X</span>
-                </a>
-                <a href="https://www.instagram.com/antonelloan23/" target="_blank" rel="noopener noreferrer" className="journal-footer-link notebook-action notebook-action-compact notebook-action-secondary" aria-label="Instagram">
-                  <InstagramIcon className="w-4 h-4" />
-                  <span>Instagram</span>
-                </a>
-                <a href="https://buymeacoffee.com/antonello23" target="_blank" rel="noopener noreferrer" className="journal-footer-link notebook-action notebook-action-compact notebook-action-secondary" aria-label="Buy Me a Coffee">
-                  <CoffeeIcon className="w-4 h-4" />
-                  <span>{t('support', lingua)}</span>
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setGuestbookOpen(true)}
-                  className="journal-footer-link notebook-action notebook-action-compact notebook-action-secondary"
-                  aria-label={t('leaveAPenny', lingua)}
-                >
-                  <Mail className="w-4 h-4" />
-                  <span>{t('leaveAPenny', lingua)}</span>
-                </button>
-              </nav>
-              <a
-                className={`daily-passport-open-button notebook-action notebook-action-primary ${isDark ? 'is-dark' : ''}`}
-                href={`/passaporto?data=${encodeURIComponent(dataExLibris)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <FileDown className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
-                <span>{t('createPassport', lingua)}</span>
-              </a>
-            </div>
-          </footer>
+          <NotebookColophon
+            dataIso={dataExLibris}
+            lingua={lingua}
+            isDark={isDark}
+            endingRef={footerRef}
+            onHomeClick={handleDayAtlasLogoClick}
+            onGuestbookOpen={() => setGuestbookOpen(true)}
+          />
 
         </main>
 

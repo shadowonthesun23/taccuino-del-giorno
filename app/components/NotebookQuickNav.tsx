@@ -14,6 +14,7 @@ export default function NotebookQuickNav({
   activeSection,
   readingComplete,
   isMounted,
+  hidden = false,
 }: {
   isDark: boolean;
   lingua: LanguageCode;
@@ -22,6 +23,7 @@ export default function NotebookQuickNav({
   activeSection: string;
   readingComplete: boolean;
   isMounted: boolean;
+  hidden?: boolean;
 }) {
   const visibleItems = notebookNavItems.filter((item) => {
     if (item.id === 'traccia') return hasTrace;
@@ -48,7 +50,9 @@ export default function NotebookQuickNav({
     <nav
       aria-label={{ IT: 'Sezioni del taccuino', EN: 'Notebook sections', FR: 'Sections du carnet', DE: 'Notizbuchabschnitte', ES: 'Secciones del cuaderno', PT: 'Seções do caderno' }[lingua] || 'Notebook sections'}
       data-scene-safe="interactive"
-      className={`${garamond.className} notebook-quick-nav ${isDark ? 'is-dark' : ''} ${readingComplete ? 'is-read' : ''}`}
+      aria-hidden={hidden ? true : undefined}
+      inert={hidden}
+      className={`${garamond.className} notebook-quick-nav ${isDark ? 'is-dark' : ''} ${readingComplete ? 'is-read' : ''} ${hidden ? 'is-footer-hidden' : ''}`}
     >
       <span className="notebook-quick-nav-rail" aria-hidden="true">
         <span className="notebook-quick-nav-progress" />

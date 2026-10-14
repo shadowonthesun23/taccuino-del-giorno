@@ -729,8 +729,6 @@ a.museum-brass-label:hover::before {
     .journal-hero-subtitle,
     .author-feature h2,
     .author-feature p,
-    .journal-footer-title,
-    .journal-footer-note,
     .daily-ex-libris
   ) {
     text-shadow:
@@ -745,8 +743,6 @@ a.museum-brass-label:hover::before {
     .journal-hero-subtitle,
     .author-feature h2,
     .author-feature p,
-    .journal-footer-title,
-    .journal-footer-note,
     .daily-ex-libris
   ),
   [data-theme="dark"] .seasonal-reveal-content :is(
@@ -754,8 +750,6 @@ a.museum-brass-label:hover::before {
     .journal-hero-subtitle,
     .author-feature h2,
     .author-feature p,
-    .journal-footer-title,
-    .journal-footer-note,
     .daily-ex-libris
   ) {
     text-shadow:
@@ -769,8 +763,7 @@ a.museum-brass-label:hover::before {
     .top-control-button,
     .author-share-trigger,
     .editorial-link-button,
-    .daily-passport-open-button,
-    .journal-footer-link
+    .daily-passport-open-button
   ) {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -791,8 +784,7 @@ a.museum-brass-label:hover::before {
   .seasonal-reveal-content :is(
     .author-share-trigger,
     .editorial-link-button,
-    .daily-passport-open-button,
-    .journal-footer-link
+    .daily-passport-open-button
   ) {
     background-color: rgba(253, 252, 248, 0.94);
     box-shadow:
@@ -803,14 +795,12 @@ a.museum-brass-label:hover::before {
   .dark .seasonal-reveal-content :is(
     .author-share-trigger,
     .editorial-link-button,
-    .daily-passport-open-button,
-    .journal-footer-link
+    .daily-passport-open-button
   ),
   [data-theme="dark"] .seasonal-reveal-content :is(
     .author-share-trigger,
     .editorial-link-button,
-    .daily-passport-open-button,
-    .journal-footer-link
+    .daily-passport-open-button
   ) {
     background-color: rgba(30, 30, 30, 0.93);
     box-shadow:
@@ -3205,6 +3195,27 @@ html:is(.is-scrolling, .has-scrolled) .journal-page-enter:not(.is-covering):not(
   position: absolute;
 }
 
+.home-parallax-root {
+  position: relative;
+}
+
+/* Scrolls naturally with the closing section, below physical desk objects and
+   above the illustrated background. No viewport-wide box or scroll animation. */
+.home-illustration-ending {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(to bottom,
+    rgba(var(--home-paper-rgb), 0) 0,
+    rgba(var(--home-paper-rgb), 0.08) calc(var(--home-ending-fade) * 0.15),
+    rgba(var(--home-paper-rgb), 0.38) calc(var(--home-ending-fade) * 0.4),
+    rgba(var(--home-paper-rgb), 0.78) calc(var(--home-ending-fade) * 0.7),
+    rgb(var(--home-paper-rgb)) var(--home-ending-fade));
+  transition: opacity 360ms ease-out;
+}
+
 @media (max-width: 1023px) {
   html:is(.is-scrolling, .has-scrolled) .journal-page-enter:not(.is-covering):not(.is-revealing) .margin-note {
     opacity: 0.82 !important;
@@ -4370,6 +4381,20 @@ body.museum-room-open .global-audio-control { display: none !important; }
   top: 50%;
   transform: translateY(-50%);
   z-index: 40;
+  transition: opacity 220ms ease-out, visibility 220ms ease-out;
+}
+
+.notebook-quick-nav.is-footer-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notebook-quick-nav,
+  .home-illustration-ending {
+    transition: none;
+  }
 }
 
 /* The museum room is a clean, dedicated scene: home-only controls stay out of it. */
@@ -8684,55 +8709,6 @@ body.museum-room-open :is(
   border-color: rgba(222,107,88,0.68);
 }
 
-.journal-footer {
-  margin-top: 18px;
-  padding: 60px 0 42px;
-  position: relative;
-  text-align: center;
-}
-
-.journal-footer::before {
-  background:
-    linear-gradient(90deg, transparent, rgba(181,149,106,0.5), rgba(222,107,88,0.38), rgba(181,149,106,0.5), transparent);
-  border-radius: 999px;
-  content: "";
-  height: 2px;
-  left: 50%;
-  opacity: 0.72;
-  position: absolute;
-  top: 18px;
-  transform: translateX(-50%);
-  width: min(78%, 520px);
-}
-
-.journal-footer::after {
-  background: rgba(181,149,106,0.28);
-  border-radius: 999px;
-  content: "";
-  height: 1px;
-  left: 50%;
-  opacity: 0.36;
-  position: absolute;
-  top: 24px;
-  transform: translateX(-50%) rotate(-0.7deg);
-  width: min(60%, 380px);
-}
-
-/* Keep the page ending open: the footer must not read as a hard section break. */
-.journal-footer::before,
-.journal-footer::after {
-  display: none;
-}
-
-.journal-footer-inner {
-  align-items: center;
-  display: grid;
-  justify-items: center;
-  margin: 0 auto;
-  max-width: 560px;
-  position: relative;
-}
-
 .daily-ex-libris {
   align-items: center;
   background:
@@ -8818,21 +8794,6 @@ body.museum-room-open :is(
   letter-spacing: 0.045em;
   margin-top: 2px;
   opacity: 0.62;
-}
-
-.journal-footer.is-dark .daily-ex-libris {
-  background:
-    radial-gradient(circle at 28% 18%, rgba(216, 138, 125, 0.1), transparent 18%),
-    radial-gradient(circle at 74% 82%, rgba(216, 138, 125, 0.08), transparent 16%),
-    linear-gradient(115deg, transparent 0 42%, rgba(216, 138, 125, 0.045) 50%, transparent 59%);
-  border-color: rgba(216, 138, 125, 0.48);
-  color: rgba(216, 138, 125, 0.86);
-}
-
-.journal-footer.is-dark .daily-ex-libris::before,
-.journal-footer.is-dark .daily-ex-libris::after,
-.journal-footer.is-dark .daily-ex-libris-ring {
-  border-color: rgba(222,107,88,0.3);
 }
 
 /* ── DAILY WAX SEAL (CERALACCA) ── */
@@ -9039,83 +9000,6 @@ body.museum-room-open :is(
   filter: brightness(0.85) contrast(1.05) drop-shadow(2px 2px 3px rgba(0, 0, 0, 0.58));
 }
 
-
-.journal-footer-title {
-  color: #2a2522;
-  font-size: clamp(2.1rem, 5vw, 3.2rem);
-  line-height: 0.95;
-  margin: 0;
-  text-shadow: 0 1px 1px rgba(255,252,242,0.75);
-}
-
-.journal-footer.is-dark .journal-footer-title {
-  color: #D2C9B9;
-  text-shadow: 0 2px 8px rgba(0,0,0,0.48);
-}
-
-.journal-footer-note {
-  color: #5f5752;
-  font-size: 18px;
-  font-style: italic;
-  font-weight: 500;
-  line-height: 1.5;
-  margin: 14px 0 0;
-  max-width: 520px;
-  text-shadow: 0 1px 1px rgba(255,252,242,0.72);
-}
-
-.journal-footer.is-dark .journal-footer-note {
-  color: #9B9285;
-  text-shadow: 0 1px 3px rgba(0,0,0,0.5);
-}
-
-.journal-footer-socials {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  justify-content: center;
-  margin-top: 22px;
-}
-
-.journal-footer-link {
-  align-items: center;
-  background: rgba(253,252,248,0.46);
-  border: 1px solid rgba(181,149,106,0.26);
-  border-radius: 999px;
-  color: inherit;
-  display: inline-flex;
-  font-family: inherit;
-  font-size: 15px;
-  font-style: italic;
-  font-weight: 500;
-  gap: 7px;
-  letter-spacing: 0.012em;
-  min-height: 38px;
-  padding: 0 13px;
-  text-decoration: none;
-  text-transform: none;
-  transition:
-    background-color 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    color 180ms ease,
-    transform 180ms ease;
-}
-
-.journal-footer.is-dark .journal-footer-link {
-  background: rgba(42,42,42,0.42);
-  border-color: rgba(255,255,255,0.1);
-}
-
-.journal-footer-link:hover,
-.journal-footer-link:focus-visible {
-  background: rgba(222,107,88,0.08);
-  border-color: rgba(222,107,88,0.62);
-  box-shadow: 0 10px 26px -22px rgba(42,37,34,0.62);
-  color: #de6b58;
-  outline: none;
-  transform: translateY(-1px);
-}
 
 .daily-passport-open-button {
   align-items: center;
@@ -10314,11 +10198,6 @@ body.museum-room-open :is(
     padding: 8px 13px;
   }
 
-  .journal-footer {
-    margin-top: 4px;
-    padding: 52px 0 34px;
-  }
-
   .daily-ex-libris {
     height: 94px;
     margin-bottom: 20px;
@@ -10355,29 +10234,6 @@ body.museum-room-open :is(
     font-size: 0.46rem;
   }
 
-  .journal-footer::before {
-    width: min(86%, 340px);
-  }
-
-  .journal-footer::after {
-    width: min(64%, 250px);
-  }
-
-  .journal-footer-note {
-    font-size: 16px;
-    max-width: 320px;
-  }
-
-  .journal-footer-socials {
-    gap: 8px;
-    margin-top: 18px;
-  }
-
-  .journal-footer-link {
-    font-size: 14px;
-    min-height: 36px;
-    padding: 0 10px;
-  }
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
@@ -10386,8 +10242,7 @@ body.museum-room-open :is(
     .author-share-trigger,
     .author-export-action,
     .editorial-link-button,
-    .daily-passport-open-button,
-    .journal-footer-link
+    .daily-passport-open-button
   ) {
     position: relative;
     isolation: isolate;
@@ -10414,8 +10269,7 @@ body.museum-room-open :is(
     .author-share-trigger,
     .author-export-action,
     .editorial-link-button,
-    .daily-passport-open-button,
-    .journal-footer-link
+    .daily-passport-open-button
   ) {
     border-radius: 10px 13px 9px 12px;
     color: #9d463d;
@@ -10425,8 +10279,7 @@ body.museum-room-open :is(
     .author-share-trigger,
     .author-export-action,
     .editorial-link-button,
-    .daily-passport-open-button,
-    .journal-footer-link
+    .daily-passport-open-button
   )::after {
     background: currentColor;
     bottom: 5px;
@@ -10446,8 +10299,7 @@ body.museum-room-open :is(
     .author-share-trigger,
     .author-export-action,
     .editorial-link-button,
-    .daily-passport-open-button,
-    .journal-footer-link
+    .daily-passport-open-button
   ):is(:hover, :focus-visible)::after {
     opacity: 0.62;
     transform: scaleX(1) rotate(-0.6deg);
@@ -10458,8 +10310,7 @@ body.museum-room-open :is(
     .author-share-trigger,
     .author-export-action,
     .editorial-link-button,
-    .daily-passport-open-button,
-    .journal-footer-link
+    .daily-passport-open-button
   ):is(:hover, :focus-visible) {
     background:
       linear-gradient(176deg, rgba(255, 255, 255, 0.68), rgba(255, 244, 238, 0.2)),
@@ -10477,16 +10328,14 @@ body.museum-room-open :is(
     .author-share-trigger,
     .author-export-action,
     .editorial-link-button,
-    .daily-passport-open-button,
-    .journal-footer-link
+    .daily-passport-open-button
   ),
   [data-theme="dark"] .seasonal-reveal-content :is(
     .top-control-button,
     .author-share-trigger,
     .author-export-action,
     .editorial-link-button,
-    .daily-passport-open-button,
-    .journal-footer-link
+    .daily-passport-open-button
   ) {
     background:
       linear-gradient(176deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.018)),
@@ -10507,16 +10356,14 @@ body.museum-room-open :is(
     .author-share-trigger,
     .author-export-action,
     .editorial-link-button,
-    .daily-passport-open-button,
-    .journal-footer-link
+    .daily-passport-open-button
   ):is(:hover, :focus-visible),
   [data-theme="dark"] .seasonal-reveal-content :is(
     .top-control-button,
     .author-share-trigger,
     .author-export-action,
     .editorial-link-button,
-    .daily-passport-open-button,
-    .journal-footer-link
+    .daily-passport-open-button
   ):is(:hover, :focus-visible) {
     background:
       linear-gradient(176deg, rgba(255, 255, 255, 0.13), rgba(181, 149, 106, 0.055)),
@@ -10540,8 +10387,7 @@ body.museum-room-open :is(
   .card-export-button,
   .card-save-button,
   .editorial-link-button,
-  .daily-passport-open-button,
-  .journal-footer-link
+  .daily-passport-open-button
 ),
 :root[data-theme="dark"] :is(
   .top-control-button,
@@ -10553,8 +10399,7 @@ body.museum-room-open :is(
   .card-export-button,
   .card-save-button,
   .editorial-link-button,
-  .daily-passport-open-button,
-  .journal-footer-link
+  .daily-passport-open-button
 ) {
   border-color: rgba(203, 177, 139, 0.3) !important;
   color: #d6bf9b !important;
@@ -10567,8 +10412,7 @@ body.museum-room-open :is(
   .card-export-button,
   .card-save-button,
   .editorial-link-button,
-  .daily-passport-open-button,
-  .journal-footer-link
+  .daily-passport-open-button
 ):is(:hover, :focus-visible, [aria-expanded="true"], [aria-pressed="true"], .is-saved),
 :root[data-theme="dark"] :is(
   .top-control-button,
@@ -10577,8 +10421,7 @@ body.museum-room-open :is(
   .card-export-button,
   .card-save-button,
   .editorial-link-button,
-  .daily-passport-open-button,
-  .journal-footer-link
+  .daily-passport-open-button
 ):is(:hover, :focus-visible, [aria-expanded="true"], [aria-pressed="true"], .is-saved) {
   background-color: rgba(181, 149, 106, 0.12) !important;
   border-color: rgba(203, 177, 139, 0.58) !important;
@@ -10686,8 +10529,7 @@ body.museum-room-open :is(
 .author-share-trigger,
 .author-export-action,
 .editorial-link-button,
-.daily-passport-open-button,
-.journal-footer-link {
+.daily-passport-open-button {
   border-radius: 10px 13px 9px 12px;
   box-shadow:
     2px 3px 0 rgba(117, 88, 57, 0.09),
@@ -10699,15 +10541,13 @@ body.museum-room-open :is(
   .author-share-trigger,
   .author-export-action,
   .editorial-link-button,
-  .daily-passport-open-button,
-  .journal-footer-link
+  .daily-passport-open-button
 ),
 [data-theme="dark"] :is(
   .author-share-trigger,
   .author-export-action,
   .editorial-link-button,
-  .daily-passport-open-button,
-  .journal-footer-link
+  .daily-passport-open-button
 ) {
   box-shadow:
     2px 3px 0 rgba(0, 0, 0, 0.22),
@@ -11403,6 +11243,20 @@ body.museum-room-open :is(
   pointer-events: none !important;
   transform: translateY(20px) !important;
   transition: opacity 400ms ease, transform 400ms ease !important;
+}
+
+/* The existing footer observer hides only the Home cue; the Museum retains its
+   own caption and return control, even when opened from the end of the page. */
+.seasonal-artwork-caption.is-colophon-hidden:not(.is-solo-mode) {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(0, 5px, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seasonal-artwork-caption.is-colophon-hidden {
+    transition: none;
+  }
 }
 
 /* Paper Shader Canvas fallback styling */
@@ -21645,12 +21499,10 @@ body.museum-room-open :is(
   }
 
   /* Wax reacts with a small lift and a single soft reflection, not a bounce. */
-  .journal-footer .daily-wax-seal,
   .daily-correspondences:not(.correspondence-export-frame) .daily-correspondences-wax-seal.daily-wax-seal {
     transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1), filter 360ms ease-out;
   }
 
-  .journal-footer .daily-wax-seal::before,
   .daily-correspondences:not(.correspondence-export-frame) .daily-correspondences-wax-seal.daily-wax-seal::before {
     background: linear-gradient(116deg, transparent 30%, rgba(255, 244, 214, 0.34) 48%, transparent 64%);
     border-radius: 50%;
@@ -21665,13 +21517,11 @@ body.museum-room-open :is(
     z-index: 1;
   }
 
-  .journal-footer .daily-wax-seal-inner,
   .daily-correspondences:not(.correspondence-export-frame) .daily-correspondences-wax-seal .daily-wax-seal-inner {
     position: relative;
     z-index: 2;
   }
 
-  .journal-footer .daily-wax-seal:hover,
   .daily-correspondences:not(.correspondence-export-frame) .daily-correspondences-wax-seal.daily-wax-seal:hover {
     filter: drop-shadow(2px 5px 4px rgba(0, 0, 0, 0.38));
     transform: translate3d(0, -2px, 0) rotate(-1deg) scale(1.035);
@@ -21681,7 +21531,6 @@ body.museum-room-open :is(
     transform: translate3d(0, -2px, 0) rotate(1deg) scale(1.035);
   }
 
-  .journal-footer .daily-wax-seal:hover::before,
   .daily-correspondences:not(.correspondence-export-frame) .daily-correspondences-wax-seal.daily-wax-seal:hover::before {
     opacity: 0.78;
     transform: translate3d(7%, 4%, 0) rotate(-9deg);

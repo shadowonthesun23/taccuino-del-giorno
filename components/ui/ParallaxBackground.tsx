@@ -114,6 +114,8 @@ export default function ParallaxBackground({
   museumPreview = false,
   homePaperSurface = false,
   initialMuseum = false,
+  footerInView = false,
+  footerHeight = 0,
 }: {
   children: React.ReactNode;
   season?: SeasonId;
@@ -130,6 +132,8 @@ export default function ParallaxBackground({
   museumPreview?: boolean;
   homePaperSurface?: boolean;
   initialMuseum?: boolean;
+  footerInView?: boolean;
+  footerHeight?: number;
 }) {
   const rawArtwork = useMemo(() => seasonalArtworkOverride ?? (season ? getSeasonalArtwork(season, dataIso) : undefined), [dataIso, season, seasonalArtworkOverride]);
   const seasonalArtwork = useMemo(() => seasonalArtworkOverride ?? getLocalizedSeasonalArtwork(rawArtwork, language), [language, rawArtwork, seasonalArtworkOverride]);
@@ -876,7 +880,7 @@ export default function ParallaxBackground({
 
 
 
-  return (
+  const pageLayers = (
     <>
       {/* Sfondo solido che copre tutta la viewport incluse le barre Safari iOS */}
       <div
@@ -1200,7 +1204,9 @@ export default function ParallaxBackground({
       {!museumPreview && hasSeasonalReveal && seasonalArtwork ? (
         <aside
           ref={seasonalCaptionRef}
-          className={`seasonal-artwork-caption ${captionClassName} ${dark ? 'is-dark' : ''} ${isArtworkSolo ? 'is-visible is-solo-mode' : ''} ${isArtworkZoomed ? 'is-zoomed-hidden' : ''}`}
+          className={`seasonal-artwork-caption ${captionClassName} ${dark ? 'is-dark' : ''} ${isArtworkSolo ? 'is-visible is-solo-mode' : ''} ${isArtworkZoomed ? 'is-zoomed-hidden' : ''} ${footerInView && !isArtworkSolo ? 'is-colophon-hidden' : ''}`}
+          aria-hidden={footerInView && !isArtworkSolo ? true : undefined}
+          inert={footerInView && !isArtworkSolo}
           aria-label={seasonalCaptionLabel}
           data-reveal-readability
           onClick={() => setIsArtworkSolo((previous) => {
@@ -1264,11 +1270,19 @@ export default function ParallaxBackground({
         />
       </div>
 
+      {homePaperSurface && footerHeight > 0 ? (
+        <div
+          className="home-illustration-ending"
+          aria-hidden="true"
+          style={{ height: footerHeight, opacity: editorHideContent || isArtworkSolo ? 0 : 1 }}
+        />
+      ) : null}
+
       {showEspresso ? (
         <div
           ref={deskLayerRef}
           aria-hidden="true"
-          className="safe-viewport-backdrop fixed z-0 pointer-events-none overflow-hidden"
+          className={`safe-viewport-backdrop fixed ${homePaperSurface ? 'z-[2]' : 'z-0'} pointer-events-none overflow-hidden`}
           style={{
             backfaceVisibility: 'hidden',
             contain: 'layout paint style',
@@ -1313,4 +1327,15 @@ export default function ParallaxBackground({
       ) : null}
     </>
   );
+
+  // This untransformed containing block lets the flow-aligned illustration veil
+  // sit below the physical scene. Fixed objects keep their viewport coordinates.
+  return homePaperSurface ? (
+    <div className="home-parallax-root" style={{
+      '--home-ending-fade': '160px',
+      '--home-paper-rgb': dark ? '23, 22, 20' : '243, 237, 227',
+    } as React.CSSProperties}>
+      {pageLayers}
+    </div>
+  ) : pageLayers;
 }

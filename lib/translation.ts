@@ -593,6 +593,21 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
     ES: 'Una página diaria de cultura, memoria y escucha.',
     PT: 'Uma página diária de cultura, memória e escuta.'
   },
+  colophon: {
+    IT: 'Colophon', EN: 'Colophon', FR: 'Colophon', DE: 'Kolophon', ES: 'Colofón', PT: 'Colofão'
+  },
+  keepThisDay: {
+    IT: 'Porta con te un poco di questa giornata.', EN: 'Take a little of this day with you.', FR: 'Emportez un peu de cette journée.', DE: 'Nimm ein Stück dieses Tages mit.', ES: 'Llévate un poco de este día.', PT: 'Leve consigo um pouco deste dia.'
+  },
+  colophonBrowse: {
+    IT: 'Sfoglia', EN: 'Browse', FR: 'Parcourir', DE: 'Blättern', ES: 'Explorar', PT: 'Explorar'
+  },
+  colophonElsewhere: {
+    IT: 'Altrove', EN: 'Elsewhere', FR: 'Ailleurs', DE: 'Anderswo', ES: 'En otros lugares', PT: 'Noutros lugares'
+  },
+  colophonContact: {
+    IT: 'Restiamo in contatto', EN: 'Stay in touch', FR: 'Restons en contact', DE: 'In Kontakt bleiben', ES: 'Sigamos en contacto', PT: 'Fiquemos em contacto'
+  },
   socialLinks: {
     IT: 'Collegamenti social', EN: 'Social links', FR: 'Liens réseaux sociaux', DE: 'Social Links', ES: 'Enlaces sociales', PT: 'Links de redes sociais'
   },
