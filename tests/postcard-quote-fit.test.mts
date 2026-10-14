@@ -66,7 +66,7 @@ function fixture(options: {
     get offsetTop() { return source.offsetTop + source.offsetHeight + typography().captionGap; },
     get offsetHeight() { return geometry.captionHeight; },
   };
-  const portrait = { offsetHeight: 194 };
+  const portrait = { offsetHeight: 194, offsetTop: 30, offsetParent: section };
   const copy = {
     get offsetHeight() { return caption.offsetTop + caption.offsetHeight - quote.offsetTop; },
     querySelector(selector: string) {
@@ -87,6 +87,26 @@ test('Comfortably fitting postcard copy preserves its preset, all credits and po
   assert.equal(card.quote.textContent, 'Questa citazione resta completa, comprese tutte le parole e la punteggiatura.');
   assert.equal(card.source.textContent, 'Fonte salvata');
   assert.equal(card.caption.textContent, 'Edgar Allan Poe · 19 GEN 1809 — 7 OTT 1849');
+});
+
+test('A quote ending above the portrait stays in two columns even if source and author metadata extend below it', () => {
+  // Regression: Hannah Arendt, 14 October. Previously the entire caption and
+  // source height incorrectly triggered wrap despite the actual quote fitting.
+  const card = fixture({ height: 440, quoteHeight: 192 });
+  card.geometry.sourceHeight = 26;
+  card.geometry.captionHeight = 80;
+  assert.ok(card.bottom() - 30 - 194 > 44, 'credits extend well beyond the portrait');
+  assert.deepEqual(fitPostcardQuote(card.section), { wrapped: false, fits: true });
+  assert.equal(card.classes.has('is-wrap'), false);
+  assert.equal(card.properties.size, 0, 'do not shrink an already fitting quotation');
+});
+
+test('Only the quotation crossing the portrait edge triggers flowing copy beneath the image', () => {
+  const inside = fixture({ height: 440, quoteHeight: 194 });
+  assert.deepEqual(fitPostcardQuote(inside.section), { wrapped: false, fits: true });
+  const over = fixture({ height: 440, quoteHeight: 195, wrappedHeight: 150 });
+  assert.deepEqual(fitPostcardQuote(over.section), { wrapped: true, fits: true });
+  assert.ok(over.classes.has('is-wrap'));
 });
 
 test('Text that technically fits but crowds the footer is reduced until the full 16px safety gap fits', () => {
