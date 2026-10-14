@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fitPostcardQuote, POSTCARD_QUOTE_SAFETY_GAP } from '../lib/postcard-quote-fit.ts';
+import { fitPostcardQuote, POSTCARD_QUOTE_SAFETY_GAP, POSTCARD_QUOTE_WRAP_OVERFLOW_LINES } from '../lib/postcard-quote-fit.ts';
 
 type Typography = { size: number; leading: number; tracking: number; sourceGap: number; captionGap: number };
 
@@ -101,12 +101,36 @@ test('A quote ending above the portrait stays in two columns even if source and 
   assert.equal(card.properties.size, 0, 'do not shrink an already fitting quotation');
 });
 
-test('Only the quotation crossing the portrait edge triggers flowing copy beneath the image', () => {
-  const inside = fixture({ height: 440, quoteHeight: 194 });
+test('Cvetaeva regression: up to three lines beyond the portrait stays in two columns', () => {
+  // An eighth-of-October quotation ends slightly beneath the portrait. It must
+  // not float beneath the image until the actual quotation exceeds three lines.
+  const lineHeight = 20 * 1.1;
+  for (const additionalLines of [0, 1, 2, 3]) {
+    const card = fixture({ height: 510, quoteHeight: 194 + lineHeight * additionalLines });
+    card.geometry.sourceHeight = 35;
+    card.geometry.captionHeight = 65;
+    assert.deepEqual(fitPostcardQuote(card.section), { wrapped: false, fits: true }, `overflow of ${additionalLines} lines`);
+    assert.equal(card.classes.has('is-wrap'), false);
+    assert.equal(card.properties.size, 0, 'do not shrink or reposition a fitting quotation');
+  }
+});
+
+test('Only a quotation exceeding the three-line portrait tolerance triggers flowing under the image', () => {
+  const lineHeight = 20 * 1.1;
+  const justOver = fixture({ height: 510, quoteHeight: 194 + lineHeight * POSTCARD_QUOTE_WRAP_OVERFLOW_LINES + 1, wrappedHeight: 180 });
+  assert.deepEqual(fitPostcardQuote(justOver.section), { wrapped: true, fits: true });
+  assert.ok(justOver.classes.has('is-wrap'));
+  assert.equal(justOver.properties.size, 0);
+});
+
+test('The threshold follows measured line height for smaller responsive typography', () => {
+  const size = 16;
+  const leading = 1.18;
+  const lineHeight = size * leading;
+  const inside = fixture({ height: 510, size, leading, quoteHeight: 194 + 2.5 * lineHeight });
   assert.deepEqual(fitPostcardQuote(inside.section), { wrapped: false, fits: true });
-  const over = fixture({ height: 440, quoteHeight: 195, wrappedHeight: 150 });
-  assert.deepEqual(fitPostcardQuote(over.section), { wrapped: true, fits: true });
-  assert.ok(over.classes.has('is-wrap'));
+  const outside = fixture({ height: 510, size, leading, quoteHeight: 194 + 3 * lineHeight + 2 });
+  assert.deepEqual(fitPostcardQuote(outside.section), { wrapped: true, fits: true });
 });
 
 test('Text that technically fits but crowds the footer is reduced until the full 16px safety gap fits', () => {
