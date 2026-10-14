@@ -34,6 +34,7 @@ const dependencies: Record<string, unknown> = {
   '@/lib/museum-guided-camera': { MUSEUM_OBSERVATION_DURATION_MS: 1000 },
   '@/lib/museum-guided-observation': observations,
   '@/lib/museum-curatorial-archive': curatorialArchive,
+  '@/lib/museum-curatorial-translation': { localizeMuseumCuratorialObservation: async (detail: unknown) => detail },
   '@/lib/museum-curatorial-prefetch': {
     createMuseumCuratorialRequestCache: () => ({ get: () => undefined, acquire: () => ({ promise: Promise.resolve({}), release: () => undefined }) }),
     getMuseumCuratorialObservationCacheKey: (artworkId: string, imageUrl: string) => `${artworkId}\u0000${imageUrl}`,
