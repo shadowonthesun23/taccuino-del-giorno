@@ -207,6 +207,7 @@ export default function ParallaxBackground({
     index: observationIndex,
     count: observationCount,
     navigate: navigateObservation,
+    available: canObserveDetail,
     mobileAvailable: canObserveMobileDetail,
     active: isGuidedObservationActive,
     mobileActive: isMobileGuidedObservationActive,
@@ -1152,12 +1153,12 @@ export default function ParallaxBackground({
                       className={`museum-observation-trigger ${garamond.variable}`}
                       aria-controls={observationPanelId}
                       aria-expanded={isGuidedObservationActive}
-                      aria-disabled={isGuidedObservationTransitioning}
-                      tabIndex={isArtworkSolo && !isGuidedObservationTransitioning ? 0 : -1}
+                      aria-disabled={isGuidedObservationTransitioning || !canObserveDetail}
+                      tabIndex={isArtworkSolo && !isGuidedObservationTransitioning && canObserveDetail ? 0 : -1}
                       onPointerDown={event => event.stopPropagation()}
                       onClick={event => {
                         event.stopPropagation();
-                        if (isArtworkSolo && !isGuidedObservationTransitioning) beginGuidedObservation();
+                        if (isArtworkSolo && !isGuidedObservationTransitioning && canObserveDetail) beginGuidedObservation();
                       }}
                     >
                       <span className="museum-label-mount left" aria-hidden="true" />
