@@ -33,8 +33,8 @@ export default function NotebookColophon({
           <img className={styles.brandEditorial} src="/brand/day-atlas/seals/seal-editorial.png" width={84} height={84} alt="" draggable={false} />
           {/* eslint-disable-next-line @next/next/no-img-element -- original standalone Day Atlas symbol, without the textual wordmark */}
           <img className={styles.brandSymbol} src="/brand/day-atlas/seals/seal-day.png" width={76} height={76} alt="" draggable={false} />
-          {/* eslint-disable-next-line @next/next/no-img-element -- original full stamp with cream lettering for both paper themes */}
-          <img className={styles.brandArchive} src="/brand/day-atlas/seals/seal-archive-cream.png" width={72} height={72} alt="" draggable={false} />
+          {/* eslint-disable-next-line @next/next/no-img-element -- original knockout stamp on dark paper, cream lettering on light paper */}
+          <img className={styles.brandArchive} src={isDark ? '/brand/day-atlas/seals/seal-archive-knockout.png' : '/brand/day-atlas/seals/seal-archive-cream.png'} width={72} height={72} alt="" draggable={false} />
         </div>
         <p className={`${styles.title} ${janeAust.className}`}>{t('dayTitle', lingua)}</p>
         <p className={styles.note}>{t('footerText', lingua)}</p>

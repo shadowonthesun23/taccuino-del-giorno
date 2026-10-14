@@ -3207,12 +3207,23 @@ html:is(.is-scrolling, .has-scrolled) .journal-page-enter:not(.is-covering):not(
   bottom: 0;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(to bottom,
-    rgba(var(--home-paper-rgb), 0) 0,
-    rgba(var(--home-paper-rgb), 0.08) calc(var(--home-ending-fade) * 0.15),
-    rgba(var(--home-paper-rgb), 0.38) calc(var(--home-ending-fade) * 0.4),
-    rgba(var(--home-paper-rgb), 0.78) calc(var(--home-ending-fade) * 0.7),
-    rgb(var(--home-paper-rgb)) var(--home-ending-fade));
+  /* A broad, low-opacity oval lifts the centre first; the quieter linear base
+     settles into the exact paper colour without drawing an ellipse or a band. */
+  background:
+    radial-gradient(ellipse 80% calc(var(--home-ending-fade) * 1.4)
+      at 50% calc(var(--home-ending-fade) * 1.4),
+      rgba(var(--home-paper-rgb), 0.42) 0%,
+      rgba(var(--home-paper-rgb), 0.26) 38%,
+      rgba(var(--home-paper-rgb), 0.08) 68%,
+      rgba(var(--home-paper-rgb), 0) 98%),
+    linear-gradient(to bottom,
+      rgba(var(--home-paper-rgb), 0) 0,
+      rgba(var(--home-paper-rgb), 0.03) calc(var(--home-ending-fade) * 0.2),
+      rgba(var(--home-paper-rgb), 0.14) calc(var(--home-ending-fade) * 0.5),
+      rgba(var(--home-paper-rgb), 0.4) calc(var(--home-ending-fade) * 0.85),
+      rgba(var(--home-paper-rgb), 0.7) calc(var(--home-ending-fade) * 1.1),
+      rgba(var(--home-paper-rgb), 0.92) calc(var(--home-ending-fade) * 1.35),
+      rgb(var(--home-paper-rgb)) calc(var(--home-ending-fade) * 1.6));
   transition: opacity 360ms ease-out;
 }
 
