@@ -7026,6 +7026,22 @@ body.museum-room-open :is(
   text-align: end;
 }
 
+.daily-postcard-back-signature {
+  align-items: center;
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+}
+
+.daily-postcard-back-signature-seal {
+  flex: 0 0 24px;
+  height: 24px;
+  object-fit: contain;
+  pointer-events: none;
+  transform: scale(1.5);
+  width: 24px;
+}
+
 .daily-postcard-back-footer-exploration {
   display: flex;
   flex-direction: column;

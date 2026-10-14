@@ -445,9 +445,13 @@ function PostcardBack({
       </div>
 
       <footer className="daily-postcard-back-footer">
-        <span className="daily-postcard-back-footer-exploration">
-          <span>{lingua === 'IT' ? 'Ogni giorno è un luogo da esplorare.' : lingua === 'EN' ? 'Every day is a place to explore.' : copy.dayToKeep}</span>
-          <a className="daily-postcard-site-url" href={`https://${SITE_WATERMARK}`} target="_blank" rel="noopener noreferrer">{getCanonicalSiteLabel()}</a>
+        <span className="daily-postcard-back-signature">
+          {/* eslint-disable-next-line @next/next/no-img-element -- local transparent brand asset is embedded by the JPEG exporter */}
+          <img className="daily-postcard-back-signature-seal" src="/brand/day-atlas/seals/seal-editorial.png" alt="Day Atlas" width={1254} height={1254} draggable={false} loading="eager" />
+          <span className="daily-postcard-back-footer-exploration">
+            <span>{lingua === 'IT' ? 'Ogni giorno è un luogo da esplorare.' : lingua === 'EN' ? 'Every day is a place to explore.' : copy.dayToKeep}</span>
+            <a className="daily-postcard-site-url" href={`https://${SITE_WATERMARK}`} target="_blank" rel="noopener noreferrer">{getCanonicalSiteLabel()}</a>
+          </span>
         </span>
         <strong className={`${garamond.className} daily-postcard-back-colophon`}>{copy.footerColophon}</strong>
         <span>{copy.postcardFrom} {day}° {copy.dayWord}.<em>{dateLabel}</em></span>
