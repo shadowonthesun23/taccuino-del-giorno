@@ -32,7 +32,9 @@ export function fitPostcardQuote(section: HTMLElement): { wrapped: boolean; fits
   const fontSize = Number.parseFloat(quoteStyle.fontSize);
   const lineHeightPx = Number.parseFloat(quoteStyle.lineHeight);
   if (!Number.isFinite(fontSize) || !Number.isFinite(lineHeightPx) || fontSize <= 0) return null;
-  const wrapped = copy.offsetHeight - portrait.offsetHeight > lineHeightPx * 2;
+  // Only the quotation can justify flowing text beneath the portrait. The source,
+  // author and dates still participate in fitting, but must not trigger wrapping.
+  const wrapped = bottomWithinSection(quote, section) > bottomWithinSection(portrait, section);
   section.classList.toggle('is-wrap', wrapped);
 
   const paddingBottom = Number.parseFloat(view.getComputedStyle(section).paddingBottom) || 0;
