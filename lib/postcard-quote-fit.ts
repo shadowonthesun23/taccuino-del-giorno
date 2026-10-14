@@ -1,4 +1,6 @@
 export const POSTCARD_QUOTE_SAFETY_GAP = 16;
+/** Allow up to three lines beyond the portrait before moving the quote below it. */
+export const POSTCARD_QUOTE_WRAP_OVERFLOW_LINES = 3;
 
 const fitProperties = [
   '--postcard-quote-size', '--postcard-quote-line-height', '--postcard-quote-tracking',
@@ -34,7 +36,8 @@ export function fitPostcardQuote(section: HTMLElement): { wrapped: boolean; fits
   if (!Number.isFinite(fontSize) || !Number.isFinite(lineHeightPx) || fontSize <= 0) return null;
   // Only the quotation can justify flowing text beneath the portrait. The source,
   // author and dates still participate in fitting, but must not trigger wrapping.
-  const wrapped = bottomWithinSection(quote, section) > bottomWithinSection(portrait, section);
+  const wrapped = bottomWithinSection(quote, section)
+    > bottomWithinSection(portrait, section) + lineHeightPx * POSTCARD_QUOTE_WRAP_OVERFLOW_LINES;
   section.classList.toggle('is-wrap', wrapped);
 
   const paddingBottom = Number.parseFloat(view.getComputedStyle(section).paddingBottom) || 0;
