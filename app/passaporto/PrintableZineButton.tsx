@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Download, FileText, Printer, Scissors, X } from 'lucide-react';
-import { renderTargetToJpegDataUrl } from './ExportJpegButton';
+import { renderPrintSheet } from './render-print-sheet';
 import { createA4PdfBytes } from './pdf';
 import styles from './passaporto.module.css';
 
@@ -33,6 +33,7 @@ export default function PrintableZineButton({ targetId, filename }: PrintableZin
   const [guideOpen, setGuideOpen] = useState(false);
   const [skipGuide, setSkipGuide] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
 
   useEffect(() => {
     if (!guideOpen) return;
@@ -49,9 +50,11 @@ export default function PrintableZineButton({ targetId, filename }: PrintableZin
   }, [guideOpen]);
 
   async function downloadPdf() {
+    if (isExporting) return;
     setIsExporting(true);
+    setExportError('');
     try {
-      const dataUrl = await renderTargetToJpegDataUrl(targetId);
+      const dataUrl = await renderPrintSheet(targetId);
       const jpeg = dataUrlToBytes(dataUrl);
       const dimensions = await jpegDimensions(dataUrl);
       const pdfBytes = createA4PdfBytes(jpeg, dimensions.width, dimensions.height);
@@ -63,6 +66,8 @@ export default function PrintableZineButton({ targetId, filename }: PrintableZin
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setGuideOpen(false);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'Impossibile creare il PDF. Riprova.');
     } finally {
       setIsExporting(false);
     }
@@ -84,10 +89,11 @@ export default function PrintableZineButton({ targetId, filename }: PrintableZin
   return (
     <>
       <div className={styles.printableAction}>
-        <button className={`${styles.exportButton} notebook-action notebook-action-primary`} type="button" onClick={handlePrintableClick} disabled={isExporting}>
+        <button className={styles.exportButton} type="button" onClick={handlePrintableClick} disabled={isExporting}>
           <FileText aria-hidden="true" size={18} strokeWidth={1.8} />
-          <span>{isExporting ? 'Preparo il PDF' : 'Crea il libricino A4'}</span>
+          <span>{isExporting ? 'Preparo il PDF' : 'Scarica il PDF A4'}</span>
         </button>
+        {exportError && !guideOpen && <p className={styles.exportError} role="alert">{exportError}</p>}
         <button className={styles.guideLink} type="button" onClick={() => setGuideOpen(true)}>
           Come si piega?
         </button>
@@ -98,7 +104,7 @@ export default function PrintableZineButton({ targetId, filename }: PrintableZin
           if (event.target === event.currentTarget) setGuideOpen(false);
         }}>
           <section className={styles.guideDialog} role="dialog" aria-modal="true" aria-labelledby="zine-guide-title">
-            <button className={`${styles.guideClose} notebook-action notebook-action-icon`} type="button" onClick={() => setGuideOpen(false)} aria-label="Chiudi la guida">
+            <button className={styles.guideClose} type="button" onClick={() => setGuideOpen(false)} aria-label="Chiudi la guida">
               <X aria-hidden="true" />
             </button>
 
@@ -126,6 +132,8 @@ export default function PrintableZineButton({ targetId, filename }: PrintableZin
               <figcaption>Segui i passaggi da sinistra a destra, riga per riga.</figcaption>
             </figure>
 
+            {exportError && <p className={styles.exportError} role="alert">{exportError}</p>}
+
             <footer className={styles.guideFooter}>
               <label className={styles.guidePreference}>
                 <input
@@ -135,7 +143,7 @@ export default function PrintableZineButton({ targetId, filename }: PrintableZin
                 />
                 <span>La prossima volta scarica direttamente</span>
               </label>
-              <button className={`${styles.guideDownload} notebook-action notebook-action-primary`} type="button" onClick={handleConfirmedDownload} disabled={isExporting}>
+              <button className={styles.guideDownload} type="button" onClick={handleConfirmedDownload} disabled={isExporting}>
                 {isExporting ? <span>Preparo il PDF…</span> : (
                   <>
                     <Download aria-hidden="true" />
