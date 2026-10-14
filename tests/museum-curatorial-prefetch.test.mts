@@ -16,6 +16,8 @@ const artwork = MUSEUM_GUIDED_OBSERVATIONS['chase-gathering-autumn-flowers']!;
 
 test('curatorial request identity includes artwork id and the effective image URL', () => {
   assert.equal(getMuseumCuratorialObservationCacheKey('a', '/image.webp'), 'a\u0000/image.webp');
+  assert.notEqual(getMuseumCuratorialObservationCacheKey('a', '/image.webp', 'EN'), getMuseumCuratorialObservationCacheKey('a', '/image.webp', 'FR'));
+  assert.equal(getMuseumCuratorialObservationCacheKey('a', '/image.webp', 'EN'), 'a\u0000/image.webp\u0000EN');
   assert.notEqual(getMuseumCuratorialObservationCacheKey('a', '/one.webp'), getMuseumCuratorialObservationCacheKey('a', '/two.webp'));
   assert.notEqual(getMuseumCuratorialObservationCacheKey('a', '/image.webp'), getMuseumCuratorialObservationCacheKey('b', '/image.webp'));
 });
@@ -40,12 +42,20 @@ test('prefetch requests deduplicate, survive a transient effect cleanup, and reu
   assert.deepEqual(await Promise.all([first.promise, second.promise]), [{ detail: 'published' }, { detail: 'published' }]);
   second.release();
 
+  const english = cache.acquire('chase', artwork.referenceImage.src, async () => {
+    calls += 1;
+    return { detail: 'English' };
+  }, 'EN');
+  assert.deepEqual(await english.promise, { detail: 'English' });
+  assert.deepEqual(cache.get('chase', artwork.referenceImage.src, 'EN'), { detail: 'English' });
+  assert.deepEqual(cache.get('chase', artwork.referenceImage.src), { detail: 'published' });
+
   const cached = cache.acquire('chase', artwork.referenceImage.src, async () => {
     calls += 1;
     return { detail: 'unexpected duplicate' };
   });
   assert.deepEqual(await cached.promise, { detail: 'published' });
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
 });
 
 test('an abandoned artwork request is aborted and a late obsolete result is not cached', async () => {
@@ -83,11 +93,12 @@ test('unpublished records never produce a guided trigger; the approved legacy fa
 test('the Home starts the request without waiting for the room and ignores results after cleanup', () => {
   const source = readFileSync(new URL('../components/ui/ParallaxBackground.tsx', import.meta.url), 'utf8');
   const effectStart = source.indexOf("if (!observationArtworkId || !observationImageUrl || !observationKey");
-  const effectEnd = source.indexOf('}, [museumObservationCache, observationArtworkId, observationImageUrl, observationKey]);', effectStart);
+  const effectEnd = source.indexOf('}, [museumObservationCache, observationArtworkId, observationImageUrl, observationKey, langKey]);', effectStart);
   assert.ok(effectStart >= 0 && effectEnd > effectStart);
   const effect = source.slice(effectStart, effectEnd);
   assert.doesNotMatch(effect, /isArtworkSolo/);
   assert.match(effect, /request\.release\(\)/);
+  assert.match(effect, /localizeMuseumCuratorialObservation\(observation, langKey, fetch, signal\)/);
   assert.match(effect, /if \(!cancelled\) setLoadedMuseumObservation/);
   assert.match(source, /\{observationDetail \? \(/);
 });

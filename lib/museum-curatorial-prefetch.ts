@@ -4,6 +4,7 @@ import {
   type MuseumCuratorialDetail,
 } from './museum-curatorial-archive.ts';
 import type { MuseumGuidedObservation } from './museum-guided-observation.ts';
+import type { LanguageCode } from './types.ts';
 
 export interface CachedMuseumObservation {
   detail?: MuseumGuidedObservation;
@@ -16,8 +17,8 @@ export interface MuseumCuratorialObservationPayload {
   details?: MuseumCuratorialDetail[];
 }
 
-export function getMuseumCuratorialObservationCacheKey(artworkId: string, imageUrl: string): string {
-  return `${artworkId}\u0000${imageUrl}`;
+export function getMuseumCuratorialObservationCacheKey(artworkId: string, imageUrl: string, language: LanguageCode = 'IT'): string {
+  return `${artworkId}\u0000${imageUrl}${language === 'IT' ? '' : `\u0000${language}`}`;
 }
 
 export function resolveMuseumCuratorialObservationPayload(
@@ -48,16 +49,17 @@ export function createMuseumCuratorialRequestCache<T>(timeoutMs = 3000) {
   const requests = new Map<string, PendingRequest<T>>();
 
   return {
-    get(artworkId: string, imageUrl: string): T | undefined {
-      return values.get(getMuseumCuratorialObservationCacheKey(artworkId, imageUrl));
+    get(artworkId: string, imageUrl: string, language: LanguageCode = 'IT'): T | undefined {
+      return values.get(getMuseumCuratorialObservationCacheKey(artworkId, imageUrl, language));
     },
 
     acquire(
       artworkId: string,
       imageUrl: string,
       load: (signal: AbortSignal) => Promise<T>,
+      language: LanguageCode = 'IT',
     ): { promise: Promise<T>; release: () => void } {
-      const key = getMuseumCuratorialObservationCacheKey(artworkId, imageUrl);
+      const key = getMuseumCuratorialObservationCacheKey(artworkId, imageUrl, language);
       const cached = values.get(key);
       if (cached !== undefined) return { promise: Promise.resolve(cached), release: () => undefined };
 
