@@ -20,6 +20,7 @@ import {
   type MuseumCuratorialObservationPayload,
 } from '@/lib/museum-curatorial-prefetch';
 import { t } from '@/lib/translation';
+import { localizeMuseumCuratorialObservation } from '@/lib/museum-curatorial-translation';
 import { garamond } from '@/lib/fonts';
 import { MuseumObservationIris, MuseumObservationPanel } from './MuseumGuidedObservation';
 import { MuseumMobileGuidedObservation } from './MuseumMobileGuidedObservation';
@@ -155,9 +156,9 @@ export default function ParallaxBackground({
   const roomTriggerRef = useRef<HTMLElement | null>(null);
   const [dark, setDark] = useState(false);
   const [isArtworkSolo, setIsArtworkSolo] = useState((museumPreview || initialMuseum) && hasSeasonalReveal);
-  const [museumObservationCache] = useState(() => createMuseumCuratorialRequestCache<CachedMuseumObservation>(3000));
+  const [museumObservationCache] = useState(() => createMuseumCuratorialRequestCache<CachedMuseumObservation>(15_000));
   const [loadedMuseumObservation, setLoadedMuseumObservation] = useState<{ key: string; detail?: MuseumGuidedObservation; details?: MuseumGuidedObservation[] } | null>(
-    () => museumPreview && seasonalArtwork ? { key: `${seasonalArtwork.id}\u0000${seasonalArtwork.imageUrl}`, detail: getMuseumGuidedObservation(seasonalArtwork.id, seasonalArtwork.imageUrl) } : null,
+    () => museumPreview && seasonalArtwork ? { key: getMuseumCuratorialObservationCacheKey(seasonalArtwork.id, seasonalArtwork.imageUrl, langKey), detail: getMuseumGuidedObservation(seasonalArtwork.id, seasonalArtwork.imageUrl) } : null,
   );
   const [isExitingSolo, setIsExitingSolo] = useState(false);
   const [museumMode, setMuseumMode] = useState<MuseumViewMode>('room');
@@ -180,11 +181,11 @@ export default function ParallaxBackground({
   const observationArtworkId = seasonalArtwork?.id ?? '';
   const observationImageUrl = seasonalArtwork?.imageUrl ?? '';
   const observationKey = observationArtworkId && observationImageUrl
-    ? getMuseumCuratorialObservationCacheKey(observationArtworkId, observationImageUrl)
+    ? getMuseumCuratorialObservationCacheKey(observationArtworkId, observationImageUrl, langKey)
     : '';
   const legacyObservation = getMuseumGuidedObservation(observationArtworkId, observationImageUrl);
   const cachedMuseumObservation = observationArtworkId && observationImageUrl
-    ? museumObservationCache.get(observationArtworkId, observationImageUrl)
+    ? museumObservationCache.get(observationArtworkId, observationImageUrl, langKey)
     : undefined;
   const activeLoadedMuseumObservation = loadedMuseumObservation?.key === observationKey
     ? loadedMuseumObservation
@@ -241,24 +242,31 @@ export default function ParallaxBackground({
 
   useEffect(() => {
     if (!observationArtworkId || !observationImageUrl || !observationKey
-      || museumObservationCache.get(observationArtworkId, observationImageUrl)) return;
+      || museumObservationCache.get(observationArtworkId, observationImageUrl, langKey)) return;
 
     let cancelled = false;
     const fallback = getMuseumGuidedObservation(observationArtworkId, observationImageUrl);
     const request = museumObservationCache.acquire(observationArtworkId, observationImageUrl, async signal => {
       const demo = process.env.NODE_ENV === 'development'
         && new URLSearchParams(window.location.search).get('museumObservationDemo') === '1';
+      let observation: CachedMuseumObservation = { detail: fallback };
       try {
         const response = await fetch(`/api/museum/curatorial-detail?artworkId=${encodeURIComponent(observationArtworkId)}${demo ? '&museumObservationDemo=1' : ''}`, {
           cache: 'no-store', signal,
         });
         if (!response.ok) throw new Error('Archivio curatoriale non disponibile.');
         const payload = await response.json() as MuseumCuratorialObservationPayload;
-        return resolveMuseumCuratorialObservationPayload(payload, observationArtworkId, observationImageUrl, fallback);
+        observation = resolveMuseumCuratorialObservationPayload(payload, observationArtworkId, observationImageUrl, fallback);
       } catch {
-        return { detail: fallback, details: undefined };
+        // Keep the existing Italian fallback even if the curator archive is offline.
       }
-    });
+      try {
+        return await localizeMuseumCuratorialObservation(observation, langKey, fetch, signal);
+      } catch {
+        // A translation outage must never hide a saved curatorial journey.
+        return observation;
+      }
+    }, langKey);
     void request.promise.then(result => {
       if (!cancelled) setLoadedMuseumObservation({ key: observationKey, ...result });
     }).catch(() => {
@@ -268,7 +276,7 @@ export default function ParallaxBackground({
       cancelled = true;
       request.release();
     };
-  }, [museumObservationCache, observationArtworkId, observationImageUrl, observationKey]);
+  }, [museumObservationCache, observationArtworkId, observationImageUrl, observationKey, langKey]);
 
   useEffect(() => {
     if (!isArtworkSolo) return;
