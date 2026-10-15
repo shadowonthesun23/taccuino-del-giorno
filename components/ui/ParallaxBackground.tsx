@@ -11,6 +11,7 @@ import { getCanonicalDayUrl, getCanonicalMuseumUrl, getCanonicalSiteLabel, getPu
 import { FileDown, Share2 } from 'lucide-react';
 import type { MuseumRoomExportFormat } from './museumRoomExport';
 import { getMuseumRoomPreset } from '@/lib/museum-rooms';
+import { getMuseumFrameCssVariables, resolveMuseumFrame } from '@/lib/museum-frames';
 import { getMuseumGuidedObservation, type MuseumGuidedObservation } from '@/lib/museum-guided-observation';
 import {
   createMuseumCuratorialRequestCache,
@@ -139,6 +140,7 @@ export default function ParallaxBackground({
   const rawArtwork = useMemo(() => seasonalArtworkOverride ?? (season ? getSeasonalArtwork(season, dataIso) : undefined), [dataIso, season, seasonalArtworkOverride]);
   const seasonalArtwork = useMemo(() => seasonalArtworkOverride ?? getLocalizedSeasonalArtwork(rawArtwork, language), [language, rawArtwork, seasonalArtworkOverride]);
   const museumRoom = getMuseumRoomPreset(dataIso, seasonalArtwork?.id);
+  const museumFrame = useMemo(() => resolveMuseumFrame(museumRoom.frameId), [museumRoom.frameId]);
   const hasSeasonalReveal = Boolean(seasonalArtwork?.imageUrl);
   const langKey = (language as 'IT' | 'EN' | 'FR' | 'DE' | 'ES' | 'PT') || 'EN';
   const { setAmbience } = useAudio();
@@ -922,6 +924,9 @@ export default function ParallaxBackground({
           ref={museumRoomRef}
           data-museum-export-root
           data-museum-mode={museumMode}
+          data-museum-room={museumRoom.id}
+          data-museum-frame-requested={museumRoom.frameId}
+          data-museum-frame={museumFrame.id}
           aria-hidden={!isArtworkSolo}
           className={`museum-gallery-room safe-viewport-backdrop fixed inset-0 z-20 overflow-hidden ${
             isArtworkSolo ? 'is-open pointer-events-auto' : 'pointer-events-none'
@@ -929,6 +934,7 @@ export default function ParallaxBackground({
           style={{
             '--museum-room-image': `url("${museumRoom.imageUrl}")`,
             '--museum-room-color': museumRoom.wallColor,
+            ...getMuseumFrameCssVariables(museumFrame),
             zIndex: isArtworkSolo ? 5 : isExitingSolo ? 20 : 5,
           } as React.CSSProperties}
           inert={!isArtworkSolo}

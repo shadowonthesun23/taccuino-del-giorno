@@ -15,6 +15,7 @@ import * as observations from '../lib/museum-guided-observation.ts';
 import * as curatorialArchive from '../lib/museum-curatorial-archive.ts';
 import * as seasonal from '../lib/seasonal-artwork.ts';
 import * as rooms from '../lib/museum-rooms.ts';
+import * as frames from '../lib/museum-frames.ts';
 import * as translation from '../lib/translation.ts';
 import * as publicUrls from '../lib/public-urls.ts';
 import type { LanguageCode } from '../lib/types.ts';
@@ -41,6 +42,7 @@ const dependencies: Record<string, unknown> = {
     resolveMuseumCuratorialObservationPayload: () => ({}),
   },
   '@/lib/museum-rooms': rooms,
+  '@/lib/museum-frames': frames,
   '@/lib/seasonal-artwork': seasonal,
   '@/lib/public-urls': { ...publicUrls, getCanonicalSiteLabel: () => 'Day Atlas' },
   '@/components/scene/SceneRenderer': { default: () => null },
@@ -113,8 +115,9 @@ test('journey controls are absent for one detail and expose bounded localized na
   assert.ok(Number.parseFloat(button['min-width']) >= 40 && Number.parseFloat(button['min-height']) >= 40);
   assert.ok(declarations('.museum-observation-navigation button:focus-visible').outline);
 });
-function renderRoom(language: LanguageCode, active: boolean, available = true, pose = camera.RESTING_MUSEUM_CAMERA, manual = false, museumPreview = true) {
+function renderRoom(language: LanguageCode, active: boolean, available = true, pose = camera.RESTING_MUSEUM_CAMERA, manual = false, museumPreview = true, preset?: rooms.MuseumRoomPreset) {
   const api = execute(roomCode, {
+    ...(preset ? { '@/lib/museum-rooms': { ...rooms, getMuseumRoomPreset: () => preset } } : {}),
     react: { ...React, useState: (initial: unknown) => React.useState(initial === camera.RESTING_MUSEUM_CAMERA ? pose : initial === 'room' ? (active ? 'guided' : manual ? 'manual' : 'room') : initial) },
     './MuseumGuidedObservation': presentation,
     './useMuseumGuidedObservation': { useMuseumGuidedObservation: ({ detail }: { detail: observations.MuseumGuidedObservation }) => ({
@@ -129,6 +132,20 @@ function renderRoom(language: LanguageCode, active: boolean, available = true, p
     season: 'autumn', dataIso: '2026-10-08', language, museumPreview,
   } as React.ComponentProps<typeof ParallaxBackground>, null)));
 }
+
+test('every room renders all eight original gold layers while retaining its assigned future variant', () => {
+  for (const preset of rooms.MUSEUM_ROOM_PRESETS) {
+    const $ = renderRoom('IT', false, true, camera.RESTING_MUSEUM_CAMERA, false, true, preset);
+    const room = $('.museum-gallery-room');
+    assert.equal(room.attr('data-museum-room'), preset.id);
+    assert.equal(room.attr('data-museum-frame-requested'), preset.frameId);
+    assert.equal(room.attr('data-museum-frame'), 'gold-neoclassical');
+    for (const part of ['top-left', 'top-right', 'bottom-right', 'bottom-left', 'top', 'right', 'bottom', 'left']) {
+      assert.ok(room.attr('style')?.includes(`--museum-frame-image-${part}:url("/images/museum-frame-gold/${part}.webp")`));
+    }
+    assert.ok(!room.attr('style')?.includes('/museum-frame-sage-contemplativa/'));
+  }
+});
 
 test('public room exposes an accessible share action beside download while Editor preview keeps both actions absent', () => {
   const $ = renderRoom('IT', false, true, camera.RESTING_MUSEUM_CAMERA, false, false);

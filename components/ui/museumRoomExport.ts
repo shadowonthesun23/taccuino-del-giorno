@@ -140,7 +140,7 @@ async function inlineCriticalCssImages(source: HTMLElement, clone: HTMLElement) 
   const cache = new Map<string, Promise<string>>();
   const pairs = [
     ['.museum-wall-backdrop', ['background-image']],
-    ['.museum-frame-inner', ['border-image-source']],
+    ['.museum-frame-inner', ['border-image-source', 'background-image']],
     ['.museum-wall-label', ['background-image']],
   ] as const;
 

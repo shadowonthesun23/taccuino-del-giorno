@@ -2,7 +2,7 @@
    The source skirting at 74% is displayed at 83%; keep the exhibit above it. */
 .museum-gallery-room {
   background: var(--museum-room-color, #494b3c);
-  --museum-frame-rail: clamp(20px, 2.6vw, 36px);
+  --museum-frame-rail: clamp(14px, 1.6vw, 24px);
   --museum-light-strength: 0.345;
   --museum-wall-variation: 0.03;
   --museum-floor-light: 0.03;
@@ -59,11 +59,31 @@
 }
 
 .museum-gallery-room .museum-frame-inner.frame-style-photographic {
+  /* Per-asset geometry and crops come from lib/museum-frames.ts.
+     Defaults preserve the approved gold reference before new assets are ready.
+     Every corner and rail shares a uniform scale; no ornament is stretched. */
+  --museum-frame-corner: calc(var(--museum-frame-rail) * var(--museum-frame-corner-ratio, 2.0833333333));
+  --museum-frame-top: calc(var(--museum-frame-rail) * var(--museum-frame-top-ratio, 0.9791666667));
+  --museum-frame-right: calc(var(--museum-frame-rail) * var(--museum-frame-right-ratio, 0.9791666667));
+  --museum-frame-bottom: calc(var(--museum-frame-rail) * var(--museum-frame-bottom-ratio, 1.1875));
   display: block;
   padding: 0 !important;
-  border: var(--museum-frame-rail) solid #463124;
-  border-image: url('/images/museum-frame-walnut.webp') 14.3% 14.3% 16.5% / 1 / 0 stretch;
-  background: #382e24;
+  border: solid transparent;
+  border-width: var(--museum-frame-top) var(--museum-frame-right) var(--museum-frame-bottom) var(--museum-frame-rail);
+  border-image: none;
+  /* Fixed, uniformly scaled corners over naturally repeating rails. Never stretch
+     or round the pearl pattern. Transparent corner apertures leave the art intact. */
+  background:
+    var(--museum-frame-image-top-left, url('/images/museum-frame-gold/top-left.webp')) left top / var(--museum-frame-corner) var(--museum-frame-corner) no-repeat,
+    var(--museum-frame-image-top-right, url('/images/museum-frame-gold/top-right.webp')) right top / var(--museum-frame-corner) var(--museum-frame-corner) no-repeat,
+    var(--museum-frame-image-bottom-right, url('/images/museum-frame-gold/bottom-right.webp')) right bottom / var(--museum-frame-corner) var(--museum-frame-corner) no-repeat,
+    var(--museum-frame-image-bottom-left, url('/images/museum-frame-gold/bottom-left.webp')) left bottom / var(--museum-frame-corner) var(--museum-frame-corner) no-repeat,
+    var(--museum-frame-image-top, url('/images/museum-frame-gold/top.webp')) center top / auto var(--museum-frame-top) repeat-x,
+    var(--museum-frame-image-right, url('/images/museum-frame-gold/right.webp')) right center / var(--museum-frame-right) auto repeat-y,
+    var(--museum-frame-image-bottom, url('/images/museum-frame-gold/bottom.webp')) center bottom / auto var(--museum-frame-bottom) repeat-x,
+    var(--museum-frame-image-left, url('/images/museum-frame-gold/left.webp')) left center / var(--museum-frame-rail) auto repeat-y;
+  background-origin: border-box;
+  background-blend-mode: normal;
   border-radius: 0;
   box-shadow:
     0 2px 2px rgb(0 0 0 / 0.34),
@@ -84,7 +104,7 @@
   display: block;
   width: auto !important;
   height: auto !important;
-  max-width: calc(68vw - 2 * var(--museum-frame-rail)) !important;
+  max-width: calc(68vw - var(--museum-frame-rail) - var(--museum-frame-right, var(--museum-frame-rail))) !important;
   max-height: calc(82svh - 230px) !important;
   padding: 0 !important;
   background: transparent;
@@ -502,7 +522,7 @@
 }
 
 @media (max-width: 767px) {
-  .museum-gallery-room { --museum-frame-rail: 23px; }
+  .museum-gallery-room { --museum-frame-rail: clamp(12px, 3.5vw, 16px); }
   .museum-gallery-room .museum-wall-backdrop {
     /* A vertical camera crop, not a compressed desktop room. */
     background-size: auto 112%;
@@ -512,7 +532,7 @@
     padding: 76px 15px 12px !important;
   }
   .museum-gallery-room .museum-frame-inner .museum-frame-image {
-    max-width: calc(100vw - 30px - 2 * var(--museum-frame-rail)) !important;
+    max-width: calc(100vw - 30px - var(--museum-frame-rail) - var(--museum-frame-right, var(--museum-frame-rail))) !important;
     max-height: calc(76svh - 235px) !important;
   }
   .museum-gallery-room .museum-main-exhibit {
