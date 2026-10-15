@@ -2,17 +2,19 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
+import { makePeriodicRail } from '../scripts/lib/museum-frame-texture.mjs';
 import {
-  GOLD_NEOCLASSICAL_FRAME, MUSEUM_FRAME_PRESETS, getMuseumFrameCssVariables, resolveMuseumFrame,
+  GOLD_NEOCLASSICAL_FRAME, ORIGINAL_SAGE_FRAME_ASSET, MUSEUM_FRAME_PRESETS, getMuseumFrameCssVariables, resolveMuseumFrame,
   type MuseumFrameId, type ReadyMuseumFrame,
 } from '../lib/museum-frames.ts';
 import { getMuseumRoomPreset, MUSEUM_ROOM_PRESETS } from '../lib/museum-rooms.ts';
 
 test('the five rooms retain their order and request their own distinct frame', () => {
   assert.deepEqual(MUSEUM_ROOM_PRESETS.map(({ id, frameId }) => [id, frameId]), [
-    ['sage', 'sage-contemplativa'], ['ivory', 'ivory-nobile'], ['blue', 'blue-aristocratica'],
-    ['terra', 'terra-pittorica'], ['mineral', 'mineral-rarefatta'],
+    ['sage', 'sage-contemplativa'], ['ivory', 'ivory-nobile'], ['blue', 'mineral-rarefatta'],
+    ['terra', 'terra-pittorica'], ['mineral', 'blue-aristocratica'],
   ]);
   assert.equal(new Set(MUSEUM_ROOM_PRESETS.map(room => room.frameId)).size, 5);
   for (const room of MUSEUM_ROOM_PRESETS) assert.ok(MUSEUM_FRAME_PRESETS[room.frameId]);
@@ -29,23 +31,18 @@ test('the existing date/artwork mapping and inactive-room fallback remain unchan
   assert.equal(getMuseumRoomPreset('2026-10-08', 'fixture', []).id, 'sage');
 });
 
-test('all five rooms resolve to the original gold while every individual variant is inactive', () => {
-  assert.deepEqual(Object.keys(MUSEUM_FRAME_PRESETS).filter(id => MUSEUM_FRAME_PRESETS[id as MuseumFrameId].asset === null),
-    ['ivory-nobile', 'blue-aristocratica', 'terra-pittorica', 'mineral-rarefatta']);
-  for (const id of Object.keys(MUSEUM_FRAME_PRESETS)) {
-    assert.equal(MUSEUM_FRAME_PRESETS[id as MuseumFrameId].active, false);
-    assert.equal(resolveMuseumFrame(id as MuseumFrameId), GOLD_NEOCLASSICAL_FRAME);
-  }
+test('five approved assignments select their frames without fallback while Ivory retains the original gold', () => {
   for (const room of MUSEUM_ROOM_PRESETS) {
-    assert.deepEqual(getMuseumFrameCssVariables(resolveMuseumFrame(room.frameId)), getMuseumFrameCssVariables(GOLD_NEOCLASSICAL_FRAME));
+    assert.equal(MUSEUM_FRAME_PRESETS[room.frameId].active, true);
+    assert.equal(resolveMuseumFrame(room.frameId).id, room.frameId);
   }
+  assert.equal(resolveMuseumFrame('ivory-nobile').asset, GOLD_NEOCLASSICAL_FRAME.asset);
+  assert.deepEqual(getMuseumFrameCssVariables(resolveMuseumFrame('ivory-nobile')), getMuseumFrameCssVariables(GOLD_NEOCLASSICAL_FRAME));
+  assert.equal(new Set(MUSEUM_ROOM_PRESETS.map(room => resolveMuseumFrame(room.frameId).asset.imageUrl)).size, 5);
 });
 
-test('the inactive Sage retains its original 2048px master, geometry and all eight parts', async () => {
-  const definition = MUSEUM_FRAME_PRESETS['sage-contemplativa'];
-  assert.equal(definition.active, false);
-  assert.ok(definition.asset);
-  const frame = { ...definition, asset: definition.asset };
+test('the previous Sage retains its original 2048px master, geometry and all eight parts', async () => {
+  const frame = { id: 'sage-original', label: 'Previous Sage', active: false, asset: ORIGINAL_SAGE_FRAME_ASSET };
   const { asset } = frame;
   const { geometry } = asset;
   const file = (url: string) => new URL(`../public${url}`, import.meta.url).pathname;
@@ -77,11 +74,69 @@ test('the inactive Sage retains its original 2048px master, geometry and all eig
   assert.ok(Object.values(variables).every(value => !value.includes('museum-frame-gold')));
 });
 
-test('the preparation CLI honours an explicit pending frame instead of falling back to gold', () => {
+test('the preparation CLI checks an explicitly selected frame without preparing or falling back to gold', () => {
   const script = new URL('../scripts/prepare-museum-frame.mjs', import.meta.url).pathname;
-  const result = spawnSync(process.execPath, [script, 'mineral-rarefatta', '--check'], { encoding: 'utf8' });
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /La Rarefatta: awaiting its original asset/u);
+  const result = spawnSync(process.execPath, [script, 'mineral-rarefatta', '--lossless', '--check'], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /mineral-rarefatta: source and crop geometry verified; no files written/u);
+});
+
+test('inactive or missing frames still fall back to the intact gold reference', () => {
+  for (const room of MUSEUM_ROOM_PRESETS) {
+    const frame = MUSEUM_FRAME_PRESETS[room.frameId];
+    assert.equal(resolveMuseumFrame(room.frameId, { ...MUSEUM_FRAME_PRESETS, [room.frameId]: { ...frame, active: false } }), GOLD_NEOCLASSICAL_FRAME);
+    assert.equal(resolveMuseumFrame(room.frameId, { ...MUSEUM_FRAME_PRESETS, [room.frameId]: { ...frame, asset: null } }), GOLD_NEOCLASSICAL_FRAME);
+  }
+});
+
+test('all four new frames retain native profiles, lossless prepared rails and transparent artwork openings', async () => {
+  const file = (url: string) => new URL(`../public${url}`, import.meta.url).pathname;
+  for (const id of ['sage-contemplativa', 'blue-aristocratica', 'terra-pittorica', 'mineral-rarefatta'] as MuseumFrameId[]) {
+    const { asset } = resolveMuseumFrame(id);
+    const { geometry } = asset;
+    const { aperture: a, cornerSize: c } = geometry;
+    const master = await sharp(file(asset.imageUrl)).metadata();
+    assert.equal(master.width, geometry.width);
+    assert.equal(master.height, geometry.height);
+    for (const [part, left, top, x, y] of [
+      ['top-left', 0, 0, a.left + 1, a.top + 1],
+      ['top-right', geometry.width - c, 0, a.right - 1, a.top + 1],
+      ['bottom-right', geometry.width - c, geometry.height - c, a.right - 1, a.bottom - 1],
+      ['bottom-left', 0, geometry.height - c, a.left + 1, a.bottom - 1],
+    ] as const) {
+      const { data, info } = await sharp(file(`${asset.partsBaseUrl}/${part}.webp`)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      assert.equal(info.width, c);
+      assert.equal(info.height, c);
+      assert.equal(data[((y - top) * c + x - left) * 4 + 3], 0, `${id}/${part}: no opaque source center covers the artwork`);
+    }
+    for (const [side, horizontal, offset, thickness] of [
+      ['top', true, 0, a.top], ['right', false, a.right, geometry.width - a.right],
+      ['bottom', true, a.bottom, geometry.height - a.bottom], ['left', false, 0, a.left],
+    ] as const) {
+      const { start, end, seamBlendSize } = geometry.rails[side];
+      const region = horizontal ? { left: start, top: offset, width: end - start, height: thickness }
+        : { left: offset, top: start, width: thickness, height: end - start };
+      const source = await sharp(file(asset.imageUrl)).extract(region).removeAlpha().raw().toBuffer();
+      const expected = seamBlendSize === undefined ? source : Buffer.from(makePeriodicRail({ data: source,
+        width: region.width, height: region.height, channels: 3, horizontal, blendSize: seamBlendSize }).data);
+      const actual = await sharp(file(`${asset.partsBaseUrl}/${side}.webp`)).removeAlpha().raw().toBuffer();
+      assert.deepEqual(actual, expected, `${id}/${side}: native profile, optional photographic overlap, no resize or lossy conversion`);
+      assert.ok(start >= c && end <= (horizontal ? geometry.width : geometry.height) - c);
+    }
+  }
+});
+
+test('the three repaired frames preserve every previously prepared corner unchanged', async () => {
+  const file = (url: string) => new URL(`../public${url}`, import.meta.url).pathname;
+  for (const id of ['blue-aristocratica', 'terra-pittorica', 'mineral-rarefatta'] as MuseumFrameId[]) {
+    const { asset } = resolveMuseumFrame(id);
+    assert.ok(asset.partsBaseUrl.endsWith('-continuous'));
+    for (const corner of ['top-left', 'top-right', 'bottom-right', 'bottom-left']) {
+      const current = await readFile(file(`${asset.partsBaseUrl}/${corner}.webp`));
+      const previous = await readFile(file(`${asset.partsBaseUrl.replace(/-continuous$/u, '')}/${corner}.webp`));
+      assert.deepEqual(current, previous, `${id}/${corner}: original ornament and alpha retained byte-for-byte`);
+    }
+  }
 });
 
 test('a completed frame uses its own asset and asymmetric geometry without changing corner proportions', () => {

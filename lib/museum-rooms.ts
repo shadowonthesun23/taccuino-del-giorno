@@ -30,7 +30,7 @@ export const MUSEUM_ROOM_PRESETS: readonly MuseumRoomPreset[] = [
     id: 'blue',
     imageUrl: '/images/museum-room-blue-limestone.webp',
     wallColor: '#506070',
-    frameId: 'blue-aristocratica',
+    frameId: 'mineral-rarefatta',
     active: true,
   },
   {
@@ -44,7 +44,7 @@ export const MUSEUM_ROOM_PRESETS: readonly MuseumRoomPreset[] = [
     id: 'mineral',
     imageUrl: '/images/museum-room-mineral-stone.webp',
     wallColor: '#c9c2b7',
-    frameId: 'mineral-rarefatta',
+    frameId: 'blue-aristocratica',
     active: true,
   },
 ];

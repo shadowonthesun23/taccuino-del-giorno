@@ -1,11 +1,13 @@
 import sharp from 'sharp';
 import { mkdir, readFile } from 'node:fs/promises';
 import { GOLD_NEOCLASSICAL_FRAME, MUSEUM_FRAME_PRESETS } from '../lib/museum-frames.ts';
+import { makePeriodicRail } from './lib/museum-frame-texture.mjs';
 
-// Deterministic crops of the supplied photograph; no synthesized ornament or resizing.
+// Deterministic photographic preparation; no synthesized ornament or resizing.
 // --manifest permits preparing pending assets before activating their room definition.
-// Run: node scripts/prepare-museum-frame.mjs [frame-id] [--manifest asset.json] [--check]
+// Run: node scripts/prepare-museum-frame.mjs [frame-id] [--manifest asset.json] [--lossless] [--check]
 const args = process.argv.slice(2);
+const lossless = args.includes('--lossless');
 const manifestIndex = args.indexOf('--manifest');
 const manifestPath = manifestIndex === -1 ? null : args[manifestIndex + 1];
 if (manifestIndex !== -1 && (!manifestPath || manifestPath.startsWith('--'))) throw new Error('--manifest requires an asset JSON file.');
@@ -35,6 +37,10 @@ for (const [name, crop] of Object.entries(rails)) {
     || crop.start < cornerSize || crop.end > length - cornerSize || crop.start >= crop.end) {
     throw new Error(`${name}: the repeatable rail crop must exclude the corner ornaments.`);
   }
+  if (crop.seamBlendSize !== undefined && (!Number.isInteger(crop.seamBlendSize)
+    || crop.seamBlendSize < 2 || crop.seamBlendSize * 2 >= crop.end - crop.start)) {
+    throw new Error(`${name}: invalid rail seam overlap.`);
+  }
 }
 if (process.argv.includes('--check')) {
   console.log(`${frame.id}: source and crop geometry verified; no files written.`);
@@ -63,18 +69,25 @@ for (const [name, left, top] of [
     }
   }
   await sharp(pixels, { raw: { width: cornerSize, height: cornerSize, channels: 4 } })
-    .webp({ quality: 94, alphaQuality: 100, effort: 6 }).toFile(`${output}/${name}.webp`);
+    .webp({ quality: 94, alphaQuality: 100, effort: 6, lossless }).toFile(`${output}/${name}.webp`);
 }
 
 for (const [name, horizontal, offset, thickness] of [
   ['top', true, 0, aperture.top], ['right', false, aperture.right, info.width - aperture.right],
   ['bottom', true, aperture.bottom, info.height - aperture.bottom], ['left', false, 0, aperture.left],
 ]) {
-  // Each asset supplies its own measured, seam-matched quiet section.
-  const { start, end } = rails[name];
+  // Optional overlap makes plain texture periodic instead of trusting similar ends.
+  const { start, end, seamBlendSize } = rails[name];
   const region = horizontal
     ? { left: start, top: offset, width: end - start, height: thickness }
     : { left: offset, top: start, width: thickness, height: end - start };
-  await sharp(source).extract(region).webp({ quality: 94, effort: 6 }).toFile(`${output}/${name}.webp`);
+  let image = sharp(source).extract(region);
+  if (seamBlendSize !== undefined) {
+    const { data: pixels, info: raw } = await image.raw().toBuffer({ resolveWithObject: true });
+    const periodic = makePeriodicRail({ data: pixels, width: raw.width, height: raw.height,
+      channels: raw.channels, horizontal, blendSize: seamBlendSize });
+    image = sharp(Buffer.from(periodic.data), { raw: { width: periodic.width, height: periodic.height, channels: periodic.channels } });
+  }
+  await image.webp({ quality: 94, effort: 6, lossless }).toFile(`${output}/${name}.webp`);
   console.log(`${name}: ${JSON.stringify(region)}`);
 }
