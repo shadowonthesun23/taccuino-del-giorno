@@ -22,7 +22,7 @@ import PrototypeTools from './PrototypeTools';
 import PrototypeLibrary from './PrototypeLibrary';
 import PrototypePostcard from './PrototypePostcard';
 import PrototypeApod, { usePrototypeApod } from './PrototypeApod';
-import { getPublicMuseumPath } from '@/lib/public-urls';
+import { getPublicMuseumPath, getPublicDayPath } from '@/lib/public-urls';
 import type { SavedCardItem } from '@/lib/types';
 import { usePrototypeLanguage } from './PrototypeLanguage';
 import styles from './prototype.module.css';
@@ -285,7 +285,7 @@ export default function MobileAtlasPrototype({ day, atmosphere = 'originale' }: 
       else if (section) openChapter(section);
       return;
     }
-    startDayNavigation(() => router.push(`/prototipo-mobile?date=${selected}${section ? `#${section}` : ''}`, { scroll: false }));
+    startDayNavigation(() => router.push(`${getPublicDayPath(selected)}${section ? `#${section}` : ''}`, { scroll: false }));
   };
   const openSaved = (item: SavedCardItem) => {
     selectDay(item.date, item.section === 'apod' ? 'cielo' : item.section);
