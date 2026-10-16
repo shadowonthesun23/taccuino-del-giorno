@@ -1,0 +1,38 @@
+.summary { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--rule); text-align: center; }
+.label { margin: 0 0 16px; text-align: left; color: var(--heading-ink); font-family: var(--font-geist-mono),monospace; font-size: 12.5px; font-weight: 500; letter-spacing: .045em; text-transform: uppercase; }
+.faces { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.faces figure { min-width: 0; margin: 0; }
+.faces figcaption { color: var(--muted); font-family: var(--font-geist-mono),monospace; font-size: 11px; margin-top: 8px; }
+.faceFrame { --postcard-paper: #f0e6d4; --postcard-paper-deep: #e6d8c0; --postcard-ink: #2a241d; --postcard-rule: rgba(58,43,28,.27); position: relative; width: 100%; aspect-ratio: 3/2; border-radius: 10px; overflow: hidden; }
+.faceCanvas { position: absolute; width: 720px; height: 480px; top: 0; left: 0; transform: scale(var(--face-scale, .225)); transform-origin: top left; }
+.faceCanvas > :global(.daily-postcard-face) { width: 720px; height: 480px; transform: none !important; }
+.openButton { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 17px; margin-top: 16px; border: 1px solid var(--rule); border-radius: 999px; background: var(--wash); color: var(--accent); font: inherit; font-size: 17px; cursor: pointer; }
+.openButton svg { width: 17px; height: 17px; stroke-width: 1.5; }
+.sheet { position: fixed; inset: auto 12px max(env(safe-area-inset-bottom),var(--keyboard-bottom,12px)); width: min(540px,calc(100% - 24px)); max-width: calc(100% - 24px); max-height: min(88dvh,var(--available-height,88dvh)); margin: 0 auto; padding: 0; border: 1px solid #79665340; border-radius: 24px; overflow: hidden; background: #f3ede3; color: #302820; opacity: 0; transform: translateY(24px); transition: opacity 200ms ease, transform 200ms ease; }
+.sheet[open] { display: flex; flex-direction: column; }
+.sheet[data-visible='true'] { opacity: 1; transform: none; }
+.sheet { --panel-ink: #302820; }
+.sheet[data-theme='dark'] { --panel-ink: #e5dac8; background: #211e19; color: #e5dac8; }
+.sheet::backdrop { background: #12100d70; }
+.header { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-bottom: 1px solid #79665340; }
+.heading { font-size: 20px; font-weight: 400; font-style: italic; margin: 0; }
+.header button { width: 44px; height: 44px; flex: 0 0 44px; border: 1px solid #79665340; border-radius: 50%; color: inherit; background: transparent; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.header button svg { width: 17px; height: 17px; }
+.editor { flex: 1; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; padding: 18px 16px max(20px,env(safe-area-inset-bottom)); }
+.editor :global(.daily-postcard[data-embedded]) { position: static !important; inset: auto !important; width: 100% !important; height: auto !important; display: block !important; opacity: 1 !important; filter: none !important; transform: none !important; transition: none !important; }
+.editor :global(.daily-postcard-dialog) { position: relative; inset: auto; width: 100%; padding: 0; gap: 14px; pointer-events: auto; color: var(--panel-ink); }
+.editor :global(.daily-postcard-stage) { flex: 0 0 auto; align-self: flex-start; width: 720px; max-width: none; height: 480px; zoom: var(--postcard-scale, .44); animation: none !important; transform: none; }
+/* Editing uses the original 720px paper at readable 16px+ input size. Native
+   horizontal scrolling/focus reveals the address; exported geometry is intact. */
+.editor :global([data-editing='true'] .daily-postcard-stage) { zoom: 1; width: 100%; height: 480px; overflow-x: auto; overscroll-behavior-x: contain; }
+.editor :global([data-editing='true'] .daily-postcard-card-motion) { width: 720px; }
+.editor :global(.daily-postcard-face) { border-radius: 18px; }
+.editor :global(.daily-postcard-close) { display: none; }
+.editor :global(.daily-postcard-dialog > .daily-postcard-turn-hint),
+.editor :global(.daily-postcard-dialog > .daily-postcard-edit),
+.editor :global(.daily-postcard-dialog > .daily-postcard-download) { position: static; inset: auto; transform: none; animation: none !important; opacity: 1; min-height: 44px; margin: 0; }
+.editor :global(.daily-postcard-turn-hint) { color: inherit; font-size: 15px; text-align: center; }
+.editor :global(.daily-postcard-dialog > button) { border-radius: 999px !important; cursor: pointer; border: 1px solid #79665360 !important; background: transparent !important; color: var(--panel-ink) !important; box-shadow: none !important; font: inherit; font-size: 17px; padding: 8px 16px; }
+.editor :global(.daily-postcard-dialog > button)::before, .editor :global(.daily-postcard-dialog > button)::after { display: none; }
+.editor :global(.daily-postcard-address-input) { font-size: max(16px,1.05rem); touch-action: manipulation; }
+@media (prefers-reduced-motion: reduce) { .sheet { transition: none; } }

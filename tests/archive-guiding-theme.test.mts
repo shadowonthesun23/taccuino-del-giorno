@@ -20,7 +20,7 @@ test('guiding themes are displayed unchanged, including long sentences; missing 
   assert.equal(getArchiveGuidingTheme(null), null);
   assert.equal(getArchiveGuidingTheme('   '), null);
 
-  const source = readFileSync(new URL('../app/components/NotebookHome.tsx', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../app/components/ArchiveEntries.tsx', import.meta.url), 'utf8');
   assert.match(source, /guidingTheme && <span className="archive-entry-theme">\{guidingTheme\}<\/span>/);
   const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
   const themeRule = css.match(/\.archive-entry-theme\s*\{([^}]+)\}/)?.[1] ?? '';

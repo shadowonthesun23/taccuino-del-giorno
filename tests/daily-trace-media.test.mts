@@ -81,3 +81,12 @@ test('a runtime image failure keeps the valid card in placeholder state', async 
   assert.match(card, /mediaState === 'hidden'/u);
   assert.match(card, /hasImage \? \([\s\S]*?daily-trace-missing/u);
 });
+
+test('the trace card keeps bookmarking and source links without enabling image export', async () => {
+  const card = await readFile(new URL('../app/components/DailyTraceCard.tsx', import.meta.url), 'utf8');
+  const sharedCardProps = card.slice(card.indexOf('<Card'), card.indexOf('>\n      <div className="daily-trace-layout">'));
+  assert.doesNotMatch(sharedCardProps, /\b(?:filename|exportDate)\s*=/u);
+  assert.match(sharedCardProps, /isSaved=\{isSaved\}/u);
+  assert.match(sharedCardProps, /onToggleSaved=\{onToggleSaved\}/u);
+  assert.match(card, /trace\.linkUrl\s*\?\s*\([\s\S]*?target="_blank"[\s\S]*?rel="noopener noreferrer"/u);
+});

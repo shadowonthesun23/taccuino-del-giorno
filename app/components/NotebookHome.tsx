@@ -38,14 +38,17 @@ import type { SaintArtwork } from '@/lib/saint-artwork';
 import type { LanguageCode, SaintArtworkResult, ApodData, DatiTaccuino, DailyTrace, ArchivioItem, SavedSectionId, SavedCardItem, ReadingMedia, ReadingMediaResult } from '@/lib/types';
 import { DAILY_SEAL_COLORS, VISITED_ARCHIVE_STORAGE_KEY, DEFAULT_DAILY_ACCENT, SEAL_COLOR_MAP, notebookNavItems, SHOW_LEGACY_QUOTE_IMAGE_EXPORT } from '@/lib/constants';
 import { t } from '@/lib/translation';
-import { formatDataItaliana, formatDataMultilingua, formatUtcDate, getRomeDateIso, getSavedVisitedDates, getMonthNumber, getDisplayDate, getDayOfYearInfo, getInitials, getSeason, formatExLibrisDate, isSeasonId, getMarginalia, normalizeArchiveText, parseIsoUtc } from '@/lib/date-utils';
+import { formatDataItaliana, formatDataMultilingua, formatUtcDate, getRomeDateIso, getSavedVisitedDates, getDisplayDate, getDayOfYearInfo, getInitials, getSeason, formatExLibrisDate, isSeasonId, getMarginalia, normalizeArchiveText, parseIsoUtc } from '@/lib/date-utils';
 import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, proxiedImageUrl, type ThemeMode } from '@/lib/browser-utils';
 import { getCanonicalBaseUrl, getCanonicalDayUrl, getCanonicalMuseumUrl, getHomeDayEntry, getHomeDayNavigationUrl, parsePublicDayPath, type PublicDayLocation } from '@/lib/public-urls';
 import { isDuplicatePendingDayRequest, scheduleDayArrival, shouldInterceptDayAtlasLogoClick } from '@/lib/day-navigation';
-import { getSavedCards, persistSavedCards, groupByMonth, getArchiveMonthMood, getArchiveRenderGroups, getPublicArchiveItems, getArchiveGuidingTheme, filterArchiveItems, getArchiveSelectionRestorePlan, getArchiveCenteredScrollTop } from '@/lib/archive-utils';
-import ArchivePortrait from './ArchivePortrait';
-import ArchiveAuthorName from './ArchiveAuthorName';
-import { extractTranslatableText, rebuildTranslatedData } from '@/lib/daily-translation';
+import { fetchPublicArchive, groupByMonth, getArchiveRenderGroups, getPublicArchiveItems, filterArchiveItems, getArchiveSelectionRestorePlan, getArchiveCenteredScrollTop } from '@/lib/archive-utils';
+import ArchiveEntries from './ArchiveEntries';
+import SavedCardsList from './SavedCardsList';
+import { useSavedCards } from './useSavedCards';
+import { loadDailyTranslation } from '@/lib/daily-translation-client';
+import { LANGUAGES, THEME_MODE_COPY, SYSTEM_THEME_DESCRIPTION } from './language-config';
+import { useLanguagePreference } from './useLanguagePreference';
 import { sanitizeAuthorDescription } from '@/lib/author-description';
 import { activeAnnotations } from '@/lib/annotations';
 import { sanitizeAuthorWorksCollection } from '@/lib/author-works';
@@ -167,110 +170,9 @@ function getMusicTitleLengthClass(title: string) {
   return 'is-short-title';
 }
 
-interface LanguageConfig {
-  code: LanguageCode;
-  name: string;
-  flag: React.ReactNode;
-}
-
 type DailySurfaceMode = 'postcard' | 'ticket';
 
-const THEME_MODE_COPY: Record<LanguageCode, {
-  label: string;
-  light: string;
-  dark: string;
-  system: string;
-}> = {
-  IT: { label: 'Tema', light: 'Chiaro', dark: 'Scuro', system: 'Sistema' },
-  EN: { label: 'Theme', light: 'Light', dark: 'Dark', system: 'System' },
-  FR: { label: 'Thème', light: 'Clair', dark: 'Sombre', system: 'Système' },
-  DE: { label: 'Thema', light: 'Hell', dark: 'Dunkel', system: 'System' },
-  ES: { label: 'Tema', light: 'Claro', dark: 'Oscuro', system: 'Sistema' },
-  PT: { label: 'Tema', light: 'Claro', dark: 'Escuro', system: 'Sistema' },
-};
-
-const SYSTEM_THEME_DESCRIPTION: Record<LanguageCode, string> = {
-  IT: 'Sistema: segui il tema del dispositivo',
-  EN: 'System: follow the device theme',
-  FR: 'Système : suivre le thème de l’appareil',
-  DE: 'System: dem Gerätedesign folgen',
-  ES: 'Sistema: seguir el tema del dispositivo',
-  PT: 'Sistema: seguir o tema do dispositivo',
-};
-
 const THEME_MODES: ThemeMode[] = ['light', 'dark', 'system'];
-
-const LANGUAGES: LanguageConfig[] = [
-  {
-    code: 'IT',
-    name: 'Italiano',
-    flag: (
-      <svg viewBox="0 0 30 20" className="w-5 h-3.5 select-none opacity-85 saturate-[0.75] contrast-[0.9] rounded-[2px] inline-block shrink-0">
-        <rect width="10" height="20" fill="#4B634E" />
-        <rect x="10" width="10" height="20" fill="#FBF8F2" />
-        <rect x="20" width="10" height="20" fill="#AD4A3F" />
-      </svg>
-    ),
-  },
-  {
-    code: 'EN',
-    name: 'English',
-    flag: (
-      <svg viewBox="0 0 30 20" className="w-5 h-3.5 select-none opacity-85 saturate-[0.75] contrast-[0.9] rounded-[2px] inline-block shrink-0">
-        <rect width="30" height="20" fill="#2B3A54" />
-        <path d="M0,0 L30,20 M30,0 L0,20" stroke="#FBF8F2" strokeWidth="3" />
-        <path d="M0,0 L30,20 M30,0 L0,20" stroke="#AD4A3F" strokeWidth="1" />
-        <path d="M15,0 L15,20 M0,10 L30,10" stroke="#FBF8F2" strokeWidth="5" />
-        <path d="M15,0 L15,20 M0,10 L30,10" stroke="#AD4A3F" strokeWidth="3" />
-      </svg>
-    ),
-  },
-  {
-    code: 'FR',
-    name: 'Français',
-    flag: (
-      <svg viewBox="0 0 30 20" className="w-5 h-3.5 select-none opacity-85 saturate-[0.75] contrast-[0.9] rounded-[2px] inline-block shrink-0">
-        <rect width="10" height="20" fill="#2B3A54" />
-        <rect x="10" width="10" height="20" fill="#FBF8F2" />
-        <rect x="20" width="10" height="20" fill="#AD4A3F" />
-      </svg>
-    ),
-  },
-  {
-    code: 'DE',
-    name: 'Deutsch',
-    flag: (
-      <svg viewBox="0 0 30 20" className="w-5 h-3.5 select-none opacity-85 saturate-[0.75] contrast-[0.9] rounded-[2px] inline-block shrink-0">
-        <rect width="30" height="6.6" fill="#2A2A2A" />
-        <rect y="6.6" width="30" height="6.8" fill="#AD4A3F" />
-        <rect y="13.4" width="30" height="6.6" fill="#C99B49" />
-      </svg>
-    ),
-  },
-  {
-    code: 'ES',
-    name: 'Español',
-    flag: (
-      <svg viewBox="0 0 30 20" className="w-5 h-3.5 select-none opacity-85 saturate-[0.75] contrast-[0.9] rounded-[2px] inline-block shrink-0">
-        <rect width="30" height="5" fill="#AD4A3F" />
-        <rect y="5" width="30" height="10" fill="#C99B49" />
-        <rect y="15" width="30" height="5" fill="#AD4A3F" />
-        <circle cx="8" cy="10" r="1.8" fill="#AD4A3F" />
-      </svg>
-    ),
-  },
-  {
-    code: 'PT',
-    name: 'Português',
-    flag: (
-      <svg viewBox="0 0 30 20" className="w-5 h-3.5 select-none opacity-85 saturate-[0.75] contrast-[0.9] rounded-[2px] inline-block shrink-0">
-        <rect width="12" height="20" fill="#4B634E" />
-        <rect x="12" width="18" height="20" fill="#AD4A3F" />
-        <circle cx="12" cy="10" r="2" fill="#C99B49" />
-      </svg>
-    ),
-  },
-];
 
 const PREFERENCES_COPY = {
   IT: { title: 'Preferenze', language: 'Lingua', appearance: 'Aspetto' },
@@ -390,7 +292,7 @@ function NotebookHomeContent({
       return next ? 'saved' : current === 'saved' ? null : current;
     });
   }, []);
-  const [savedCards, setSavedCards] = useState<SavedCardItem[]>(getSavedCards);
+  const { items: savedCards, toggle: toggleSavedCard, remove: removeSavedCard } = useSavedCards();
   const [popoverPos, setPopoverPos] = useState({ top: 0, right: 16 });
   const [archivePopoverMaxHeight, setArchivePopoverMaxHeight] = useState(ARCHIVE_POPOVER_MAX_HEIGHT);
   const [archivio, setArchivio] = useState<ArchivioItem[]>([]);
@@ -401,7 +303,7 @@ function NotebookHomeContent({
   const [archiveVisibleCount, setArchiveVisibleCount] = useState(ARCHIVE_BATCH_SIZE);
   const [dataSelezionata, setDataSelezionata] = useState<string | null>(null);
   const [requestedDate, setRequestedDate] = useState<string | null | undefined>(initialDay?.date);
-  const [lingua, setLingua] = useState<LanguageCode>(initialLang);
+  const [lingua, setLingua] = useLanguagePreference(initialLang);
   const [traducendo, setTraducendo] = useState(false);
   const [erroreTraduzioni, setErroreTraduzioni] = useState<string | null>(null);
   const [archivioHasScroll, setArchivioHasScroll] = useState(false);
@@ -556,26 +458,6 @@ function NotebookHomeContent({
       const next = new Set(current);
       next.add(dataIso);
       window.localStorage.setItem(VISITED_ARCHIVE_STORAGE_KEY, JSON.stringify(Array.from(next).slice(-120)));
-      return next;
-    });
-  }, []);
-
-  const toggleSavedCard = useCallback((item: Omit<SavedCardItem, 'id' | 'savedAt'>) => {
-    const id = `${item.date}:${item.section}`;
-    setSavedCards((current) => {
-      const exists = current.some((saved) => saved.id === id);
-      const next = exists
-        ? current.filter((saved) => saved.id !== id)
-        : [{ ...item, id, savedAt: Date.now() }, ...current].slice(0, 80);
-      persistSavedCards(next);
-      return next;
-    });
-  }, []);
-
-  const removeSavedCard = useCallback((id: string) => {
-    setSavedCards((current) => {
-      const next = current.filter((saved) => saved.id !== id);
-      persistSavedCards(next);
       return next;
     });
   }, []);
@@ -1043,12 +925,8 @@ function NotebookHomeContent({
     setTraducendo(true);
     setErroreTraduzioni(null);
     try {
-      const testi = extractTranslatableText(dataOriginale);
-      const res = await fetch('/api/traduci', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ testi, targetLang }) });
-      if (!res.ok) throw new Error('Errore nella traduzione.');
-      const { traduzioni } = await res.json();
+      const tradotta = await loadDailyTranslation(dataOriginale, targetLang);
       if (dayRequestId !== latestDayRequestId) return;
-      const tradotta = rebuildTranslatedData(dataOriginale, traduzioni);
       setTranslationsCache(prev => ({ ...prev, [cacheKey]: tradotta }));
       setData(tradotta);
       setLingua(targetLang);
@@ -1057,7 +935,7 @@ function NotebookHomeContent({
     } finally {
       if (dayRequestId === latestDayRequestId) setTraducendo(false);
     }
-  }, [dataOriginale, dataSelezionata, translationsCache]);
+  }, [dataOriginale, dataSelezionata, translationsCache, setLingua]);
 
   useEffect(() => {
     const arrival = pendingDayArrival.current;
@@ -1079,8 +957,7 @@ function NotebookHomeContent({
     }
     const loadTimer = window.setTimeout(() => {
       caricaGiorno(entry.date, false, entry.anchor);
-      fetch('/api/archivio')
-        .then(res => res.ok ? res.json() : [])
+      fetchPublicArchive()
         .then(setArchivio)
         .catch(() => setArchivio([]))
         .finally(() => setArchivioLoading(false));
@@ -1395,53 +1272,10 @@ function NotebookHomeContent({
           ) : archivioFiltrato.length === 0 ? (
             <p className={`archive-empty text-xs italic ${themeClasses.textMuted}`}>{({ IT: 'Nessun risultato trovato.', EN: 'No results found.', FR: 'Aucun résultat trouvé.', DE: 'Keine Ergebnisse gefunden.', ES: 'No se encontraron resultados.', PT: 'Nenhum risultato encontrado.' }[lingua] || 'No results found.')}</p>
           ) : (
-            archiveRenderGroups.map(({ month: mese, items, count, offset }) => {
-              const firstItem = items[0];
-              const monthNumber = getMonthNumber(firstItem.data);
-              const monthMood = getArchiveMonthMood(firstItem.data, lingua);
-
-              return (
-              <div key={mese} className={`archive-month archive-month-${monthNumber}`}>
-                <div className="archive-month-tab">
-                  <span className="archive-month-name">{mese}</span>
-                  <span className="archive-month-count">{count} {({ IT: ['giornata', 'giornate'], EN: ['day', 'days'], FR: ['journée', 'journées'], DE: ['Tag', 'Tage'], ES: ['día', 'días'], PT: ['dia', 'dias'] }[lingua])[count === 1 ? 0 : 1]}</span>
-                  <span className="archive-month-note">{monthMood}</span>
-                </div>
-                <ul className="archive-list">
-                  {items.map((item, index) => {
-                    const isOggi = item.data === oggi;
-                    const isSelezionato = Boolean(dataOriginale) && item.data === (dataOriginale?.data || dataSelezionata || oggi);
-                    const isVisited = visitedArchiveDates.has(item.data);
-                    const guidingTheme = getArchiveGuidingTheme(item.tema_guida);
-                    const entryLabel = [item.autore_giorno, guidingTheme, formatDataItaliana(item.data), isVisited ? 'già consultato' : null]
-                      .filter(Boolean).join(', ');
-                    return (
-                      <li key={item.data}>
-                        <button data-archive-date={item.data} onClick={() => { if (!isSelezionato) caricaGiorno(item.data, Boolean(data)); else closeHomePanel(); }}
-                          aria-label={entryLabel}
-                          aria-current={isSelezionato ? 'date' : undefined}
-                          className={`archive-entry ${
-                            isSelezionato ? 'is-selected text-[#DE6B58]' : isDark ? 'text-[#D2C9B9]' : 'text-[#2A2522]'
-                          } ${isOggi ? 'is-today' : ''} ${isVisited ? 'is-visited' : ''}`}
-                          style={{ '--archive-entry-delay': `${80 + Math.min(index, 7) * 34}ms` } as CSSProperties}>
-                          <ArchivePortrait key={item.foto_autore_url || 'initials'} source={item.foto_autore_url} initials={getInitials(item.autore_giorno).slice(0, 2)} eager={offset + index < 8} position={item.authorArchivePosition} />
-                          <span className="archive-entry-copy">
-                            <ArchiveAuthorName name={item.autore_giorno} />
-                            {guidingTheme && <span className="archive-entry-theme">{guidingTheme}</span>}
-                          </span>
-                          <span className="archive-entry-date">
-                            {archiveDateFormatter.format(new Date(`${item.data}T12:00:00Z`))}
-                            {isOggi && <span className="archive-entry-today">{({ IT: 'Oggi', EN: 'Today', FR: 'Aujourd’hui', DE: 'Heute', ES: 'Hoy', PT: 'Hoje' }[lingua])}</span>}
-                          </span>
-                          <span className="archive-entry-chevron" aria-hidden="true">›</span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-              );
-            })
+            <ArchiveEntries groups={archiveRenderGroups} language={lingua} today={oggi}
+              selectedDate={dataOriginale ? (dataOriginale.data || dataSelezionata || oggi) : undefined}
+              visitedDates={visitedArchiveDates} dateFormatter={archiveDateFormatter} isDark={isDark}
+              onSelect={(date) => { if (date !== (dataOriginale?.data || dataSelezionata || oggi) || !dataOriginale) caricaGiorno(date, Boolean(data)); else closeHomePanel(); }} />
           )}
           {archiveHasOpened && archiveHasMore && <div ref={archiveSentinelRef} className="archive-sentinel" aria-hidden="true" />}
         </div>
@@ -1478,27 +1312,7 @@ function NotebookHomeContent({
           <p>{({ IT: 'Qui ritroverai le schede che vorrai tenere con te.', EN: 'The pages you choose to keep will appear here.', FR: 'Ici vous trouverez les fiches que vous souhaitez conserver.', DE: 'Hier finden Sie die Seiten, die Sie aufbewahren möchten.', ES: 'Aquí encontrarás las fichas que quieras conservar.', PT: 'Aqui você encontrará as páginas que deseja manter.' }[lingua] || 'The pages you choose to keep will appear here.')}</p>
         </div>
       ) : (
-        <ol className="saved-cards-list">
-          {savedCards.map((item) => (
-            <li key={item.id}>
-              <button type="button" className="saved-card-open" onClick={() => openSavedCard(item)}>
-                <span className="saved-card-date">{formatDataItaliana(item.date)}</span>
-                <strong>{item.title}</strong>
-                <span className="saved-card-excerpt">{item.excerpt}</span>
-                {item.source ? <em>{item.source}</em> : null}
-              </button>
-              <button
-                type="button"
-                className="saved-card-remove"
-                onClick={() => removeSavedCard(item.id)}
-                aria-label={`${{ IT: 'Rimuovi', EN: 'Remove', FR: 'Supprimer', DE: 'Entfernen', ES: 'Eliminar', PT: 'Remover' }[lingua] || 'Remove'} ${item.title}`}
-                title={{ IT: 'Rimuovi', EN: 'Remove', FR: 'Supprimer', DE: 'Entfernen', ES: 'Eliminar', PT: 'Remover' }[lingua] || 'Remove'}
-              >
-                <X aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-        </ol>
+        <SavedCardsList items={savedCards} language={lingua} onOpen={openSavedCard} onRemove={removeSavedCard} />
       )}
       <footer>{
         {

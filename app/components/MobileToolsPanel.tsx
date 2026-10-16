@@ -21,7 +21,7 @@ const COPY = {
 const THEME_ICONS = { light: Sun, dark: Moon, system: Monitor };
 
 export default function MobileToolsPanel({ open, handoff, language, theme, languages, themeLabels, systemDescription, translating,
-  triggerRef, onClose, onArchive, onSaved, onLanguage, onTheme }: {
+  triggerRef, onClose, onArchive, onSaved, onLanguage, onTheme, showLanguage = true, showExport = true }: {
   open: boolean;
   handoff: boolean;
   language: LanguageCode;
@@ -36,6 +36,8 @@ export default function MobileToolsPanel({ open, handoff, language, theme, langu
   onSaved: () => void;
   onLanguage: (language: LanguageCode) => void;
   onTheme: (theme: ThemeMode) => void;
+  showLanguage?: boolean;
+  showExport?: boolean;
 }) {
   const [section, setSection] = useState<ToolsSection>('main');
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -176,19 +178,19 @@ export default function MobileToolsPanel({ open, handoff, language, theme, langu
               </section>
               <section className="mobile-tools-group" aria-labelledby="mobile-tools-personalize">
                 <h3 id="mobile-tools-personalize">{copy.personalize}</h3>
-                <button type="button" className="mobile-tools-row" data-tools-section="lang" onClick={() => setSection('lang')}>
+                {showLanguage && <button type="button" className="mobile-tools-row" data-tools-section="lang" onClick={() => setSection('lang')}>
                   <Languages aria-hidden="true" /><span>{copy.language}<small>{selectedLanguage?.name ?? language}</small></span><ChevronRight aria-hidden="true" />
-                </button>
+                </button>}
                 <button type="button" className="mobile-tools-row" data-tools-section="theme" onClick={() => setSection('theme')}>
                   <ThemeIcon aria-hidden="true" /><span>{copy.appearance}<small>{themeLabels[theme]}</small></span><ChevronRight aria-hidden="true" />
                 </button>
               </section>
-              <section className="mobile-tools-group" aria-labelledby="mobile-tools-export">
+              {showExport && <section className="mobile-tools-group" aria-labelledby="mobile-tools-export">
                 <h3 id="mobile-tools-export">{copy.export}</h3>
                 <button type="button" className="mobile-tools-row" data-tools-section="export" onClick={() => setSection('export')}>
                   <FileDown aria-hidden="true" /><span>{copy.export}</span><ChevronRight aria-hidden="true" />
                 </button>
-              </section>
+              </section>}
             </>
           ) : (
             <>

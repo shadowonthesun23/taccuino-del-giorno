@@ -68,5 +68,7 @@ test('rendering filters before search/grouping and today uses exact canonical da
   assert.match(source, /getPublicArchiveItems\(archivio, oggi\)/);
   assert.match(source, /filterArchiveItems\(\s*archivioPubblico, archivioQueryPulita, formatDataItaliana/);
   assert.match(source, /groupByMonth\(archivioFiltrato, lingua\)/);
-  assert.match(source, /const isOggi = item\.data === oggi;/);
+  assert.match(source, /<ArchiveEntries[^>]*today=\{oggi\}/);
+  const entries = readFileSync(new URL('../app/components/ArchiveEntries.tsx', import.meta.url), 'utf8');
+  assert.match(entries, /const isOggi = item\.data === today;/);
 });

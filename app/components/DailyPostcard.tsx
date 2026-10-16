@@ -41,7 +41,7 @@ function fitPostcardAddressText(value: string, textarea: HTMLTextAreaElement) {
   return fittedValue;
 }
 
-const SEASON_LABELS: Record<SeasonId, Record<LanguageCode, string>> = {
+export const SEASON_LABELS: Record<SeasonId, Record<LanguageCode, string>> = {
   spring: { IT: 'Primavera', EN: 'Spring', FR: 'Printemps', DE: 'Frühling', ES: 'Primavera', PT: 'Primavera' },
   summer: { IT: 'Estate', EN: 'Summer', FR: 'Été', DE: 'Sommer', ES: 'Verano', PT: 'Verão' },
   autumn: { IT: 'Autunno', EN: 'Autumn', FR: 'Automne', DE: 'Herbst', ES: 'Otoño', PT: 'Outono' },
@@ -273,7 +273,7 @@ export function PostcardFront({
   );
 }
 
-function PostcardBack({
+export function PostcardBack({
   dataIso,
   lingua,
   sourceUrl,
@@ -472,6 +472,9 @@ export default function DailyPostcard({
   isActive,
   seasonalArtworkOverride,
   initiallyOpen = false,
+  embedded = false,
+  onEmbeddedClose,
+  sourceUrlOverride,
 }: {
   dataIso: string;
   lingua: LanguageCode;
@@ -484,10 +487,14 @@ export default function DailyPostcard({
   isActive: boolean;
   seasonalArtworkOverride?: SeasonalArtwork | null;
   initiallyOpen?: boolean;
+  /** Opt-in host presentation; default public Home behaviour is unchanged. */
+  embedded?: boolean;
+  onEmbeddedClose?: () => void;
+  sourceUrlOverride?: string;
 }) {
   const { playEffect } = useAudio();
-  const [desktopEnabled, setDesktopEnabled] = useState(false);
-  const [isOpen, setIsOpen] = useState(initiallyOpen);
+  const [desktopEnabled, setDesktopEnabled] = useState(embedded);
+  const [isOpen, setIsOpen] = useState(embedded || initiallyOpen);
   const [isClosing, setIsClosing] = useState(false);
   const [isFlipped, setIsFlipped] = useState(false);
   const [dayPermalink, setDayPermalink] = useState('');
@@ -511,13 +518,13 @@ export default function DailyPostcard({
   const seasonalArtwork = seasonalArtworkOverride ?? getLocalizedSeasonalArtwork(getSeasonalArtwork(season, dataIso), lingua);
   const dateLabel = formatBookmarkDate(dataIso, lingua);
   const { day, total } = getDayOfYearInfo(dataIso);
-  const sourceUrl = dayPermalink || seasonalArtwork?.sourceUrl || '/';
+  const sourceUrl = sourceUrlOverride || dayPermalink || seasonalArtwork?.sourceUrl || '/';
   const copy = POSTCARD_COPY[lingua];
 
   useEffect(() => {
     const desktopQuery = window.matchMedia('(min-width: 1180px)');
     const updateDesktopState = () => {
-      const enabled = desktopQuery.matches;
+      const enabled = embedded || desktopQuery.matches;
       setDesktopEnabled(enabled);
       if (!enabled || !isActive) {
         if (postcardClosingTimerRef.current !== null) {
@@ -534,7 +541,7 @@ export default function DailyPostcard({
     updateDesktopState();
     desktopQuery.addEventListener('change', updateDesktopState);
     return () => desktopQuery.removeEventListener('change', updateDesktopState);
-  }, [isActive]);
+  }, [embedded, isActive]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -559,6 +566,7 @@ export default function DailyPostcard({
   }, [desktopEnabled, isActive, playEffect]);
 
   const closePostcard = useCallback(() => {
+    if (embedded) { onEmbeddedClose?.(); return; }
     if (!isOpen || isClosing) return;
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -570,7 +578,7 @@ export default function DailyPostcard({
     }
 
     setIsClosing(true);
-  }, [isClosing, isOpen]);
+  }, [embedded, onEmbeddedClose, isClosing, isOpen]);
 
   useEffect(() => {
     if (!isClosing) return;
@@ -592,13 +600,13 @@ export default function DailyPostcard({
   }, [isClosing]);
 
   useEffect(() => {
-    if (!isOpen || !isActive) return;
+    if (embedded || !isOpen || !isActive) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') closePostcard();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [closePostcard, isActive, isOpen]);
+  }, [embedded, closePostcard, isActive, isOpen]);
 
   const flipPostcard = useCallback(() => {
     playEffect('paperFlip');
@@ -666,6 +674,7 @@ export default function DailyPostcard({
   }, [downloadPostcardFromCard, isClosing, postcardOpen]);
 
   useEffect(() => {
+    if (embedded) return;
     const handleMobilePostcardDownload = (event: Event) => {
       const face = (event as CustomEvent<{ face?: DailyPostcardFace }>).detail?.face;
       if (face !== 'front' && face !== 'back') return;
@@ -681,7 +690,7 @@ export default function DailyPostcard({
 
     window.addEventListener('taccuino:download-postcard', handleMobilePostcardDownload);
     return () => window.removeEventListener('taccuino:download-postcard', handleMobilePostcardDownload);
-  }, [downloadPostcardFromCard, isClosing, postcardOpen]);
+  }, [embedded, downloadPostcardFromCard, isClosing, postcardOpen]);
 
   useEffect(() => {
     if (!mobileExportFace || exportInFlightRef.current) return;
@@ -798,6 +807,8 @@ export default function DailyPostcard({
     <>
       <aside
       className={`daily-postcard ${!isActive ? 'is-inactive' : ''} ${postcardOpen ? 'is-open' : ''} ${isClosing ? 'is-closing' : ''}`}
+      data-embedded={embedded || undefined}
+      data-editing={embedded ? isEditing : undefined}
       data-scene-safe="postcard"
       aria-hidden={!desktopEnabled || !isActive}
       inert={!desktopEnabled || !isActive ? true : undefined}
@@ -817,18 +828,18 @@ export default function DailyPostcard({
         </button>
       ) : null}
 
-      <button
+      {!embedded ? <button
         type="button"
         className={`daily-postcard-modal-backdrop ${postcardOpen ? 'is-open' : ''}`}
         aria-label={copy.close}
         aria-hidden={!postcardOpen}
         tabIndex={postcardOpen ? 0 : -1}
         onClick={closePostcard}
-      />
+      /> : null}
 
       {postcardOpen ? (
         <>
-          <section className="daily-postcard-dialog" role="dialog" aria-modal="true" aria-labelledby="daily-postcard-title">
+          <section className="daily-postcard-dialog" role={embedded ? undefined : 'dialog'} aria-modal={embedded ? undefined : true} aria-labelledby="daily-postcard-title">
             <h2 id="daily-postcard-title" className="sr-only">{copy.dailyPostcard}: {dateLabel}</h2>
             <button type="button" className="daily-postcard-close notebook-action notebook-action-icon" onClick={closePostcard} aria-label={copy.close}>
               <X aria-hidden="true" strokeWidth={1.5} />

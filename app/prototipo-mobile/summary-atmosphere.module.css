@@ -1,0 +1,25 @@
+/* REMOVABLE EXPERIMENT: only the three tagged summary previews.
+   No matching visual rules for originale (also the default/invalid fallback).
+   Original Day Atlas colours: seal sage #6c7d60, seal ochre #ca8e2d,
+   mineral blue #506070. Converted to OKLCH; existing paper stays dominant. */
+.summary:is([data-atmosfera='colore'], [data-atmosfera='schizzi']) {
+  --experiment-sage: oklch(0.5675 0.0478 132.55);
+  --experiment-ochre: oklch(0.6899 0.1298 74.66);
+  --experiment-mineral: oklch(0.4817 0.0325 248.5);
+  --experiment-pigment: 14%;
+}
+.summary:is([data-atmosfera='colore'], [data-atmosfera='schizzi'])[data-atmosfera-theme='dark'] {
+  --experiment-pigment: 22%;
+}
+.summary:is([data-atmosfera='colore'], [data-atmosfera='schizzi']) .poem {
+  background: color-mix(in oklch, var(--experiment-sage) var(--experiment-pigment), var(--sheet));
+}
+.summary:is([data-atmosfera='colore'], [data-atmosfera='schizzi']) .history {
+  background: color-mix(in oklch, var(--experiment-ochre) var(--experiment-pigment), var(--sheet));
+}
+.summary:is([data-atmosfera='colore'], [data-atmosfera='schizzi']) .history h3 {
+  color: color-mix(in oklch, var(--experiment-ochre) 52%, var(--ink));
+}
+.summary:is([data-atmosfera='colore'], [data-atmosfera='schizzi']) .music {
+  background: color-mix(in oklch, var(--experiment-mineral) var(--experiment-pigment), var(--sheet));
+}

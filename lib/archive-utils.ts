@@ -137,4 +137,18 @@ export function persistSavedCards(items: SavedCardItem[]) {
   } catch {
     // The drawer remains usable for the current session when storage is unavailable.
   }
+  window.dispatchEvent(new Event('day-atlas:saved-cards-change'));
+}
+
+export function toggleSavedCardItems(current: SavedCardItem[], item: Omit<SavedCardItem, 'id' | 'savedAt'>, now = Date.now()): SavedCardItem[] {
+  const id = `${item.date}:${item.section}`;
+  return current.some((entry) => entry.id === id)
+    ? current.filter((entry) => entry.id !== id)
+    : [{ ...item, id, savedAt: now }, ...current].slice(0, 80);
+}
+
+export async function fetchPublicArchive(signal?: AbortSignal): Promise<ArchivioItem[]> {
+  const response = await fetch('/api/archivio', { signal });
+  if (!response.ok) throw new Error('Archivio non disponibile.');
+  return response.json();
 }

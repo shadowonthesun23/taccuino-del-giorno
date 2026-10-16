@@ -40,7 +40,8 @@ test('NotebookHome restores by date after selection, preserves search, and does 
   const source = readFileSync(new URL('../app/components/NotebookHome.tsx', import.meta.url), 'utf8');
   assert.match(source, /archiveNavigationDateRef\.current = dataIso/);
   assert.match(source, /archiveRestoreDateRef\.current = archiveNavigationDateRef\.current/);
-  assert.match(source, /data-archive-date=\{item\.data\}/);
+  const entries = readFileSync(new URL('../app/components/ArchiveEntries.tsx', import.meta.url), 'utf8');
+  assert.match(entries, /data-archive-date=\{item\.data\}/);
   assert.match(source, /getArchiveSelectionRestorePlan\(archivioFiltrato, selectedDate/);
   assert.match(source, /getArchiveCenteredScrollTop\(/);
   assert.match(source, /archiveRestoreDateRef\.current = undefined;\s*setArchivioQuery\(event\.target\.value\)/);
