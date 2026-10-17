@@ -6383,8 +6383,10 @@ body.museum-room-open :is(
 
 @keyframes dailyPostcardStageIn {
   from {
-    opacity: 0.18;
-    transform: translate3d(38vw, 16px, 0) scale(0.88) rotate(3.2deg);
+    /* Keep the paper fully visible from the first frame: the previous
+       almost-transparent, far-offscreen start looked like a loading flash. */
+    opacity: 1;
+    transform: translate3d(min(14vw, 160px), 8px, 0) scale(0.965) rotate(1deg);
   }
 
   to {
@@ -6397,8 +6399,10 @@ body.museum-room-open :is(
    closing state can restart it and play the exact same motion in reverse. */
 @keyframes dailyPostcardStageInReverse {
   from {
-    opacity: 0.18;
-    transform: translate3d(38vw, 16px, 0) scale(0.88) rotate(3.2deg);
+    /* Keep the paper fully visible from the first frame: the previous
+       almost-transparent, far-offscreen start looked like a loading flash. */
+    opacity: 1;
+    transform: translate3d(min(14vw, 160px), 8px, 0) scale(0.965) rotate(1deg);
   }
 
   to {
