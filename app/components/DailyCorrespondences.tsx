@@ -1,13 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties, type ComponentPropsWithoutRef } from 'react';
 import './DailyCorrespondencesDesktop.css';
-import Image from 'next/image';
 import { ArrowDown, Binoculars, BookOpen, Church, Eye, Feather, FileText, Flower2, Images, Moon, Music, Palette, PenLine, Pilcrow, Telescope } from 'lucide-react';
 import type { ApodData, DailyTrace, DatiTaccuino, LanguageCode, ReadingMediaResult, SaintArtworkResult } from '@/lib/types';
 import type { SeasonalArtwork } from '@/lib/seasonal-artwork';
 import type { SkyRegion, VisiblePlanet } from '@/lib/visible-planets';
 import { getMoonPhase } from '@/lib/astronomy';
+import { getTavolaMoonPhase } from '@/lib/tavola-moon-phase';
 import { formatBookmarkDate, formatExLibrisDate, getDayOfYearInfo, getInitials } from '@/lib/date-utils';
 import { getImageLoadingProps } from '@/lib/browser-utils';
 import { OPEN_EPHEMERIS_EVENT, SKY_REGION_STORAGE_KEY } from '@/lib/constants';
@@ -23,13 +23,38 @@ import { TypewriterText } from '@/components/ui/Typography';
 import type { EditorialMediaCrops, EditorialMediaOverrides } from '@/lib/editorial-media';
 import { DEFAULT_EDITORIAL_MEDIA_CROP, getEditorialAuthorImage, getEditorialMediaCropImageStyle, getRenderableImageUrl } from '@/lib/editorial-media';
 import PlanetIcon from './PlanetIcon';
+import TavolaSkyIllustration from './TavolaSkyIllustration';
+import { useTavolaPhotoContrast } from './useTavolaPhotoContrast';
 
 const eagerImageProps = getImageLoadingProps(true);
 
+/** Sample each desktop caption without changing mobile or exported cards. */
+function TavolaPhotoButton({ immersive, photoSource, children, ...props }: ComponentPropsWithoutRef<'button'> & {
+  immersive: boolean;
+  photoSource?: string | null;
+}) {
+  const ref = useTavolaPhotoContrast(immersive, photoSource);
+  return (
+    <button ref={immersive ? ref : undefined} {...props}>
+      {children}
+      {immersive && photoSource ? <canvas className="tavola-photo-tone" aria-hidden="true" /> : null}
+    </button>
+  );
+}
+
 /** Photography-only treatment for the experimental desktop Tavola.
  * It is not rendered in the social/export folio. */
-function TavolaProgressiveBlur() {
-  return <span className="tavola-photo-progressive" aria-hidden="true"><span /><span /></span>;
+function TavolaProgressiveBlur({ imageUrl, imageStyle }: { imageUrl: string; imageStyle?: CSSProperties }) {
+  return (
+    <span className="tavola-photo-progressive" aria-hidden="true">
+      {[0, 1].map(layer => (
+        <span key={layer}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- cached copies isolate progressive photo blur from editorial text */}
+          <img src={imageUrl} alt="" draggable={false} style={imageStyle} {...eagerImageProps} />
+        </span>
+      ))}
+    </span>
+  );
 }
 
 function getFirstSentence(text: string) {
@@ -138,6 +163,7 @@ export default function DailyCorrespondences({
   editorialMediaCrops,
   presentation = 'home',
   onOpenStories,
+  onOpenEphemeris,
 }: {
   data: DatiTaccuino;
   trace: DailyTrace | null;
@@ -155,15 +181,17 @@ export default function DailyCorrespondences({
   editorialMediaCrops: EditorialMediaCrops;
   presentation?: 'home' | 'social';
   onOpenStories?: () => void;
+  onOpenEphemeris?: () => void;
 }) {
   const [failedMedia, setFailedMedia] = useState<Set<string>>(() => new Set());
   const [visiblePlanets, setVisiblePlanets] = useState<VisiblePlanet[] | null>(null);
   const [completedAuthorIntro, setCompletedAuthorIntro] = useState<string | null>(null);
   const isSocialPresentation = presentation === 'social';
+  const photoClass = isSocialPresentation ? '' : ' tavola-photo-card';
   const markAuthorIntroComplete = useCallback(() => setCompletedAuthorIntro(data.autore_giorno), [data.autore_giorno]);
   const authorIntroHighlighted = completedAuthorIntro === data.autore_giorno;
   const guidingTheme = normalizeGuidingTheme(data.tema_guida);
-  const moon = getMoonPhase(dataIso);
+  const moon = isSocialPresentation ? getMoonPhase(dataIso) : getTavolaMoonPhase(dataIso);
   const moonLabel = moonLabels[moon.phase]?.[lingua] ?? moonLabels[moon.phase]?.EN ?? t('moon', lingua);
   const { day: dayOfYear, total: totalDays } = getDayOfYearInfo(dataIso);
   const authorImageUrl = getRenderableImageUrl(getEditorialAuthorImage(editorialMedia, data.foto_autore_url));
@@ -172,7 +200,7 @@ export default function DailyCorrespondences({
   const traceImageAvailable = Boolean(traceImageUrl) && !failedMedia.has(traceImageUrl);
   const traceCandidate = hasDailyTrace(trace) ? trace : null;
   const renderableTrace = traceCandidate && traceImageAvailable ? traceCandidate : null;
-  const promoteApodToRight = !isSocialPresentation && !renderableTrace && Boolean(apod);
+  const displayedTrace = renderableTrace ?? (!isSocialPresentation ? traceCandidate : null);
   const musicCoverUrl = getRenderableImageUrl(editorialMedia.musica || musicCover) || null;
   const availableMusicCover = musicCoverUrl && !failedMedia.has(musicCoverUrl)
     ? musicCoverUrl
@@ -237,25 +265,193 @@ export default function DailyCorrespondences({
 
   const openEphemeris = useCallback(() => {
     if (window.matchMedia('(min-width: 1180px)').matches) {
-      window.dispatchEvent(new Event(OPEN_EPHEMERIS_EVENT));
+      if (onOpenEphemeris) onOpenEphemeris();
+      else window.dispatchEvent(new Event(OPEN_EPHEMERIS_EVENT));
       return;
     }
     scrollTo(skyTargetId);
-  }, [scrollTo, skyTargetId]);
+  }, [onOpenEphemeris, scrollTo, skyTargetId]);
+
+  const authorEntry = (
+    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={authorImageAvailable ? authorImageUrl : null} type="button" className={`correspondence-author${photoClass}`} onClick={() => scrollTo('autore')}>
+      <span data-photo-ink={isSocialPresentation ? undefined : 'top'} className="correspondence-author-label">{isSocialPresentation ? <Feather aria-hidden="true" /> : <PenLine aria-hidden="true" />}{t('correspondenceAuthor', lingua)}</span>
+      {authorImageAvailable ? (
+        <span className="correspondence-author-image-frame">
+          {/* eslint-disable-next-line @next/next/no-img-element -- dynamic proxied media must remain usable by the DOM export */}
+          <img
+            draggable={false}
+            src={authorImageUrl}
+            alt=""
+            onError={() => markMediaUnavailable(authorImageUrl)}
+            {...eagerImageProps}
+            style={getEditorialMediaCropImageStyle(authorImageCrop)}
+          />
+        </span>
+      ) : (
+        <span className="correspondence-author-image-frame correspondence-author-empty">{isSocialPresentation ? <Feather aria-hidden="true" /> : <PenLine aria-hidden="true" />}<small>{t('correspondencePortraitUnavailable', lingua)}</small></span>
+      )}
+      {!isSocialPresentation && authorImageAvailable ? <TavolaProgressiveBlur imageUrl={authorImageUrl} imageStyle={getEditorialMediaCropImageStyle(authorImageCrop)} /> : null}
+      <span data-photo-ink={isSocialPresentation ? undefined : 'bottom'} className="correspondence-author-caption">
+        {isSocialPresentation ? <strong>{data.autore_giorno}</strong> : <strong className="tavola-author-name">{data.autore_giorno}</strong>}
+        <em className="correspondence-author-full-description">{authorDescription}</em>
+        <em className="correspondence-author-export-description">{exportAuthorDescription}</em>
+      </span>
+      <ContinueReadingHint lingua={lingua} author />
+    </TavolaPhotoButton>
+  );
+
+  const wordEntry = (
+    <button type="button" className="correspondence-entry correspondence-word" onClick={() => scrollTo('parola')}>
+      <span className="correspondence-entry-label correspondence-word-label-full"><Pilcrow aria-hidden="true" />{t('correspondenceWord', lingua)}</span>
+      <span className="correspondence-entry-label correspondence-word-label-export"><Feather aria-hidden="true" />{lingua === 'IT' ? 'Parola del giorno' : t('correspondenceWord', lingua)}</span>
+      <span className="correspondence-word-content">
+        <span className={wordTypographyClass ? 'correspondence-word-fit-container' : undefined}>
+          <strong className={wordTypographyClass} style={getWordTitleStyle(data.parola_giorno.parola)}>{data.parola_giorno.parola}</strong>
+          <em className="correspondence-word-full-etymology">{getCorrespondenceExcerpt(data.parola_giorno.etimologia, 96)}</em>
+          <em className="correspondence-word-export-etymology">{exportWordEtymology}</em>
+        </span>
+      </span>
+      <ContinueReadingHint lingua={lingua} />
+    </button>
+  );
+
+  const saintEntry = saintOfTheDay ? (
+    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={saintArtworkImageAvailable ? saintArtworkImageUrl : null} type="button" className={`correspondence-entry correspondence-saint${photoClass}`} onClick={() => scrollTo('santi')}>
+      <span data-photo-ink={isSocialPresentation ? undefined : 'top'} className="correspondence-entry-label"><Church aria-hidden="true" />{t('correspondenceSaint', lingua)}</span>
+      <span className="correspondence-entry-content">
+        {saintArtworkImageAvailable ? (
+          <span className="correspondence-media-frame correspondence-saint-image-frame">
+            {/* eslint-disable-next-line @next/next/no-img-element -- dynamic proxied media must remain usable by the DOM export */}
+            <img draggable={false} src={saintArtworkImageUrl} alt="" onError={() => markMediaUnavailable(saintArtworkImageUrl)} {...eagerImageProps} style={getEditorialMediaCropImageStyle(saintImageCrop)} />
+          </span>
+        ) : <span className="correspondence-saint-mark" aria-hidden="true"><Church /></span>}
+        <span data-photo-ink={isSocialPresentation ? undefined : 'bottom'}><strong>{saintOfTheDay.nome}</strong><em className="correspondence-entry-full-copy">{saintOfTheDay.ruolo}</em><em className="correspondence-entry-export-copy">{exportSaintRole}</em></span>
+      </span>
+      {!isSocialPresentation && saintArtworkImageAvailable ? <TavolaProgressiveBlur imageUrl={saintArtworkImageUrl} imageStyle={getEditorialMediaCropImageStyle(saintImageCrop)} /> : null}
+      <ContinueReadingHint lingua={lingua} />
+    </TavolaPhotoButton>
+  ) : null;
+
+  const artworkEntry = displayedTrace ? (
+    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={traceImageAvailable ? traceImageUrl : null} type="button" className={`correspondence-entry correspondence-artwork${photoClass}${!renderableTrace ? ' tavola-trace-fallback' : ''}`} onClick={() => scrollTo('traccia')}>
+      <span data-photo-ink={isSocialPresentation ? undefined : 'top'} className="correspondence-entry-label"><FileText aria-hidden="true" />{t('correspondenceTrace', lingua)}</span>
+      <span className="correspondence-entry-content">
+        {traceImageAvailable ? (
+          /* eslint-disable-next-line @next/next/no-img-element -- dynamic proxied media must remain usable by the DOM export */
+          <img draggable={false} src={traceImageUrl} alt={displayedTrace.title} onError={() => markMediaUnavailable(traceImageUrl)} {...eagerImageProps} />
+        ) : <span className="correspondence-missing-media" aria-hidden="true"><FileText /></span>}
+        <span data-photo-ink={isSocialPresentation ? undefined : 'bottom'}><strong aria-label={displayedTrace.title} title={displayedTrace.title}>{displayedTrace.title}</strong><em className="correspondence-entry-full-copy">{[displayedTrace.type, displayedTrace.source].filter(Boolean).join(' · ')}</em><em className="correspondence-entry-export-copy">{displayedTrace.dateLabel || displayedTrace.type || displayedTrace.source || ''}</em></span>
+      </span>
+      {!isSocialPresentation && traceImageAvailable ? <TavolaProgressiveBlur imageUrl={traceImageUrl} /> : null}
+      <ContinueReadingHint lingua={lingua} />
+    </TavolaPhotoButton>
+  ) : null;
+
+  const musicEntry = (
+    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={availableMusicCover} type="button" className={`correspondence-entry correspondence-music${photoClass}`} onClick={() => scrollTo('musica')}>
+      <span data-photo-ink={isSocialPresentation ? undefined : 'top'} className="correspondence-entry-label"><Music aria-hidden="true" />{t('correspondenceMusic', lingua)}</span>
+      <span className="correspondence-entry-content">
+        {availableMusicCover ? (
+          /* eslint-disable-next-line @next/next/no-img-element -- music cover is a runtime URL and is exported from the DOM */
+          <img draggable={false} src={availableMusicCover} alt="" onError={() => markMediaUnavailable(availableMusicCover)} {...eagerImageProps} />
+        ) : <span className="correspondence-missing-media" title={t('correspondenceMusicCoverUnavailable', lingua)}><Music aria-hidden="true" /></span>}
+        <span data-photo-ink={isSocialPresentation ? undefined : 'bottom'}><strong>{data.musica.brano}</strong><em>{data.musica.autore}</em></span>
+      </span>
+      {!isSocialPresentation && availableMusicCover ? <TavolaProgressiveBlur imageUrl={availableMusicCover} /> : null}
+      <ContinueReadingHint lingua={lingua} />
+    </TavolaPhotoButton>
+  );
+
+  const skyEntry = (
+    <button type="button" className="correspondence-entry correspondence-sky" onClick={openEphemeris}>
+      {!isSocialPresentation ? <TavolaSkyIllustration phase={moon.phase} illumination={moon.illumination} phaseLabel={moonLabel} phaseLabels={moonLabels} lingua={lingua} planets={visiblePlanets?.map(planet => planet.name) ?? null} /> : null}
+      <span className="correspondence-entry-label"><Moon aria-hidden="true" />{t('correspondenceSky', lingua)}</span>
+      <span className="correspondence-entry-content">
+        <span className={`correspondence-moon phase-${moon.phase}`}><MoonPhaseGlyph phase={moon.phase} illumination={moon.illumination} /></span>
+        <span><strong>{moonLabel}</strong><em>{moon.illumination}%</em></span>
+      </span>
+      {visiblePlanets?.length ? (
+        <span className="correspondence-planets" aria-label={t('planets', lingua)}>
+          <span className="correspondence-planets-heading"><Eye aria-hidden="true" />{t('visiblePlanetsInSky', lingua)}</span>
+          {visiblePlanets.map((planet) => (
+            <span key={planet.body} className="correspondence-planet-chip" title={`${planet.name} · ${planet.direction} · ${planet.bestTime} · ${t(planet.viewingAid === 'binoculars-recommended' ? 'binocularsRecommended' : 'nakedEye', lingua)}`}>
+              <PlanetIcon body={planet.body} />
+              <span className="correspondence-planet-aid" aria-label={t(planet.viewingAid === 'binoculars-recommended' ? 'binocularsRecommended' : 'nakedEye', lingua)}>
+                {planet.viewingAid === 'binoculars-recommended' ? <Binoculars aria-hidden="true" /> : <Eye aria-hidden="true" />}
+              </span>
+              <span><strong>{planet.name}</strong><em>{planet.direction} · {planet.bestTime}</em></span>
+            </span>
+          ))}
+        </span>
+      ) : null}
+      <ContinueReadingHint lingua={lingua} />
+    </button>
+  );
+
+  const poemEntry = data.poesia.testo.trim() ? (
+    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={poemImageAvailable ? poemImageUrl : null} type="button" className={`correspondence-reading correspondence-poem${photoClass}`} onClick={() => scrollTo('poesia')}>
+      <span data-photo-ink={isSocialPresentation ? undefined : 'top'} className="correspondence-reading-label"><Feather aria-hidden="true" />{t('correspondencePoem', lingua)}</span>
+      <span className={`correspondence-reading-content${poemImageAvailable ? ' has-image' : ''}`}>
+        {poemImageAvailable ? (
+          <span className="correspondence-media-frame correspondence-poet-image-frame">
+            {/* eslint-disable-next-line @next/next/no-img-element -- dynamic proxied media must remain usable by the DOM export */}
+            <img draggable={false} src={poemImageUrl} alt="" onError={() => markMediaUnavailable(poemImageUrl)} {...eagerImageProps} style={getEditorialMediaCropImageStyle(poetImageCrop)} />
+          </span>
+        ) : null}
+        <span data-photo-ink={isSocialPresentation ? undefined : 'bottom'}><strong>{data.poesia.autore}</strong><em className="correspondence-entry-full-copy">{getCorrespondenceExcerpt(data.poesia.fonte || getFirstSentence(data.poesia.testo), 58)}</em><em className="correspondence-entry-export-copy">{exportPoemSource}</em></span>
+      </span>
+      {!isSocialPresentation && poemImageAvailable ? <TavolaProgressiveBlur imageUrl={poemImageUrl} imageStyle={getEditorialMediaCropImageStyle(poetImageCrop)} /> : null}
+      <ContinueReadingHint lingua={lingua} />
+    </TavolaPhotoButton>
+  ) : null;
+
+  const bibleEntry = (
+    <button type="button" className="correspondence-reading correspondence-bible" onClick={() => scrollTo('bibbia')}>
+      <span className="correspondence-reading-label"><BookOpen aria-hidden="true" />{t('correspondenceBible', lingua)}</span>
+      <span className={`correspondence-reading-content${bibleImageAvailable ? ' has-image' : ''}`}>
+        {bibleImageAvailable ? (
+          /* eslint-disable-next-line @next/next/no-img-element -- dynamic proxied media must remain usable by the DOM export */
+          <img draggable={false} src={bibleImageUrl} alt="" onError={() => markMediaUnavailable(bibleImageUrl)} {...eagerImageProps} />
+        ) : null}
+        <span><strong>{data.bibbia.fonte}</strong><em className="correspondence-entry-full-copy">{getCorrespondenceExcerpt(getFirstSentence(data.bibbia.testo), 58)}</em>{!isSocialPresentation ? <em className="tavola-bible-excerpt">{getCorrespondenceExcerpt(data.bibbia.testo, 240)}</em> : null}<em className="correspondence-entry-export-copy">{getFirstSentence(data.bibbia.testo)}</em></span>
+      </span>
+      <ContinueReadingHint lingua={lingua} />
+    </button>
+  );
 
   const apodEntry = apod ? (
-    <button type="button" className="correspondence-entry correspondence-apod" onClick={() => scrollTo('apod')}>
-      <span className="correspondence-entry-label"><Telescope aria-hidden="true" />{t('correspondenceApod', lingua)}</span>
+    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={apodImageAvailable ? apodImageUrl : null} type="button" className={`correspondence-entry correspondence-apod${photoClass}`} onClick={() => scrollTo('apod')}>
+      <span data-photo-ink={isSocialPresentation ? undefined : 'top'} className="correspondence-entry-label"><Telescope aria-hidden="true" />{t('correspondenceApod', lingua)}</span>
       <span className="correspondence-entry-content">
         {apodImageAvailable ? (
           /* eslint-disable-next-line @next/next/no-img-element -- APOD is proxied dynamic editorial media and must remain available to the DOM export */
           <img draggable={false} src={apodImageUrl} alt="" onError={() => markMediaUnavailable(apodImageUrl)} {...eagerImageProps} />
         ) : <span className="correspondence-missing-media" aria-hidden="true"><Telescope /></span>}
-        <span><strong>{lingua === 'IT' ? apod.title_it : apod.title_en}</strong><em>NASA APOD</em></span>
+        <span data-photo-ink={isSocialPresentation ? undefined : 'bottom'}><strong>{lingua === 'IT' ? apod.title_it : apod.title_en}</strong><em>NASA APOD</em></span>
       </span>
-      {!isSocialPresentation ? <TavolaProgressiveBlur /> : null}
+      {!isSocialPresentation && apodImageAvailable ? <TavolaProgressiveBlur imageUrl={apodImageUrl} /> : null}
       <ContinueReadingHint lingua={lingua} />
-    </button>
+    </TavolaPhotoButton>
+  ) : null;
+
+  // One artwork, one navigation target. On phones this wrapper remains
+  // transparent to the original grid; desktop places it in the closing triptych.
+  const seasonalEntry = seasonalArtwork ? (
+    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={seasonalArtworkImageAvailable ? seasonalArtwork.imageUrl : null} type="button" className={`daily-correspondences-seasonal${photoClass}${isSocialPresentation ? '' : ' tavola-seasonal-card'}`} onClick={openSeasonalArtwork}>
+      <span className="daily-correspondences-seasonal-label daily-correspondences-seasonal-full-label">{t('seasonalArtwork', lingua)}</span>
+      {!isSocialPresentation ? <span data-photo-ink="top" className="tavola-seasonal-label"><Palette aria-hidden="true" />{t('tavolaSeasonalArtwork', lingua)}</span> : null}
+      <span className="daily-correspondences-seasonal-label daily-correspondences-seasonal-export-label">{lingua === 'IT' ? 'L’opera stagionale' : t('seasonalArtwork', lingua)}</span>
+      <span className="daily-correspondences-seasonal-preview" aria-hidden="true">
+        {seasonalArtworkImageAvailable ? (
+          /* eslint-disable-next-line @next/next/no-img-element -- original seasonal media remains available to the DOM export */
+          <img draggable={false} src={seasonalArtwork.imageUrl} alt="" onError={() => markMediaUnavailable(seasonalArtwork.imageUrl)} {...eagerImageProps} />
+        ) : <Palette aria-hidden="true" />}
+      </span>
+      <span data-photo-ink={isSocialPresentation ? undefined : 'bottom'} className="daily-correspondences-seasonal-copy"><strong>{seasonalArtwork.title}</strong><em>{seasonalArtwork.artist}{seasonalArtwork.year ? ` · ${seasonalArtwork.year}` : ''}</em></span>
+      <small>{t('seasonalArtworkOpen', lingua)} <ArrowDown aria-hidden="true" strokeWidth={1.7} /></small>
+      {!isSocialPresentation && seasonalArtworkImageAvailable ? <TavolaProgressiveBlur imageUrl={seasonalArtwork.imageUrl} /> : null}
+      <ContinueReadingHint lingua={lingua} iconOnly />
+    </TavolaPhotoButton>
   ) : null;
 
   return (
@@ -302,164 +498,30 @@ export default function DailyCorrespondences({
           </div>
         ) : null}
 
-        <div className="daily-correspondences-complete-body" data-has-trace={renderableTrace ? 'true' : 'false'} data-promote-apod={promoteApodToRight ? 'true' : 'false'}>
-          <div className="daily-correspondences-grid" data-has-trace={renderableTrace ? 'true' : 'false'}>
-          <button type="button" className="correspondence-author" onClick={() => scrollTo('autore')}>
-            <span className="correspondence-author-label">{isSocialPresentation ? <Feather aria-hidden="true" /> : <PenLine aria-hidden="true" />}{t('correspondenceAuthor', lingua)}</span>
-            {authorImageAvailable ? (
-              <span className="correspondence-author-image-frame">
-                {/* eslint-disable-next-line @next/next/no-img-element -- dynamic proxied media must remain usable by the DOM export */}
-                <img
-                  draggable={false}
-                  src={authorImageUrl}
-                  alt=""
-                  onError={() => markMediaUnavailable(authorImageUrl)}
-                  {...eagerImageProps}
-                  style={getEditorialMediaCropImageStyle(authorImageCrop)}
-                />
-              </span>
-            ) : (
-              <span className="correspondence-author-image-frame correspondence-author-empty">{isSocialPresentation ? <Feather aria-hidden="true" /> : <PenLine aria-hidden="true" />}<small>{t('correspondencePortraitUnavailable', lingua)}</small></span>
-            )}
-            {!isSocialPresentation ? <TavolaProgressiveBlur /> : null}
-            <span className="correspondence-author-caption">
-              {isSocialPresentation ? <strong>{data.autore_giorno}</strong> : <strong className="tavola-author-name">{data.autore_giorno}</strong>}
-              <em className="correspondence-author-full-description">{authorDescription}</em>
-              <em className="correspondence-author-export-description">{exportAuthorDescription}</em>
-            </span>
-            <ContinueReadingHint lingua={lingua} author />
-          </button>
+        <div className="daily-correspondences-complete-body" data-has-trace={renderableTrace ? 'true' : 'false'} data-promote-apod="false">
+          {isSocialPresentation ? (
+            <>
+              <div className="daily-correspondences-grid" data-has-trace={renderableTrace ? 'true' : 'false'}>
+                {authorEntry}{wordEntry}{saintEntry}{artworkEntry}{musicEntry}
+                <div className="daily-correspondences-sky-band">
+                  {skyEntry}{apodEntry}
+                </div>
+              </div>
+              <div className="daily-correspondences-readings">{poemEntry}{bibleEntry}</div>
+              {seasonalEntry}
+            </>
+          ) : (
+            <>
+              {authorEntry}
+              <div className="tavola-side-column tavola-left-column">{wordEntry}{poemEntry}{bibleEntry}</div>
+              <div className="tavola-side-column tavola-right-column" data-has-trace={displayedTrace ? 'true' : 'false'}>{saintEntry}{artworkEntry}{musicEntry}</div>
+              <div className="tavola-closing-band">
+                <div className="daily-correspondences-sky-band">{skyEntry}{apodEntry}</div>
+                {seasonalEntry}
+              </div>
+            </>
+          )}
 
-          <button type="button" className="correspondence-entry correspondence-word" onClick={() => scrollTo('parola')}>
-            <span className="correspondence-entry-label correspondence-word-label-full"><Pilcrow aria-hidden="true" />{t('correspondenceWord', lingua)}</span>
-            <span className="correspondence-entry-label correspondence-word-label-export"><Feather aria-hidden="true" />{lingua === 'IT' ? 'Parola del giorno' : t('correspondenceWord', lingua)}</span>
-            <span className="correspondence-word-content">
-              <span className={wordTypographyClass ? 'correspondence-word-fit-container' : undefined}>
-                <strong className={wordTypographyClass} style={getWordTitleStyle(data.parola_giorno.parola)}>{data.parola_giorno.parola}</strong>
-                <em className="correspondence-word-full-etymology">{getCorrespondenceExcerpt(data.parola_giorno.etimologia, 96)}</em>
-                <em className="correspondence-word-export-etymology">{exportWordEtymology}</em>
-              </span>
-            </span>
-            <ContinueReadingHint lingua={lingua} />
-          </button>
-
-          {saintOfTheDay ? (
-            <button type="button" className="correspondence-entry correspondence-saint" onClick={() => scrollTo('santi')}>
-              <span className="correspondence-entry-label"><Church aria-hidden="true" />{t('correspondenceSaint', lingua)}</span>
-              <span className="correspondence-entry-content">
-                {saintArtworkImageAvailable ? (
-                  <span className="correspondence-media-frame correspondence-saint-image-frame">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- dynamic proxied media must remain usable by the DOM export */}
-                    <img draggable={false} src={saintArtworkImageUrl} alt="" onError={() => markMediaUnavailable(saintArtworkImageUrl)} {...eagerImageProps} style={getEditorialMediaCropImageStyle(saintImageCrop)} />
-                  </span>
-                ) : <span className="correspondence-saint-mark" aria-hidden="true"><Church /></span>}
-                <span><strong>{saintOfTheDay.nome}</strong><em className="correspondence-entry-full-copy">{saintOfTheDay.ruolo}</em><em className="correspondence-entry-export-copy">{exportSaintRole}</em></span>
-              </span>
-              {!isSocialPresentation ? <TavolaProgressiveBlur /> : null}
-              <ContinueReadingHint lingua={lingua} />
-            </button>
-          ) : null}
-
-          {renderableTrace ? (
-            <button type="button" className="correspondence-entry correspondence-artwork" onClick={() => scrollTo('traccia')}>
-              <span className="correspondence-entry-label"><FileText aria-hidden="true" />{t('correspondenceTrace', lingua)}</span>
-              <span className="correspondence-entry-content">
-                {/* eslint-disable-next-line @next/next/no-img-element -- dynamic proxied media must remain usable by the DOM export */}
-                <img draggable={false} src={traceImageUrl} alt={renderableTrace.title} onError={() => markMediaUnavailable(traceImageUrl)} {...eagerImageProps} />
-                <span><strong aria-label={renderableTrace.title} title={renderableTrace.title}>{renderableTrace.title}</strong><em className="correspondence-entry-full-copy">{[renderableTrace.type, renderableTrace.source].filter(Boolean).join(' · ')}</em><em className="correspondence-entry-export-copy">{renderableTrace.dateLabel || renderableTrace.type || renderableTrace.source || ''}</em></span>
-              </span>
-              {!isSocialPresentation ? <TavolaProgressiveBlur /> : null}
-              <ContinueReadingHint lingua={lingua} />
-            </button>
-          ) : null}
-
-          <button type="button" className="correspondence-entry correspondence-music" onClick={() => scrollTo('musica')}>
-            <span className="correspondence-entry-label"><Music aria-hidden="true" />{t('correspondenceMusic', lingua)}</span>
-            <span className="correspondence-entry-content">
-              {availableMusicCover ? (
-                /* eslint-disable-next-line @next/next/no-img-element -- music cover is a runtime URL and is exported from the DOM */
-                <img draggable={false} src={availableMusicCover} alt="" onError={() => markMediaUnavailable(availableMusicCover)} {...eagerImageProps} />
-              ) : <span className="correspondence-missing-media" title={t('correspondenceMusicCoverUnavailable', lingua)}><Music aria-hidden="true" /></span>}
-              <span><strong>{data.musica.brano}</strong><em>{data.musica.autore}</em></span>
-            </span>
-            {!isSocialPresentation ? <TavolaProgressiveBlur /> : null}
-            <ContinueReadingHint lingua={lingua} />
-          </button>
-
-          {promoteApodToRight ? apodEntry : null}
-
-          <div className="daily-correspondences-sky-band">
-          <button type="button" className="correspondence-entry correspondence-sky" onClick={openEphemeris}>
-            <span className="correspondence-entry-label"><Moon aria-hidden="true" />{t('correspondenceSky', lingua)}</span>
-            <span className="correspondence-entry-content">
-              <span className={`correspondence-moon phase-${moon.phase}`}><MoonPhaseGlyph phase={moon.phase} illumination={moon.illumination} /></span>
-              <span><strong>{moonLabel}</strong><em>{moon.illumination}%</em></span>
-            </span>
-            {visiblePlanets?.length ? (
-              <span className="correspondence-planets" aria-label={t('planets', lingua)}>
-                <span className="correspondence-planets-heading"><Eye aria-hidden="true" />{t('visiblePlanetsInSky', lingua)}</span>
-                {visiblePlanets.map((planet) => (
-                  <span key={planet.body} className="correspondence-planet-chip" title={`${planet.name} · ${planet.direction} · ${planet.bestTime} · ${t(planet.viewingAid === 'binoculars-recommended' ? 'binocularsRecommended' : 'nakedEye', lingua)}`}>
-                    <PlanetIcon body={planet.body} />
-                    <span className="correspondence-planet-aid" aria-label={t(planet.viewingAid === 'binoculars-recommended' ? 'binocularsRecommended' : 'nakedEye', lingua)}>
-                      {planet.viewingAid === 'binoculars-recommended' ? <Binoculars aria-hidden="true" /> : <Eye aria-hidden="true" />}
-                    </span>
-                    <span><strong>{planet.name}</strong><em>{planet.direction} · {planet.bestTime}</em></span>
-                  </span>
-                ))}
-              </span>
-            ) : null}
-            <ContinueReadingHint lingua={lingua} />
-          </button>
-
-          {!promoteApodToRight ? apodEntry : null}
-          </div>
-          </div>
-
-          <div className="daily-correspondences-readings">
-          {data.poesia.testo.trim() ? <button type="button" className="correspondence-reading correspondence-poem" onClick={() => scrollTo('poesia')}>
-            <span className="correspondence-reading-label"><Feather aria-hidden="true" />{t('correspondencePoem', lingua)}</span>
-            <span className={`correspondence-reading-content${poemImageAvailable ? ' has-image' : ''}`}>
-              {poemImageAvailable ? (
-                <span className="correspondence-media-frame correspondence-poet-image-frame">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- dynamic proxied media must remain usable by the DOM export */}
-                  <img draggable={false} src={poemImageUrl} alt="" onError={() => markMediaUnavailable(poemImageUrl)} {...eagerImageProps} style={getEditorialMediaCropImageStyle(poetImageCrop)} />
-                </span>
-              ) : null}
-              <span><strong>{data.poesia.autore}</strong><em className="correspondence-entry-full-copy">{getCorrespondenceExcerpt(data.poesia.fonte || getFirstSentence(data.poesia.testo), 58)}</em><em className="correspondence-entry-export-copy">{exportPoemSource}</em></span>
-            </span>
-            {!isSocialPresentation ? <TavolaProgressiveBlur /> : null}
-            <ContinueReadingHint lingua={lingua} />
-          </button> : null}
-          <button type="button" className="correspondence-reading correspondence-bible" onClick={() => scrollTo('bibbia')}>
-            <span className="correspondence-reading-label"><BookOpen aria-hidden="true" />{t('correspondenceBible', lingua)}</span>
-            <span className={`correspondence-reading-content${bibleImageAvailable ? ' has-image' : ''}`}>
-              {bibleImageAvailable ? (
-                /* eslint-disable-next-line @next/next/no-img-element -- dynamic proxied media must remain usable by the DOM export */
-                <img draggable={false} src={bibleImageUrl} alt="" onError={() => markMediaUnavailable(bibleImageUrl)} {...eagerImageProps} />
-              ) : null}
-              <span><strong>{data.bibbia.fonte}</strong><em className="correspondence-entry-full-copy">{getCorrespondenceExcerpt(getFirstSentence(data.bibbia.testo), 58)}</em><em className="correspondence-entry-export-copy">{getFirstSentence(data.bibbia.testo)}</em></span>
-            </span>
-            <ContinueReadingHint lingua={lingua} />
-          </button>
-          </div>
-
-          {seasonalArtwork ? (
-          <button type="button" className="daily-correspondences-seasonal" onClick={openSeasonalArtwork}>
-            <span className="daily-correspondences-seasonal-label daily-correspondences-seasonal-full-label">{t('seasonalArtwork', lingua)}</span>
-            <span className="daily-correspondences-seasonal-label daily-correspondences-seasonal-export-label">{lingua === 'IT' ? 'L’opera stagionale' : t('seasonalArtwork', lingua)}</span>
-            <span className="daily-correspondences-seasonal-preview" aria-hidden="true">
-              {seasonalArtworkImageAvailable ? (
-                /* eslint-disable-next-line @next/next/no-img-element -- the seasonal artwork is local editorial media and must remain available to the DOM export */
-                <img draggable={false} src={seasonalArtwork.imageUrl} alt="" onError={() => markMediaUnavailable(seasonalArtwork.imageUrl)} {...eagerImageProps} />
-              ) : <Palette aria-hidden="true" />}
-            </span>
-            <span className="daily-correspondences-seasonal-copy"><strong>{seasonalArtwork.title}</strong><em>{seasonalArtwork.artist}{seasonalArtwork.year ? ` · ${seasonalArtwork.year}` : ''}</em></span>
-            <small>{t('seasonalArtworkOpen', lingua)} <ArrowDown aria-hidden="true" strokeWidth={1.7} /></small>
-            {!isSocialPresentation ? <TavolaProgressiveBlur /> : null}
-            <ContinueReadingHint lingua={lingua} iconOnly />
-          </button>
-          ) : null}
         </div>
 
         <div className="daily-correspondences-closure">

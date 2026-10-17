@@ -1,528 +1,658 @@
-/*
- * Tavola immersiva — first desktop-only experiment.
- * Isolated from the shared social/export folio, reading cards and mobile home.
- * Switch off by removing `is-immersive-desktop` from the home sheet.
- */
+/* Live desktop Tavola only. Reading cards, phone Home and export folios retain
+   their own materials. Photo layers: image 0 → light blur 1 → local tone 2 → copy 3 → hint 4. */
+.tavola-photo-progressive { display: none; }
+.tavola-photo-tone { display: none; }
+.tavola-trace-fallback { display: none; }
+.tavola-side-column { display: contents; }
+.tavola-sky-illustration { display: none; }
+.tavola-closing-band { display: contents; }
+.tavola-seasonal-label { display: none; }
+.daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-bible .tavola-bible-excerpt { display: none; }
+
 @media (min-width: 1100px) {
-  /* The journal remains 896px wide; only the day's visual atlas spreads out. */
   .daily-correspondences:not(.correspondence-export-frame):has(> .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export)) {
-    width: min(1248px, calc(100vw - 64px));
+    width: clamp(780px, calc(50vw + 140px), 1100px);
     max-width: none;
     margin-left: 50%;
     transform: translateX(-50%);
   }
 
   .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) {
-    padding: clamp(26px, 3.5vw, 46px);
-    border-radius: 13px 10px 15px 11px;
+    --tavola-radius: 20px;
+    --tavola-figure-height: clamp(460px, calc(21.875vw + 180px), 600px);
+    --tavola-gap: clamp(14px, 1.25vw, 22px);
+    --tavola-side-photo-height: clamp(146px, calc(18.75vw - 94px), 200px);
+    --tavola-closing-height: 220px;
+    --tavola-print-shadow: 0 1px 2px -1px oklch(.27 .02 60 / .22), 0 7px 13px -6px oklch(.27 .02 60 / .2);
+    --tavola-print-shadow-hover: 0 2px 3px -1px oklch(.27 .02 60 / .25), 0 9px 16px -7px oklch(.27 .02 60 / .22);
+    --tavola-cardstock-shadow: 0 1px 1px -.5px oklch(.27 .02 60 / .16), 0 5px 10px -6px oklch(.27 .02 60 / .16), inset 0 0 0 1px var(--tavola-paper-line);
+    --tavola-cardstock-shadow-hover: 0 2px 2px -1px oklch(.27 .02 60 / .2), 0 7px 13px -7px oklch(.27 .02 60 / .18), inset 0 0 0 1px var(--tavola-paper-line);
+    --tavola-rim-top: transparent;
+    --tavola-rim-side: transparent;
+    --tavola-paper: #f3ecde;
+    --tavola-paper-line: rgba(117, 88, 57, .12);
+    --tavola-ink: #40362f;
+    --tavola-muted: #74675f;
+    --tavola-sky-background: url('/images/cielo/sfondi/cielo-light.webp');
+    --tavola-sky-ink: oklch(.32 .035 60);
+    --tavola-sky-muted: oklch(.43 .035 70);
+    --tavola-sky-accent: oklch(.42 .06 70);
+    --tavola-sky-planets-ink: var(--tavola-sky-ink);
+    --tavola-sky-planets-label: var(--tavola-sky-muted);
+    --tavola-sky-open: var(--tavola-sky-accent);
+    --tavola-sky-open-hover: oklch(.29 .055 65);
+    --tavola-sky-pigment: oklch(.56 .055 75);
+    --tavola-sky-wash: oklch(.62 .07 80);
+    --tavola-sky-star: oklch(.47 .05 75);
+    --tavola-sky-grain: oklch(.45 .035 70);
+    --tavola-sky-star-accent: oklch(.51 .065 75);
+    --tavola-moon-shadow: oklch(.52 .04 75);
+    --tavola-moon-shadow-ink: oklch(.83 .045 80);
+    --tavola-moon-ink: oklch(.35 .032 65);
+    --tavola-moon-hatch: oklch(.4 .035 70);
+    padding: clamp(22px, 2vw, 34px);
+    border-radius: 26px;
+
+    &.is-dark {
+      --tavola-print-shadow: 0 2px 3px -1px oklch(0 0 0 / .65), 0 8px 16px -8px oklch(0 0 0 / .45);
+      --tavola-print-shadow-hover: 0 3px 4px -1px oklch(0 0 0 / .68), 0 10px 18px -9px oklch(0 0 0 / .48);
+      --tavola-cardstock-shadow: 0 1px 2px -1px oklch(0 0 0 / .56), 0 6px 12px -7px oklch(0 0 0 / .4), inset 0 0 0 1px var(--tavola-paper-line);
+      --tavola-cardstock-shadow-hover: 0 2px 3px -1px oklch(0 0 0 / .6), 0 8px 15px -8px oklch(0 0 0 / .44), inset 0 0 0 1px var(--tavola-paper-line);
+      --tavola-rim-top: oklch(.82 .025 75 / .11);
+      --tavola-rim-side: oklch(.82 .025 75 / .035);
+      --tavola-paper: #302b25;
+      --tavola-paper-line: rgba(239, 220, 188, .1);
+      --tavola-ink: #eee2d0;
+      --tavola-muted: #c7b8a5;
+      --tavola-sky-background: url('/images/cielo/sfondi/cielo-dark.webp');
+      --tavola-sky-ink: #f1e8d2;
+      --tavola-sky-muted: #c2cbc1;
+      --tavola-sky-accent: #e0cda6;
+      --tavola-sky-planets-ink: #e0e1cc;
+      --tavola-sky-planets-label: #afc0b9;
+      --tavola-sky-open: #d8c59d;
+      --tavola-sky-open-hover: #fff0cb;
+      --tavola-sky-pigment: #4c6668;
+      --tavola-sky-wash: #84968a;
+      --tavola-sky-star: #e7d7ad;
+      --tavola-sky-grain: #c1c3ac;
+      --tavola-sky-star-accent: #cab98e;
+      --tavola-moon-shadow: #25373b;
+      --tavola-moon-shadow-ink: #8a9a91;
+      --tavola-moon-ink: #3e4845;
+      --tavola-moon-hatch: #4c5550;
+    }
+
+    & .daily-correspondences-author-intro {
+      margin-block: 16px 26px;
+    }
+
+    & .daily-correspondences-complete-body[data-promote-apod] {
+      grid-template-areas: 'left author right' 'skyband skyband skyband';
+      grid-template-columns: minmax(0, 26fr) minmax(0, 46fr) minmax(0, 28fr);
+      grid-template-rows: auto auto;
+      gap: var(--tavola-gap);
+    }
+
+    /* The same photographic track bounds the Saint and the Poem. Optional
+       Trace content never reserves a row or changes the closing band. */
+    & .tavola-side-column {
+      display: grid;
+      min-width: 0;
+      min-height: var(--tavola-figure-height);
+      gap: var(--tavola-gap);
+    }
+    & .tavola-left-column { grid-area: left; grid-template-rows: auto minmax(var(--tavola-side-photo-height), 1fr) auto; }
+    & .tavola-right-column { grid-area: right; grid-template-rows: var(--tavola-side-photo-height) auto minmax(0, 1fr); }
+    & .tavola-right-column[data-has-trace='false'] {
+      align-self: center;
+      min-height: 0;
+      grid-template-rows: var(--tavola-side-photo-height) minmax(var(--tavola-side-photo-height), auto);
+    }
+    & .tavola-right-column[data-has-trace='false'] .correspondence-music { min-height: calc(var(--tavola-side-photo-height) + 18px); }
+    & .tavola-left-column:not(:has(.correspondence-poem)),
+    & .tavola-right-column:not(:has(.correspondence-saint)) { grid-template-rows: repeat(2, minmax(0, 1fr)); min-height: 0; align-self: center; }
+    & .tavola-side-column > button {
+      grid-area: auto;
+      align-self: stretch;
+    }
+
+    /* Replace the old pencil rules with one non-interactive rim above the
+       photograph. An inset shadow on the parent would sit behind its image. */
+    & :is(.tavola-photo-card, .correspondence-word, .correspondence-bible, .correspondence-sky)::before {
+      content: none;
+      display: none;
+    }
+
+    & :is(.tavola-photo-card, .tavola-seasonal-card, .correspondence-word, .correspondence-bible, .correspondence-sky) {
+      position: relative;
+      min-width: 0;
+      border: 0;
+      border-radius: var(--tavola-radius);
+      background: var(--tavola-paper);
+      color: var(--tavola-ink);
+      transform: none;
+      text-align: left;
+      transition: none;
+    }
+
+    & :is(.correspondence-entry-label, .correspondence-reading-label, .correspondence-author-label, .daily-correspondences-seasonal-full-label) {
+      display: block;
+      position: relative;
+      z-index: 3;
+      clip: auto;
+      clip-path: none;
+      width: auto;
+      height: auto;
+      max-width: 100%;
+      margin: 0 0 12px;
+      padding: 2px 0;
+      overflow: visible;
+      color: #aa6655;
+      font-family: var(--tavola-section-font), cursive;
+      font-size: clamp(.85rem, 1.03vw, 1rem);
+      font-weight: 400;
+      line-height: 1.55;
+      letter-spacing: 0;
+      text-transform: none;
+      white-space: nowrap;
+      text-overflow: clip;
+    }
+
+    &.is-dark :is(.correspondence-entry-label, .correspondence-reading-label) { color: #d4ad8b; }
+
+    & :is(.correspondence-entry-label, .correspondence-reading-label, .correspondence-author-label) svg {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      margin-right: 6px;
+      vertical-align: -.05em;
+      opacity: .75;
+      stroke-width: 1.5;
+    }
+
+    /* The paper state is complete even after an image fails to load. */
+    & .tavola-photo-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: stretch;
+      align-self: stretch;
+      isolation: isolate;
+      overflow: hidden;
+      min-height: 0;
+      padding: 11px clamp(13px, 1.3vw, 20px) 32px;
+      gap: 5px;
+      --correspondence-hover-ink: var(--tavola-ink);
+    }
+    & .tavola-photo-card > :is(.correspondence-entry-label, .correspondence-reading-label) { margin-bottom: 0; }
+
+    & .tavola-photo-card:has(img) {
+      --tavola-ink: #fff8ed;
+      --tavola-muted: #f2e5d4;
+      --correspondence-hover-ink: var(--tavola-ink);
+      /* No dark backing to bleed through the rounded clip's antialiased edge. */
+      background: transparent;
+      color: var(--tavola-ink);
+      text-shadow: 0 1px 3px #0009;
+    }
+
+    & .tavola-photo-card[data-tavola-photo-measured] { --tavola-shade: 0; }
+
+    /* Frames stay at z=0 in every state; saved crops on the img itself remain
+       authoritative. No filter is ever applied to a text ancestor. */
+    & .tavola-photo-card.correspondence-author:is(:hover, :focus-visible, :active) .correspondence-author-image-frame,
+    & .tavola-photo-card:has(img) :is(.correspondence-author-image-frame, .correspondence-media-frame, .correspondence-entry-content > img, .daily-correspondences-seasonal-preview) {
+      position: absolute;
+      z-index: 0;
+      inset: -1px;
+      display: block;
+      width: calc(100% + 2px);
+      height: calc(100% + 2px);
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      padding: 0;
+      aspect-ratio: auto;
+      object-fit: cover;
+      overflow: visible;
+      border: 0;
+      border-radius: 0;
+      clip-path: none;
+      outline: none;
+      box-shadow: none;
+      background: transparent;
+      transform: none;
+      filter: none;
+      transition: none;
+    }
+
+    & .tavola-photo-card:has(img) :is(.correspondence-author-image-frame, .correspondence-media-frame, .daily-correspondences-seasonal-preview) > img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: none;
+    }
+
+    /* Only preview pixels are cropped; original sources and exports are intact.
+       Dimensions are derived once from the detected embedded paper/album matte. */
+    & .tavola-photo-card[data-tavola-content-crop] :is(.correspondence-entry-content > img, .tavola-photo-progressive > span > img) {
+      inset: auto;
+      left: var(--tavola-content-left);
+      top: var(--tavola-content-top);
+      width: var(--tavola-content-width);
+      height: var(--tavola-content-height);
+      transform: none;
+      object-position: center;
+    }
+
+    & .tavola-photo-card:has(img) .tavola-photo-progressive {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      display: block;
+      overflow: visible;
+      border-radius: 0;
+      clip-path: none;
+      pointer-events: none;
+    }
+
+    /* Framed originals include the existing 1px photographic overscan. Match
+       that coordinate system rather than rescaling the saved editorial crop. */
+    & .tavola-photo-card:has(.correspondence-author-image-frame, .correspondence-media-frame, .daily-correspondences-seasonal-preview) .tavola-photo-progressive {
+      inset: -1px;
+    }
+    & .tavola-photo-card:has(.correspondence-author-image-frame, .correspondence-media-frame, .daily-correspondences-seasonal-preview) .tavola-photo-progressive > span > img {
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Full-height masked copies use the original photo and its saved crop.
+       Filtering actual pixels avoids backdrop-root and rounded-edge differences
+       between WebKit and Chromium. Every text stacking context stays above. */
+    & .tavola-photo-progressive > span {
+      position: absolute;
+      inset: 0;
+      -webkit-mask-image: linear-gradient(transparent 35%, #0005 55%, #000c 80%, #000);
+      mask-image: linear-gradient(transparent 35%, #0005 55%, #000c 80%, #000);
+    }
+
+    & .tavola-photo-progressive > span > img {
+      position: absolute;
+      inset: -1px;
+      width: calc(100% + 2px);
+      height: calc(100% + 2px);
+      /* Embedded-matte preview crops can extend beyond the card. The global
+         image max-width must not squeeze a blurred copy of the same crop. */
+      max-width: none;
+      max-height: none;
+      object-fit: cover;
+      filter: blur(2px);
+    }
+
+    /* A second copy increases blur only towards the lower caption. Both
+       layers retain the original crop and leave text/tone layers untouched. */
+    & .tavola-photo-progressive > span + span {
+      -webkit-mask-image: linear-gradient(transparent 60%, #0004 75%, #000c 90%, #000);
+      mask-image: linear-gradient(transparent 60%, #0004 75%, #000c 90%, #000);
+    }
+    & .tavola-photo-progressive > span + span > img { filter: blur(4px); }
+
+    & .tavola-photo-progressive::after {
+      content: '';
+      position: absolute;
+      z-index: 2;
+      inset: 0;
+      opacity: var(--tavola-shade, 1);
+      background: linear-gradient(180deg, transparent 52%, #17151112 70%, #17151180);
+    }
+
+    & .tavola-photo-card:has(img) > .tavola-photo-tone {
+      display: block;
+      position: absolute;
+      z-index: 2;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    & .tavola-photo-card :is(.correspondence-entry-content, .correspondence-reading-content) {
+      display: flex;
+      flex: 1;
+      align-items: flex-end;
+      position: static;
+      gap: 12px;
+      min-height: 0;
+      grid-template-columns: none;
+    }
+
+    & .tavola-photo-card :is(.correspondence-entry-content, .correspondence-reading-content) > span:last-child {
+      position: relative;
+      z-index: 3;
+      display: grid;
+      width: 100%;
+      min-width: 0;
+      gap: 5px;
+    }
+
+    & .tavola-photo-card :is(.correspondence-entry-content, .correspondence-reading-content) strong {
+      color: var(--tavola-ink);
+      font-size: clamp(1rem, 1.2vw, 1.2rem);
+      font-weight: 400;
+      line-height: 1.14;
+      overflow-wrap: anywhere;
+      text-wrap: balance;
+    }
+
+    & .tavola-photo-card :is(.correspondence-entry-content, .correspondence-reading-content) em:not(.correspondence-entry-export-copy) {
+      display: -webkit-box;
+      overflow: hidden;
+      color: var(--tavola-muted);
+      font-size: clamp(.8rem, .9vw, .9rem);
+      font-weight: 400;
+      line-height: 1.35;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    & .tavola-photo-card:has(img) :is(.correspondence-entry-label, .correspondence-reading-label, .correspondence-author-label, .daily-correspondences-seasonal-full-label) {
+      color: #fff8ed;
+      text-shadow: 0 1px 3px #0009;
+    }
+    & .tavola-photo-card:has(img) :is(.daily-correspondences-seasonal-copy, .daily-correspondences-seasonal-copy em, small) { color: var(--tavola-ink); }
+
+    & .tavola-photo-card .correspondence-entry-export-copy { display: none; }
+    & :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-apod, .correspondence-poem).tavola-photo-card :is(.correspondence-entry-content, .correspondence-reading-content) strong {
+      font-weight: 700;
+      font-synthesis: weight;
+    }
+    & .tavola-right-column :is(.correspondence-artwork, .correspondence-music) .correspondence-entry-content strong {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+    & .tavola-right-column :is(.correspondence-artwork, .correspondence-music) .correspondence-entry-content em:not(.correspondence-entry-export-copy) { -webkit-line-clamp: 1; }
+
+    /* One continuous Figure, with no independently moving inner frame. */
+    & .tavola-photo-card.correspondence-author {
+      height: auto;
+      min-height: var(--tavola-figure-height);
+      padding: 14px clamp(18px, 1.6vw, 26px) 34px;
+    }
+
+    & .tavola-photo-card .correspondence-author-caption {
+      position: relative;
+      z-index: 3;
+      display: grid;
+      justify-items: start;
+      align-self: stretch;
+      max-width: 100%;
+      margin: auto 0 0;
+      padding: 0;
+      gap: 9px;
+      text-align: left;
+    }
+
+    & .tavola-photo-card .correspondence-author-caption .tavola-author-name {
+      color: var(--tavola-ink);
+      font-size: clamp(1.9rem, 2.5vw, 2.75rem);
+      font-weight: 400;
+      line-height: 1.04;
+      letter-spacing: -.02em;
+      overflow-wrap: anywhere;
+      text-wrap: balance;
+    }
+
+    & .tavola-photo-card .correspondence-author-caption .correspondence-author-full-description {
+      color: var(--tavola-ink);
+      display: -webkit-box;
+      max-width: 38ch;
+      font-size: clamp(.93rem, 1.05vw, 1.02rem);
+      font-style: normal;
+      font-weight: 400;
+      line-height: 1.4;
+      text-align: left;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 6;
+    }
+
+    /* White until decoded-image sampling confirms an almost entirely pale
+       caption background. The hook applies the rare dark-ink exception inline. */
+    & .tavola-photo-card.correspondence-author:has(img) .correspondence-author-caption :is(.tavola-author-name, .correspondence-author-full-description) {
+      color: #fff8ed;
+    }
+
+    & .tavola-photo-card.correspondence-author:not(:has(img)) .correspondence-author-empty {
+      position: relative;
+      flex: 1;
+      min-height: 140px;
+      margin-block: 20px;
+      aspect-ratio: auto;
+      color: var(--tavola-muted);
+      background: transparent;
+      box-shadow: none;
+      transform: none;
+      outline: none;
+    }
+
+    /* Paper entries leave breathing room around the portrait. */
+    & :is(.correspondence-word, .correspondence-bible) {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-self: stretch;
+      min-height: 0;
+      padding: 10px clamp(13px, 1.3vw, 20px) 20px;
+      overflow: hidden;
+    }
+
+    & :is(.correspondence-word, .correspondence-bible) :is(.correspondence-entry-label, .correspondence-reading-label) { margin-bottom: 4px; line-height: 1.3; }
+    & :is(.correspondence-word-full-etymology, .correspondence-bible .correspondence-entry-full-copy) {
+      display: -webkit-box;
+      overflow: hidden;
+      color: var(--tavola-muted);
+      font-size: clamp(.81rem, .9vw, .9rem);
+      line-height: 1.3;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+
+    & .correspondence-word-content > span > strong {
+      margin-block: 2px 4px;
+      font-size: clamp(1.65rem, 2.1vw, 2.4rem) !important;
+    }
+
+    & .correspondence-bible .correspondence-reading-content { display: block; }
+    & .correspondence-bible .correspondence-reading-content > img { display: none; }
+    & .correspondence-bible .correspondence-reading-content strong { font-size: clamp(1.12rem, 1.4vw, 1.4rem); color: var(--tavola-ink); }
+    & .correspondence-bible .correspondence-entry-full-copy { display: none; }
+    & .correspondence-bible .tavola-bible-excerpt {
+      display: -webkit-box;
+      overflow: hidden;
+      margin-top: 7px;
+      color: var(--tavola-muted);
+      font-size: clamp(.84rem, .95vw, .94rem);
+      line-height: 1.35;
+      text-wrap: pretty;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+    }
+
+    /* A single closing triptych; the old two-card wrapper remains transparent.
+       Missing media redistributes real tracks rather than leaving empty cells. */
+    & .tavola-closing-band {
+      display: grid;
+      grid-area: skyband;
+      grid-template-columns: minmax(0, 36fr) minmax(0, 24fr) minmax(0, 40fr);
+      align-items: stretch;
+      gap: var(--tavola-gap);
+      min-width: 0;
+      margin-top: 4px;
+    }
+    & .tavola-closing-band:not(:has(.correspondence-apod)),
+    & .tavola-closing-band:not(:has(.tavola-seasonal-card)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    & .daily-correspondences-sky-band { display: contents; }
+    & .daily-correspondences-sky-band :is(.correspondence-sky, .correspondence-apod) {
+      align-self: stretch;
+      min-height: var(--tavola-closing-height);
+      padding: 13px 15px 32px;
+    }
+    & .daily-correspondences-sky-band .correspondence-sky {
+      display: block;
+      padding: 0;
+      overflow: hidden;
+      color: var(--tavola-sky-ink);
+      background: var(--tavola-sky-background);
+      background-color: #eae3d4;
+      background-size: cover;
+      background-position: 35% center;
+      background-repeat: no-repeat;
+    }
+    &.is-dark .daily-correspondences-sky-band .correspondence-sky { background-color: #172139; }
+    & .correspondence-sky > :not(.tavola-sky-illustration) { display: none; }
+    & .correspondence-sky .tavola-sky-illustration {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+      align-items: center;
+      min-height: var(--tavola-closing-height);
+      height: 100%;
+      padding: 12px 13px 12px 2px;
+      gap: 4px;
+      isolation: isolate;
+    }
+    & .tavola-sky-moon { display: grid; place-items: center; min-width: 0; }
+    & .tavola-sky-moon > img { display: block; width: 100%; max-width: 180px; height: auto; aspect-ratio: 1; object-fit: contain; }
+    & .tavola-sky-copy { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding-block: 3px; }
+    & .tavola-sky-title { position: absolute; z-index: 3; top: 13px; left: 15px; font-family: var(--tavola-section-font), cursive; font-size: clamp(.85rem, 1.03vw, 1rem); font-weight: 400; line-height: 1.55; color: var(--tavola-sky-accent); padding-block: 2px; overflow: visible; }
+    & .tavola-sky-title svg { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -.05em; opacity: .75; stroke-width: 1.5; }
+    & .tavola-sky-phase { color: var(--tavola-sky-ink); font-size: clamp(1.3rem, 1.55vw, 1.6rem); font-weight: 400; line-height: 1.05; text-wrap: balance; }
+    & .tavola-sky-illumination { margin-top: 6px; color: var(--tavola-sky-muted); font-family: var(--font-geist-mono), monospace; font-size: .7rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
+    & .tavola-sky-planets { display: grid; gap: 4px; margin-top: 10px; min-height: 32px; color: var(--tavola-sky-planets-ink); }
+    & .tavola-sky-planets > span { font-family: var(--font-geist-mono), monospace; font-size: .625rem; color: var(--tavola-sky-planets-label); line-height: 1.4; letter-spacing: .025em; }
+    & .tavola-sky-planets em { font-size: .94rem; font-weight: 400; font-style: normal; line-height: 1.25; }
+    & .tavola-sky-open { display: flex; gap: 10px; align-items: baseline; margin-top: 12px; color: var(--tavola-sky-open); font-size: .82rem; font-style: italic; line-height: 1.3; }
+    & .tavola-sky-open > span { font-family: var(--font-geist-mono), monospace; font-size: .85rem; font-style: normal; }
+    & .correspondence-sky:is(:hover, :focus-visible) .tavola-sky-open { color: var(--tavola-sky-open-hover); }
+
+    /* Compact photographic windows: a single rounded full-bleed clip, with
+       the existing progressive blur below sharp overlaid captions. */
+    & .tavola-photo-card.tavola-seasonal-card {
+      display: flex;
+      grid-area: auto;
+      align-items: stretch;
+      gap: 5px;
+      min-width: 0;
+      min-height: var(--tavola-closing-height);
+      margin: 0;
+      padding: 13px 14px 13px;
+      overflow: hidden;
+    }
+    & .tavola-seasonal-card :is(.daily-correspondences-seasonal-full-label, .correspondence-read-more) { display: none; }
+    & .tavola-seasonal-card .tavola-seasonal-label {
+      display: block;
+      position: relative;
+      z-index: 3;
+      color: var(--tavola-muted);
+      font-family: var(--tavola-section-font), cursive;
+      font-size: clamp(.85rem, 1.03vw, 1rem);
+      line-height: 1.55;
+      padding-block: 2px;
+      white-space: nowrap;
+    }
+    & .tavola-seasonal-label svg { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -.05em; stroke-width: 1.5; }
+    & .tavola-seasonal-card .daily-correspondences-seasonal-preview img,
+    & .tavola-seasonal-card .tavola-photo-progressive img { object-position: center 46%; }
+    & .tavola-seasonal-card .daily-correspondences-seasonal-copy { position: relative; z-index: 3; grid-area: auto; max-width: none; margin-top: auto; gap: 4px; }
+    & .tavola-seasonal-card .daily-correspondences-seasonal-copy strong { color: var(--tavola-ink); font-size: clamp(1.08rem, 1.3vw, 1.35rem); font-weight: 400; line-height: 1.15; text-wrap: balance; }
+    & .tavola-seasonal-card .daily-correspondences-seasonal-copy em { color: var(--tavola-muted); font-size: .84rem; line-height: 1.3; }
+    & .tavola-seasonal-card > small { position: relative; z-index: 3; grid-area: auto; justify-self: start; align-self: flex-start; color: var(--tavola-muted); font-size: .65rem; line-height: 1.6; letter-spacing: .025em; white-space: normal; }
+
+    & .tavola-photo-card .correspondence-read-more {
+      z-index: 4;
+      color: inherit;
+      text-shadow: inherit;
+    }
+    & :is(.tavola-photo-card, .correspondence-word, .correspondence-bible, .correspondence-sky) .correspondence-read-more-text {
+      inset: auto 16px 10px auto;
+      max-width: calc(100% - 32px);
+      filter: none;
+      transform: none;
+    }
+
+    & :is(.tavola-photo-card, .tavola-seasonal-card, .correspondence-word, .correspondence-bible, .correspondence-sky):focus-visible {
+      outline: 2px solid var(--daily-accent, #b85045);
+      outline-offset: 4px;
+    }
+
+    /* One static depth treatment replaces all legacy outer shadows. Cardstock
+       keeps its quieter contact shadow; photographic pixels stay untouched. */
+    & .daily-correspondences-complete-body :is(.tavola-photo-card, .correspondence-word, .correspondence-bible, .correspondence-sky) {
+      --tavola-rest-shadow: var(--tavola-print-shadow);
+      --tavola-raised-shadow: var(--tavola-print-shadow-hover);
+      box-shadow: var(--tavola-rest-shadow);
+    }
+    & .daily-correspondences-complete-body :is(.correspondence-word, .correspondence-bible) {
+      --tavola-rest-shadow: var(--tavola-cardstock-shadow);
+      --tavola-raised-shadow: var(--tavola-cardstock-shadow-hover);
+    }
+    & .daily-correspondences-complete-body :is(.tavola-photo-card, .correspondence-word, .correspondence-bible, .correspondence-sky)::after {
+      content: '';
+      display: block;
+      position: absolute;
+      z-index: 5;
+      inset: 0;
+      width: auto;
+      height: auto;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: inherit;
+      background: none;
+      opacity: 1;
+      transform: none;
+      box-shadow: inset 0 1px 0 var(--tavola-rim-top), inset 1px 0 0 var(--tavola-rim-side);
+      pointer-events: none;
+    }
+    @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+      & .daily-correspondences-complete-body :is(.tavola-photo-card, .correspondence-word, .correspondence-bible, .correspondence-sky) { transition: transform 320ms cubic-bezier(.22, 1, .36, 1), box-shadow 320ms ease; }
+      & .daily-correspondences-complete-body :is(.tavola-photo-card, .correspondence-word, .correspondence-bible, .correspondence-sky):hover {
+        transform: translateY(-1px);
+        box-shadow: var(--tavola-raised-shadow);
+      }
+    }
   }
 
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .daily-correspondences-author-intro {
-    margin-block: clamp(15px, 2vw, 24px) clamp(28px, 3.2vw, 44px);
+  /* Below the reviewed three-column range, reserve the desk margins rather
+     than squeezing the atlas into the cup. The Figure remains centred. */
+  @media (max-width: 1279px) {
+    .daily-correspondences:not(.correspondence-export-frame):has(> .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export)) {
+      width: min(700px, calc(100vw - 400px));
+    }
+
+    .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) {
+      & .daily-correspondences-complete-body[data-promote-apod] {
+        grid-template-areas: 'author author' 'left right' 'skyband skyband';
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      & .tavola-photo-card.correspondence-author { justify-self: center; width: min(360px, 100%); }
+      & .correspondence-sky .tavola-sky-illustration { padding-right: 15px; gap: 2px; }
+      & .tavola-sky-phase { font-size: 1.3rem; }
+    }
   }
 
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .daily-correspondences-complete-body {
-    grid-template-columns: minmax(0, 27fr) minmax(0, 44fr) minmax(0, 29fr);
-    grid-template-rows: repeat(3, minmax(226px, auto)) auto auto;
-    column-gap: clamp(16px, 1.8vw, 27px);
-    row-gap: clamp(14px, 1.65vw, 22px);
-  }
-
-  /* The Figure is the large central photographic card. No surrounding frame,
-     rounded halo or separate biography below the image. */
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-author,
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export).is-dark .correspondence-author {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: space-between;
-    align-self: stretch;
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    min-height: 730px;
-    padding: 20px clamp(18px, 2.2vw, 30px) 37px;
-    border: 0;
-    border-radius: 9px 7px 10px 8px;
-    background: #554c43;
-    box-shadow: 0 11px 25px -22px rgba(38, 28, 21, .5);
-    color: #fff7eb;
-    text-align: left;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-author:has(img)::after {
-    display: block;
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    background: linear-gradient(180deg, rgba(19, 17, 15, .46), transparent 24%, rgba(20, 17, 14, .03) 44%, rgba(18, 15, 13, .58) 75%, rgba(13, 12, 11, .88));
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-author-image-frame {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    max-width: none;
-    aspect-ratio: auto;
-    overflow: hidden;
-    outline: 0;
-    border-radius: 0;
-    box-shadow: none;
-    transform: none;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-author-image-frame > img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    filter: saturate(.9) contrast(.98);
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-author-label {
-    display: block;
-    position: relative;
-    z-index: 3;
-    clip: auto;
-    clip-path: none;
-    width: 100%;
-    height: auto;
-    padding: 0;
-    margin: 0;
-    overflow: hidden;
-    color: #fff5e9;
-    font-family: var(--tavola-section-font), cursive;
-    font-size: clamp(1rem, 1.25vw, 1.18rem);
-    font-weight: 400;
-    line-height: 1.16;
-    letter-spacing: 0;
-    text-transform: none;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    text-shadow: 0 1px 5px rgba(0, 0, 0, .53);
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-author-label svg {
-    width: 13px;
-    height: 13px;
-    margin-right: 5px;
-    vertical-align: -.05em;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-author-caption {
-    position: relative;
-    z-index: 3;
-    align-self: stretch;
-    display: grid;
-    justify-items: start;
-    gap: 11px;
-    max-width: 100%;
-    padding: 0 0 9px;
-    margin: auto 0 0;
-    color: #fff9f0;
-    text-align: left;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-author-caption .tavola-author-name {
-    color: #fffaf3;
-    display: block;
-    font-size: clamp(2.1rem, 3.25vw, 3.25rem);
-    font-weight: 400;
-    line-height: 1.04;
-    letter-spacing: -.02em;
-    text-align: left;
-    text-shadow: 0 2px 9px rgba(0, 0, 0, .55);
-    text-wrap: balance;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-author-caption .correspondence-author-full-description {
-    color: rgba(255, 248, 237, .94);
-    display: -webkit-box;
-    max-width: 41ch;
-    max-height: none;
-    font-size: clamp(.98rem, 1.18vw, 1.1rem);
-    font-style: normal;
-    font-weight: 400;
-    line-height: 1.45;
-    text-align: left;
-    text-shadow: 0 1px 5px rgba(0, 0, 0, .55);
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 5;
-  }
-
-  /* Jane Austen titles: consistently smaller, one line across the atlas. */
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-entry-label, .correspondence-reading-label, .daily-correspondences-seasonal-full-label) {
-    display: block;
-    max-width: 100%;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-family: var(--tavola-section-font), cursive;
-    font-size: clamp(1rem, 1.25vw, 1.18rem);
-    font-weight: 400;
-    letter-spacing: 0;
-    line-height: 1.16;
-    text-transform: none;
-    white-space: nowrap;
-    margin-bottom: 10px;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-entry-label, .correspondence-reading-label) svg {
-    width: 13px;
-    height: 13px;
-    margin-right: 5px;
-    vertical-align: -.05em;
-    opacity: .65;
-    stroke-width: 1.5;
-  }
-
-  /* Two progressively blurred lenses, matching the mobile card treatment.
-     The image remains untouched above the text's lower reading zone. */
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .tavola-photo-progressive {
-    position: absolute;
-    inset: 14% 0 0;
-    display: block;
-    z-index: 2;
-    pointer-events: none;
-    overflow: hidden;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .tavola-photo-progressive > span {
-    position: absolute;
-    inset: 0;
-    display: block;
-    -webkit-backdrop-filter: blur(2px) brightness(.94);
-    backdrop-filter: blur(2px) brightness(.94);
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.12) 26%, rgba(0,0,0,.65) 67%, #000 100%);
-    mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.12) 26%, rgba(0,0,0,.65) 67%, #000 100%);
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .tavola-photo-progressive > span + span {
-    top: 24%;
-    -webkit-backdrop-filter: blur(4px) brightness(.9);
-    backdrop-filter: blur(4px) brightness(.9);
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.38) 40%, #000 100%);
-    mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.38) 40%, #000 100%);
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-word, .correspondence-bible) {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-self: stretch;
-    min-height: 226px;
-    padding: 24px clamp(16px, 1.9vw, 25px);
-    border: 1px solid rgba(124, 94, 65, .14);
-    border-radius: 9px 7px 11px 8px;
-    background: rgba(255, 253, 245, .42);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35);
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export).is-dark :is(.correspondence-word, .correspondence-bible) {
-    background: rgba(239, 220, 188, .035);
-    border-color: rgba(239, 220, 188, .12);
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-word {
-    overflow: hidden !important;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-word-content > span > strong {
-    margin-top: 9px;
-    margin-bottom: 13px;
-    font-size: clamp(2.2rem, 3.25vw, 3.6rem) !important;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-bible .correspondence-reading-content {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-bible .correspondence-reading-content strong {
-    font-size: clamp(1.28rem, 1.65vw, 1.65rem);
-  }
-
-  /* Artwork-bearing satellites are real photographic surfaces, not thumbnails. */
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) {
-    display: flex;
-    flex-direction: column;
-    align-self: stretch;
-    justify-content: space-between;
-    min-height: 226px;
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    padding: 19px clamp(16px, 1.7vw, 23px) 30px;
-    border: 1px solid rgba(38, 29, 21, .12);
-    border-radius: 8px 11px 9px 12px;
-    background: #4a4036;
-    box-shadow: 0 11px 25px -22px rgba(38, 28, 21, .5);
-    color: #fff5e9;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img)::before {
-    display: none;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img)::after {
-    content: '';
-    display: block;
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    background: linear-gradient(180deg, rgba(21, 18, 17, .48) 0%, transparent 35%, rgba(18, 16, 14, .12) 54%, rgba(16, 14, 13, .78) 100%);
-  }
-
-  /* The existing image elements keep their original editorial source and crop. */
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-saint, .correspondence-poem):has(img) .correspondence-media-frame,
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-artwork, .correspondence-music, .correspondence-apod):has(img) .correspondence-entry-content > img {
-    position: absolute;
-    inset: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
-    max-width: none;
-    max-height: none;
-    border-radius: 0;
-    box-shadow: none;
-    outline: 0;
-    transform: none;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-saint, .correspondence-poem):has(img) .correspondence-media-frame > img,
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-artwork, .correspondence-music, .correspondence-apod):has(img) .correspondence-entry-content > img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    filter: saturate(.9) contrast(.98);
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-poem:has(img) .correspondence-media-frame > img,
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-saint:has(img) .correspondence-media-frame > img {
-    object-position: 50% 27%;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) :is(.correspondence-entry-label, .correspondence-reading-label) {
-    color: #fff5e9;
-    z-index: 2;
-    position: relative;
-    text-shadow: 0 1px 5px rgba(0, 0, 0, .48);
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) :is(.correspondence-entry-content, .correspondence-reading-content) {
-    display: flex;
-    flex: 1 1 auto;
-    min-height: 0;
-    align-items: flex-end;
-    gap: 0;
-    grid-template-columns: none;
-    position: static;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) :is(.correspondence-entry-content, .correspondence-reading-content) > span:last-child {
-    position: relative;
-    z-index: 2;
-    display: grid;
-    gap: 7px;
-    width: 100%;
-    padding: 0;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) :is(.correspondence-entry-content, .correspondence-reading-content) strong {
-    color: #fff9f0;
-    font-size: clamp(1.25rem, 1.75vw, 1.8rem);
-    font-weight: 400;
-    line-height: 1.12;
-    text-shadow: 0 1px 6px rgba(0, 0, 0, .5);
-    text-wrap: balance;
-    overflow-wrap: anywhere;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) :is(.correspondence-entry-content, .correspondence-reading-content) em {
-    color: rgba(255, 247, 232, .89);
-    font-size: clamp(.83rem, 1.1vw, .95rem);
-    font-weight: 400;
-    line-height: 1.32;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, .5);
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-poem:has(img) {
-    min-height: 270px;
-  }
-
-  /* No trace? The music occupies the open right-hand slot, not an empty hole. */
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .daily-correspondences-complete-body[data-has-trace='false'][data-promote-apod='false'] .correspondence-music {
-    align-self: stretch;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .daily-correspondences-sky-band {
-    gap: clamp(14px, 1.8vw, 24px);
-    margin-top: 8px;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .daily-correspondences-sky-band :is(.correspondence-sky, .correspondence-apod) {
-    align-self: stretch;
-    min-height: 210px;
-    padding: 20px 22px 30px;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-sky {
-    border: 1px solid rgba(117, 88, 57, .13);
-    border-radius: 10px 8px 10px 8px;
-    background: rgba(146, 151, 150, .07);
-  }
-
-  /* The artwork closes the ecosystem as a wide cinematic painting. */
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .daily-correspondences-seasonal:has(img) {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    align-items: flex-start;
-    min-height: 220px;
-    padding: 20px 26px 27px;
-    margin-top: 10px;
-    isolation: isolate;
-    overflow: hidden;
-    background: #4d493e;
-    border: 0;
-    border-radius: 10px 8px 12px 9px;
-    color: #fff9ee;
-    text-shadow: 0 1px 6px rgba(0, 0, 0, .5);
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .daily-correspondences-seasonal:has(img)::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(180deg, rgba(16, 16, 14, .45), transparent 32%, rgba(11, 13, 10, .15) 60%, rgba(10, 12, 10, .76));
-    pointer-events: none;
-    z-index: 1;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .daily-correspondences-seasonal:has(img) .daily-correspondences-seasonal-preview {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    border-radius: 0;
-    transform: none;
-    box-shadow: none;
-    background: transparent;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .daily-correspondences-seasonal:has(img) .daily-correspondences-seasonal-preview img {
-    height: 100%;
-    width: 100%;
-    object-fit: cover;
-    object-position: center 46%;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .daily-correspondences-seasonal:has(img) :is(.daily-correspondences-seasonal-full-label, .daily-correspondences-seasonal-copy, small) {
-    position: relative;
-    z-index: 2;
-    color: #fff9ee;
-    text-shadow: 0 1px 5px rgba(0, 0, 0, .55);
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .daily-correspondences-seasonal:has(img) .daily-correspondences-seasonal-full-label {
-    margin: 0 0 auto;
-    font-family: var(--tavola-section-font), cursive;
-    font-size: clamp(1rem, 1.25vw, 1.18rem);
-    font-weight: 400;
-    letter-spacing: 0;
-    text-transform: none;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .daily-correspondences-seasonal:has(img) .daily-correspondences-seasonal-copy {
-    margin-top: 78px;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .daily-correspondences-seasonal:has(img) .daily-correspondences-seasonal-copy strong {
-    color: #fff9ee;
-    font-size: clamp(1.45rem, 2.1vw, 2.1rem);
-    font-weight: 400;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .daily-correspondences-seasonal:has(img) .daily-correspondences-seasonal-copy em {
-    color: rgba(255, 247, 232, .87);
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .daily-correspondences-seasonal:has(img) > small {
-    align-self: flex-end;
-    margin-top: -25px;
-    color: rgba(255, 247, 232, .92);
-  }
-
-  /* Previously inherited dark hover ink becomes illegible on photographs.
-     Preserve a steady light ink on hover and on keyboard focus. */
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(
-    .correspondence-saint,
-    .correspondence-artwork,
-    .correspondence-music,
-    .correspondence-poem,
-    .correspondence-apod
-  ):has(img):is(:hover, :focus-visible) :is(.correspondence-entry-content strong, .correspondence-reading-content strong) {
-    color: #fff9f0;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(
-    .correspondence-saint,
-    .correspondence-artwork,
-    .correspondence-music,
-    .correspondence-poem,
-    .correspondence-apod
-  ):has(img):is(:hover, :focus-visible) :is(.correspondence-entry-content em, .correspondence-reading-content em) {
-    color: rgba(255, 247, 232, .89);
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-author:has(img):is(:hover, :focus-visible) :is(.tavola-author-name, .correspondence-author-full-description) {
-    color: #fff9f0;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-author, .correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod, .daily-correspondences-seasonal):has(img) .correspondence-read-more-text {
-    position: absolute;
-    z-index: 3;
-    right: 19px;
-    bottom: 12px;
-    color: #fff5e9;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, .6);
-  }
-
-  /* A discreet invitation, visible to keyboard as well as mouse users. */
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) .correspondence-read-more-text {
-    z-index: 3;
-    color: #fff5e9;
-    right: 19px;
-    bottom: 12px;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, .6);
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-entry, .correspondence-reading, .daily-correspondences-seasonal):focus-visible {
-    outline: 2px solid var(--daily-accent, #b85045);
-    outline-offset: 4px;
-  }
-}
-
-@media (min-width: 1100px) and (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img),
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .daily-correspondences-seasonal:has(img) {
-    transition: transform 280ms cubic-bezier(.22, 1, .36, 1), box-shadow 280ms ease;
-  }
-
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img):hover,
-  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .daily-correspondences-seasonal:has(img):hover {
-    transform: translateY(-3px);
-    box-shadow: 0 16px 34px -23px rgba(33, 28, 22, .54);
+  /* At compact desktop widths the Moon keeps its breathing room. The pair
+     below it still reads as a closing group, never as a panoramic banner. */
+  @media (max-width: 1399px) {
+    .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) {
+      & .tavola-closing-band { grid-template-columns: minmax(0, 40fr) minmax(0, 60fr); }
+      & .tavola-closing-band .correspondence-sky { grid-column: 1 / -1; min-height: var(--tavola-closing-height); }
+      & .correspondence-sky .tavola-sky-illustration { min-height: var(--tavola-closing-height); height: auto; }
+      & .tavola-closing-band:not(:has(.tavola-seasonal-card)) .correspondence-apod { grid-column: 1 / -1; }
+    }
   }
 }

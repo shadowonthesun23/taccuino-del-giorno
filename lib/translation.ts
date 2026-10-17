@@ -1,6 +1,12 @@
 import type { LanguageCode } from './types';
 
 export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
+  tavolaExploreSky: {
+    IT: 'Esplora il cielo', EN: 'Explore the sky', FR: 'Explorer le ciel', DE: 'Den Himmel erkunden', ES: 'Explora el cielo', PT: 'Explorar o céu',
+  },
+  tavolaMoonIlluminated: {
+    IT: 'illuminata', EN: 'illuminated', FR: 'éclairée', DE: 'beleuchtet', ES: 'iluminada', PT: 'iluminada',
+  },
   share: {
     IT: 'Condividi', EN: 'Share', FR: 'Partager', DE: 'Teilen', ES: 'Compartir', PT: 'Partilhar',
   },
@@ -360,6 +366,9 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
   },
   seasonalArtwork: {
     IT: 'L’opera stagionale sullo sfondo', EN: 'The seasonal artwork in the background', FR: 'L’œuvre saisonnière en arrière-plan', DE: 'Das saisonale Kunstwerk im Hintergrund', ES: 'La obra estacional del fondo', PT: 'A obra sazonal ao fundo'
+  },
+  tavolaSeasonalArtwork: {
+    IT: 'Opera stagionale', EN: 'Seasonal artwork', FR: 'Œuvre saisonnière', DE: 'Saisonales Kunstwerk', ES: 'Obra estacional', PT: 'Obra sazonal'
   },
   seasonalArtworkOpen: {
     IT: 'Entra nella sala dell’opera', EN: 'Enter the artwork room', FR: 'Entrer dans la salle de l’œuvre', DE: 'Den Kunstsaal betreten', ES: 'Entra en la sala de la obra', PT: 'Entrar na sala da obra'
