@@ -6347,6 +6347,13 @@ body.museum-room-open :is(
   }
 }
 
+/* The closed card stays in the DOM so its image and 3D faces can be
+   prepared before the first click, without exposing or focusing the dialog. */
+.daily-postcard-dialog.is-parked {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .daily-postcard-dialog {
   align-items: center;
   display: flex;
@@ -6420,7 +6427,7 @@ body.museum-room-open :is(
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .daily-postcard-stage {
+  .daily-postcard.is-open:not(.is-closing) .daily-postcard-stage {
     animation: dailyPostcardStageIn 740ms cubic-bezier(0.16, 1, 0.3, 1) both;
     will-change: opacity, transform;
   }
