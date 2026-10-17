@@ -254,7 +254,7 @@ export default function DailyCorrespondences({
         <span><strong>{lingua === 'IT' ? apod.title_it : apod.title_en}</strong><em>NASA APOD</em></span>
       </span>
       {!isSocialPresentation ? <TavolaProgressiveBlur /> : null}
-            <ContinueReadingHint lingua={lingua} />
+      <ContinueReadingHint lingua={lingua} />
     </button>
   ) : null;
 
@@ -356,7 +356,7 @@ export default function DailyCorrespondences({
                 <span><strong>{saintOfTheDay.nome}</strong><em className="correspondence-entry-full-copy">{saintOfTheDay.ruolo}</em><em className="correspondence-entry-export-copy">{exportSaintRole}</em></span>
               </span>
               {!isSocialPresentation ? <TavolaProgressiveBlur /> : null}
-            <ContinueReadingHint lingua={lingua} />
+              <ContinueReadingHint lingua={lingua} />
             </button>
           ) : null}
 
@@ -369,7 +369,7 @@ export default function DailyCorrespondences({
                 <span><strong aria-label={renderableTrace.title} title={renderableTrace.title}>{renderableTrace.title}</strong><em className="correspondence-entry-full-copy">{[renderableTrace.type, renderableTrace.source].filter(Boolean).join(' · ')}</em><em className="correspondence-entry-export-copy">{renderableTrace.dateLabel || renderableTrace.type || renderableTrace.source || ''}</em></span>
               </span>
               {!isSocialPresentation ? <TavolaProgressiveBlur /> : null}
-            <ContinueReadingHint lingua={lingua} />
+              <ContinueReadingHint lingua={lingua} />
             </button>
           ) : null}
 
