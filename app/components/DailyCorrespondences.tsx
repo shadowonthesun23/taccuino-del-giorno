@@ -26,6 +26,12 @@ import PlanetIcon from './PlanetIcon';
 
 const eagerImageProps = getImageLoadingProps(true);
 
+/** Photography-only treatment for the experimental desktop Tavola.
+ * It is not rendered in the social/export folio. */
+function TavolaProgressiveBlur() {
+  return <span className="tavola-photo-progressive" aria-hidden="true"><span /><span /></span>;
+}
+
 function getFirstSentence(text: string) {
   return text.match(/^[\s\S]*?[.!?](?=\s|$)/u)?.[0]?.trim() || text.trim();
 }
@@ -247,7 +253,8 @@ export default function DailyCorrespondences({
         ) : <span className="correspondence-missing-media" aria-hidden="true"><Telescope /></span>}
         <span><strong>{lingua === 'IT' ? apod.title_it : apod.title_en}</strong><em>NASA APOD</em></span>
       </span>
-      <ContinueReadingHint lingua={lingua} />
+      {!isSocialPresentation ? <TavolaProgressiveBlur /> : null}
+            <ContinueReadingHint lingua={lingua} />
     </button>
   ) : null;
 
@@ -314,8 +321,9 @@ export default function DailyCorrespondences({
             ) : (
               <span className="correspondence-author-image-frame correspondence-author-empty">{isSocialPresentation ? <Feather aria-hidden="true" /> : <PenLine aria-hidden="true" />}<small>{t('correspondencePortraitUnavailable', lingua)}</small></span>
             )}
+            {!isSocialPresentation ? <TavolaProgressiveBlur /> : null}
             <span className="correspondence-author-caption">
-              {isSocialPresentation ? <strong>{data.autore_giorno}</strong> : null}
+              {isSocialPresentation ? <strong>{data.autore_giorno}</strong> : <strong className="tavola-author-name">{data.autore_giorno}</strong>}
               <em className="correspondence-author-full-description">{authorDescription}</em>
               <em className="correspondence-author-export-description">{exportAuthorDescription}</em>
             </span>
@@ -347,7 +355,8 @@ export default function DailyCorrespondences({
                 ) : <span className="correspondence-saint-mark" aria-hidden="true"><Church /></span>}
                 <span><strong>{saintOfTheDay.nome}</strong><em className="correspondence-entry-full-copy">{saintOfTheDay.ruolo}</em><em className="correspondence-entry-export-copy">{exportSaintRole}</em></span>
               </span>
-              <ContinueReadingHint lingua={lingua} />
+              {!isSocialPresentation ? <TavolaProgressiveBlur /> : null}
+            <ContinueReadingHint lingua={lingua} />
             </button>
           ) : null}
 
@@ -359,7 +368,8 @@ export default function DailyCorrespondences({
                 <img draggable={false} src={traceImageUrl} alt={renderableTrace.title} onError={() => markMediaUnavailable(traceImageUrl)} {...eagerImageProps} />
                 <span><strong aria-label={renderableTrace.title} title={renderableTrace.title}>{renderableTrace.title}</strong><em className="correspondence-entry-full-copy">{[renderableTrace.type, renderableTrace.source].filter(Boolean).join(' · ')}</em><em className="correspondence-entry-export-copy">{renderableTrace.dateLabel || renderableTrace.type || renderableTrace.source || ''}</em></span>
               </span>
-              <ContinueReadingHint lingua={lingua} />
+              {!isSocialPresentation ? <TavolaProgressiveBlur /> : null}
+            <ContinueReadingHint lingua={lingua} />
             </button>
           ) : null}
 
@@ -372,6 +382,7 @@ export default function DailyCorrespondences({
               ) : <span className="correspondence-missing-media" title={t('correspondenceMusicCoverUnavailable', lingua)}><Music aria-hidden="true" /></span>}
               <span><strong>{data.musica.brano}</strong><em>{data.musica.autore}</em></span>
             </span>
+            {!isSocialPresentation ? <TavolaProgressiveBlur /> : null}
             <ContinueReadingHint lingua={lingua} />
           </button>
 
@@ -417,6 +428,7 @@ export default function DailyCorrespondences({
               ) : null}
               <span><strong>{data.poesia.autore}</strong><em className="correspondence-entry-full-copy">{getCorrespondenceExcerpt(data.poesia.fonte || getFirstSentence(data.poesia.testo), 58)}</em><em className="correspondence-entry-export-copy">{exportPoemSource}</em></span>
             </span>
+            {!isSocialPresentation ? <TavolaProgressiveBlur /> : null}
             <ContinueReadingHint lingua={lingua} />
           </button> : null}
           <button type="button" className="correspondence-reading correspondence-bible" onClick={() => scrollTo('bibbia')}>
@@ -444,6 +456,7 @@ export default function DailyCorrespondences({
             </span>
             <span className="daily-correspondences-seasonal-copy"><strong>{seasonalArtwork.title}</strong><em>{seasonalArtwork.artist}{seasonalArtwork.year ? ` · ${seasonalArtwork.year}` : ''}</em></span>
             <small>{t('seasonalArtworkOpen', lingua)} <ArrowDown aria-hidden="true" strokeWidth={1.7} /></small>
+            {!isSocialPresentation ? <TavolaProgressiveBlur /> : null}
             <ContinueReadingHint lingua={lingua} iconOnly />
           </button>
           ) : null}
