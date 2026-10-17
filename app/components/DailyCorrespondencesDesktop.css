@@ -5,7 +5,7 @@
  */
 @media (min-width: 1100px) {
   /* The journal remains 896px wide; only the day's visual atlas spreads out. */
-  .daily-correspondences:not(.correspondence-export-frame):has(> .is-immersive-desktop) {
+  .daily-correspondences:not(.correspondence-export-frame):has(> .daily-correspondences-sheet.is-immersive-desktop) {
     width: min(1248px, calc(100vw - 64px));
     max-width: none;
     margin-left: 50%;
@@ -17,11 +17,11 @@
     border-radius: 13px 10px 15px 11px;
   }
 
-  .is-immersive-desktop .daily-correspondences-author-intro {
+  .daily-correspondences-sheet.is-immersive-desktop .daily-correspondences-author-intro {
     margin-block: clamp(15px, 2vw, 24px) clamp(28px, 3.2vw, 44px);
   }
 
-  .is-immersive-desktop .daily-correspondences-complete-body {
+  .daily-correspondences-sheet.is-immersive-desktop .daily-correspondences-complete-body {
     grid-template-columns: minmax(0, 27fr) minmax(0, 44fr) minmax(0, 29fr);
     grid-template-rows: repeat(3, minmax(226px, auto)) auto auto;
     column-gap: clamp(16px, 1.8vw, 27px);
@@ -29,7 +29,7 @@
   }
 
   /* The hand-drawn figure stays physically and narratively at the centre. */
-  .is-immersive-desktop .correspondence-author {
+  .daily-correspondences-sheet.is-immersive-desktop .correspondence-author {
     align-self: stretch;
     justify-content: center;
     padding: 32px clamp(10px, 1.7vw, 24px) 42px;
@@ -38,25 +38,25 @@
     background: linear-gradient(180deg, transparent 0%, rgba(192, 168, 125, .055) 23%, rgba(192, 168, 125, .095) 53%, transparent 94%);
   }
 
-  .is-immersive-desktop.is-dark .correspondence-author {
+  .daily-correspondences-sheet.is-immersive-desktop.is-dark .correspondence-author {
     border-inline-color: rgba(235, 211, 179, .1);
     background: linear-gradient(180deg, transparent, rgba(229, 203, 165, .035) 45%, transparent);
   }
 
-  .is-immersive-desktop .correspondence-author-image-frame {
+  .daily-correspondences-sheet.is-immersive-desktop .correspondence-author-image-frame {
     width: 100%;
     max-width: 390px;
     border-radius: 6px 5px 8px 6px;
     transform: rotate(-.45deg);
   }
 
-  .is-immersive-desktop .correspondence-author-caption {
+  .daily-correspondences-sheet.is-immersive-desktop .correspondence-author-caption {
     max-width: 38ch;
     gap: 12px;
     padding-top: 25px;
   }
 
-  .is-immersive-desktop .correspondence-author-caption .correspondence-author-full-description {
+  .daily-correspondences-sheet.is-immersive-desktop .correspondence-author-caption .correspondence-author-full-description {
     max-width: 37ch;
     font-size: clamp(1.05rem, 1.2vw, 1.18rem);
     line-height: 1.48;
@@ -64,7 +64,7 @@
   }
 
   /* Script section headings link the photographic atlas to Day Atlas typography. */
-  .is-immersive-desktop :is(.correspondence-entry-label, .correspondence-reading-label, .daily-correspondences-seasonal-full-label) {
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-entry-label, .correspondence-reading-label, .daily-correspondences-seasonal-full-label) {
     font-family: var(--tavola-section-font), cursive;
     font-size: clamp(1.4rem, 2.05vw, 1.78rem);
     font-weight: 400;
@@ -75,14 +75,14 @@
     margin-bottom: 12px;
   }
 
-  .is-immersive-desktop :is(.correspondence-entry-label, .correspondence-reading-label) svg {
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-entry-label, .correspondence-reading-label) svg {
     width: 13px;
     height: 13px;
     opacity: .65;
     stroke-width: 1.5;
   }
 
-  .is-immersive-desktop :is(.correspondence-word, .correspondence-bible) {
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-word, .correspondence-bible) {
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -95,33 +95,33 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35);
   }
 
-  .is-immersive-desktop.is-dark :is(.correspondence-word, .correspondence-bible) {
+  .daily-correspondences-sheet.is-immersive-desktop.is-dark :is(.correspondence-word, .correspondence-bible) {
     background: rgba(239, 220, 188, .035);
     border-color: rgba(239, 220, 188, .12);
   }
 
-  .is-immersive-desktop .correspondence-word {
+  .daily-correspondences-sheet.is-immersive-desktop .correspondence-word {
     overflow: hidden !important;
   }
 
-  .is-immersive-desktop .correspondence-word-content > span > strong {
+  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-word-content > span > strong {
     margin-top: 9px;
     margin-bottom: 13px;
     font-size: clamp(2.2rem, 3.25vw, 3.6rem) !important;
   }
 
-  .is-immersive-desktop .correspondence-bible .correspondence-reading-content {
+  .daily-correspondences-sheet.is-immersive-desktop .correspondence-bible .correspondence-reading-content {
     display: flex;
     align-items: flex-start;
     gap: 12px;
   }
 
-  .is-immersive-desktop .correspondence-bible .correspondence-reading-content strong {
+  .daily-correspondences-sheet.is-immersive-desktop .correspondence-bible .correspondence-reading-content strong {
     font-size: clamp(1.28rem, 1.65vw, 1.65rem);
   }
 
   /* Artwork-bearing satellites are real photographic surfaces, not thumbnails. */
-  .is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) {
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) {
     display: flex;
     flex-direction: column;
     align-self: stretch;
@@ -138,11 +138,11 @@
     color: #fff5e9;
   }
 
-  .is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img)::before {
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img)::before {
     display: none;
   }
 
-  .is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img)::after {
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img)::after {
     content: '';
     display: block;
     position: absolute;
@@ -153,8 +153,8 @@
   }
 
   /* The existing image elements keep their original editorial source and crop. */
-  .is-immersive-desktop :is(.correspondence-saint, .correspondence-poem):has(img) .correspondence-media-frame,
-  .is-immersive-desktop :is(.correspondence-artwork, .correspondence-music, .correspondence-apod):has(img) .correspondence-entry-content > img {
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-saint, .correspondence-poem):has(img) .correspondence-media-frame,
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-artwork, .correspondence-music, .correspondence-apod):has(img) .correspondence-entry-content > img {
     position: absolute;
     inset: 0;
     display: block;
@@ -168,27 +168,27 @@
     transform: none;
   }
 
-  .is-immersive-desktop :is(.correspondence-saint, .correspondence-poem):has(img) .correspondence-media-frame > img,
-  .is-immersive-desktop :is(.correspondence-artwork, .correspondence-music, .correspondence-apod):has(img) .correspondence-entry-content > img {
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-saint, .correspondence-poem):has(img) .correspondence-media-frame > img,
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-artwork, .correspondence-music, .correspondence-apod):has(img) .correspondence-entry-content > img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     filter: saturate(.9) contrast(.98);
   }
 
-  .is-immersive-desktop .correspondence-poem:has(img) .correspondence-media-frame > img,
-  .is-immersive-desktop .correspondence-saint:has(img) .correspondence-media-frame > img {
+  .daily-correspondences-sheet.is-immersive-desktop .correspondence-poem:has(img) .correspondence-media-frame > img,
+  .daily-correspondences-sheet.is-immersive-desktop .correspondence-saint:has(img) .correspondence-media-frame > img {
     object-position: 50% 27%;
   }
 
-  .is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) :is(.correspondence-entry-label, .correspondence-reading-label) {
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) :is(.correspondence-entry-label, .correspondence-reading-label) {
     color: #fff5e9;
     z-index: 2;
     position: relative;
     text-shadow: 0 1px 5px rgba(0, 0, 0, .48);
   }
 
-  .is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) :is(.correspondence-entry-content, .correspondence-reading-content) {
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) :is(.correspondence-entry-content, .correspondence-reading-content) {
     display: flex;
     flex: 1 1 auto;
     min-height: 0;
@@ -198,7 +198,7 @@
     position: static;
   }
 
-  .is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) :is(.correspondence-entry-content, .correspondence-reading-content) > span:last-child {
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) :is(.correspondence-entry-content, .correspondence-reading-content) > span:last-child {
     position: relative;
     z-index: 2;
     display: grid;
@@ -207,7 +207,7 @@
     padding: 0;
   }
 
-  .is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) :is(.correspondence-entry-content, .correspondence-reading-content) strong {
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) :is(.correspondence-entry-content, .correspondence-reading-content) strong {
     color: #fff9f0;
     font-size: clamp(1.25rem, 1.75vw, 1.8rem);
     font-weight: 400;
@@ -217,7 +217,7 @@
     overflow-wrap: anywhere;
   }
 
-  .is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) :is(.correspondence-entry-content, .correspondence-reading-content) em {
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) :is(.correspondence-entry-content, .correspondence-reading-content) em {
     color: rgba(255, 247, 232, .89);
     font-size: clamp(.83rem, 1.1vw, .95rem);
     font-weight: 400;
@@ -229,34 +229,34 @@
     -webkit-line-clamp: 2;
   }
 
-  .is-immersive-desktop .correspondence-poem:has(img) {
+  .daily-correspondences-sheet.is-immersive-desktop .correspondence-poem:has(img) {
     min-height: 270px;
   }
 
   /* No trace? The music occupies the open right-hand slot, not an empty hole. */
-  .is-immersive-desktop .daily-correspondences-complete-body[data-has-trace='false'][data-promote-apod='false'] .correspondence-music {
+  .daily-correspondences-sheet.is-immersive-desktop .daily-correspondences-complete-body[data-has-trace='false'][data-promote-apod='false'] .correspondence-music {
     align-self: stretch;
   }
 
-  .is-immersive-desktop .daily-correspondences-sky-band {
+  .daily-correspondences-sheet.is-immersive-desktop .daily-correspondences-sky-band {
     gap: clamp(14px, 1.8vw, 24px);
     margin-top: 8px;
   }
 
-  .is-immersive-desktop .daily-correspondences-sky-band :is(.correspondence-sky, .correspondence-apod) {
+  .daily-correspondences-sheet.is-immersive-desktop .daily-correspondences-sky-band :is(.correspondence-sky, .correspondence-apod) {
     align-self: stretch;
     min-height: 210px;
     padding: 20px 22px 30px;
   }
 
-  .is-immersive-desktop .correspondence-sky {
+  .daily-correspondences-sheet.is-immersive-desktop .correspondence-sky {
     border: 1px solid rgba(117, 88, 57, .13);
     border-radius: 10px 8px 10px 8px;
     background: rgba(146, 151, 150, .07);
   }
 
   /* The artwork closes the ecosystem as a wide cinematic painting. */
-  .is-immersive-desktop .daily-correspondences-seasonal:has(img) {
+  .daily-correspondences-sheet.is-immersive-desktop .daily-correspondences-seasonal:has(img) {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -273,7 +273,7 @@
     text-shadow: 0 1px 6px rgba(0, 0, 0, .5);
   }
 
-  .is-immersive-desktop .daily-correspondences-seasonal:has(img)::after {
+  .daily-correspondences-sheet.is-immersive-desktop .daily-correspondences-seasonal:has(img)::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -282,7 +282,7 @@
     z-index: 1;
   }
 
-  .is-immersive-desktop .daily-correspondences-seasonal:has(img) .daily-correspondences-seasonal-preview {
+  .daily-correspondences-sheet.is-immersive-desktop .daily-correspondences-seasonal:has(img) .daily-correspondences-seasonal-preview {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -293,21 +293,21 @@
     background: transparent;
   }
 
-  .is-immersive-desktop .daily-correspondences-seasonal:has(img) .daily-correspondences-seasonal-preview img {
+  .daily-correspondences-sheet.is-immersive-desktop .daily-correspondences-seasonal:has(img) .daily-correspondences-seasonal-preview img {
     height: 100%;
     width: 100%;
     object-fit: cover;
     object-position: center 46%;
   }
 
-  .is-immersive-desktop .daily-correspondences-seasonal:has(img) :is(.daily-correspondences-seasonal-full-label, .daily-correspondences-seasonal-copy, small) {
+  .daily-correspondences-sheet.is-immersive-desktop .daily-correspondences-seasonal:has(img) :is(.daily-correspondences-seasonal-full-label, .daily-correspondences-seasonal-copy, small) {
     position: relative;
     z-index: 2;
     color: #fff9ee;
     text-shadow: 0 1px 5px rgba(0, 0, 0, .55);
   }
 
-  .is-immersive-desktop .daily-correspondences-seasonal:has(img) .daily-correspondences-seasonal-full-label {
+  .daily-correspondences-sheet.is-immersive-desktop .daily-correspondences-seasonal:has(img) .daily-correspondences-seasonal-full-label {
     margin: 0 0 auto;
     font-family: var(--tavola-section-font), cursive;
     font-size: clamp(1.5rem, 2.25vw, 2rem);
@@ -316,28 +316,28 @@
     text-transform: none;
   }
 
-  .is-immersive-desktop .daily-correspondences-seasonal:has(img) .daily-correspondences-seasonal-copy {
+  .daily-correspondences-sheet.is-immersive-desktop .daily-correspondences-seasonal:has(img) .daily-correspondences-seasonal-copy {
     margin-top: 78px;
   }
 
-  .is-immersive-desktop .daily-correspondences-seasonal:has(img) .daily-correspondences-seasonal-copy strong {
+  .daily-correspondences-sheet.is-immersive-desktop .daily-correspondences-seasonal:has(img) .daily-correspondences-seasonal-copy strong {
     color: #fff9ee;
     font-size: clamp(1.45rem, 2.1vw, 2.1rem);
     font-weight: 400;
   }
 
-  .is-immersive-desktop .daily-correspondences-seasonal:has(img) .daily-correspondences-seasonal-copy em {
+  .daily-correspondences-sheet.is-immersive-desktop .daily-correspondences-seasonal:has(img) .daily-correspondences-seasonal-copy em {
     color: rgba(255, 247, 232, .87);
   }
 
-  .is-immersive-desktop .daily-correspondences-seasonal:has(img) > small {
+  .daily-correspondences-sheet.is-immersive-desktop .daily-correspondences-seasonal:has(img) > small {
     align-self: flex-end;
     margin-top: -25px;
     color: rgba(255, 247, 232, .92);
   }
 
   /* A discreet invitation, visible to keyboard as well as mouse users. */
-  .is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) .correspondence-read-more-text {
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img) .correspondence-read-more-text {
     z-index: 3;
     color: #fff5e9;
     right: 19px;
@@ -345,20 +345,20 @@
     text-shadow: 0 1px 4px rgba(0, 0, 0, .6);
   }
 
-  .is-immersive-desktop :is(.correspondence-entry, .correspondence-reading, .daily-correspondences-seasonal):focus-visible {
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-entry, .correspondence-reading, .daily-correspondences-seasonal):focus-visible {
     outline: 2px solid var(--daily-accent, #b85045);
     outline-offset: 4px;
   }
 }
 
 @media (min-width: 1100px) and (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img),
-  .is-immersive-desktop .daily-correspondences-seasonal:has(img) {
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img),
+  .daily-correspondences-sheet.is-immersive-desktop .daily-correspondences-seasonal:has(img) {
     transition: transform 280ms cubic-bezier(.22, 1, .36, 1), box-shadow 280ms ease;
   }
 
-  .is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img):hover,
-  .is-immersive-desktop .daily-correspondences-seasonal:has(img):hover {
+  .daily-correspondences-sheet.is-immersive-desktop :is(.correspondence-saint, .correspondence-artwork, .correspondence-music, .correspondence-poem, .correspondence-apod):has(img):hover,
+  .daily-correspondences-sheet.is-immersive-desktop .daily-correspondences-seasonal:has(img):hover {
     transform: translateY(-3px);
     box-shadow: 0 16px 34px -23px rgba(33, 28, 22, .54);
   }
