@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import './DailyCorrespondencesDesktop.css';
 import Image from 'next/image';
 import { ArrowDown, Binoculars, BookOpen, Church, Eye, Feather, FileText, Flower2, Images, Moon, Music, Palette, PenLine, Pilcrow, Telescope } from 'lucide-react';
 import type { ApodData, DailyTrace, DatiTaccuino, LanguageCode, ReadingMediaResult, SaintArtworkResult } from '@/lib/types';
@@ -259,8 +260,9 @@ export default function DailyCorrespondences({
       aria-labelledby={isSocialPresentation ? 'social-correspondences-title' : 'correspondences-title'}
     >
       <article
-        className={`daily-correspondences-sheet ${isDark ? 'is-dark' : ''}${isSocialPresentation ? ' daily-correspondences-export correspondence-complete-folio' : ''}`}
+        className={`daily-correspondences-sheet ${isDark ? 'is-dark' : ''}${isSocialPresentation ? ' daily-correspondences-export correspondence-complete-folio' : ' is-immersive-desktop'}`}
         data-seal-color={sealColor}
+        style={!isSocialPresentation ? { '--tavola-section-font': janeAust.style.fontFamily } as CSSProperties : undefined}
       >
         <header className="daily-correspondences-header">
           <span id={isSocialPresentation ? undefined : 'correspondences-title'} className="daily-correspondences-kicker">{t('correspondencesTitle', lingua)}</span>
