@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- authentic, dynamic editorial media; no generated or placeholder assets. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition, type CSSProperties, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { ArrowDown, ArrowUpRight, SlidersHorizontal } from 'lucide-react';
 import { useTheme } from '@/app/components/ThemeProvider';
 import { TypewriterText } from '@/components/ui/Typography';
@@ -28,6 +29,7 @@ import { usePrototypeLanguage } from './PrototypeLanguage';
 import styles from './prototype.module.css';
 import atmosphereStyles from './summary-atmosphere.module.css';
 import { usePhotoContrast } from './usePhotoContrast';
+import { useSoftImage } from './useSoftImage';
 import AdaptivePreviewText from './AdaptivePreviewText';
 
 type PrototypeDay = Pick<InstagramDay, 'date' | 'data' | 'seasonalArtwork' | 'editorialMedia' | 'editorialMediaCrops'>;
@@ -53,7 +55,8 @@ function Preview({ label, children, href, onOpen, coverLink = false, className =
   const { p } = usePrototypeLanguage();
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const photoRef = usePhotoContrast(immersivePhoto || immersiveArtwork || adaptivePhoto, image);
-  const photo = image && failedImage !== image ? <img className={styles.previewImage} src={getRenderableImageUrl(image)} alt={imageAlt}
+  const softImageRef = useSoftImage(image);
+  const photo = image && failedImage !== image ? <img ref={softImageRef} data-soft-image-pending="" className={styles.previewImage} src={getRenderableImageUrl(image)} alt={imageAlt}
     loading="lazy" decoding="async" style={imageStyle} onError={() => setFailedImage(image)} /> : null;
   const content = <>
       <div className={styles.previewLabel} data-photo-ink="top">{p(label)}</div>
@@ -67,8 +70,8 @@ function Preview({ label, children, href, onOpen, coverLink = false, className =
   if (onOpen && secondaryLink) return <article ref={photoRef} className={previewClass} aria-label={label}>
     <a className={styles.previewPrimary} href={href} aria-label={`${p(label)} · ${p('Apri la lettura')}`}
       onClick={(event) => { event.preventDefault(); onOpen(event.currentTarget); }}>{content}</a>
-    <a className={styles.museumEntry} data-photo-ink="bottom" href={secondaryLink.href} target="_blank" rel="noopener noreferrer"
-      aria-label={`${secondaryLink.label}, nuova scheda`}>{p(secondaryLink.label)}</a>
+    <Link className={styles.museumEntry} data-photo-ink="bottom" href={secondaryLink.href} prefetch={true}
+      aria-label={p(secondaryLink.label)}>{p(secondaryLink.label)}</Link>
   </article>;
   return onOpen ? <a ref={photoRef} className={previewClass} href={href} aria-label={`${p(label)} · ${p(coverLink ? 'Torna alla copertina' : 'Apri la lettura')}`}
     onClick={(event) => { event.preventDefault(); onOpen(event.currentTarget); }}>{content}</a>
@@ -111,6 +114,7 @@ export default function MobileAtlasPrototype({ day, atmosphere = 'originale' }: 
   const dayInfo = getDayOfYearInfo(date);
   const trace = getRenderableDailyTrace(data.traccia_giorno);
   const authorImage = media?.autore || data.foto_autore_url;
+  const authorImageRef = useSoftImage(authorImage);
   const artwork = data.opera_giorno;
   const artworkImage = media?.opera || artwork?.immagine_url || seasonalArtwork?.imageUrl;
   const artworkTitle = artwork?.titolo || seasonalArtwork?.title;
@@ -321,7 +325,7 @@ export default function MobileAtlasPrototype({ day, atmosphere = 'originale' }: 
             <figure className={styles.portraitComposition}>
               {authorImage ? <div className={styles.portraitPaper}>
                 <div className={styles.portraitFrame}>
-                  <img src={getRenderableImageUrl(authorImage)} alt={`Ritratto illustrato di ${data.autore_giorno}`}
+                  <img ref={authorImageRef} data-soft-image-pending="" src={getRenderableImageUrl(authorImage)} alt={`Ritratto illustrato di ${data.autore_giorno}`}
                     width="220" height="280" fetchPriority="high" decoding="async"
                     style={crops?.autore ? getEditorialMediaCropImageStyle(crops.autore) : undefined} />
                 </div>

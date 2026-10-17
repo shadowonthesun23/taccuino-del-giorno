@@ -10,6 +10,7 @@ import type { ApodData } from '@/lib/types';
 import { usePrototypeLanguage } from './PrototypeLanguage';
 import { getPrototypeApodContent, loadPrototypeApod } from './prototype-apod';
 import styles from './prototype.module.css';
+import { useSoftImage } from './useSoftImage';
 
 export type PrototypeApodState = { date: string; apod: ApodData | null; loading: boolean };
 
@@ -30,6 +31,7 @@ export default function PrototypeApod({ state, override, reading = false }: {
   const { apod, date, loading } = state;
   const { title, translatedTitle, image, explanation } = getPrototypeApodContent(apod, language, override);
   const [failedImage, setFailedImage] = useState<string | null>(null);
+  const softImageRef = useSoftImage(image);
   const moon = getMoonPhase(date);
   const moonName = { new: 'Luna nuova', 'waxing-crescent': 'Luna crescente', 'first-quarter': 'Primo quarto',
     'waxing-gibbous': 'Luna crescente', full: 'Luna piena', 'waning-gibbous': 'Luna calante',
@@ -41,7 +43,7 @@ export default function PrototypeApod({ state, override, reading = false }: {
   // Summary-only photographic experiment. The reading page and unavailable
   // media retain their existing presentation and the same APOD data.
   if (!reading && image && image !== failedImage) return <div className={`${styles.apodContent} ${styles.apodPhoto}`} aria-busy={loading}>
-    <Image src={getRenderableImageUrl(image)} alt={apod?.alt || title || 'NASA APOD'}
+    <Image ref={softImageRef} data-soft-image-pending="" src={getRenderableImageUrl(image)} alt={apod?.alt || title || 'NASA APOD'}
       fill sizes="(max-width: 430px) calc(100vw - 52px), 378px" quality={75} loading="lazy"
       onError={() => setFailedImage(image)} />
     <div className={styles.apodProgressiveBlur} aria-hidden="true"><span /><span /><span /></div>
@@ -56,7 +58,7 @@ export default function PrototypeApod({ state, override, reading = false }: {
 
   return <div className={styles.apodContent} aria-busy={loading}>
     <div className={styles.apodMedia}>
-      {image && image !== failedImage ? <Image src={getRenderableImageUrl(image)} alt={apod?.alt || title || 'NASA APOD'}
+      {image && image !== failedImage ? <Image ref={softImageRef} data-soft-image-pending="" src={getRenderableImageUrl(image)} alt={apod?.alt || title || 'NASA APOD'}
         fill sizes="(max-width: 430px) calc(100vw - 84px), 346px" quality={75} loading="lazy"
         onError={() => setFailedImage(image)} />
         : <p className={styles.apodFallback} role={loading ? 'status' : undefined}>{p(loading ? 'Il cielo si sta preparando…'

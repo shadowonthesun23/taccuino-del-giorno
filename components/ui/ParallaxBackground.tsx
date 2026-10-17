@@ -116,6 +116,7 @@ export default function ParallaxBackground({
   museumPreview = false,
   homePaperSurface = false,
   initialMuseum = false,
+  onMuseumExit,
   footerInView = false,
   footerHeight = 0,
 }: {
@@ -134,6 +135,7 @@ export default function ParallaxBackground({
   museumPreview?: boolean;
   homePaperSurface?: boolean;
   initialMuseum?: boolean;
+  onMuseumExit?: () => void;
   footerInView?: boolean;
   footerHeight?: number;
 }) {
@@ -296,6 +298,11 @@ export default function ParallaxBackground({
   }, [resetGuidedObservation, resetCameraInteraction]);
 
   const closeMuseumRoom = useCallback(() => {
+    // A route-owned mobile room stays visible until its Home is ready.
+    if (onMuseumExit) {
+      onMuseumExit();
+      return;
+    }
     closeArtworkZoom();
     setIsArtworkSolo(false);
     setMuseumShareStatus('');
@@ -311,7 +318,7 @@ export default function ParallaxBackground({
     window.history.replaceState(window.history.state, '', url);
     document.title = 'Il giorno da custodire';
     document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute('href', getCanonicalDayUrl(dataIso));
-  }, [closeArtworkZoom, dataIso, museumPreview]);
+  }, [closeArtworkZoom, dataIso, museumPreview, onMuseumExit]);
 
   const shareMuseumRoom = useCallback(async () => {
     if (!dataIso || typeof window === 'undefined') return;
@@ -589,7 +596,8 @@ export default function ParallaxBackground({
   }, [dataIso, hasSeasonalReveal, isArtworkSolo, museumPreview, seasonalArtwork?.title]);
 
   useEffect(() => {
-    if (museumPreview || !dataIso) return;
+    // Route-owned rooms leave Back/Forward to Next, which remounts mobile Home.
+    if (museumPreview || !dataIso || onMuseumExit) return;
     const syncFromHistory = () => {
       const shouldOpen = isPublicMuseumPath(window.location.pathname);
       if (shouldOpen && !hasSeasonalReveal) {
@@ -611,7 +619,7 @@ export default function ParallaxBackground({
     };
     window.addEventListener('popstate', syncFromHistory);
     return () => window.removeEventListener('popstate', syncFromHistory);
-  }, [dataIso, hasSeasonalReveal, museumPreview, seasonalArtwork?.title]);
+  }, [dataIso, hasSeasonalReveal, museumPreview, seasonalArtwork?.title, onMuseumExit]);
 
   useEffect(() => {
     setAmbience(isArtworkSolo ? 'museum' : 'home');
@@ -1053,8 +1061,8 @@ export default function ParallaxBackground({
             inert={isMobileGuidedObservationTransitioning}
             style={{
               transform: museumCameraTransform(cameraPose),
-              // Compensate camera magnification: approximately 4 screen pixels.
-              '--museum-guided-room-blur': `${4 / cameraPose.scale}px`,
+              // Retain wall grain at every zoom: approximately 1 screen pixel.
+              '--museum-guided-room-blur': `${1 / cameraPose.scale}px`,
             } as React.CSSProperties}
             onPointerDown={startCameraDrag}
             onPointerMove={moveCamera}

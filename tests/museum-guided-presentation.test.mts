@@ -302,15 +302,15 @@ test('guided room focus filters only the environmental layers, with a compensate
   assert.equal((rule.parent as postcss.AtRule).params, '(min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine)');
   assert.deepEqual(rule.selectors, targets.map(target => `.museum-gallery-room[data-museum-mode='guided']:not(.is-export-clone) .${target}`));
   const filter = (rule.nodes.find(node => node.type === 'decl' && node.prop === 'filter') as postcss.Declaration).value;
-  assert.match(filter, /brightness\(0\.38\)/);
-  assert.match(filter, /saturate\(0\.72\)/);
+  assert.match(filter, /brightness\(0\.82\)/);
+  assert.match(filter, /saturate\(0\.92\)/);
   for (const scale of [1.2, 2.5, 3.2]) {
     const $ = renderRoom('IT', true, true, { scale, x: -200, y: -100 });
     const style = postcss.parse(`.camera { ${$('.museum-camera').attr('style')} }`);
     let blur = '';
     style.walkDecls('--museum-guided-room-blur', declaration => { blur = declaration.value; });
-    assert.ok(Math.abs(Number.parseFloat(blur) * scale - 4) < 0.001);
-    transform({ filename: 'room-focus.css', code: Buffer.from(`.room { filter: ${filter.replace('var(--museum-guided-room-blur, 4px)', blur)}; }`), errorRecovery: false });
+    assert.ok(Math.abs(Number.parseFloat(blur) * scale - 1) < 0.001);
+    transform({ filename: 'room-focus.css', code: Buffer.from(`.room { filter: ${filter.replace('var(--museum-guided-room-blur, 1px)', blur)}; }`), errorRecovery: false });
     for (const target of targets) {
       assert.equal($(`.${target}`).length, 1);
       assert.equal($(`.${target}`).closest('.museum-camera').length, 1);

@@ -40,6 +40,8 @@
 }
 
 .shell *, .shell *::before, .shell *::after { box-sizing: border-box; }
+/* Reserve existing image geometry while the first download/decode completes. */
+.shell img[data-soft-image-pending] { visibility: hidden; }
 .shell button, .shell a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .shell button { cursor: pointer; font-family: inherit; }
 .shell button:disabled { cursor: default; }

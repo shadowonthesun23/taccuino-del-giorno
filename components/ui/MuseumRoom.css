@@ -611,7 +611,7 @@
   .museum-gallery-room[data-museum-mode='guided']:not(.is-export-clone) .museum-wall-backdrop,
   .museum-gallery-room[data-museum-mode='guided']:not(.is-export-clone) .museum-bench-foreground,
   .museum-gallery-room[data-museum-mode='guided']:not(.is-export-clone) .museum-room-signage {
-    filter: saturate(0.72) contrast(0.95) brightness(0.38) blur(var(--museum-guided-room-blur, 4px));
+    filter: saturate(0.92) contrast(0.98) brightness(0.82) blur(var(--museum-guided-room-blur, 1px));
   }
 }
 

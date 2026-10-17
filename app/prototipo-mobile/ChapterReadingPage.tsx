@@ -19,12 +19,14 @@ import PrototypeApod, { type PrototypeApodState } from './PrototypeApod';
 import { getPrototypeApodContent } from './prototype-apod';
 import { usePrototypeLanguage } from './PrototypeLanguage';
 import styles from './prototype.module.css';
+import { useSoftImage } from './useSoftImage';
 
 type Day = Pick<InstagramDay, 'date' | 'data' | 'seasonalArtwork' | 'editorialMedia' | 'editorialMediaCrops'>;
 
 function ReadingImage({ url, alt }: { url: string; alt: string }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  return failedUrl === url ? null : <img className={styles.chapterImage} src={getRenderableImageUrl(url)}
+  const softImageRef = useSoftImage(url);
+  return failedUrl === url ? null : <img ref={softImageRef} data-soft-image-pending="" className={styles.chapterImage} src={getRenderableImageUrl(url)}
     alt={alt} decoding="async" onError={() => setFailedUrl(url)} />;
 }
 
