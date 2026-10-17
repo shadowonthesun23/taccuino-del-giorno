@@ -68,7 +68,7 @@ function getTimeZoneOffset(date: Date): number {
   return localAsUtc - date.getTime();
 }
 
-function makeRomeDate(dataIso: string, hour: number): Date {
+export function makeRomeDate(dataIso: string, hour: number): Date {
   const [year, month, day] = dataIso.split('-').map(Number);
   const desiredWallTime = Date.UTC(year, month - 1, day, hour);
   let result = new Date(desiredWallTime);
@@ -95,12 +95,12 @@ const DIRECTION_LABELS: Record<LanguageCode, readonly string[]> = {
   PT: ['Norte', 'Nordeste', 'Leste', 'Sudeste', 'Sul', 'Sudoeste', 'Oeste', 'Noroeste'],
 };
 
-function getDirection(azimuth: number, lingua: LanguageCode): string {
+export function getDirection(azimuth: number, lingua: LanguageCode): string {
   const directions = DIRECTION_LABELS[lingua] || DIRECTION_LABELS.EN;
   return directions[Math.round(azimuth / 45) % directions.length];
 }
 
-function formatTime(date: Date, lingua: LanguageCode): string {
+export function formatTime(date: Date, lingua: LanguageCode): string {
   const localeMap: Record<LanguageCode, string> = {
     IT: 'it-IT',
     FR: 'fr-FR',
@@ -117,13 +117,18 @@ function formatTime(date: Date, lingua: LanguageCode): string {
   }).format(date);
 }
 
+/** Shared reference cities; keeps star and planet observations on the same coordinates. */
+export function getSkyObserver(region: SkyRegion): Observer {
+  const location = LOCATIONS[region];
+  return new Observer(location.latitude, location.longitude, location.height);
+}
+
 export function getVisiblePlanets(
   dataIso: string,
   region: SkyRegion,
   lingua: LanguageCode,
 ): VisiblePlanet[] {
-  const location = LOCATIONS[region];
-  const observer = new Observer(location.latitude, location.longitude, location.height);
+  const observer = getSkyObserver(region);
   const start = makeRomeDate(dataIso, 12);
   const sampleCount = (24 * 60) / SAMPLE_MINUTES;
   const darkSamples: Date[] = [];

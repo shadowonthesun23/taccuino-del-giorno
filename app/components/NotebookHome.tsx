@@ -36,7 +36,7 @@ import { AudioProvider, HomeMusicSync } from './AudioProvider';
 // Library utilities & types
 import type { SaintArtwork } from '@/lib/saint-artwork';
 import type { LanguageCode, SaintArtworkResult, ApodData, DatiTaccuino, DailyTrace, ArchivioItem, SavedSectionId, SavedCardItem, ReadingMedia, ReadingMediaResult } from '@/lib/types';
-import { DAILY_SEAL_COLORS, VISITED_ARCHIVE_STORAGE_KEY, DEFAULT_DAILY_ACCENT, SEAL_COLOR_MAP, notebookNavItems, SHOW_LEGACY_QUOTE_IMAGE_EXPORT, OPEN_EPHEMERIS_EVENT } from '@/lib/constants';
+import { DAILY_SEAL_COLORS, VISITED_ARCHIVE_STORAGE_KEY, DEFAULT_DAILY_ACCENT, SEAL_COLOR_MAP, notebookNavItems, SHOW_LEGACY_QUOTE_IMAGE_EXPORT } from '@/lib/constants';
 import { t } from '@/lib/translation';
 import { formatDataItaliana, formatDataMultilingua, formatUtcDate, getRomeDateIso, getSavedVisitedDates, getDisplayDate, getDayOfYearInfo, getInitials, getSeason, formatExLibrisDate, isSeasonId, getMarginalia, normalizeArchiveText, parseIsoUtc } from '@/lib/date-utils';
 import { getAmbientLightStyle, runWhenIdle, getImageLoadingProps, proxiedImageUrl, type ThemeMode } from '@/lib/browser-utils';
@@ -276,28 +276,6 @@ function NotebookHomeContent({
   const [loading, setLoading] = useState(true);
   const [isPreloadExiting, setIsPreloadExiting] = useState(false);
   const [dailySurfaceMode, setDailySurfaceMode] = useState<DailySurfaceMode>('postcard');
-  const pendingTavolaEphemeris = useRef(false);
-  const openTavolaEphemeris = useCallback(() => {
-    if (dailySurfaceMode === 'ticket') {
-      window.dispatchEvent(new Event(OPEN_EPHEMERIS_EVENT));
-      return;
-    }
-    pendingTavolaEphemeris.current = true;
-    setDailySurfaceMode('ticket');
-  }, [dailySurfaceMode]);
-  useEffect(() => {
-    if (dailySurfaceMode !== 'ticket') {
-      pendingTavolaEphemeris.current = false;
-      return;
-    }
-    if (!pendingTavolaEphemeris.current) return;
-    // Wait for the existing ticket listener to receive its active-state props.
-    const frame = window.requestAnimationFrame(() => {
-      pendingTavolaEphemeris.current = false;
-      window.dispatchEvent(new Event(OPEN_EPHEMERIS_EVENT));
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [dailySurfaceMode]);
   const [activeHomePanel, setActiveHomePanel] = useState<HomePanel>(null);
   const popoverOpen = activeHomePanel === 'archive';
   const savedDrawerOpen = activeHomePanel === 'saved';
@@ -1725,7 +1703,6 @@ function NotebookHomeContent({
           editorialMedia={editorialMedia}
           editorialMediaCrops={editorialMediaCrops}
           onOpenStories={() => setSocialStoriesOpen(true)}
-          onOpenEphemeris={openTavolaEphemeris}
         />
 
         <section id="autore" className="author-feature scroll-mt-28 pt-0 pb-4 md:pb-5 relative px-4">

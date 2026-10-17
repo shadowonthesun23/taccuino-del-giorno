@@ -5,12 +5,12 @@ import './DailyCorrespondencesDesktop.css';
 import { ArrowDown, Binoculars, BookOpen, Church, Eye, Feather, FileText, Flower2, Images, Moon, Music, Palette, PenLine, Pilcrow, Telescope } from 'lucide-react';
 import type { ApodData, DailyTrace, DatiTaccuino, LanguageCode, ReadingMediaResult, SaintArtworkResult } from '@/lib/types';
 import type { SeasonalArtwork } from '@/lib/seasonal-artwork';
-import type { SkyRegion, VisiblePlanet } from '@/lib/visible-planets';
+import type { VisiblePlanet } from '@/lib/visible-planets';
 import { getMoonPhase } from '@/lib/astronomy';
 import { getTavolaMoonPhase } from '@/lib/tavola-moon-phase';
 import { formatBookmarkDate, formatExLibrisDate, getDayOfYearInfo, getInitials } from '@/lib/date-utils';
 import { getImageLoadingProps } from '@/lib/browser-utils';
-import { OPEN_EPHEMERIS_EVENT, SKY_REGION_STORAGE_KEY } from '@/lib/constants';
+import { OPEN_EPHEMERIS_EVENT } from '@/lib/constants';
 import { getCanonicalSiteLabel } from '@/lib/public-urls';
 import { getAuthorTeaser, sanitizeAuthorDescription } from '@/lib/author-description';
 import { getWordTitleMetrics, getWordTitleStyle } from '@/lib/word-title';
@@ -25,6 +25,7 @@ import { DEFAULT_EDITORIAL_MEDIA_CROP, getEditorialAuthorImage, getEditorialMedi
 import PlanetIcon from './PlanetIcon';
 import TavolaSkyIllustration from './TavolaSkyIllustration';
 import { useTavolaPhotoContrast } from './useTavolaPhotoContrast';
+import { useSkyRegion } from './useSkyRegion';
 
 const eagerImageProps = getImageLoadingProps(true);
 
@@ -163,7 +164,6 @@ export default function DailyCorrespondences({
   editorialMediaCrops,
   presentation = 'home',
   onOpenStories,
-  onOpenEphemeris,
 }: {
   data: DatiTaccuino;
   trace: DailyTrace | null;
@@ -181,10 +181,12 @@ export default function DailyCorrespondences({
   editorialMediaCrops: EditorialMediaCrops;
   presentation?: 'home' | 'social';
   onOpenStories?: () => void;
-  onOpenEphemeris?: () => void;
 }) {
   const [failedMedia, setFailedMedia] = useState<Set<string>>(() => new Set());
-  const [visiblePlanets, setVisiblePlanets] = useState<VisiblePlanet[] | null>(null);
+  const [planetResult, setPlanetResult] = useState<{ key: string; planets: VisiblePlanet[] } | null>(null);
+  const [skyRegion, setSkyRegion] = useSkyRegion();
+  const planetResultKey = `${dataIso}:${skyRegion}:${lingua}`;
+  const visiblePlanets = planetResult?.key === planetResultKey ? planetResult.planets : null;
   const [completedAuthorIntro, setCompletedAuthorIntro] = useState<string | null>(null);
   const isSocialPresentation = presentation === 'social';
   const photoClass = isSocialPresentation ? '' : ' tavola-photo-card';
@@ -230,19 +232,14 @@ export default function DailyCorrespondences({
 
   useEffect(() => {
     let cancelled = false;
-    const savedRegion = window.localStorage.getItem(SKY_REGION_STORAGE_KEY);
-    const skyRegion: SkyRegion = savedRegion === 'north' || savedRegion === 'south' || savedRegion === 'center'
-      ? savedRegion
-      : 'center';
-
     void import('@/lib/visible-planets').then(({ getVisiblePlanets }) => {
-      if (!cancelled) setVisiblePlanets(getVisiblePlanets(dataIso, skyRegion, lingua));
+      if (!cancelled) setPlanetResult({ key: planetResultKey, planets: getVisiblePlanets(dataIso, skyRegion, lingua) });
     });
 
     return () => {
       cancelled = true;
     };
-  }, [dataIso, lingua]);
+  }, [dataIso, lingua, skyRegion, planetResultKey]);
 
   const markMediaUnavailable = (url: string | null) => {
     if (!url) return;
@@ -265,12 +262,11 @@ export default function DailyCorrespondences({
 
   const openEphemeris = useCallback(() => {
     if (window.matchMedia('(min-width: 1180px)').matches) {
-      if (onOpenEphemeris) onOpenEphemeris();
-      else window.dispatchEvent(new Event(OPEN_EPHEMERIS_EVENT));
+      window.dispatchEvent(new Event(OPEN_EPHEMERIS_EVENT));
       return;
     }
     scrollTo(skyTargetId);
-  }, [onOpenEphemeris, scrollTo, skyTargetId]);
+  }, [scrollTo, skyTargetId]);
 
   const authorEntry = (
     <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={authorImageAvailable ? authorImageUrl : null} type="button" className={`correspondence-author${photoClass}`} onClick={() => scrollTo('autore')}>
@@ -363,8 +359,9 @@ export default function DailyCorrespondences({
   );
 
   const skyEntry = (
-    <button type="button" className="correspondence-entry correspondence-sky" onClick={openEphemeris}>
-      {!isSocialPresentation ? <TavolaSkyIllustration phase={moon.phase} illumination={moon.illumination} phaseLabel={moonLabel} phaseLabels={moonLabels} lingua={lingua} planets={visiblePlanets?.map(planet => planet.name) ?? null} /> : null}
+    <>
+      {!isSocialPresentation ? <TavolaSkyIllustration key={dataIso} dateIso={dataIso} phase={moon.phase} illumination={moon.illumination} phaseLabel={moonLabel} phaseLabels={moonLabels} lingua={lingua} planets={visiblePlanets} region={skyRegion} onRegionChange={setSkyRegion} /> : null}
+    <button type="button" className={`correspondence-entry correspondence-sky${isSocialPresentation ? '' : ' tavola-sky-legacy'}`} onClick={openEphemeris}>
       <span className="correspondence-entry-label"><Moon aria-hidden="true" />{t('correspondenceSky', lingua)}</span>
       <span className="correspondence-entry-content">
         <span className={`correspondence-moon phase-${moon.phase}`}><MoonPhaseGlyph phase={moon.phase} illumination={moon.illumination} /></span>
@@ -386,6 +383,7 @@ export default function DailyCorrespondences({
       ) : null}
       <ContinueReadingHint lingua={lingua} />
     </button>
+    </>
   );
 
   const poemEntry = data.poesia.testo.trim() ? (

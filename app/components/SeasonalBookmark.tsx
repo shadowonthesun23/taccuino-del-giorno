@@ -7,8 +7,9 @@ import { Loader2, FileDown, X } from 'lucide-react';
 import { MoonDoodle } from '@/components/ui/Doodles';
 import { garamond } from '@/lib/fonts';
 import type { LanguageCode, SeasonId, MoonPhaseId } from '@/lib/types';
-import type { SkyRegion, VisiblePlanet } from '@/lib/visible-planets';
-import { OPEN_EPHEMERIS_EVENT, SKY_REGION_OPTIONS, SKY_REGION_STORAGE_KEY, TICKET_DOWNLOAD_EVENT } from '@/lib/constants';
+import type { VisiblePlanet } from '@/lib/visible-planets';
+import { OPEN_EPHEMERIS_EVENT, TICKET_DOWNLOAD_EVENT } from '@/lib/constants';
+import { useSkyRegion } from './useSkyRegion';
 import { t } from '@/lib/translation';
 import { getSeason, formatBookmarkDate, getBookmarkMonth, getDayOfYearInfo, formatUtcDate } from '@/lib/date-utils';
 import { getMoonPhase, getNextFullMoonDate } from '@/lib/astronomy';
@@ -41,7 +42,7 @@ export default function SeasonalBookmark({
   const ticketMotionTargetRef = useRef({ x: 0, y: 0 });
   const ticketMotionCurrentRef = useRef({ x: 0, y: 0 });
   const ticketClosingTimerRef = useRef<number | null>(null);
-  const [skyRegion, setSkyRegion] = useState<SkyRegion>('center');
+  const [skyRegion] = useSkyRegion();
   const [planetResult, setPlanetResult] = useState<{ key: string; planets: VisiblePlanet[]; daylight: string } | null>(null);
   const [dayPermalink, setDayPermalink] = useState('');
   const [exportingTicket, setExportingTicket] = useState(false);
@@ -82,7 +83,6 @@ export default function SeasonalBookmark({
   const fullMoonRowLabel = t('fullMoon', lingua);
   const daylightRowLabel = t('daylight', lingua);
   const planetsLabel = t('planets', lingua);
-  const selectedRegion = SKY_REGION_OPTIONS.find((region) => region.id === skyRegion) ?? SKY_REGION_OPTIONS[1];
   const dayOfYear = getDayOfYearInfo(dataIso);
   const rawSeasonalArtwork = seasonalArtworkOverride ?? getSeasonalArtwork(season, dataIso);
   const seasonalArtwork = seasonalArtworkOverride ?? getLocalizedSeasonalArtwork(rawSeasonalArtwork, lingua);
@@ -144,14 +144,6 @@ export default function SeasonalBookmark({
   }, [artworkContrastKey, ticketArtworkAlignment, ticketArtworkImageUrl]);
 
   useEffect(() => {
-    const savedRegion = window.localStorage.getItem(SKY_REGION_STORAGE_KEY);
-    if (savedRegion !== 'north' && savedRegion !== 'center' && savedRegion !== 'south') return;
-
-    const frame = window.requestAnimationFrame(() => setSkyRegion(savedRegion));
-    return () => window.cancelAnimationFrame(frame);
-  }, []);
-
-  useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       const url = new URL(window.location.href);
       url.search = '';
@@ -199,11 +191,6 @@ export default function SeasonalBookmark({
       cancelled = true;
     };
   }, [dataIso, lingua, planetResultKey, skyRegion]);
-
-  const selectSkyRegion = (region: SkyRegion) => {
-    setSkyRegion(region);
-    window.localStorage.setItem(SKY_REGION_STORAGE_KEY, region);
-  };
 
   const dismissPreparedTicket = useCallback(() => {
     if (preparedTicketUrlRef.current) URL.revokeObjectURL(preparedTicketUrlRef.current);

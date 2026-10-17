@@ -1,6 +1,73 @@
 import type { LanguageCode } from './types';
 
 export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
+  skyStarBand_evening: { IT: 'In serata', EN: 'In the evening', FR: 'En soirée', DE: 'Am Abend', ES: 'Al anochecer', PT: 'Ao anoitecer' },
+  skyStarBand_night: { IT: 'Di notte', EN: 'At night', FR: 'Dans la nuit', DE: 'In der Nacht', ES: 'De noche', PT: 'À noite' },
+  skyStarBand_afterMidnight: { IT: 'Dopo mezzanotte', EN: 'After midnight', FR: 'Après minuit', DE: 'Nach Mitternacht', ES: 'Tras medianoche', PT: 'Após meia-noite' },
+  skyStarBand_beforeDawn: { IT: 'Prima dell’alba', EN: 'Before dawn', FR: 'Avant l’aube', DE: 'Vor Tagesanbruch', ES: 'Antes del alba', PT: 'Antes da aurora' },
+  skyStarNightBetween: { IT: 'Notte tra {start} e {end}', EN: 'Night between {start} and {end}', FR: 'Nuit du {start} au {end}', DE: 'Nacht vom {start} auf den {end}', ES: 'Noche del {start} al {end}', PT: 'Noite de {start} para {end}' },
+  tavolaDiscoveryStar: { IT: 'Stella da scoprire', EN: 'Star to discover', FR: 'Étoile à découvrir', DE: 'Stern entdecken', ES: 'Estrella por descubrir', PT: 'Estrela a descobrir' },
+  skyStarEmpty: { IT: 'Nessuna delle sei stelle offre una buona finestra osservativa in questa notte.', EN: 'None of the six stars offers a good observing window tonight.', FR: 'Aucune des six étoiles ne présente une bonne fenêtre d’observation cette nuit.', DE: 'Keiner der sechs Sterne bietet in dieser Nacht ein gutes Beobachtungsfenster.', ES: 'Ninguna de las seis estrellas ofrece una buena ventana de observación esta noche.', PT: 'Nenhuma das seis estrelas oferece uma boa janela de observação nesta noite.' },
+  skyStarEstimate: { IT: 'Stima astronomica per la regione selezionata, nella notte della data scelta. Orari Europe/Rome; meteo, ostacoli e luce urbana non inclusi.', EN: 'Astronomical estimate for the selected region and date’s night. Europe/Rome times; weather, obstructions and light pollution are not included.', FR: 'Estimation astronomique pour la région et la nuit choisies. Heures Europe/Rome ; météo, obstacles et pollution lumineuse non pris en compte.', DE: 'Astronomische Schätzung für Region und Nacht des gewählten Datums. Zeiten Europe/Rome; Wetter, Hindernisse und Lichtverschmutzung nicht berücksichtigt.', ES: 'Estimación astronómica para la región y la noche seleccionadas. Horas Europe/Rome; no incluye tiempo, obstáculos ni contaminación lumínica.', PT: 'Estimativa astronómica para a região e a noite selecionadas. Horas Europe/Rome; não inclui meteorologia, obstáculos ou poluição luminosa.' },
+  skyStarIllustration: { IT: 'Incisione simbolica, non una fotografia o una rappresentazione della superficie stellare.', EN: 'Symbolic engraving, not a photograph or a depiction of the stellar surface.', FR: 'Gravure symbolique, non une photographie ou une représentation de la surface stellaire.', DE: 'Symbolischer Stich, kein Foto oder Abbild der Sternoberfläche.', ES: 'Grabado simbólico, no una fotografía ni una representación de la superficie estelar.', PT: 'Gravura simbólica, não uma fotografia nem uma representação da superfície estelar.' },
+  tavolaCelestialEvents: { IT: 'Appuntamenti celesti', EN: 'Celestial events', FR: 'Rendez-vous célestes', DE: 'Himmelsereignisse', ES: 'Citas celestes', PT: 'Encontros celestes' },
+  skyEventToday: { IT: 'Oggi nel cielo', EN: 'Today in the sky', FR: 'Aujourd’hui dans le ciel', DE: 'Heute am Himmel', ES: 'Hoy en el cielo', PT: 'Hoje no céu' },
+  skyEventUpcoming: { IT: 'Prossimo evento', EN: 'Next event', FR: 'Prochain événement', DE: 'Nächstes Ereignis', ES: 'Próximo evento', PT: 'Próximo evento' },
+  skyEventEmpty: { IT: 'Nessun appuntamento verificato per questo periodo.', EN: 'No verified events for this period.', FR: 'Aucun événement vérifié pour cette période.', DE: 'Keine verifizierten Ereignisse für diesen Zeitraum.', ES: 'Sin eventos verificados para este periodo.', PT: 'Sem eventos verificados para este período.' },
+  skyEventNight: { IT: 'Notte', EN: 'Night', FR: 'Nuit', DE: 'Nacht', ES: 'Noche', PT: 'Noite' },
+  skyEventPeak: { IT: 'Massimo', EN: 'Maximum', FR: 'Maximum', DE: 'Maximum', ES: 'Máximo', PT: 'Máximo' },
+  skyEventObservable: { IT: 'Osservabile', EN: 'Observable', FR: 'Observable', DE: 'Beobachtbar', ES: 'Observable', PT: 'Observável' },
+  skyEventConditional: { IT: 'Visibilità limitata', EN: 'Limited visibility', FR: 'Visibilité limitée', DE: 'Begrenzt sichtbar', ES: 'Visibilidad limitada', PT: 'Visibilidade limitada' },
+  skyEventNotVisible: { IT: 'Non osservabile', EN: 'Not observable', FR: 'Non observable', DE: 'Nicht beobachtbar', ES: 'No observable', PT: 'Não observável' },
+  skyEventUnverified: { IT: 'Visibilità da verificare', EN: 'Visibility unverified', FR: 'Visibilité à vérifier', DE: 'Sichtbarkeit ungeprüft', ES: 'Visibilidad sin verificar', PT: 'Visibilidade por verificar' },
+  skyEventSource: { IT: 'Fonte astronomica', EN: 'Astronomical source', FR: 'Source astronomique', DE: 'Astronomische Quelle', ES: 'Fuente astronómica', PT: 'Fonte astronómica' },
+  skyEventIllustration: { IT: 'Incisione simbolica della categoria, non della configurazione reale.', EN: 'Symbolic category engraving, not the actual configuration.', FR: 'Gravure symbolique de la catégorie, non de la configuration réelle.', DE: 'Symbolische Darstellung der Kategorie, nicht der tatsächlichen Konfiguration.', ES: 'Grabado simbólico de la categoría, no de la configuración real.', PT: 'Gravura simbólica da categoria, não da configuração real.' },
+  tavolaDiscoverPlanets: {
+    IT: 'Scopri i pianeti', EN: 'Discover the planets', FR: 'Découvrir les planètes', DE: 'Planeten entdecken', ES: 'Descubre los planetas', PT: 'Conhecer os planetas',
+  },
+  tavolaBackToMoon: {
+    IT: 'Torna alla Luna', EN: 'Back to the Moon', FR: 'Revenir à la Lune', DE: 'Zurück zum Mond', ES: 'Volver a la Luna', PT: 'Voltar à Lua',
+  },
+  tavolaMoonFace: {
+    IT: 'Luna del giorno', EN: 'Moon of the day', FR: 'Lune du jour', DE: 'Mond des Tages', ES: 'Luna del día', PT: 'Lua do dia',
+  },
+  tavolaVisiblePlanets: {
+    IT: 'Pianeti visibili', EN: 'Visible planets', FR: 'Planètes visibles', DE: 'Sichtbare Planeten', ES: 'Planetas visibles', PT: 'Planetas visíveis',
+  },
+  tavolaSkyNavigation: {
+    IT: 'Facciate del Cielo', EN: 'Sky pages', FR: 'Pages du ciel', DE: 'Himmelsseiten', ES: 'Páginas del cielo', PT: 'Páginas do céu',
+  },
+  tavolaPreviousFace: {
+    IT: 'Facciata precedente', EN: 'Previous page', FR: 'Page précédente', DE: 'Vorherige Seite', ES: 'Página anterior', PT: 'Página anterior',
+  },
+  tavolaNextFace: {
+    IT: 'Facciata successiva', EN: 'Next page', FR: 'Page suivante', DE: 'Nächste Seite', ES: 'Página siguiente', PT: 'Página seguinte',
+  },
+  tavolaSkyEstimateShort: {
+    IT: 'stima', EN: 'estimate', FR: 'estimation', DE: 'Schätzung', ES: 'estimación', PT: 'estimativa',
+  },
+  tavolaSkyRegion: {
+    IT: 'Regione astronomica di riferimento', EN: 'Reference sky region', FR: 'Région astronomique de référence', DE: 'Astronomische Bezugsregion', ES: 'Región astronómica de referencia', PT: 'Região astronómica de referência',
+  },
+  tavolaSkyEstimate: {
+    IT: 'Stima astronomica per la regione selezionata; orari Europe/Rome. Meteo, ostacoli e luce urbana non inclusi.',
+    EN: 'Astronomical estimate for the selected region; Europe/Rome times. Weather, obstructions and light pollution are not included.',
+    FR: 'Estimation astronomique pour la région choisie ; horaires Europe/Rome. Météo, obstacles et pollution lumineuse non pris en compte.',
+    DE: 'Astronomische Schätzung für die gewählte Region; Zeiten Europe/Rome. Wetter, Hindernisse und Lichtverschmutzung werden nicht berücksichtigt.',
+    ES: 'Estimación astronómica para la región seleccionada; horas Europe/Rome. No incluye tiempo, obstáculos ni contaminación lumínica.',
+    PT: 'Estimativa astronómica para a região selecionada; horas Europe/Rome. Não inclui meteorologia, obstáculos ou poluição luminosa.',
+  },
+  tavolaNoVisiblePlanets: {
+    IT: 'Nessun pianeta facilmente osservabile nelle condizioni astronomiche considerate.',
+    EN: 'No planets are easily observable under the astronomical conditions considered.',
+    FR: 'Aucune planète facilement observable dans les conditions astronomiques considérées.',
+    DE: 'Unter den berücksichtigten astronomischen Bedingungen ist kein Planet leicht zu beobachten.',
+    ES: 'Ningún planeta fácilmente observable en las condiciones astronómicas consideradas.',
+    PT: 'Nenhum planeta facilmente observável nas condições astronómicas consideradas.',
+  },
+  tavolaSkyCalculating: {
+    IT: 'Consulto il cielo…', EN: 'Consulting the sky…', FR: 'Consultation du ciel…', DE: 'Der Himmel wird berechnet…', ES: 'Consultando el cielo…', PT: 'A consultar o céu…',
+  },
   tavolaExploreSky: {
     IT: 'Esplora il cielo', EN: 'Explore the sky', FR: 'Explorer le ciel', DE: 'Den Himmel erkunden', ES: 'Explora el cielo', PT: 'Explorar o céu',
   },
