@@ -654,6 +654,16 @@ export default function DailyPostcard({
 
   const postcardOpen = desktopEnabled && isActive && isOpen;
 
+  // Keep the full postcard mounted while its edge tab is visible.
+  // The first click should reveal an existing 3D scene, not create it.
+  useEffect(() => {
+    if (!desktopEnabled || !isActive) return;
+    const image = postcardCardRef.current?.querySelector<HTMLImageElement>('.daily-postcard-front .daily-postcard-image');
+    // Decode ahead of the first opening; a cold image/compositing path
+    // is noticeably slower on some Windows/Chromium GPUs.
+    void image?.decode?.().catch(() => {});
+  }, [desktopEnabled, isActive, seasonalArtwork?.imageUrl]);
+
   const downloadPostcardFromCard = useCallback(async (sourceCard: HTMLElement, face: DailyPostcardFace) => {
     if (exportInFlightRef.current) return;
     exportInFlightRef.current = true;
@@ -837,9 +847,16 @@ export default function DailyPostcard({
         onClick={closePostcard}
       /> : null}
 
-      {postcardOpen ? (
+      {desktopEnabled && isActive ? (
         <>
-          <section className="daily-postcard-dialog" role={embedded ? undefined : 'dialog'} aria-modal={embedded ? undefined : true} aria-labelledby="daily-postcard-title">
+          <section
+            className={`daily-postcard-dialog ${!postcardOpen ? 'is-parked' : ''}`}
+            role={postcardOpen && !embedded ? 'dialog' : undefined}
+            aria-modal={postcardOpen && !embedded ? true : undefined}
+            aria-hidden={!postcardOpen}
+            inert={!postcardOpen ? true : undefined}
+            aria-labelledby="daily-postcard-title"
+          >
             <h2 id="daily-postcard-title" className="sr-only">{copy.dailyPostcard}: {dateLabel}</h2>
             <button type="button" className="daily-postcard-close notebook-action notebook-action-icon" onClick={closePostcard} aria-label={copy.close}>
               <X aria-hidden="true" strokeWidth={1.5} />
