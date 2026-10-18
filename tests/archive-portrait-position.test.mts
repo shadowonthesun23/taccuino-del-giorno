@@ -1,8 +1,47 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { DEFAULT_ARCHIVE_PORTRAIT_POSITION, dragArchivePortraitPosition, getArchivePortraitImageStyle, sanitizeArchivePortraitPosition } from '../lib/archive-portrait-position.ts';
+import { DEFAULT_ARCHIVE_PORTRAIT_POSITION, dragArchivePortraitPosition, getArchivePortraitImageStyle, resolveArchivePortraitPosition, sanitizeArchivePortraitPosition } from '../lib/archive-portrait-position.ts';
 import { getEditorialMediaDocument, sanitizeEditorialMediaCrops, saveEditorialMediaDocument, getEditorialMediaCropImageStyle } from '../lib/editorial-media.ts';
+
+test('legacy conversion preserves source centre when reachable, clamps otherwise, never increases zoom', () => {
+  for (const image of [{ width: 320, height: 640 }, { width: 800, height: 200 }, { width: 400, height: 400 }]) {
+    for (const scale of [1, 1.3, 1.8]) for (const x of [0, 30, 50, 100]) for (const y of [0, 38, 50, 100]) {
+      const old = { x, y, scale };
+      const result = resolveArchivePortraitPosition(old, image);
+      const next = result.position;
+      assert.equal(next.scale, scale);
+      assert.equal(next.version, 2);
+      assert.deepEqual(next.legacy, old);
+      assert.deepEqual(resolveArchivePortraitPosition(next, image).position, next);
+      assert.deepEqual(sanitizeEditorialMediaCrops({ autore_archivio: next }).autore_archivio, next);
+      const a = Math.max(160 / image.width, 72 / image.height) * scale;
+      const b = Math.max(68 / image.width, 92 / image.height) * scale;
+      for (const [size, before, after, p, q] of [[image.width, 160, 68, x, next.x], [image.height, 72, 92, y, next.y]]) {
+        const focal = (before / 2 + (size * a - before) * p / 100) / a;
+        const offset = (size * b - after) * q / 100;
+        assert.ok(offset >= -1e-8 && offset <= size * b - after + 1e-8);
+        if (!result.limited) assert.ok(Math.abs((after / 2 + offset) / b - focal) < 1e-8);
+      }
+    }
+  }
+});
+
+test('missing dimensions do not invent a migration; absent crop stays centred', () => {
+  const old = { x: 23, y: 14, scale: 1.2 };
+  assert.deepEqual(resolveArchivePortraitPosition(old, { width: 0, height: 0 }).position, old);
+  assert.equal(resolveArchivePortraitPosition(old, { width: 320, height: 640 }).limited, true);
+  assert.deepEqual(resolveArchivePortraitPosition(undefined, { width: 320, height: 640 }).position, DEFAULT_ARCHIVE_PORTRAIT_POSITION);
+});
+
+test('vertical drag preserves version and recoverable coordinates at the current ratio', () => {
+  const start = { x: 50, y: 50, scale: 1, version: 2 as const, legacy: { x: 12, y: 25, scale: 1 } };
+  const moved = dragArchivePortraitPosition(start, { x: 5, y: 0 }, { width: 68, height: 92 }, { width: 800, height: 200 });
+  assert.ok(moved.x < 50);
+  assert.equal(moved.y, 50);
+  assert.equal(moved.version, 2);
+  assert.deepEqual(moved.legacy, start.legacy);
+});
 
 test('missing, null and invalid positions use center; valid coordinates are clamped', () => {
   for (const value of [undefined, null, {}, { x: NaN, y: Infinity }]) {
@@ -82,7 +121,9 @@ test('Archive receives the saved position; source replacement leaves it intact',
   const portrait = readFileSync(new URL('../app/components/ArchivePortrait.tsx', import.meta.url), 'utf8');
   const editor = readFileSync(new URL('../app/editor/page.tsx', import.meta.url), 'utf8');
   assert.match(api, /archive_position:crops->autore_archivio/);
-  assert.match(portrait, /style=\{getArchivePortraitImageStyle\(position\)\}/);
+  assert.match(portrait, /resolveArchivePortraitPosition\(position, size\)/);
+  assert.doesNotMatch(portrait, /fetch\(|new Image\(|ResizeObserver|setDimensions/);
+  assert.match(portrait, /loading=\{eager \? 'eager' : 'lazy'\}/);
   const replace = editor.slice(editor.indexOf('function updateMediaOverride'), editor.indexOf('function updateMediaCrop'));
   assert.doesNotMatch(replace, /delete next\.autore_archivio/);
 });
@@ -95,6 +136,6 @@ test('Archive crop preview fills its editor stage without changing public thumbn
 
   assert.match(editorPortrait, /width:\s*100%/u);
   assert.match(editorPortrait, /height:\s*100%/u);
-  assert.match(publicPortrait, /height:\s*72px/u);
+  assert.match(publicPortrait, /height:\s*92px/u);
   assert.match(globalStyles, /\.archive-entry-portrait img\s*\{[\s\S]*?object-fit:\s*cover/u);
 });

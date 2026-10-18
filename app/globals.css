@@ -8435,7 +8435,7 @@ body.museum-room-open :is(
 
   .archive-entry-portrait {
     width: 58px;
-    height: 78px;
+    height: calc(58px * 92 / 68);
     border-radius: 14px;
   }
 
