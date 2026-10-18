@@ -8244,10 +8244,10 @@ body.museum-room-open :is(
 
 .archive-entry {
   align-items: center;
-  gap: 10px;
-  grid-template-columns: minmax(0, 1fr) max-content 12px;
-  min-height: 72px;
-  padding: 10px 4px 10px 104px;
+  gap: 12px;
+  grid-template-columns: 68px minmax(0, 1fr) max-content 12px;
+  min-height: 110px;
+  padding: 9px 4px;
   cursor: pointer;
 }
 
@@ -8281,30 +8281,16 @@ body.museum-room-open :is(
 }
 
 .archive-entry-portrait {
-  position: absolute;
-  inset: 0 auto auto 0;
-  height: 72px;
-  width: 160px;
+  position: relative;
+  height: 92px;
+  width: 68px;
   display: grid;
   place-items: center;
   overflow: hidden;
+  border-radius: 16px;
+  background: var(--archive-portrait-paper);
   color: var(--archive-month-ink);
   pointer-events: none;
-}
-
-.archive-entry-portrait::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to right, transparent 15%, var(--archive-portrait-paper) 94%);
-}
-
-.archive-popover.is-dark .archive-entry-portrait img {
-  opacity: 0.88;
-}
-
-.archive-popover.is-dark .archive-entry-portrait::after {
-  background: linear-gradient(to right, transparent -30%, var(--archive-portrait-paper) 88%);
 }
 
 .archive-entry-portrait img {
@@ -8322,11 +8308,11 @@ body.museum-room-open :is(
 }
 
 .archive-portrait-initials {
-  font-size: 14px;
+  font-size: 21px;
   letter-spacing: 0.04em;
-  justify-self: start;
-  margin-left: 24px;
-  opacity: 0.3;
+  justify-self: center;
+  margin-left: 0;
+  opacity: 0.45;
 }
 
 .archive-sentinel {
@@ -8442,12 +8428,19 @@ body.museum-room-open :is(
 
 @media (max-width: 640px) {
   .archive-entry {
-    gap: 5px;
-    padding-left: 82px;
+    gap: 8px;
+    grid-template-columns: 58px minmax(0, 1fr) max-content 10px;
+    padding: 10px 3px;
   }
 
   .archive-entry-portrait {
-    width: 128px;
+    width: 58px;
+    height: 78px;
+    border-radius: 14px;
+  }
+
+  .archive-entry-date {
+    font-size: 12px;
   }
 
   .archive-search-field input {
