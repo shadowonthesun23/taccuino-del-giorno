@@ -526,16 +526,7 @@
       gap: 4px;
       isolation: isolate;
     }
-    & .tavola-sky-moon { display: grid; place-items: center; min-width: 0; }
-    & .tavola-sky-moon > img { display: block; width: 100%; max-width: 180px; height: auto; aspect-ratio: 1; object-fit: contain; }
-    & .tavola-sky-copy { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding-block: 3px; }
-    & .tavola-sky-title { position: absolute; z-index: 3; top: 13px; left: 15px; font-family: var(--tavola-section-font), cursive; font-size: clamp(.85rem, 1.03vw, 1rem); font-weight: 400; line-height: 1.55; color: var(--tavola-sky-accent); padding-block: 2px; overflow: visible; }
-    & .tavola-sky-title svg { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -.05em; opacity: .75; stroke-width: 1.5; }
     & .tavola-sky-phase { color: var(--tavola-sky-ink); font-size: clamp(1.3rem, 1.55vw, 1.6rem); font-weight: 400; line-height: 1.05; text-wrap: balance; }
-    & .tavola-sky-illumination { margin-top: 6px; color: var(--tavola-sky-muted); font-family: var(--font-geist-mono), monospace; font-size: .7rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
-    & .tavola-sky-planets { display: grid; gap: 4px; margin-top: 10px; min-height: 32px; color: var(--tavola-sky-planets-ink); }
-    & .tavola-sky-planets > span { font-family: var(--font-geist-mono), monospace; font-size: .625rem; color: var(--tavola-sky-planets-label); line-height: 1.4; letter-spacing: .025em; }
-    & .tavola-sky-planets em { font-size: .94rem; font-weight: 400; font-style: normal; line-height: 1.25; }
     & .tavola-sky-open { display: flex; gap: 10px; align-items: baseline; margin-top: 12px; color: var(--tavola-sky-open); font-size: .82rem; font-style: italic; line-height: 1.3; }
     & .tavola-sky-open > span { font-family: var(--font-geist-mono), monospace; font-size: .85rem; font-style: normal; }
     & .correspondence-sky:is(:hover, :focus-visible) .tavola-sky-open { color: var(--tavola-sky-open-hover); }
@@ -659,82 +650,21 @@
 }
 
 /* The atlas changes only its internal page; its 220px track and neighbours stay fixed. */
+/* Live photograph captions have fixed ink. !important is confined to text:
+   the sampler's inline ink must not override it; crop/tone/blur stay untouched. */
+@media (min-width: 1100px) {
+  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .tavola-photo-card:not(.correspondence-word):not(.correspondence-bible):has(img)
+  :is([data-photo-ink], [data-photo-ink] *, .correspondence-entry-label, .correspondence-reading-label, .correspondence-author-label,
+      .correspondence-read-more, .correspondence-read-more *, .tavola-seasonal-label, .tavola-seasonal-label *,
+      .daily-correspondences-seasonal-full-label, .daily-correspondences-seasonal-copy, .daily-correspondences-seasonal-copy *, small) {
+    color: #fff8ed !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .8), 0 3px 9px rgba(0, 0, 0, .45) !important;
+  }
+}
+
 @media (min-width: 1100px) {
   .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) {
     & .daily-correspondences-sky-band .correspondence-sky.tavola-sky-legacy { display: none; }
     & .daily-correspondences-sky-band .correspondence-sky.tavola-sky-atlas { display: block; height: var(--tavola-closing-height); cursor: default; }
-    & .tavola-sky-atlas .tavola-sky-illustration { display: block; height: var(--tavola-closing-height); min-height: var(--tavola-closing-height); padding: 0; }
-    & .tavola-sky-face { position: absolute; inset: 0; min-width: 0; opacity: 0; visibility: hidden; transform: translateX(6px); transition: opacity 240ms ease, transform 240ms ease, visibility 0s 240ms; }
-    & .tavola-sky-face[data-active='true'] { opacity: 1; visibility: visible; transform: none; transition: opacity 240ms ease, transform 240ms ease, visibility 0s; }
-    & .tavola-sky-face-moon { display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); align-items: center; gap: 4px; padding: 30px 13px 42px 2px; }
-    & .tavola-sky-atlas .tavola-sky-moon > img { max-width: 156px; }
-    & .tavola-sky-face-planets { display: flex; flex-direction: column; justify-content: center; padding: 40px 15px 42px; }
-    & .tavola-sky-location { position: absolute; top: 5px; right: 12px; display: flex; align-items: center; height: 40px; gap: 2px; color: var(--tavola-sky-muted); font-size: .75rem; line-height: 1.4; }
-    & .tavola-sky-location select { max-width: 88px; height: 40px; border: 0; border-radius: 4px; padding: 0 2px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-    & .tavola-sky-location select:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-    & .tavola-sky-orbit { display: grid; grid-template-columns: minmax(110px, 46fr) minmax(0, 54fr); align-items: center; gap: 6px; width: 100%; max-width: 420px; margin: 0 auto; }
-    & .tavola-sky-orbit-stage { position: relative; height: 136px; min-width: 0; }
-    & .tavola-sky-orbit-planet { position: absolute; top: 28px; left: 0; display: grid; place-items: center; width: 80px; height: 80px; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; color: var(--tavola-sky-ink); transform-origin: center; transition: transform 320ms cubic-bezier(.22, 1, .36, 1), opacity 320ms ease; }
-    & button.tavola-sky-orbit-planet { cursor: pointer; }
-    & .tavola-sky-orbit-planet[data-slot='0'] { z-index: 3; transform: translate(0, 0) scale(1.2); opacity: 1; }
-    & .tavola-sky-orbit-planet[data-slot='1'] { z-index: 2; transform: translate(52px, -48px) scale(.52); opacity: .8; }
-    & .tavola-sky-orbit-planet[data-slot='2'] { z-index: 1; transform: translate(52px, 48px) scale(.46); opacity: .62; }
-    & button.tavola-sky-orbit-planet[data-slot='2']::before { content: ''; position: absolute; inset: -5px; border-radius: inherit; }
-    & .tavola-sky-orbit-planet img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-    & .tavola-sky-orbit-planet:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-    & .tavola-sky-orbit-planet:active img { scale: .96; }
-    & .tavola-sky-orbit[data-count='1'] .tavola-sky-orbit-planet { left: 8px; transform: scale(1.35); }
-    & .tavola-sky-orbit[data-count='2'] .tavola-sky-orbit-planet[data-slot='1'] { transform: translate(52px, -46px) scale(.52); }
-    & .tavola-sky-orbit-details { display: grid; align-items: center; min-width: 0; color: var(--tavola-sky-ink); }
-    & .tavola-sky-orbit-copy { grid-area: 1 / 1; display: grid; justify-items: start; gap: 5px; min-width: 0; opacity: 0; visibility: hidden; transition: opacity 180ms ease, visibility 0s 180ms; }
-    & .tavola-sky-orbit-copy[data-active='true'] { opacity: 1; visibility: visible; transition: opacity 240ms ease 60ms, visibility 0s; }
-    & .tavola-sky-orbit-name { font-size: 1.5rem; line-height: 1.1; font-weight: 400; overflow-wrap: anywhere; }
-    & .tavola-sky-orbit-direction { color: var(--tavola-sky-muted); font-size: .9rem; line-height: 1.3; }
-    & .tavola-sky-orbit-time { font-family: var(--font-geist-mono), monospace; font-size: 1rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
-    & .tavola-sky-orbit-aid { display: flex; align-items: baseline; gap: 5px; color: var(--tavola-sky-muted); font-size: .8rem; line-height: 1.25; text-wrap: pretty; }
-    & .tavola-sky-orbit-aid svg { flex: 0 0 12px; width: 12px; height: 12px; align-self: start; margin-top: 2px; stroke-width: 1.35; }
-    & .tavola-sky-empty { max-width: 360px; margin: 0 auto; color: var(--tavola-sky-ink); font-size: 1rem; line-height: 1.4; text-wrap: pretty; }
-    & .tavola-sky-face-events { display: flex; align-items: center; padding: 40px 13px 42px 3px; }
-    & .tavola-sky-event { display: grid; grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); align-items: center; gap: 8px; width: 100%; max-width: 470px; margin: 0 auto; }
-    & .tavola-sky-event-art { display: grid; place-items: center; min-width: 0; }
-    & .tavola-sky-event-art img { display: block; width: 100%; max-width: 150px; height: auto; aspect-ratio: 1; object-fit: contain; }
-    & .tavola-sky-event-copy { display: grid; justify-items: start; gap: 1px; min-width: 0; color: var(--tavola-sky-ink); }
-    & .tavola-sky-event-context { color: var(--tavola-sky-muted); font-size: .7rem; line-height: 1.15; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
-    & .tavola-sky-event-context:is(:hover, :focus-visible) { text-decoration-color: currentColor; }
-    & .tavola-sky-event-context:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-    & .tavola-sky-event-name { font-family: var(--font-im-fell-double-pica), serif; font-size: 1.375rem; line-height: 1.04; font-weight: 400; text-wrap: balance; }
-    & .tavola-sky-event-name[data-long-title='true'] { font-size: 1.28rem; }
-    & .tavola-sky-event-date { color: var(--tavola-sky-muted); font-family: var(--font-geist-mono), monospace; font-size: .675rem; line-height: 1.25; font-variant-numeric: tabular-nums; margin-top: 1px; }
-    & .tavola-sky-event-time { display: block; }
-    & .tavola-sky-event-time > span { display: inline-block; white-space: nowrap; }
-    & .tavola-sky-event-visibility { color: var(--tavola-sky-muted); font-size: .7rem; line-height: 1.15; }
-    & .tavola-sky-event-note { margin: 1px 0 0; font-family: var(--font-im-fell-double-pica), serif; font-size: .875rem; line-height: 1.15; text-wrap: pretty; }
-    & .tavola-sky-face-star { display: flex; align-items: center; padding: 40px 13px 42px 3px; }
-    & .tavola-sky-star { display: grid; grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); align-items: center; gap: 8px; width: 100%; max-width: 470px; margin: 0 auto; }
-    & .tavola-sky-star-art { display: grid; place-items: center; min-width: 0; }
-    & .tavola-sky-star-art img { display: block; width: 100%; max-width: 150px; height: auto; aspect-ratio: 1; object-fit: contain; }
-    & .tavola-sky-star-copy { display: grid; justify-items: start; gap: 2px; min-width: 0; color: var(--tavola-sky-ink); font-family: var(--font-im-fell-double-pica), serif; }
-    & .tavola-sky-star-context { color: var(--tavola-sky-muted); font-size: .7rem; line-height: 1.15; text-decoration: none; }
-    & .tavola-sky-star-context:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
-    & .tavola-sky-star-context:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-    & .tavola-sky-star-name { font-size: 1.5rem; line-height: 1.05; font-weight: 400; }
-    & .tavola-sky-star-constellation { color: var(--tavola-sky-muted); font-size: .75rem; line-height: 1.15; }
-    & .tavola-sky-star-observation { margin-top: 3px; color: var(--tavola-sky-muted); font-size: .7rem; line-height: 1.2; text-wrap: pretty; }
-    & .tavola-sky-star-note { margin: 4px 0 0; font-size: .85rem; line-height: 1.2; text-wrap: pretty; }
-    & .tavola-sky-navigation { position: absolute; z-index: 4; inset: auto 4px 0; display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; height: 40px; color: var(--tavola-sky-open); }
-    & .tavola-sky-navigation button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; color: inherit; cursor: pointer; transition: color 180ms ease, transform 180ms ease; }
-    & .tavola-sky-navigation button:hover { color: var(--tavola-sky-open-hover); }
-    & .tavola-sky-navigation button:active { transform: scale(.96); }
-    & .tavola-sky-navigation button:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
-    & .tavola-sky-navigation button svg { width: 16px; height: 16px; stroke-width: 1.4; }
-    & .tavola-sky-page-hint { display: grid; justify-items: center; gap: 5px; font-size: .8rem; font-style: italic; line-height: 1.1; }
-    & .tavola-sky-page-marks { display: flex; gap: 5px; }
-    & .tavola-sky-page-marks i { display: block; width: 14px; height: 2px; border-radius: 2px; background: currentColor; opacity: .28; transition: opacity 240ms ease; }
-    & .tavola-sky-page-marks i[data-active='true'] { opacity: .9; }
-    @media (prefers-reduced-motion: reduce) {
-      & .tavola-sky-orbit-planet, & .tavola-sky-orbit-copy, & .tavola-sky-orbit-copy[data-active='true'] { transition: none; }
-      & .tavola-sky-orbit-planet:active img { scale: none; }
-      & .tavola-sky-face, & .tavola-sky-face[data-active='true'], & .tavola-sky-navigation button, & .tavola-sky-page-marks i { transition: none; transform: none; }
-    }
   }
 }

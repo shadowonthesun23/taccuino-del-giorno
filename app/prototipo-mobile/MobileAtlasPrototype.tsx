@@ -1,7 +1,7 @@
 'use client';
 
 /* eslint-disable @next/next/no-img-element -- authentic, dynamic editorial media; no generated or placeholder assets. */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowDown, ArrowUpRight, SlidersHorizontal } from 'lucide-react';
@@ -31,6 +31,12 @@ import atmosphereStyles from './summary-atmosphere.module.css';
 import { usePhotoContrast } from './usePhotoContrast';
 import { useSoftImage } from './useSoftImage';
 import AdaptivePreviewText from './AdaptivePreviewText';
+import TavolaSkyIllustration from '@/app/components/TavolaSkyIllustration';
+import { useSkyRegion } from '@/app/components/useSkyRegion';
+import { getTavolaMoonPhase } from '@/lib/tavola-moon-phase';
+import { getVisiblePlanets } from '@/lib/visible-planets';
+import { moonLabels } from '@/lib/moon-phase-labels';
+
 
 type PrototypeDay = Pick<InstagramDay, 'date' | 'data' | 'seasonalArtwork' | 'editorialMedia' | 'editorialMediaCrops'>;
 
@@ -85,6 +91,9 @@ export default function MobileAtlasPrototype({ day, atmosphere = 'originale' }: 
   const { data, date, seasonalArtwork, editorialMedia: media, editorialMediaCrops: crops } = day;
   const previewMedia = usePrototypeMedia(source, media);
   const apodState = usePrototypeApod(date);
+  const [skyRegion, setSkyRegion] = useSkyRegion();
+  const skyMoon = useMemo(() => getTavolaMoonPhase(date), [date]);
+  const skyPlanets = useMemo(() => getVisiblePlanets(date, skyRegion, language), [date, skyRegion, language]);
   const { isDark } = useTheme();
   const router = useRouter();
   const [pendingDay, startDayNavigation] = useTransition();
@@ -398,6 +407,12 @@ export default function MobileAtlasPrototype({ day, atmosphere = 'originale' }: 
             </div>
 
             {trace ? musicPreview : null}
+
+            <div className={`mobile-sky-host ${garamond.variable}`} style={{ '--tavola-section-font': janeAust.style.fontFamily } as CSSProperties}>
+              <TavolaSkyIllustration key={date} dateIso={date} phase={skyMoon.phase} illumination={skyMoon.illumination}
+                phaseLabel={moonLabels[skyMoon.phase][language]} phaseLabels={moonLabels} lingua={language}
+                planets={skyPlanets} region={skyRegion} onRegionChange={setSkyRegion} />
+            </div>
 
             <Preview label="Foto astronomica del giorno" href="#cielo" onOpen={(trigger) => openChapter('cielo', trigger)} className={styles.skyPreview} adaptivePhoto>
               <PrototypeApod state={apodState} override={media?.apod} />

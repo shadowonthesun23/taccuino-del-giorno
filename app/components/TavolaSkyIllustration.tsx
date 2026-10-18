@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
+import './TavolaSkyIllustration.css';
 import type { LanguageCode, MoonPhaseId } from '@/lib/types';
 import type { SkyRegion, VisiblePlanet } from '@/lib/visible-planets';
 import { Binoculars, ChevronLeft, ChevronRight, Eye, Moon } from 'lucide-react';

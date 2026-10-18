@@ -272,6 +272,11 @@
 }
 /* Museum variation: calmer blur, a curatorial caption and two separate links. */
 .artworkImmersive:has(.previewImage) { position: relative; isolation: isolate; aspect-ratio: 4 / 5; min-height: 430px; overflow: hidden; background: #1b1b16; }
+/* 430px × 4/5 = 344px: below 396px the existing 26px page margins
+   leave less room. Keep the ratio, without letting min-height widen the card. */
+@media (max-width: 395px) {
+  .artworkImmersive:has(.previewImage) { width: 100%; min-height: 0; }
+}
 .artworkImmersive:has(.previewImage) > .previewPrimary { position: absolute; inset: 0; }
 .artworkImmersive .previewImage { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; margin: 0; border-radius: 0; object-fit: cover; object-position: center 42%; outline: 0; }
 .artworkImmersive:has(.previewImage) .previewPrimary::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 110px; pointer-events: none; -webkit-backdrop-filter: blur(1px) contrast(.98); backdrop-filter: blur(1px) contrast(.98); -webkit-mask-image: linear-gradient(to bottom, black 40%, transparent); mask-image: linear-gradient(to bottom, black 40%, transparent); }
@@ -366,6 +371,14 @@
 .artworkImmersive[data-photo-bottom-ink='dark'] .previewPrimary::after { opacity: 0; }
 .artworkImmersive[data-photo-bottom-ink='dark'] > .museumEntry { border-color: #30282070; background: #ffffff14; }
 .skyPreview[data-photo-bottom-ink='dark'] .apodMoon { border-color: #30282030; }
+/* Only text drawn over a real photograph. Keep sampled crop and wash variables
+   intact, including their uses outside the Home captions. */
+.immersivePreview:has(> img) :is(.previewLabel, .previewCopy, .previewCopy *, .previewReadLink, .previewReadLink *),
+.artworkImmersive:has(.previewImage) :is(.previewLabel, .previewCopy, .previewCopy *, .previewReadLink, .previewReadLink *, .museumEntry),
+.skyPreview:has(.apodPhoto) :is(.previewLabel, .apodPhotoCaption, .apodPhotoCaption *, .previewReadLink, .previewReadLink *) {
+  color: #fff8ed !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .8), 0 3px 9px rgba(0, 0, 0, .45) !important;
+}
 .alsoInCover { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; padding-top: 18px; border-top: 1px solid var(--rule); }
 .alsoInCover .preview { padding: 0; }
 .alsoInCover .previewLabel { font-size: 12px; margin: 0 0 8px; }

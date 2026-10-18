@@ -8,6 +8,7 @@ import ts from 'typescript';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { UI_TRANSLATIONS } from '../lib/translation.ts';
+import { moonLabels } from '../lib/moon-phase-labels.ts';
 import type { LanguageCode, MoonPhaseId } from '../lib/types.ts';
 import type { VisiblePlanet } from '../lib/visible-planets.ts';
 import { Body } from 'astronomy-engine';
@@ -18,6 +19,7 @@ const code = ts.transpileModule(readFileSync(resolve('app/components/TavolaSkyIl
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
 }).outputText;
 runInNewContext(code, { module: loaded, exports: loaded.exports, require: (id: string) => {
+  if (id === './TavolaSkyIllustration.css') return {};
   if (id === '@/lib/translation') return { t: (key: string, language: LanguageCode) => UI_TRANSLATIONS[key]?.[language] ?? key };
   if (id === '@/lib/constants') return { SKY_REGION_OPTIONS: [{ id: 'north', cityIT: 'Milano', cityEN: 'Milan' }, { id: 'center', cityIT: 'Roma', cityEN: 'Rome' }, { id: 'south', cityIT: 'Palermo', cityEN: 'Palermo' }] };
   if (id === './TavolaCelestialEvent') return { default: () => null, __esModule: true };
@@ -83,6 +85,7 @@ test('orbit preserves an available selection and falls back after the available 
   let changed = false;
   const interactive = { exports: {} as { default: typeof Sky } };
   runInNewContext(code, { module: interactive, exports: interactive.exports, require: (id: string) => {
+    if (id === './TavolaSkyIllustration.css') return {};
     if (id === 'react') return { ...React, useId: () => 'orbit-test', useState: (initial: unknown) => {
       const slot = cursor++;
       if (!(slot in states)) states[slot] = initial;
@@ -122,4 +125,15 @@ test('orbit preserves an available selection and falls back after the available 
   render([]);
   tree = render(planets.slice(0, 3));
   assert.equal(tree.find(node => node.props['data-active-planet'])?.props['data-active-planet'], Body.Jupiter);
+});
+
+test('the shared lunar names localize the same eight illustrated phases for phone and desktop', () => {
+  assert.equal(Object.keys(moonLabels).length, 8);
+  for (const phase of Object.keys(moonLabels) as MoonPhaseId[]) for (const lingua of ['IT', 'EN', 'FR', 'DE', 'ES', 'PT'] as const) {
+    const html = renderToStaticMarkup(React.createElement(Sky, { dateIso: '2026-10-17', phase, illumination: 38, phaseLabel: 'fallback', phaseLabels: moonLabels, lingua, planets: [], region: 'center' }));
+    assert.ok(moonLabels[phase][lingua]);
+    assert.ok(html.includes(moonLabels[phase][lingua]));
+    assert.ok(html.includes(`/images/cielo/lune/moon-${phase}.webp`));
+    assert.ok(!html.includes('fallback'));
+  }
 });
