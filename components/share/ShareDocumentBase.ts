@@ -1,5 +1,6 @@
+import { getRenderPalette } from '../../lib/share/background.server.ts';
 import { createElement as h, type CSSProperties, type ReactNode } from 'react';
-import { SHARE_FONTS, SHARE_PALETTES } from '../../lib/share/tokens.ts';
+import { SHARE_FONTS } from '../../lib/share/tokens.ts';
 import type { ShareLayoutFrame } from '../../lib/share/types.ts';
 
 const column: CSSProperties = { display: 'flex', flexDirection: 'column', flexShrink: 0 };
@@ -9,7 +10,7 @@ export function ShareDocumentBase(layout: ShareLayoutFrame, header: ReactNode, c
   return h('div', { 'data-share-box': 'page', style: {
     display: 'flex', position: 'relative', width: layout.width, height: layout.height,
     // The paper texture is composed below this transparent document by Sharp.
-    color: SHARE_PALETTES[layout.theme].ink,
+    color: getRenderPalette(layout.theme).ink,
     fontFamily: SHARE_FONTS.editorial, fontWeight: 400,
   } },
   h('div', { style: { ...column, position: 'absolute', left: layout.inset, top: layout.safeArea.top } }, header),

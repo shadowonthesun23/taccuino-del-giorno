@@ -22,6 +22,8 @@ export interface ShareImageOptions extends ShareRenderOptions {
 }
 export interface ShareImageRequest { payload: SharePayload; options: ShareImageOptions }
 export interface ShareImageManifest {
+  palette?: ShareRenderOptions['palette'];
+  texture?: ShareRenderOptions['texture'];
   type: HomeShareType;
   format: ShareFormat;
   theme: ShareTheme;
@@ -47,6 +49,8 @@ export function rememberSharePreferences(preferences: SharePreferences): void {
 export function getShareImageOptions(type: HomeShareType, preferences: SharePreferences, cardStyle?: ShareCardStyle): ShareImageOptions {
   return {
     format: preferences.format, theme: preferences.theme, imageFormat: preferences.imageFormat ?? 'jpeg',
+    ...(preferences.palette ? { palette: preferences.palette } : {}),
+    ...(preferences.texture ? { texture: preferences.texture } : {}),
     ...(type === 'quote' ? { composition: preferences.composition } : {}),
     ...((type === 'saint' || type === 'poem') && cardStyle ? { cardStyle } : {}),
   };
@@ -118,6 +122,7 @@ export function getShareText(payload: SharePayload): string {
 
 export function getShareFilename(payload: SharePayload, options: ShareImageOptions, page?: number): string {
   const composition = payload.type === 'quote' ? `-${options.composition}` : '';
+  const background = `${options.palette && !options.palette.startsWith('original-') ? `-${options.palette}` : ''}${options.texture && options.texture !== 'none' ? `-${options.texture}` : ''}`;
   const extension = (options.imageFormat ?? 'jpeg') === 'jpeg' ? 'jpg' : 'png';
-  return `day-atlas-${payload.type}-${payload.date}-${options.format}-${options.theme}${composition}${page ? `-${String(page).padStart(2, '0')}.${extension}` : '.zip'}`;
+  return `day-atlas-${payload.type}-${payload.date}-${options.format}-${options.theme}${composition}${background}${page ? `-${String(page).padStart(2, '0')}.${extension}` : '.zip'}`;
 }

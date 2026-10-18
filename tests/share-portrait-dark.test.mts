@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import sharp from 'sharp';
-import { blendDarkPortraitPixels, getDarkPortraitBounds, prepareDarkPortraitMount, prepareDarkPortraitSlide, DARK_SLIDE_ROTATION } from '../lib/share/portrait-dark.server.ts';
+import { blendDarkPortraitPixels, getDarkPortraitBounds, getDarkPrintDimensions, prepareDarkPortraitPrint, prepareDarkPortraitMount, prepareDarkPortraitSlide, DARK_SLIDE_ROTATION } from '../lib/share/portrait-dark.server.ts';
 import { normalizeQuotePortraitDarkPreset, QUOTE_PORTRAIT_DARK_PRESETS, sanitizeQuotePortraitConfig } from '../lib/share/quote-portrait.ts';
 import { createPaperPixels } from '../lib/share/paper.server.ts';
 import { renderShareImageRequest } from '../lib/share/service.server.ts';
 import { DEV_QUOTE } from '../lib/share/dev-quote-fixture.ts';
 import type { ShareLayoutBox } from '../lib/share/types.ts';
+import { maskPortraitPaper } from '../lib/share/portrait-paper-mask.server.ts';
 
 async function illustration() {
   return sharp(Buffer.from(`<svg width="240" height="300" xmlns="http://www.w3.org/2000/svg">
@@ -21,7 +22,7 @@ async function illustration() {
 }
 const crop = (box: ShareLayoutBox) => ({ left: Math.floor(box.left), top: Math.floor(box.top), width: Math.floor(box.width), height: Math.floor(box.height) });
 
-test('Normal is exact original RGBA source-over, including dirty white stock, colour, black and partial alpha', () => {
+test('Dark compositing is exact RGBA source-over, including dirty white stock, colour, black and partial alpha', () => {
   const paper = Buffer.from([36, 30, 23, 38, 32, 25, 34, 28, 21, 35, 29, 22, 37, 31, 24]);
   const original = Buffer.from([241, 238, 232, 255, 170, 80, 40, 255, 0, 0, 0, 255, 30, 70, 150, 128, 200, 200, 200, 0]);
   const before = Buffer.from(original), backing = Buffer.from(paper);
@@ -31,6 +32,74 @@ test('Normal is exact original RGBA source-over, including dirty white stock, co
   assert.deepEqual(result.subarray(12), paper.subarray(12));
   assert.deepEqual(original, before); assert.deepEqual(paper, backing);
   assert.deepEqual(getDarkPortraitBounds(original, 5, 1), { left: 0, top: 0, width: 4, height: 1 });
+});
+
+test('Normal adds no ivory border and leaves coloured photographs without recognisable paper intact', async () => {
+  for (const [width, height] of [[320, 420], [720, 540]]) {
+    const original = await sharp({ create: { width, height, channels: 4, background: '#804030' } }).png().toBuffer();
+    const print = await prepareDarkPortraitPrint(original, width, height);
+    assert.deepEqual({ width: print.width, height: print.height }, getDarkPrintDimensions(width, height));
+    const source = await sharp(original).raw().toBuffer();
+    const photo = await sharp(print.pixels, { raw: { width: print.width, height: print.height, channels: 4 } })
+      .extract(print.photo).raw().toBuffer();
+    assert.ok(photo.equals(source), 'Every opaque source pixel remains unchanged, including the perimeter.');
+    const at = (x: number, y: number) => (y * print.width + x) * 4;
+    const left = at(print.padding + 1, print.photo.top + height / 2);
+    assert.equal(print.pixels[left + 3], 0, 'The former ivory border is transparent.');
+    assert.equal(print.pixels[3], 0, 'No opaque canvas around the complete print.');
+    let shadows = 0;
+    for (let pixel = 0; pixel < print.width * print.height; pixel++) {
+      const index = pixel * 4;
+      if (print.pixels[index] === 0 && print.pixels[index + 3] > 0 && print.pixels[index + 3] <= 23) shadows++;
+    }
+    assert.ok(shadows > 100, 'Low opacity shadow adds separation outside the paper support.');
+  }
+});
+
+test('Dark print separates bottom drawing strokes from its deckled paper edge without moving layout', async () => {
+  const width = 400, height = 500;
+  const source = await sharp(Buffer.from(`<svg width="400" height="500" xmlns="http://www.w3.org/2000/svg"><rect width="400" height="500" fill="#f4f1e8"/><path d="M180 400 L180 500" stroke="#302820" stroke-width="6"/></svg>`)).png().toBuffer();
+  const print = await prepareDarkPortraitPrint(source, width, height);
+  assert.deepEqual({ width: print.width, height: print.height }, getDarkPrintDimensions(width, height));
+  const at = (x: number, y: number) => ((print.photo.top + y) * print.width + print.photo.left + x) * 4;
+  const drawing = at(180, height - 1);
+  assert.deepEqual([...print.pixels.subarray(drawing, drawing + 4)], [48, 40, 32, 255]);
+  for (const x of [80, 180, 300]) {
+    const paper = at(x, height + 7);
+    assert.deepEqual([...print.pixels.subarray(paper, paper + 4)], [244, 241, 232, 255]);
+  }
+  const edge = at(180, height + 18);
+  assert.ok(print.pixels[edge + 3] < 255, 'The new lower paper boundary remains organic.');
+});
+
+test('Paper alpha has irregular edges on four sides without a lower fade, lost strokes or RGB changes', async () => {
+  const width = 400, height = 500;
+  const source = await sharp(Buffer.from(`<svg width="400" height="500" xmlns="http://www.w3.org/2000/svg">
+    <rect width="400" height="500" fill="#f4f1e8"/>
+    <ellipse cx="200" cy="160" rx="80" ry="110" fill="#b38c6a"/>
+    <rect x="140" y="360" width="120" height="140" fill="#302923"/>
+    <path d="M65 480 L125 455 M280 490 L335 475" stroke="#66615a" stroke-width="1"/>
+  </svg>`)).ensureAlpha().raw().toBuffer();
+  const original = Buffer.from(source);
+  const masked = await maskPortraitPaper(source, width, height);
+  assert.equal(masked.paperDetected, true);
+  let protectedCount = 0;
+  for (let p = 0; p < width * height; p++) {
+    const i = p * 4;
+    assert.equal(masked.pixels[i], source[i]); assert.equal(masked.pixels[i + 1], source[i + 1]); assert.equal(masked.pixels[i + 2], source[i + 2]);
+    if (Math.min(source[i], source[i + 1], source[i + 2]) < 180) {
+      assert.equal(masked.alpha[p], 255, 'Face, hand/coat and fine strokes stay fully opaque, including at the lower source edge.'); protectedCount++;
+    }
+  }
+  assert.ok(protectedCount > 10_000);
+  assert.ok(source.equals(original));
+  const edgePositions = new Set<number>();
+  for (let y = 30; y < height - 60; y++) {
+    for (let x = 0; x < 20; x++) if (masked.alpha[y * width + x] >= 128) { edgePositions.add(x); break; }
+  }
+  assert.ok(edgePositions.size >= 4, 'Contour cannot be a straight rectangular edge.');
+  assert.equal(masked.alpha[(height - 15) * width + 40], 255, 'Lower paper stays opaque right up to its narrow natural edge.');
+  assert.equal(masked.alpha[250 * width + 40], 255, 'Interior stock is untouched.');
 });
 
 test('Diapositiva keeps original colours in an ivory mount with real tilt and restrained external shadow', async () => {
@@ -99,16 +168,17 @@ test('Only Normal and Diapositiva persist and all previous editorial values map 
   }
 });
 
-test('Normal exports the original decoded JPEG colours in Post and Story without whitening the stock', async () => {
+test('Normal preserves the original decoded JPEG colours inside the mounted print in Post and Story', async () => {
   const bytes = await sharp({ create: { width: 48, height: 64, channels: 3, background: '#e5dfd2' } })
     .composite([{ input: await sharp({ create: { width: 20, height: 30, channels: 3, background: '#804030' } }).png().toBuffer(), left: 14, top: 17 }]).jpeg({ quality: 95 }).toBuffer();
   const expected = (await sharp(bytes).toColourspace('srgb').removeAlpha().raw().toBuffer()).subarray(0, 3);
   for (const format of ['post', 'story'] as const) {
     const result = await renderShareImageRequest({ payload: { ...DEV_QUOTE, portraitImageUrl: `data:image/jpeg;base64,${bytes.toString('base64')}` },
       options: { format, theme: 'dark', imageFormat: 'png', composition: 'editorial', quoteVariant: 'portrait' } });
-    const photo = result.pages[1].boxes.find(box => box.name === 'portrait-ink')!;
+    const photo = result.pages[1].boxes.find(box => box.name === 'portrait-photo')!;
     const { data, info } = await sharp(result.pages[1].image).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    const corner = ((photo.top + 4) * info.width + photo.left + 4) * 3;
+    const inset = Math.round(Math.min(photo.width, photo.height) * 0.08);
+    const corner = ((photo.top + inset) * info.width + photo.left + inset) * 3;
     assert.deepEqual(data.subarray(corner, corner + 3), expected);
   }
 });
@@ -120,11 +190,13 @@ for (const format of ['post', 'story'] as const) {
     const options = { format, theme: 'dark' as const, imageFormat: 'png' as const, composition: 'editorial' as const, quoteVariant: 'portrait' as const };
     const base = await renderShareImageRequest({ payload, options });
     const light = await renderShareImageRequest({ payload, options: { ...options, theme: 'light' } });
-    const photo = base.pages[1].boxes.find(box => box.name === 'portrait-ink')!;
+    const photo = base.pages[1].boxes.find(box => box.name === 'portrait-anchor')!;
     const signature = base.pages[1].boxes.find(box => box.name === 'portrait-signature')!;
     assert.ok(signature.top >= photo.top + photo.height + 23, 'Signature remains below the original opaque photo, including its stock.');
     const { data, info } = await sharp(base.pages[1].image).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    const corner = ((photo.top + 4) * info.width + photo.left + 4) * 3;
+    const sourcePhoto = base.pages[1].boxes.find(box => box.name === 'portrait-photo')!;
+    const inset = Math.round(Math.min(sourcePhoto.width, sourcePhoto.height) * 0.08);
+    const corner = ((sourcePhoto.top + inset) * info.width + sourcePhoto.left + inset) * 3;
     assert.deepEqual(data.subarray(corner, corner + 3), Buffer.from([241, 238, 232]), 'Dark must use the original coloured stock, not the light-cleaned scan.');
     const images: Buffer[] = [];
     let slideBoxes: ShareLayoutBox[] = [];
@@ -137,9 +209,11 @@ for (const format of ['post', 'story'] as const) {
       const mounted = result.pages[1].boxes.find(box => box.name === 'portrait-slide');
       assert.equal(!!mounted, darkPreset === 'slide');
       if (mounted) slideBoxes = result.pages[1].boxes;
-      const ink = result.pages[1].boxes.find(box => box.name === 'portrait-ink')!;
+      const ink = (result.pages[1].boxes.find(box => box.name === 'portrait-anchor') ?? result.pages[1].boxes.find(box => box.name === 'portrait-ink'))!;
       const sign = result.pages[1].boxes.find(box => box.name === 'portrait-signature')!;
       assert.ok(sign.top >= ink.top + ink.height + 23);
+      const visiblePaper = result.pages[1].boxes.find(box => box.name === 'portrait-ink')!;
+      assert.ok(sign.top > visiblePaper.top + visiblePaper.height, 'Extended paper remains separate from the unchanged signature.');
       assert.equal(sign.height, signature.height); assert.equal(sign.width, signature.width);
       for (const name of ['footer']) {
         const region = crop(base.pages[1].boxes.find(box => box.name === name)!);

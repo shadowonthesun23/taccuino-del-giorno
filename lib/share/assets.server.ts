@@ -3,6 +3,20 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import type { Font } from 'satori';
 import { SHARE_FONTS, SHARE_PALETTES } from './tokens.ts';
+import { getRenderPalette } from './background.server.ts';
+import type { ShareRenderOptions } from './types.ts';
+
+/** Tint only the selected export's seal; cached original copies remain unchanged. */
+export async function shareAssetsForBackground(assets: ShareAssets, options: ShareRenderOptions): Promise<ShareAssets> {
+  if (!options.palette || options.palette === 'original-light' || options.palette === 'original-dark') return assets;
+  const colour = Buffer.from(getRenderPalette(options.theme).ink.slice(1), 'hex');
+  const { data, info } = await sharp(Buffer.from(assets.sealDataUrl.split(',')[1], 'base64')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (let index = 0; index < data.length; index += 4) {
+    for (let channel = 0; channel < 3; channel++) data[index + channel] = colour[channel];
+  }
+  const seal = `data:image/png;base64,${(await sharp(data, { raw: info }).png().toBuffer()).toString('base64')}`;
+  return { ...assets, sealDataUrl: seal, darkSealDataUrl: seal };
+}
 
 export interface ShareAssets {
   fonts: Font[];

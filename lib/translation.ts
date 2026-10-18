@@ -98,6 +98,10 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
   shareImageTheme: {
     IT: 'Tema dell’immagine', EN: 'Image theme', FR: 'Thème de l’image', DE: 'Bildthema', ES: 'Tema de la imagen', PT: 'Tema da imagem',
   },
+  shareBackground: { IT: 'Fondo', EN: 'Background', FR: 'Fond', DE: 'Hintergrund', ES: 'Fondo', PT: 'Fundo' },
+  shareBackgroundColour: { IT: 'Colore', EN: 'Colour', FR: 'Couleur', DE: 'Farbe', ES: 'Color', PT: 'Cor' },
+  shareBackgroundTexture: { IT: 'Texture', EN: 'Texture', FR: 'Texture', DE: 'Textur', ES: 'Textura', PT: 'Textura' },
+  shareTextureNone: { IT: 'Nessuna', EN: 'None', FR: 'Aucune', DE: 'Keine', ES: 'Ninguna', PT: 'Nenhuma' },
   shareLight: {
     IT: 'Chiaro', EN: 'Light', FR: 'Clair', DE: 'Hell', ES: 'Claro', PT: 'Claro',
   },
@@ -673,7 +677,7 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
     IT: 'Colophon', EN: 'Colophon', FR: 'Colophon', DE: 'Kolophon', ES: 'Colofón', PT: 'Colofão'
   },
   keepThisDay: {
-    IT: 'Porta con te un poco di questa giornata.', EN: 'Take a little of this day with you.', FR: 'Emportez un peu de cette journée.', DE: 'Nimm ein Stück dieses Tages mit.', ES: 'Llévate un poco de este día.', PT: 'Leve consigo um pouco deste dia.'
+    IT: 'Porta con te ciò che merita di restare.', EN: 'Take a little of this day with you.', FR: 'Emportez un peu de cette journée.', DE: 'Nimm ein Stück dieses Tages mit.', ES: 'Llévate un poco de este día.', PT: 'Leve consigo um pouco deste dia.'
   },
   colophonBrowse: {
     IT: 'Sfoglia', EN: 'Browse', FR: 'Parcourir', DE: 'Blättern', ES: 'Explorar', PT: 'Explorar'

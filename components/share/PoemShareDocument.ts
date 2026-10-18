@@ -1,9 +1,10 @@
+import { getRenderPalette } from '../../lib/share/background.server.ts';
 import { cloneElement, createElement as h, type CSSProperties } from 'react';
 import { formatSharePage } from '../../lib/share/metadata.ts';
 import { ShareDocumentBase } from './ShareDocumentBase.ts';
 import { ShareDocumentFooter as PoemShareFooter } from './SharePrimitives.ts';
 import { ShareRevealFooter } from './ShareRevealFooter.ts';
-import { SHARE_FONTS, SHARE_PALETTES, SHARE_TYPE } from '../../lib/share/tokens.ts';
+import { SHARE_FONTS, SHARE_TYPE } from '../../lib/share/tokens.ts';
 import type { PoemShareLayout, PoemSharePage, PoemSharePayload, PoemShareTypography, ShareFormat, ShareTextUnit, ShareTheme } from '../../lib/share/types.ts';
 
 export { PoemShareFooter };
@@ -11,7 +12,7 @@ export { PoemShareFooter };
 const column: CSSProperties = { display: 'flex', flexDirection: 'column', flexShrink: 0 };
 
 export function PoemShareHeader(payload: PoemSharePayload, width: number, theme: ShareTheme, format: ShareFormat, index = 1, total = 1, continuation = false, typography?: PoemShareTypography) {
-  const palette = SHARE_PALETTES[theme];
+  const palette = getRenderPalette(theme);
   const pageNumber = formatSharePage(index, total);
   return h('div', { 'data-share-box': 'header', style: { ...column, width, gap: continuation ? 10 : 20, color: palette.ink } },
     h('div', { style: { display: 'flex', width, justifyContent: 'space-between', gap: 24 } },
@@ -49,7 +50,7 @@ export function PoemShareLine(unit: ShareTextUnit, width: number, theme: ShareTh
   return h('div', { key: unit.id, 'data-share-box': unit.id, style: {
     display: 'flex', width, flexShrink: 0, fontFamily: SHARE_FONTS.editorial, fontWeight: 400,
     fontStyle: 'normal', fontSize, lineHeight,
-    color: SHARE_PALETTES[theme].ink, whiteSpace: 'pre-wrap', wordBreak: typography ? 'normal' : 'break-word',
+    color: getRenderPalette(theme).ink, whiteSpace: 'pre-wrap', wordBreak: typography ? 'normal' : 'break-word',
     ...(!unit.text.trim() ? { height: fontSize * lineHeight } : {}),
   } }, unit.text || '\u00A0');
 }
@@ -57,7 +58,7 @@ export function PoemShareLine(unit: ShareTextUnit, width: number, theme: ShareTh
 /** Source and image attribution stay separate, with the approved paper-side lockup when needed. */
 export function PoemIllustratedFooter(payload: PoemSharePayload, width: number, theme: ShareTheme, seal: string, format: ShareFormat, verticalFull: boolean) {
   const metadata: CSSProperties = { ...column, width, fontFamily: SHARE_FONTS.mono, fontSize: SHARE_TYPE.metadata,
-    lineHeight: SHARE_TYPE.metadataLineHeight, color: SHARE_PALETTES[theme].muted, whiteSpace: 'pre-wrap', wordBreak: 'break-word' };
+    lineHeight: SHARE_TYPE.metadataLineHeight, color: getRenderPalette(theme).muted, whiteSpace: 'pre-wrap', wordBreak: 'break-word' };
   return h('div', { 'data-share-box': 'footer', style: { ...column, width, gap: 16 } },
     verticalFull && payload.source ? h('div', { 'data-share-box': 'source', style: metadata }, payload.source) : null,
     cloneElement(verticalFull ? ShareRevealFooter(payload, width, theme, seal, format) : PoemShareFooter(payload, width, theme, seal, format),

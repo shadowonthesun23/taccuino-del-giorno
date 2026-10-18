@@ -6,7 +6,19 @@ import { validateDailyTraceUpload } from '../lib/daily-trace-upload.ts';
 import { dailyTraceStoragePath, getDailyTraceStorageUrl, isDailyTraceStorageUrl } from '../lib/daily-trace-storage.ts';
 import { getRenderableImageUrl } from '../lib/editorial-media.ts';
 import { getRenderableDailyTrace, sanitizeDailyTrace } from '../lib/manual-day.ts';
-import { getDailyTraceMediaState } from '../app/components/daily-trace-media-state.ts';
+import { getDailyTraceLayout, getDailyTraceMediaState } from '../app/components/daily-trace-media-state.ts';
+
+test('trace layout uses natural proportions, with a stable near-square band and text-length choice', () => {
+  assert.equal(getDailyTraceLayout(1600, 900, 'Breve'), 'stacked');
+  assert.equal(getDailyTraceLayout(600, 514, 'Breve'), 'stacked'); // Venera 4
+  assert.equal(getDailyTraceLayout(758, 883, 'Lungo '.repeat(100)), 'portrait'); // Wilde, 16 October
+  assert.equal(getDailyTraceLayout(800, 1200, 'Lungo '.repeat(100)), 'portrait');
+  for (const width of [950, 1000, 1050]) {
+    assert.equal(getDailyTraceLayout(width, 1000, 'Breve'), 'portrait');
+    assert.equal(getDailyTraceLayout(width, 1000, 'Lungo '.repeat(100)), 'stacked');
+  }
+  assert.equal(getDailyTraceLayout(0, 0, 'Breve'), 'stacked');
+});
 
 async function imageFile(format: 'jpeg' | 'png' | 'webp', type = `image/${format}`) {
   const buffer = await sharp({ create: { width: 120, height: 180, channels: 3, background: '#ede2cd' } })
@@ -84,7 +96,7 @@ test('a runtime image failure keeps the valid card in placeholder state', async 
 
 test('the trace card keeps bookmarking and source links without enabling image export', async () => {
   const card = await readFile(new URL('../app/components/DailyTraceCard.tsx', import.meta.url), 'utf8');
-  const sharedCardProps = card.slice(card.indexOf('<Card'), card.indexOf('>\n      <div className="daily-trace-layout">'));
+  const sharedCardProps = card.slice(card.indexOf('<Card'), card.indexOf('>\n      <div className="daily-trace-layout"'));
   assert.doesNotMatch(sharedCardProps, /\b(?:filename|exportDate)\s*=/u);
   assert.match(sharedCardProps, /isSaved=\{isSaved\}/u);
   assert.match(sharedCardProps, /onToggleSaved=\{onToggleSaved\}/u);

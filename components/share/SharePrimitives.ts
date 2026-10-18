@@ -1,13 +1,14 @@
+import { getRenderPalette } from '../../lib/share/background.server.ts';
 import { createElement as h, type CSSProperties } from 'react';
 import { formatShareDate } from '../../lib/share/metadata.ts';
 import { getCanonicalBaseUrl } from '../../lib/public-urls.ts';
-import { SHARE_FONTS, SHARE_PALETTES, SHARE_SPACE, SHARE_TYPE } from '../../lib/share/tokens.ts';
+import { SHARE_FONTS, SHARE_SPACE, SHARE_TYPE } from '../../lib/share/tokens.ts';
 import type { ShareEditorialPayload, ShareFormat, ShareTheme } from '../../lib/share/types.ts';
 
 const column: CSSProperties = { display: 'flex', flexDirection: 'column', flexShrink: 0 };
 
 export function ShareDocumentFooter(payload: Pick<ShareEditorialPayload, 'source' | 'date' | 'url'>, width: number, theme: ShareTheme, sealDataUrl: string, format: ShareFormat) {
-  const palette = SHARE_PALETTES[theme];
+  const palette = getRenderPalette(theme);
   const metadata: CSSProperties = {
     display: 'flex', fontFamily: SHARE_FONTS.mono, fontSize: SHARE_TYPE.metadata,
     lineHeight: SHARE_TYPE.metadataLineHeight, color: palette.muted, whiteSpace: 'pre-wrap', wordBreak: 'break-word',

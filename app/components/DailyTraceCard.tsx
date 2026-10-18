@@ -9,7 +9,9 @@ import { janeAust } from '@/lib/fonts';
 import type { DailyAnnotation } from '@/lib/annotations';
 import Card from './Card';
 import AnnotatedText from './AnnotatedText';
-import { getDailyTraceMediaState } from './daily-trace-media-state';
+import { getDailyTraceLayout, getDailyTraceMediaState } from './daily-trace-media-state';
+
+const imageDimensions = new Map<string, { width: number; height: number }>();
 
 const FALLBACK_LINK_LABEL: Record<LanguageCode, string> = {
   IT: 'Apri il documento',
@@ -48,8 +50,11 @@ export default function DailyTraceCard({
 }) {
   const [failedImageUrl, setFailedImageUrl] = useState('');
   const imageUrl = getRenderableImageUrl(trace.imageUrl);
+  const [loadedImage, setLoadedImage] = useState<{ url: string; width: number; height: number } | null>(null);
   const mediaState = getDailyTraceMediaState(trace, imageUrl, failedImageUrl);
   const hasImage = mediaState === 'image';
+  const dimensions = loadedImage?.url === imageUrl ? loadedImage : imageDimensions.get(imageUrl);
+  const layout = hasImage && dimensions ? getDailyTraceLayout(dimensions.width, dimensions.height, trace.description || '') : 'stacked';
   const metadata = [trace.dateLabel].filter(Boolean);
 
   if (mediaState === 'hidden') return null;
@@ -64,13 +69,19 @@ export default function DailyTraceCard({
       isSaved={isSaved}
       onToggleSaved={onToggleSaved}
     >
-      <div className="daily-trace-layout">
+      <div className="daily-trace-layout" data-layout={layout}>
         <figure className={`daily-trace-media${hasImage ? '' : ' is-empty'}`}>
           {hasImage ? (
             <img
+              key={imageUrl}
               draggable={false}
               src={imageUrl}
               alt={trace.title}
+              onLoad={(event) => {
+                const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
+                imageDimensions.set(imageUrl, { width, height });
+                setLoadedImage({ url: imageUrl, width, height });
+              }}
               onError={() => setFailedImageUrl(imageUrl)}
             />
           ) : (

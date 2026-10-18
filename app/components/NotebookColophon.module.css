@@ -27,6 +27,12 @@
   text-wrap: pretty;
 }
 
+@media (min-width: 1024px) {
+  .passportInvitation p {
+    font-size: 20px;
+  }
+}
+
 .passportLink {
   display: inline-flex;
   align-items: center;

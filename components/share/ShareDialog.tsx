@@ -3,7 +3,8 @@
 import Image from 'next/image';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, Copy, Download, ImageIcon, Link as LinkIcon, Moon, Share2, Sun, Type, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Download, ImageIcon, Link as LinkIcon, Share2, Type, X } from 'lucide-react';
+import { ShareBackgroundControl } from './ShareBackgroundControl';
 import { garamond, janeAust } from '@/lib/fonts';
 import type { LanguageCode } from '@/lib/types';
 import { t } from '@/lib/translation';
@@ -138,40 +139,39 @@ export default function ShareDialog({ id, payload, initialPreferences, homeTheme
       </div>
       {mode === 'image' ? (
         <div className={styles.imagePanel}>
-          <div className={styles.options}>
-            {supportsCardStyle && <ShareCardStyleControl availableStyles={getAvailableShareCardStyles(payload)}
-              selected={selectedStyle!} lingua={lingua} className={styles.segment}
-              onChange={style => { setCardStyle(style); setPageIndex(0); setStatus(''); }} />}
-            <div className={styles.segment} role="group" aria-label={t('shareFormat', lingua)}>
-              {(['post', 'story'] as const).map(format => <button type="button" key={format} aria-pressed={preferences.format === format} onClick={() => changePreference({ format })}>{format === 'post' ? 'Post' : 'Story'}</button>)}
+          <div className={styles.controls}>
+            <div className={styles.options}>
+              {supportsCardStyle && <ShareCardStyleControl availableStyles={getAvailableShareCardStyles(payload)}
+                selected={selectedStyle!} lingua={lingua} className={styles.segment}
+                onChange={style => { setCardStyle(style); setPageIndex(0); setStatus(''); }} />}
+              <div className={styles.segment} role="group" aria-label={t('shareFormat', lingua)}>
+                {(['post', 'story'] as const).map(format => <button type="button" key={format} aria-pressed={preferences.format === format} onClick={() => changePreference({ format })}>{format === 'post' ? 'Post' : 'Story'}</button>)}
+              </div>
+              <div className={styles.formatControl}>
+                <span className={styles.formatLabel}>{t('shareOutputFormat', lingua)}</span>
+                <div className={styles.segment} role="group" aria-label={t('shareOutputFormat', lingua)}>
+                  {(['jpeg', 'png'] as const).map(imageFormat => <button type="button" key={imageFormat}
+                    aria-pressed={preferences.imageFormat === imageFormat} onClick={() => changePreference({ imageFormat })}>
+                    {imageFormat.toUpperCase()}
+                  </button>)}
+                </div>
+              </div>
+              {payload.type === 'quote' && <div className={styles.segment} role="group" aria-label={t('shareComposition', lingua)}>
+                <button type="button" aria-pressed={preferences.composition === 'editorial'} onClick={() => changePreference({ composition: 'editorial' })}>{t('shareEditorial', lingua)}</button>
+                <button type="button" aria-pressed={preferences.composition === 'signature'} onClick={() => changePreference({ composition: 'signature' })}>{t('shareSignature', lingua)}</button>
+              </div>}
             </div>
-            <div className={styles.formatControl}>
-              <span className={styles.formatLabel}>{t('shareOutputFormat', lingua)}</span>
-              <div className={styles.segment} role="group" aria-label={t('shareOutputFormat', lingua)}>
-                {(['jpeg', 'png'] as const).map(imageFormat => <button type="button" key={imageFormat}
-                  aria-pressed={preferences.imageFormat === imageFormat} onClick={() => changePreference({ imageFormat })}>
-                  {imageFormat.toUpperCase()}
+            {payload.type === 'quote' && <div className={styles.portraitControls}>
+              <div className={styles.segment} role="group" aria-label={t('shareQuoteVariant', lingua)}>
+                {(['standard', 'portrait'] as const).map(variant => <button type="button" key={variant}
+                  aria-pressed={quoteVariant === variant} onClick={() => { setQuoteVariant(variant); setPageIndex(variant === 'portrait' ? 1 : 0); setStatus(''); }}>
+                  {t(variant === 'standard' ? 'shareQuoteStandard' : 'shareQuotePortrait', lingua)}
                 </button>)}
               </div>
-            </div>
-            <div className={styles.segment} role="group" aria-label={t('shareImageTheme', lingua)}>
-              <button type="button" aria-pressed={preferences.theme === 'light'} onClick={() => changePreference({ theme: 'light' })}><Sun aria-hidden="true" />{t('shareLight', lingua)}</button>
-              <button type="button" aria-pressed={preferences.theme === 'dark'} onClick={() => changePreference({ theme: 'dark' })}><Moon aria-hidden="true" />{t('shareDark', lingua)}</button>
-            </div>
-            {payload.type === 'quote' && <div className={styles.segment} role="group" aria-label={t('shareComposition', lingua)}>
-              <button type="button" aria-pressed={preferences.composition === 'editorial'} onClick={() => changePreference({ composition: 'editorial' })}>{t('shareEditorial', lingua)}</button>
-              <button type="button" aria-pressed={preferences.composition === 'signature'} onClick={() => changePreference({ composition: 'signature' })}>{t('shareSignature', lingua)}</button>
+              {quoteVariant === 'portrait' && <p>{t('shareQuotePortraitSequence', lingua)}</p>}
             </div>}
+            <ShareBackgroundControl preferences={preferences} lingua={lingua} onChange={changePreference} />
           </div>
-          {payload.type === 'quote' && <div className={styles.portraitControls}>
-            <div className={styles.segment} role="group" aria-label={t('shareQuoteVariant', lingua)}>
-              {(['standard', 'portrait'] as const).map(variant => <button type="button" key={variant}
-                aria-pressed={quoteVariant === variant} onClick={() => { setQuoteVariant(variant); setPageIndex(variant === 'portrait' ? 1 : 0); setStatus(''); }}>
-                {t(variant === 'standard' ? 'shareQuoteStandard' : 'shareQuotePortrait', lingua)}
-              </button>)}
-            </div>
-            {quoteVariant === 'portrait' && <p>{t('shareQuotePortraitSequence', lingua)}</p>}
-          </div>}
           {document?.manifest.warning === 'quote-portrait-unavailable'
             && <p className={styles.portraitNotice} role="status">{t('sharePortraitUnavailable', lingua)}</p>}
           <div className={styles.imageStage} aria-busy={!document && !error}>

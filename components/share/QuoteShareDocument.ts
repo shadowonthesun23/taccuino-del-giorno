@@ -1,6 +1,7 @@
+import { getRenderPalette } from '../../lib/share/background.server.ts';
 import { createElement as h, type CSSProperties } from 'react';
 import { quoteBlockGap, QUOTE_SPACE, QUOTE_COMPOSITIONS } from '../../lib/share/quote.ts';
-import { SHARE_FONTS, SHARE_PALETTES } from '../../lib/share/tokens.ts';
+import { SHARE_FONTS } from '../../lib/share/tokens.ts';
 import type { QuoteShareBlock, QuoteShareLayout, QuoteSharePage, QuoteSharePayload, QuoteShareRenderOptions, QuoteShareTypography } from '../../lib/share/types.ts';
 import { ShareDocumentBase } from './ShareDocumentBase.ts';
 import { ShareDocumentFooter } from './SharePrimitives.ts';
@@ -19,7 +20,7 @@ export function QuoteShareParagraph(block: Pick<QuoteShareBlock, 'id' | 'text'>,
     // Satori's text leaf has intrinsic width: center it as well as its individual lines.
     ...column, alignItems: typography.quoteAlignment === 'center' ? 'center' : 'stretch',
     width, fontFamily: SHARE_FONTS.editorial, fontSize, fontWeight: 400, fontStyle: 'normal',
-    lineHeight: options.quoteLineHeight, letterSpacing: fontSize * options.quoteLetterSpacing, color: SHARE_PALETTES[options.theme].ink,
+    lineHeight: options.quoteLineHeight, letterSpacing: fontSize * options.quoteLetterSpacing, color: getRenderPalette(options.theme).ink,
     textAlign: typography.quoteAlignment, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
     ...(!block.text.trim() ? { height: fontSize * options.quoteLineHeight } : {}),
   } }, block.text || '\u00A0');
@@ -29,7 +30,7 @@ export function QuoteShareCredits(
   payload: QuoteSharePayload, width: number, options: QuoteShareRenderOptions,
 ) {
   const typography = QUOTE_COMPOSITIONS[options.composition];
-  const palette = SHARE_PALETTES[options.theme];
+  const palette = getRenderPalette(options.theme);
   const signatureComposition = options.composition === 'signature';
   const text: CSSProperties = {
     ...column,

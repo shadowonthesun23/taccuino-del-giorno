@@ -1979,7 +1979,7 @@ html:not(.dark):not([data-theme="dark"]):has(.journal-material) body {
   align-items: start;
   display: grid;
   gap: clamp(1.5rem, 3vw, 2.8rem);
-  grid-template-columns: minmax(0, 1.45fr) minmax(19rem, 0.9fr);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .daily-trace-media {
@@ -2028,13 +2028,14 @@ html:not(.dark):not([data-theme="dark"]):has(.journal-material) body {
 }
 
 .daily-trace-copy {
-  align-self: stretch;
-  border-inline-start: 1px solid rgba(117, 88, 57, 0.24);
+  align-self: start;
+  border-top: 1px solid rgba(117, 88, 57, 0.24);
   display: grid;
   gap: clamp(0.9rem, 1.7vw, 1.35rem);
-  grid-template-rows: auto auto 1fr auto auto;
-  max-width: none;
-  padding-inline-start: clamp(1.25rem, 2.6vw, 2.4rem);
+  max-width: 68ch;
+  width: 100%;
+  margin-inline: auto;
+  padding-top: 1.35rem;
 }
 
 .daily-trace-heading {
@@ -2059,7 +2060,7 @@ html:not(.dark):not([data-theme="dark"]):has(.journal-material) body {
   letter-spacing: -0.018em;
   line-height: 1.04;
   margin: 0;
-  max-width: 18ch;
+  max-width: none;
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
@@ -2077,7 +2078,7 @@ html:not(.dark):not([data-theme="dark"]):has(.journal-material) body {
   font-size: clamp(1rem, 1.25vw, 1.16rem);
   line-height: 1.55;
   margin: 0;
-  max-width: 36ch;
+  max-width: 68ch;
 }
 
 .daily-trace-link {
@@ -2134,9 +2135,20 @@ html:not(.dark):not([data-theme="dark"]):has(.journal-material) body {
 [data-theme="dark"] .daily-trace-missing,
 .dark .daily-trace-missing { color: #b9ad9a; }
 
-@media (min-width: 900px) {
-  .daily-trace-copy {
-    justify-self: end;
+@media (min-width: 1100px) {
+  .daily-trace-layout[data-layout="portrait"] {
+    grid-template-columns: minmax(0, 1.1fr) minmax(22rem, 1fr);
+  }
+
+  .daily-trace-layout[data-layout="portrait"] .daily-trace-copy {
+    border-top: 0;
+    border-inline-start: 1px solid rgba(117, 88, 57, 0.24);
+    padding-top: 0;
+    padding-inline-start: clamp(1.25rem, 2.6vw, 2.4rem);
+  }
+
+  .daily-trace-layout[data-layout="stacked"] .daily-trace-media img {
+    width: min(100%, 56rem);
   }
 }
 
@@ -2179,7 +2191,9 @@ html:not(.dark):not([data-theme="dark"]):has(.journal-material) body {
 }
 
 [data-theme="dark"] .daily-trace-copy,
-.dark .daily-trace-copy {
+.dark .daily-trace-copy,
+[data-theme="dark"] .daily-trace-layout[data-layout="portrait"] .daily-trace-copy,
+.dark .daily-trace-layout[data-layout="portrait"] .daily-trace-copy {
   border-color: rgba(224, 196, 161, 0.24);
 }
 

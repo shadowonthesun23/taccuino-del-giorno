@@ -87,17 +87,33 @@ button.trigger {
 .dialog button:active:not(:disabled) { transform: scale(0.96); }
 .iconButton { background: transparent; border: 0; border-radius: var(--notebook-button-radius); color: var(--share-ui-muted); min-width: 44px; padding: 0; }
 .iconButton:hover:not(:disabled) { background: var(--share-ui-stage); color: var(--share-ui-ink); }
-.modes { align-self: center; background: var(--share-ui-stage); border-radius: 999px; display: flex; flex-shrink: 0; gap: 4px; margin: 0 16px 12px; padding: 4px; }
-.modes button, .segment button { background: transparent; border: 0; border-radius: 999px; color: var(--share-ui-muted); padding: 0 16px; white-space: nowrap; }
+.modes { align-self: center; background: var(--share-ui-stage); border-radius: 999px; display: flex; flex-shrink: 0; gap: 2px; margin: 0 16px 8px; padding: 2px; }
+.modes button, .segment button { background: transparent; border: 0; border-radius: 999px; color: var(--share-ui-muted); padding: 0 10px; white-space: nowrap; }
 .modes button[aria-pressed="true"], .segment button[aria-pressed="true"] { background: var(--notebook-button-paper-hover); box-shadow: 0 1px 4px rgba(0,0,0,0.07); color: var(--notebook-button-ink-hover); }
 .modes button:hover, .segment button:hover { color: var(--share-ui-ink); }
 .imagePanel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.options { display: flex; flex-shrink: 0; flex-wrap: wrap; gap: 8px 14px; justify-content: center; padding: 0 16px 12px; }
-.segment { border: 1px solid var(--share-ui-rule); border-radius: 999px; display: flex; gap: 2px; padding: 2px; }
-.segment button { padding: 0 12px; }
-.formatControl { align-items: center; display: flex; gap: 8px; }
+.controls { flex-shrink: 0; min-width: 0; padding: 0 20px 6px; }
+.options { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: center; }
+.backgroundControl { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 26px; min-width: 0; margin-top: 6px; }
+.backgroundRow { align-items: center; display: flex; gap: 8px; max-width: 100%; }
+.controlLabel { color: var(--share-ui-muted); font-size: 10px; line-height: 1.5; letter-spacing: 0.08em; text-transform: uppercase; flex-shrink: 0; }
+.backgroundChoices { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; }
+.swatches { display: flex; gap: 0; }
+.swatches button { background: transparent; border: 0; width: 44px; padding: 10px; border-radius: 50%; }
+.swatches i { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.18); }
+.swatches button[aria-pressed="true"] i { outline: 2px solid var(--share-ui-ink); outline-offset: 3px; }
+.textureChoices { display: flex; gap: 4px; align-items: center; }
+.textureButton { position: relative; width: 44px; padding: 6px; border: 0; background: transparent; border-radius: 9px; }
+.textureButton img { width: 32px; height: 32px; border-radius: 5px; box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.15); }
+.textureButton span { position: absolute; bottom: 4px; right: 3px; padding: 0 3px; border-radius: 3px; background: var(--share-ui-paper); color: var(--share-ui-ink); font-family: var(--font-geist-mono), monospace; font-size: 10px; line-height: 1.3; }
+.textureButton[aria-pressed="true"] img { outline: 2px solid var(--share-ui-ink); outline-offset: 2px; }
+.textureNone { padding: 0 10px; border: 1px solid var(--share-ui-rule); border-radius: 999px; background: transparent; color: var(--share-ui-muted); }
+.textureNone[aria-pressed="true"] { background: var(--share-ui-stage); color: var(--share-ui-ink); box-shadow: inset 0 0 0 1px var(--share-ui-rule); }
+.segment { border: 1px solid var(--share-ui-rule); border-radius: 999px; display: flex; gap: 0; padding: 0; }
+.segment button { min-width: 44px; padding: 0 9px; }
+.formatControl { align-items: center; display: flex; gap: 6px; }
 .formatLabel { color: var(--share-ui-muted); font-size: 12px; }
-.portraitControls { align-items: center; display: flex; flex-direction: column; flex-shrink: 0; gap: 8px; padding: 0 16px 10px; }
+.portraitControls { align-items: center; display: flex; flex-direction: column; gap: 4px; padding: 4px 0 0; }
 .portraitControls p { color: var(--share-ui-muted); font-size: 12px; margin: 0; text-align: center; }
 .portraitNotice { color: var(--share-ui-muted); font-size: 12px; margin: 0; padding: 0 16px 8px; text-align: center; }
 .imageStage { align-items: center; background: transparent; display: flex; flex: 1; justify-content: center; min-height: 0; overflow: auto; padding: 18px; }
@@ -133,10 +149,15 @@ button.trigger {
   }
   .header { padding: 10px 16px 6px; }
   .header h2 { font-size: 30px; }
-  .modes { gap: 2px; margin-bottom: 10px; }
-  .modes button { padding: 0 11px; }
-  .options { gap: 6px; padding-bottom: 10px; }
-  .segment button { font-size: 13px; padding: 0 10px; }
+  .modes { gap: 2px; margin-bottom: 6px; }
+  .modes button { padding: 0 9px; }
+  .controls { padding-inline: 16px; }
+  .options { gap: 4px 8px; }
+  .segment button { font-size: 13px; padding: 0 8px; }
+  .backgroundControl { flex-direction: column; align-items: center; gap: 2px; margin-top: 4px; }
+  .backgroundRow { flex-direction: column; gap: 0; width: 100%; }
+  .backgroundChoices { gap: 4px; }
+  .backgroundChoices .segment button { gap: 5px; padding-inline: 5px; }
   .imageStage { padding: 12px; }
   .footer { padding: 6px 16px 14px; }
 }
@@ -147,6 +168,11 @@ button.trigger {
   .imageStage { flex: none; height: 260px; }
   .textPanel { flex: none; max-height: 260px; }
   .linkPanel { flex: none; height: 260px; }
+}
+
+@media (max-width: 360px) {
+  .modes { max-width: calc(100% - 32px); }
+  .modes button { gap: 5px; padding-inline: 7px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

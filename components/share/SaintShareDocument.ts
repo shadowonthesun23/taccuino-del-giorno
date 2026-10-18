@@ -1,7 +1,8 @@
+import { getRenderPalette } from '../../lib/share/background.server.ts';
 import { cloneElement, createElement as h, type CSSProperties } from 'react';
 import { formatSharePage } from '../../lib/share/metadata.ts';
 import { SAINT_STANDARD_TYPOGRAPHY, SAINT_TYPE } from '../../lib/share/saint.ts';
-import { SHARE_FONTS, SHARE_PALETTES, SHARE_TYPE } from '../../lib/share/tokens.ts';
+import { SHARE_FONTS, SHARE_TYPE } from '../../lib/share/tokens.ts';
 import type { SaintShareBlock, SaintShareLayout, SaintSharePage, SaintSharePayload, SaintShareTitle, SaintShareTypography, ShareRenderOptions } from '../../lib/share/types.ts';
 import { ShareDocumentBase } from './ShareDocumentBase.ts';
 import { ShareDocumentFooter } from './SharePrimitives.ts';
@@ -10,7 +11,7 @@ import { ShareRevealFooter } from './ShareRevealFooter.ts';
 const column: CSSProperties = { display: 'flex', flexDirection: 'column', flexShrink: 0 };
 
 export function SaintShareName(payload: SaintSharePayload, width: number, options: ShareRenderOptions, title?: Pick<SaintShareTitle, 'width' | 'size' | 'lineHeight' | 'letterSpacing' | 'overArtwork' | 'text'>) {
-  const palette = SHARE_PALETTES[options.theme];
+  const palette = getRenderPalette(options.theme);
   const lines = title?.text?.split('\n');
   return h('div', { 'data-share-box': 'saint-name', style: { ...column, width: title?.width ?? width,
     fontFamily: SHARE_FONTS.display,
@@ -24,7 +25,7 @@ export function SaintShareName(payload: SaintSharePayload, width: number, option
 }
 
 export function SaintShareHeader(payload: SaintSharePayload, width: number, options: ShareRenderOptions, index = 1, total = 1, typography: SaintShareTypography = SAINT_STANDARD_TYPOGRAPHY, title?: SaintShareTitle) {
-  const palette = SHARE_PALETTES[options.theme], saint = payload.saints[0];
+  const palette = getRenderPalette(options.theme), saint = payload.saints[0];
   const counter = formatSharePage(index, total);
   return h('div', { 'data-share-box': 'header', style: { ...column, width, gap: typography.headerInnerGap } },
     h('div', { style: { display: 'flex', width, justifyContent: 'space-between', gap: 24 } },
@@ -41,7 +42,7 @@ export function SaintShareHeader(payload: SaintSharePayload, width: number, opti
 }
 
 export function SaintShareFragment(payload: SaintSharePayload, block: Pick<SaintShareBlock, 'id' | 'saint' | 'text' | 'showHeading'>, width: number, options: ShareRenderOptions, biographySize: number = SAINT_TYPE.biography, typography: SaintShareTypography = SAINT_STANDARD_TYPOGRAPHY) {
-  const saint = payload.saints[block.saint], palette = SHARE_PALETTES[options.theme];
+  const saint = payload.saints[block.saint], palette = getRenderPalette(options.theme);
   return h('div', { 'data-share-box': block.id, style: { ...column, width, gap: typography.fragmentGap } },
     block.showHeading ? h('div', { style: { ...column, width, gap: 8 } },
       h('div', { style: { ...column, width, fontFamily: SHARE_FONTS.display, fontSize: SAINT_TYPE.secondaryName,
@@ -59,7 +60,7 @@ export function SaintShareFragment(payload: SaintSharePayload, block: Pick<Saint
 export function SaintShareCredit(credit: string, width: number, options: ShareRenderOptions) {
   return h('div', { 'data-share-box': 'saint-artwork-credit', style: { ...column, width,
     fontFamily: SHARE_FONTS.editorial, fontSize: SAINT_TYPE.credit, fontStyle: 'italic', lineHeight: 1.4,
-    color: SHARE_PALETTES[options.theme].muted, whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, credit);
+    color: getRenderPalette(options.theme).muted, whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, credit);
 }
 
 export function SaintShareFooter(payload: SaintSharePayload, width: number, options: ShareRenderOptions, seal: string, showCredit = false, typography: SaintShareTypography = SAINT_STANDARD_TYPOGRAPHY, verticalFull = false) {

@@ -1,4 +1,5 @@
 import { formatShareDate } from './metadata.ts';
+import { isSharePalette, isShareTexture, SHARE_BACKGROUNDS } from './background.ts';
 import { isSameOriginRequest } from '../editor-origin.ts';
 import type { ShareImageRequest } from './home.ts';
 import type { ShareArtwork, ShareCardStyle, SharePayload } from './types.ts';
@@ -47,6 +48,10 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
     throw new ShareRequestError('Contenuto Share non supportato.');
   }
   const imageFormat = options.imageFormat ?? 'jpeg';
+  if (options.palette !== undefined && (!isSharePalette(options.palette) || SHARE_BACKGROUNDS[options.palette].theme !== options.theme)) {
+    throw new ShareRequestError('Fondo Share non valido.');
+  }
+  if (options.texture !== undefined && !isShareTexture(options.texture)) throw new ShareRequestError('Texture Share non valida.');
   if (!['post', 'story'].includes(String(options.format)) || !['light', 'dark'].includes(String(options.theme))
     || !['jpeg', 'png'].includes(String(imageFormat))) {
     throw new ShareRequestError('Formato o tema Share non supportato.');
@@ -130,6 +135,8 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
     payload,
     options: { format: options.format as 'post' | 'story', theme: options.theme as 'light' | 'dark',
       imageFormat: imageFormat as 'jpeg' | 'png',
+      ...(isSharePalette(options.palette) ? { palette: options.palette } : {}),
+      ...(isShareTexture(options.texture) ? { texture: options.texture } : {}),
       ...(data.type === 'quote' ? { composition: options.composition as 'editorial' | 'signature' } : {}),
       ...(data.type === 'quote' && options.quoteVariant !== undefined ? { quoteVariant: options.quoteVariant as QuoteShareVariant } : {}),
       ...(portraitPosition ? { portraitPosition } : {}),

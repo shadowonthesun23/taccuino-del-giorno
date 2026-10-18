@@ -1,7 +1,8 @@
+import { getRenderPalette } from '../../lib/share/background.server.ts';
 import { createElement as h, type CSSProperties } from 'react';
 import { bibleBlockGap, BIBLE_SPACE, BIBLE_TYPE, getBibleShareReference } from '../../lib/share/bible.ts';
 import { formatSharePage } from '../../lib/share/metadata.ts';
-import { SHARE_FONTS, SHARE_PALETTES, SHARE_TYPE } from '../../lib/share/tokens.ts';
+import { SHARE_FONTS, SHARE_TYPE } from '../../lib/share/tokens.ts';
 import type { BibleShareBlock, BibleShareLayout, BibleSharePage, BibleSharePayload, ShareFormat, ShareTheme } from '../../lib/share/types.ts';
 import { ShareDocumentBase } from './ShareDocumentBase.ts';
 import { ShareDocumentFooter } from './SharePrimitives.ts';
@@ -10,7 +11,7 @@ const column: CSSProperties = { display: 'flex', flexDirection: 'column', flexSh
 
 /** Book and passage form one editorial reference; the edition belongs to the footer. */
 export function BibleShareHeader(payload: BibleSharePayload, width: number, theme: ShareTheme, format: ShareFormat, index = 1, total = 1) {
-  const palette = SHARE_PALETTES[theme];
+  const palette = getRenderPalette(theme);
   const reference = getBibleShareReference(payload.source);
   const pageNumber = formatSharePage(index, total);
   return h('div', { 'data-share-box': 'header', style: { ...column, width, gap: 24, color: palette.ink } },
@@ -48,7 +49,7 @@ export function BibleShareParagraph(block: Pick<BibleShareBlock, 'id' | 'text'>,
   return h('div', { key: block.id, 'data-share-box': block.id, style: {
     ...column, width, fontFamily: SHARE_FONTS.editorial, fontWeight: 400,
     fontStyle: 'normal', fontSize: BIBLE_TYPE.body, lineHeight: BIBLE_TYPE.bodyLineHeight,
-    color: SHARE_PALETTES[theme].ink, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+    color: getRenderPalette(theme).ink, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
     ...(!block.text.trim() ? { height: BIBLE_TYPE.body * BIBLE_TYPE.bodyLineHeight } : {}),
   } }, block.text.replace(/\r\n|\r/gu, '\n') || '\u00A0');
 }

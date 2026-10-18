@@ -1,7 +1,8 @@
+import { getRenderPalette } from '../../lib/share/background.server.ts';
 import { createElement as h, type CSSProperties } from 'react';
 import { formatShareDate } from '../../lib/share/metadata.ts';
 import { getCanonicalBaseUrl } from '../../lib/public-urls.ts';
-import { SHARE_FONTS, SHARE_PALETTES, SHARE_SPACE, SHARE_TYPE } from '../../lib/share/tokens.ts';
+import { SHARE_FONTS, SHARE_SPACE, SHARE_TYPE } from '../../lib/share/tokens.ts';
 import type { ShareFormat, ShareTheme } from '../../lib/share/types.ts';
 
 // Visible ink bounds of the existing editorial seal (near-transparent scan dust excluded).
@@ -12,7 +13,7 @@ const sealInk = { left: 207, top: 226, width: 841, height: 822, masterSize: 1254
 export function ShareRevealFooter(payload: { date: string; url: string }, width: number, theme: ShareTheme, seal: string, format: ShareFormat) {
   const sealWidth = SHARE_SPACE.sealSize * sealInk.width / sealInk.masterSize;
   const sealHeight = SHARE_SPACE.sealSize * sealInk.height / sealInk.masterSize;
-  const palette = SHARE_PALETTES[theme], brandWidth = width - sealWidth - 24;
+  const palette = getRenderPalette(theme), brandWidth = width - sealWidth - 24;
   const column: CSSProperties = { display: 'flex', flexDirection: 'column', flexShrink: 0 };
   const metadata: CSSProperties = { display: 'flex', fontFamily: SHARE_FONTS.mono,
     fontSize: SHARE_TYPE.metadata, lineHeight: SHARE_TYPE.metadataLineHeight,
@@ -40,7 +41,7 @@ export function ShareRevealFooter(payload: { date: string; url: string }, width:
 
 /** Two rows of existing type and branding, with the same approved seal in a smaller viewport. */
 export function ShareCompactFooter(payload: { date: string }, width: number, theme: ShareTheme, seal: string, format: ShareFormat) {
-  const palette = SHARE_PALETTES[theme];
+  const palette = getRenderPalette(theme);
   const sealSize = 112, sealWidth = sealSize * sealInk.width / sealInk.masterSize, sealHeight = sealSize * sealInk.height / sealInk.masterSize;
   const leftWidth = width - sealWidth - 24;
   const row: CSSProperties = { display: 'flex', width: leftWidth, alignItems: 'center', gap: 20 };

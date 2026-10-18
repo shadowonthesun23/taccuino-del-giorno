@@ -1,0 +1,134 @@
+[
+  {
+    "id": "texture-01",
+    "source": "abstract-white-canvas-textures-surface.jpg",
+    "sourceWidth": 4000,
+    "sourceHeight": 6000,
+    "sourceBytes": 2477925,
+    "filename": "texture-01-post.webp",
+    "width": 1080,
+    "height": 1350,
+    "bytes": 174072
+  },
+  {
+    "id": "texture-01",
+    "source": "abstract-white-canvas-textures-surface.jpg",
+    "sourceWidth": 4000,
+    "sourceHeight": 6000,
+    "sourceBytes": 2477925,
+    "filename": "texture-01-story.webp",
+    "width": 1080,
+    "height": 1920,
+    "bytes": 214762
+  },
+  {
+    "id": "texture-01",
+    "source": "abstract-white-canvas-textures-surface.jpg",
+    "sourceWidth": 4000,
+    "sourceHeight": 6000,
+    "sourceBytes": 2477925,
+    "filename": "texture-01-thumb.webp",
+    "width": 96,
+    "height": 96,
+    "bytes": 1202
+  },
+  {
+    "id": "texture-02",
+    "source": "smooth-stucco-wall.jpg",
+    "sourceWidth": 2000,
+    "sourceHeight": 2000,
+    "sourceBytes": 2278896,
+    "filename": "texture-02-post.webp",
+    "width": 1080,
+    "height": 1350,
+    "bytes": 243326
+  },
+  {
+    "id": "texture-02",
+    "source": "smooth-stucco-wall.jpg",
+    "sourceWidth": 2000,
+    "sourceHeight": 2000,
+    "sourceBytes": 2278896,
+    "filename": "texture-02-story.webp",
+    "width": 1080,
+    "height": 1920,
+    "bytes": 312720
+  },
+  {
+    "id": "texture-02",
+    "source": "smooth-stucco-wall.jpg",
+    "sourceWidth": 2000,
+    "sourceHeight": 2000,
+    "sourceBytes": 2278896,
+    "filename": "texture-02-thumb.webp",
+    "width": 96,
+    "height": 96,
+    "bytes": 586
+  },
+  {
+    "id": "texture-03",
+    "source": "smooth-white-plaster-wall.jpg",
+    "sourceWidth": 3000,
+    "sourceHeight": 2000,
+    "sourceBytes": 3658651,
+    "filename": "texture-03-post.webp",
+    "width": 1080,
+    "height": 1350,
+    "bytes": 159762
+  },
+  {
+    "id": "texture-03",
+    "source": "smooth-white-plaster-wall.jpg",
+    "sourceWidth": 3000,
+    "sourceHeight": 2000,
+    "sourceBytes": 3658651,
+    "filename": "texture-03-story.webp",
+    "width": 1080,
+    "height": 1920,
+    "bytes": 193178
+  },
+  {
+    "id": "texture-03",
+    "source": "smooth-white-plaster-wall.jpg",
+    "sourceWidth": 3000,
+    "sourceHeight": 2000,
+    "sourceBytes": 3658651,
+    "filename": "texture-03-thumb.webp",
+    "width": 96,
+    "height": 96,
+    "bytes": 328
+  },
+  {
+    "id": "texture-04",
+    "source": "smooth-white-stucco-wall.jpg",
+    "sourceWidth": 5000,
+    "sourceHeight": 5000,
+    "sourceBytes": 3786342,
+    "filename": "texture-04-post.webp",
+    "width": 1080,
+    "height": 1350,
+    "bytes": 80816
+  },
+  {
+    "id": "texture-04",
+    "source": "smooth-white-stucco-wall.jpg",
+    "sourceWidth": 5000,
+    "sourceHeight": 5000,
+    "sourceBytes": 3786342,
+    "filename": "texture-04-story.webp",
+    "width": 1080,
+    "height": 1920,
+    "bytes": 130788
+  },
+  {
+    "id": "texture-04",
+    "source": "smooth-white-stucco-wall.jpg",
+    "sourceWidth": 5000,
+    "sourceHeight": 5000,
+    "sourceBytes": 3786342,
+    "filename": "texture-04-thumb.webp",
+    "width": 96,
+    "height": 96,
+    "bytes": 266
+  }
+]

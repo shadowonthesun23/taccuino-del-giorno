@@ -1,4 +1,5 @@
 import type { ShareRevealConfig, ShareRevealSelection } from './reveal.ts';
+import type { SharePaletteId, ShareTextureId } from './background.ts';
 import type { ShareCardStyleConfig } from './card-style.ts';
 import type { QuotePortraitConfig, QuotePortraitPosition, QuoteShareVariant } from './quote-portrait.ts';
 
@@ -94,6 +95,8 @@ export interface QuoteShareRenderOptions extends ShareRenderOptions {
 export type SharePayload = PoemSharePayload | BibleSharePayload | QuoteSharePayload | WordSharePayload | SaintSharePayload;
 
 export interface ShareRenderOptions {
+  palette?: SharePaletteId;
+  texture?: ShareTextureId;
   format: ShareFormat;
   theme: ShareTheme;
   imageFormat?: ShareImageFormat;

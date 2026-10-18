@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
+import { withShareBackground } from './background.server.ts';
 import { BibleShareDocument } from '../../components/share/BibleShareDocument.ts';
 import { WordShareDocument } from '../../components/share/WordShareDocument.ts';
 import { SaintShareDocument } from '../../components/share/SaintShareDocument.ts';
 import { layoutSaintShare } from './saint-render.server.ts';
-import { loadShareAssets } from './assets.server.ts';
+import { loadShareAssets, shareAssetsForBackground } from './assets.server.ts';
 import { layoutBibleShare } from './bible-render.server.ts';
 import { getShareFilename, getShareText, withCanonicalShareUrl, type ShareImageManifest, type ShareImageRequest } from './home.ts';
 import { renderQuoteShare } from './quote-render.server.ts';
@@ -17,8 +18,12 @@ const MAX_SHARE_PAGES = 24;
 
 /** One public adapter over the approved layouts/documents; neither browser DOM nor Home theme is consulted. */
 export async function renderShareImageRequest(request: ShareImageRequest) {
+  return withShareBackground(request.options, () => renderShareImageRequestWithBackground(request));
+}
+
+async function renderShareImageRequestWithBackground(request: ShareImageRequest) {
   const payload = withCanonicalShareUrl(request.payload), options = { ...request.options, imageFormat: request.options.imageFormat ?? 'jpeg' };
-  const assets = await loadShareAssets(payload.type === 'word' ? payload.seal : 'editorial');
+  const assets = await shareAssetsForBackground(await loadShareAssets(payload.type === 'word' ? payload.seal : 'editorial'), options);
   async function render<Page extends SharePageBase>(layout: ShareDocumentLayout<Page>, document: (page: Page, seal: string) => ReactNode, background?: Buffer) {
     if (layout.pages.length > MAX_SHARE_PAGES) {
       throw new ShareLayoutError('Il contenuto supera il limite di 24 immagini per una condivisione. Il testo integrale resta disponibile.');

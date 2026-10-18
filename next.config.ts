@@ -5,6 +5,11 @@ import { localDevOrigins } from './lib/local-dev-origins';
 const supabaseBaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/u, '');
 
 const nextConfig: NextConfig = {
+  // Selected texture is read by Sharp at runtime, not sent in the Share JSON.
+  outputFileTracingIncludes: {
+    '/api/share': ['01', '02', '03', '04'].flatMap(id => ['post', 'story']
+      .map(format => `./public/images/share-textures/texture-${id}-${format}.webp`)),
+  },
   images: {
     qualities: [60, 75],
     localPatterns: [

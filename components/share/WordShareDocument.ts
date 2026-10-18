@@ -1,6 +1,7 @@
+import { getRenderPalette } from '../../lib/share/background.server.ts';
 import { createElement as h, type CSSProperties } from 'react';
 import { formatSharePage } from '../../lib/share/metadata.ts';
-import { SHARE_FONTS, SHARE_PALETTES, SHARE_TYPE } from '../../lib/share/tokens.ts';
+import { SHARE_FONTS, SHARE_TYPE } from '../../lib/share/tokens.ts';
 import { wordBlockGap, WORD_LABELS, WORD_SPACE, WORD_TYPE } from '../../lib/share/word.ts';
 import { getShareWordTitleStyle } from '../../lib/word-title.ts';
 import type { ShareRenderOptions, WordShareBlock, WordShareLayout, WordSharePage, WordSharePayload } from '../../lib/share/types.ts';
@@ -10,7 +11,7 @@ import { ShareDocumentFooter } from './SharePrimitives.ts';
 const column: CSSProperties = { display: 'flex', flexDirection: 'column', flexShrink: 0 };
 
 export function WordShareHeader(payload: WordSharePayload, width: number, options: ShareRenderOptions, index = 1, total = 1) {
-  const palette = SHARE_PALETTES[options.theme];
+  const palette = getRenderPalette(options.theme);
   const pageNumber = formatSharePage(index, total);
   return h('div', { 'data-share-box': 'header', style: { ...column, width, gap: 18 } },
     h('div', { style: { display: 'flex', width, gap: 24, justifyContent: 'space-between' } },
@@ -34,7 +35,7 @@ export function WordShareHeader(payload: WordSharePayload, width: number, option
 
 /** The exact same section fragment is used for measurement and the final document. */
 export function WordShareFragment(block: Pick<WordShareBlock, 'id' | 'section' | 'text' | 'showLabel'>, width: number, options: ShareRenderOptions) {
-  const palette = SHARE_PALETTES[options.theme];
+  const palette = getRenderPalette(options.theme);
   const definition = block.section === 'definition';
   const fontSize = (definition ? WORD_TYPE.definition : WORD_TYPE.secondary)[options.format];
   const lineHeight = definition ? WORD_TYPE.definitionLineHeight : WORD_TYPE.secondaryLineHeight;

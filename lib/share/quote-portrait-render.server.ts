@@ -1,3 +1,4 @@
+import { getRenderPalette } from './background.server.ts';
 import { createElement as h } from 'react';
 import satori from 'satori';
 import sharp from 'sharp';
@@ -5,11 +6,11 @@ import type { ShareAssets } from './assets.server.ts';
 import { prepareShareArtwork } from './artwork.server.ts';
 import { createPaperPixels } from './paper.server.ts';
 import { getQuotePortraitPosition, getQuoteSignaturePosition, normalizeQuotePortraitBlendMode, normalizeQuotePortraitDarkPreset, normalizeQuotePortraitPosition, sanitizeQuotePortraitConfig, type QuotePortraitBlendMode, type QuotePortraitConfig, type QuotePortraitPosition } from './quote-portrait.ts';
-import { blendDarkPortraitPixels, getDarkPortraitBounds, getDarkSlideDimensions, prepareDarkPortraitSlide } from './portrait-dark.server.ts';
+import { blendDarkPortraitPixels, getDarkPortraitBounds, getDarkPrintDimensions, getDarkSlideDimensions, prepareDarkPortraitPrint, prepareDarkPortraitSlide } from './portrait-dark.server.ts';
 import { getShareFrame, getShareSeal, measureShareNodes } from './renderer.server.ts';
 import { ShareCompactFooter } from '../../components/share/ShareRevealFooter.ts';
 import { getPortraitInkBounds, preparePortraitInk } from './portrait-ink.server.ts';
-import { SHARE_FONTS, SHARE_PALETTES } from './tokens.ts';
+import { SHARE_FONTS } from './tokens.ts';
 import { ShareLayoutError, type QuoteSharePayload, type QuoteShareRenderOptions, type ShareLayoutBox, type ShareTheme } from './types.ts';
 
 export interface PortraitArea { left: number; top: number; width: number; height: number }
@@ -29,7 +30,7 @@ export function getQuotePortraitPlacement(sourceWidth: number, sourceHeight: num
 export function blendQuotePortraitPixels(paper: Buffer, portrait: Buffer, width: number, portraitWidth: number,
   portraitHeight: number, left: number, top: number, theme: ShareTheme, preset?: QuotePortraitBlendMode): Buffer {
   const output = Buffer.from(paper);
-  const ink = Buffer.from(SHARE_PALETTES.dark.ink.slice(1), 'hex');
+  const ink = Buffer.from(getRenderPalette('dark').ink.slice(1), 'hex');
   for (let y = 0; y < portraitHeight; y++) for (let x = 0; x < portraitWidth; x++) {
     const source = (y * portraitWidth + x) * 4, target = ((top + y) * width + left + x) * 3;
     const alpha = portrait[source + 3] / 255;
@@ -53,7 +54,7 @@ export function QuotePortraitSignature(name: string, width: number, fontSize: nu
   return h('div', { 'data-share-box': 'portrait-signature', style: {
     display: 'flex', flexDirection: 'column', alignItems: 'center', width,
     fontFamily: SHARE_FONTS.display, fontSize, fontWeight: 400, lineHeight: 1.35,
-    textAlign: 'center', wordBreak: 'break-word', color: SHARE_PALETTES[theme].ink,
+    textAlign: 'center', wordBreak: 'break-word', color: getRenderPalette(theme).ink,
     paddingTop: 10, paddingBottom: 10,
   } }, name);
 }
@@ -105,13 +106,15 @@ export async function renderQuotePortrait(payload: QuoteSharePayload, options: Q
     const area: PortraitArea = { left: frame.inset, top: frame.safeArea.top + 24,
       width: frame.contentWidth, height: maxSignatureTop - frame.safeArea.top - 24 - signatureGap - (uploaded ? 40 : 0) };
     const position = options.portraitPosition ?? getQuotePortraitPosition(config, options.format);
-    const isSlide = options.theme === 'dark' && normalizeQuotePortraitDarkPreset(config.darkPreset) === 'slide';
-    const basis = isSlide ? getDarkSlideDimensions(source.info.width, source.info.height) : source.info;
+    const isDark = options.theme === 'dark';
+    const isSlide = isDark && normalizeQuotePortraitDarkPreset(config.darkPreset) === 'slide';
+    const basis = isDark ? (isSlide ? getDarkSlideDimensions : getDarkPrintDimensions)(source.info.width, source.info.height) : source.info;
     let placement = getQuotePortraitPlacement(basis.width, basis.height, area, position);
-    let mounted: Awaited<ReturnType<typeof prepareDarkPortraitSlide>> | undefined;
-    if (isSlide) {
+    let mounted: { pixels: Buffer; width: number; height: number; photo?: PortraitArea; layoutBounds?: PortraitArea } | undefined;
+    if (isDark) {
       const scale = Math.min(placement.width / basis.width, placement.height / basis.height);
-      mounted = await prepareDarkPortraitSlide(source.data, Math.max(1, Math.round(source.info.width * scale)), Math.max(1, Math.round(source.info.height * scale)));
+      mounted = await (isSlide ? prepareDarkPortraitSlide : prepareDarkPortraitPrint)(source.data,
+        Math.max(1, Math.round(source.info.width * scale)), Math.max(1, Math.round(source.info.height * scale)));
       placement = { width: mounted.width, height: mounted.height,
         left: Math.round(area.left + (area.width - mounted.width) / 2 + area.width * position.imageOffsetX / 100),
         top: Math.round(area.top + (area.height - mounted.height) / 2 + area.height * position.imageOffsetY / 100) };
@@ -122,6 +125,7 @@ export async function renderQuotePortrait(payload: QuoteSharePayload, options: Q
     const height = Math.min(area.top + area.height, placement.top + placement.height) - top;
     let paper = createPaperPixels(frame.width, frame.height, options.theme);
     let portraitInk: ShareLayoutBox | undefined;
+    let photograph: PortraitArea | undefined;
     if (width > 0 && height > 0) {
       const resized = mounted?.pixels ?? await sharp(source.data).resize(placement.width, placement.height, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
       const portraitPixels = options.theme === 'dark' ? resized : preparePortraitInk(resized, placement.width, placement.height);
@@ -132,13 +136,32 @@ export async function renderQuotePortrait(payload: QuoteSharePayload, options: Q
       } else paper = blendQuotePortraitPixels(paper, portrait, frame.width, width, height, left, top, 'light', normalizeQuotePortraitBlendMode(config.blendMode));
       const ink = options.theme === 'dark' ? getDarkPortraitBounds(portrait, width, height) : getPortraitInkBounds(portrait, width, height);
       if (ink) portraitInk = { name: 'portrait-ink', ...ink, left: left + ink.left, top: top + ink.top };
+      if (mounted?.photo) {
+        const photo = mounted.photo;
+        const photoLeft = Math.max(area.left, placement.left + photo.left), photoTop = Math.max(area.top, placement.top + photo.top);
+        const photoRight = Math.min(area.left + area.width, placement.left + photo.left + photo.width);
+        const photoBottom = Math.min(area.top + area.height, placement.top + photo.top + photo.height);
+        if (photoRight > photoLeft && photoBottom > photoTop) photograph = {
+          left: photoLeft, top: photoTop, width: photoRight - photoLeft, height: photoBottom - photoTop,
+        };
+      }
     }
-    const portraitBottom = portraitInk ? portraitInk.top + portraitInk.height
+    const anchor = mounted?.layoutBounds ? {
+      left: Math.max(area.left, placement.left + mounted.layoutBounds.left),
+      top: Math.max(area.top, placement.top + mounted.layoutBounds.top),
+      right: Math.min(area.left + area.width, placement.left + mounted.layoutBounds.left + mounted.layoutBounds.width),
+      bottom: Math.min(area.top + area.height, placement.top + mounted.layoutBounds.top + mounted.layoutBounds.height),
+    } : undefined;
+    const portraitBottom = anchor ? anchor.bottom : portraitInk ? portraitInk.top + portraitInk.height
       : Math.max(area.top, Math.min(area.top + area.height, placement.top + placement.height));
     // Follow visible ink in Light, original photo/alpha in Dark, with the same gap.
     const gap = uploaded ? Math.max(12, signatureGap + uploaded.position.imageOffsetY * 0.8) : signatureGap;
     const signatureTop = Math.min(maxSignatureTop, portraitBottom + gap);
     const boxes: ShareLayoutBox[] = [{ name: 'portrait-area', ...area }, ...(portraitInk ? [portraitInk] : []),
+      ...(anchor && anchor.right > anchor.left && anchor.bottom > anchor.top ? [{ name: 'portrait-anchor', left: anchor.left,
+        top: anchor.top, width: anchor.right - anchor.left, height: anchor.bottom - anchor.top }] : []),
+      ...(isDark && !isSlide && portraitInk ? [{ ...portraitInk, name: 'portrait-print' }] : []),
+      ...(photograph ? [{ ...photograph, name: 'portrait-photo' }] : []),
       ...(isSlide && portraitInk ? [{ ...portraitInk, name: 'portrait-slide' }] : [])];
     if (uploaded) {
       const signatureLeft = Math.round(Math.max(area.left, Math.min(area.left + area.width - uploaded.width,

@@ -41,7 +41,7 @@ test('Post and Story signatures follow actual drawing bounds, including wide sca
     const result = await renderShareImageRequest({ payload: { ...DEV_QUOTE, portraitImageUrl: `data:image/png;base64,${bytes.toString('base64')}` },
       options: { format, theme: 'light', imageFormat: 'png', composition: 'editorial', quoteVariant: 'portrait' } });
     assert.equal(result.pages.length, 2);
-    const boxes = result.pages[1].boxes, ink = boxes.find(box => box.name === 'portrait-ink')!;
+    const boxes = result.pages[1].boxes, ink = (boxes.find(box => box.name === 'portrait-anchor') ?? boxes.find(box => box.name === 'portrait-ink'))!;
     const signature = boxes.find(box => box.name === 'portrait-signature')!, footer = boxes.find(box => box.name === 'footer')!;
     assert.equal(signature.top - ink.top - ink.height, 24);
     assert.ok(footer.top - signature.top - signature.height > 150, 'A small drawing cannot leave its signature anchored to the footer.');
@@ -61,7 +61,7 @@ for (const format of ['post', 'story'] as const) for (const theme of ['light', '
     assert.deepEqual(uploaded.pages[0].image, typed.pages[0].image);
     assert.notDeepEqual(uploaded.pages[1].image, typed.pages[1].image);
     const boxes = uploaded.pages[1].boxes, sig = boxes.find(box => box.name === 'uploaded-signature')!;
-    const ink = boxes.find(box => box.name === 'portrait-ink')!, footer = boxes.find(box => box.name === 'footer')!;
+    const ink = (boxes.find(box => box.name === 'portrait-anchor') ?? boxes.find(box => box.name === 'portrait-ink'))!, footer = boxes.find(box => box.name === 'footer')!;
     assert.ok(sig.top - ink.top - ink.height >= 23 && sig.top - ink.top - ink.height <= 25);
     const pixels = await sharp(uploaded.pages[1].image).removeAlpha().raw().toBuffer();
     const paper = createPaperPixels(uploaded.layout.width, uploaded.layout.height, theme);
@@ -193,7 +193,7 @@ for (const format of ['post', 'story'] as const) for (const theme of ['light', '
     const area = second.boxes.find(box => box.name === 'portrait-area')!;
     const signature = second.boxes.find(box => box.name === 'portrait-signature')!;
     const footer = second.boxes.find(box => box.name === 'footer')!;
-    const inkBounds = second.boxes.find(box => box.name === 'portrait-ink')!;
+    const inkBounds = (second.boxes.find(box => box.name === 'portrait-anchor') ?? second.boxes.find(box => box.name === 'portrait-ink'))!;
     assert.equal(signature.top - inkBounds.top - inkBounds.height, 24);
     assert.ok(signature.top + signature.height + 63 <= footer.top);
     assert.ok(second.boxes.some(box => box.name === 'compact-brand-row'));
@@ -206,7 +206,7 @@ for (const format of ['post', 'story'] as const) for (const theme of ['light', '
     }
     const { data: pixels, info } = await sharp(second.image).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     const paper = createPaperPixels(info.width, info.height, theme);
-    const placement = getQuotePortraitPlacement(200, 280, area, position);
+    const placement = theme === 'dark' ? second.boxes.find(box => box.name === 'portrait-photo')! : getQuotePortraitPlacement(200, 280, area, position);
     const sample = (x: number, y: number) => (Math.round(y) * info.width + Math.round(x)) * 3;
     const white = sample(placement.left + placement.width * 0.15, placement.top + placement.height * 0.15);
     assert.deepEqual(pixels.subarray(white, white + 3), theme === 'light' ? paper.subarray(white, white + 3) : Buffer.from([255, 255, 255]));
@@ -226,7 +226,7 @@ test('Every portrait control changes exported pixels; signature follows visible 
     assert.equal(result.pages.length, 2);
     assert.notDeepEqual(result.pages[1].image, base.pages[1].image);
     assert.deepEqual(result.pages[0].image, base.pages[0].image);
-    const ink = result.pages[1].boxes.find(box => box.name === 'portrait-ink')!;
+    const ink = (result.pages[1].boxes.find(box => box.name === 'portrait-anchor') ?? result.pages[1].boxes.find(box => box.name === 'portrait-ink'))!;
     const signature = result.pages[1].boxes.find(box => box.name === 'portrait-signature')!;
     assert.equal(signature.top - ink.top - ink.height, 24);
     const footer = base.pages[1].boxes.find(box => box.name === 'footer')!;
@@ -320,16 +320,17 @@ test('Pale grey and tinted scan stock disappears while dark features, chromatic 
   }
 });
 
-test('Light removes scan stock while Dark Normal preserves the original stock, including its perimeter', async () => {
+test('Light removes scan stock while Dark Normal preserves its original colour inside the organic contour', async () => {
   const bytes = await sharp({ create: { width: 80, height: 100, channels: 4, background: '#efeae1' } })
     .composite([{ input: await sharp({ create: { width: 20, height: 30, channels: 4, background: '#28241e' } }).png().toBuffer(), left: 30, top: 35 }]).png().toBuffer();
   const payload = { ...DEV_QUOTE, portraitImageUrl: `data:image/png;base64,${bytes.toString('base64')}` };
   for (const theme of ['light', 'dark'] as const) {
     const result = await renderShareImageRequest({ payload, options: { format: 'post', theme, imageFormat: 'png', composition: 'editorial', quoteVariant: 'portrait' } });
     const second = result.pages[1], area = second.boxes.find(box => box.name === 'portrait-area')!;
-    const placement = getQuotePortraitPlacement(80, 100, area);
+    const placement = theme === 'dark' ? second.boxes.find(box => box.name === 'portrait-photo')! : getQuotePortraitPlacement(80, 100, area);
     const pixels = await sharp(second.image).removeAlpha().raw().toBuffer(), paper = createPaperPixels(result.layout.width, result.layout.height, theme);
-    for (const [x, y] of [[placement.left + 2, placement.top + 2], [placement.left + placement.width / 2, placement.top + 8]]) {
+    const inset = Math.round(Math.min(placement.width, placement.height) * 0.08);
+    for (const [x, y] of [[placement.left + inset, placement.top + inset], [placement.left + placement.width / 2, placement.top + inset]]) {
       const offset = (Math.round(y) * result.layout.width + Math.round(x)) * 3;
       assert.deepEqual(pixels.subarray(offset, offset + 3), theme === 'light' ? paper.subarray(offset, offset + 3) : Buffer.from([239, 234, 225]));
     }
