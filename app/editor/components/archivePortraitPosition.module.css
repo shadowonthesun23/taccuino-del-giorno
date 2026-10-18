@@ -1,9 +1,9 @@
 .stage.stage {
   --archive-portrait-paper: #f9f6ee;
-  aspect-ratio: 20 / 9;
-  max-width: 240px;
+  aspect-ratio: 68 / 92;
+  max-width: 150px;
   width: 100%;
-  border-radius: 0;
+  border-radius: 16px;
   background: var(--archive-portrait-paper);
 }
 
@@ -31,8 +31,3 @@
   min-height: 44px;
 }
 
-@media (max-width: 640px) {
-  .stage.stage {
-    aspect-ratio: 16 / 9;
-  }
-}
