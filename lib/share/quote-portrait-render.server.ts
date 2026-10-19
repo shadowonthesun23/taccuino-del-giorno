@@ -6,7 +6,7 @@ import type { ShareAssets } from './assets.server.ts';
 import { prepareShareArtwork } from './artwork.server.ts';
 import { createPaperPixels } from './paper.server.ts';
 import { getQuotePortraitPosition, getQuoteSignaturePosition, normalizeQuotePortraitBlendMode, normalizeQuotePortraitDarkPreset, normalizeQuotePortraitPosition, sanitizeQuotePortraitConfig, type QuotePortraitBlendMode, type QuotePortraitConfig, type QuotePortraitPosition } from './quote-portrait.ts';
-import { blendDarkPortraitPixels, getDarkPortraitBounds, getDarkPrintDimensions, getDarkSlideDimensions, prepareDarkPortraitPrint, prepareDarkPortraitSlide } from './portrait-dark.server.ts';
+import { blendDarkPortraitPixels, getDarkPortraitBounds, getDarkPrintDimensions, getDarkSlideDimensions, prepareDarkPortraitPrint, prepareDarkPortraitSlide, prepareOrganicPortraitImage } from './portrait-dark.server.ts';
 import { getShareFrame, getShareSeal, measureShareNodes } from './renderer.server.ts';
 import { ShareCompactFooter } from '../../components/share/ShareRevealFooter.ts';
 import { getPortraitInkBounds, preparePortraitInk } from './portrait-ink.server.ts';
@@ -107,14 +107,16 @@ export async function renderQuotePortrait(payload: QuoteSharePayload, options: Q
       width: frame.contentWidth, height: maxSignatureTop - frame.safeArea.top - 24 - signatureGap - (uploaded ? 40 : 0) };
     const position = options.portraitPosition ?? getQuotePortraitPosition(config, options.format);
     const isDark = options.theme === 'dark';
-    const isSlide = isDark && normalizeQuotePortraitDarkPreset(config.darkPreset) === 'slide';
+    const organic = config.portraitType === 'standard' || config.portraitType === 'drawing' && isDark;
+    const isSlide = isDark && !config.portraitType && normalizeQuotePortraitDarkPreset(config.darkPreset) === 'slide';
     const basis = isDark ? (isSlide ? getDarkSlideDimensions : getDarkPrintDimensions)(source.info.width, source.info.height) : source.info;
     let placement = getQuotePortraitPlacement(basis.width, basis.height, area, position);
     let mounted: { pixels: Buffer; width: number; height: number; photo?: PortraitArea; layoutBounds?: PortraitArea } | undefined;
     if (isDark) {
       const scale = Math.min(placement.width / basis.width, placement.height / basis.height);
-      mounted = await (isSlide ? prepareDarkPortraitSlide : prepareDarkPortraitPrint)(source.data,
-        Math.max(1, Math.round(source.info.width * scale)), Math.max(1, Math.round(source.info.height * scale)));
+      const width = Math.max(1, Math.round(source.info.width * scale)), height = Math.max(1, Math.round(source.info.height * scale));
+      mounted = isSlide ? await prepareDarkPortraitSlide(source.data, width, height)
+        : await prepareDarkPortraitPrint(source.data, width, height, organic);
       placement = { width: mounted.width, height: mounted.height,
         left: Math.round(area.left + (area.width - mounted.width) / 2 + area.width * position.imageOffsetX / 100),
         top: Math.round(area.top + (area.height - mounted.height) / 2 + area.height * position.imageOffsetY / 100) };
@@ -127,14 +129,15 @@ export async function renderQuotePortrait(payload: QuoteSharePayload, options: Q
     let portraitInk: ShareLayoutBox | undefined;
     let photograph: PortraitArea | undefined;
     if (width > 0 && height > 0) {
-      const resized = mounted?.pixels ?? await sharp(source.data).resize(placement.width, placement.height, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
-      const portraitPixels = options.theme === 'dark' ? resized : preparePortraitInk(resized, placement.width, placement.height);
+      const resized = mounted?.pixels ?? (organic ? await prepareOrganicPortraitImage(source.data, placement.width, placement.height)
+        : await sharp(source.data).resize(placement.width, placement.height, { fit: 'fill' }).ensureAlpha().raw().toBuffer());
+      const portraitPixels = isDark || organic ? resized : preparePortraitInk(resized, placement.width, placement.height);
       const portrait = await sharp(portraitPixels, { raw: { width: placement.width, height: placement.height, channels: 4 } })
         .extract({ left: left - placement.left, top: top - placement.top, width, height }).raw().toBuffer();
-      if (options.theme === 'dark') {
+      if (isDark || organic) {
         paper = blendDarkPortraitPixels(paper, portrait, frame.width, width, height, left, top);
       } else paper = blendQuotePortraitPixels(paper, portrait, frame.width, width, height, left, top, 'light', normalizeQuotePortraitBlendMode(config.blendMode));
-      const ink = options.theme === 'dark' ? getDarkPortraitBounds(portrait, width, height) : getPortraitInkBounds(portrait, width, height);
+      const ink = isDark || organic ? getDarkPortraitBounds(portrait, width, height) : getPortraitInkBounds(portrait, width, height);
       if (ink) portraitInk = { name: 'portrait-ink', ...ink, left: left + ink.left, top: top + ink.top };
       if (mounted?.photo) {
         const photo = mounted.photo;

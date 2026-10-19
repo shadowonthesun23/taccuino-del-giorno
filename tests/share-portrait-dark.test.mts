@@ -8,6 +8,77 @@ import { renderShareImageRequest } from '../lib/share/service.server.ts';
 import { DEV_QUOTE } from '../lib/share/dev-quote-fixture.ts';
 import type { ShareLayoutBox } from '../lib/share/types.ts';
 import { maskPortraitPaper } from '../lib/share/portrait-paper-mask.server.ts';
+import { getStoredQuotePortraitConfig, mergeEditorialMediaPatch, serializeEditorialMediaCrops } from '../lib/editorial-media.ts';
+
+test('Portrait type survives editorial save/read without changing unconfigured days or other media', () => {
+  assert.deepEqual(sanitizeQuotePortraitConfig({}), {});
+  assert.deepEqual(sanitizeQuotePortraitConfig({ portraitType: 'unknown' }), {});
+  for (const portraitType of ['drawing', 'standard'] as const) {
+    const config = { portraitType, post: { imageOffsetX: 7, imageOffsetY: -4, imageScale: 1.2 } };
+    const crops = serializeEditorialMediaCrops({}, {}, {}, config);
+    assert.deepEqual(getStoredQuotePortraitConfig(crops), config);
+    const previous = { overrides: { autore: 'original' }, crops: { autore: { x: 20, y: 40, zoom: 1.4 }, internal: { keep: true } } };
+    const saved = mergeEditorialMediaPatch(previous, { quotePortrait: config });
+    assert.deepEqual(saved.overrides, previous.overrides);
+    assert.deepEqual(saved.crops, { ...previous.crops, quote_portrait: config });
+  }
+});
+
+test('Direct alpha uses the approved contour on all four sides regardless of original edge colour', async () => {
+  const width = 400, height = 500;
+  const pale = Buffer.alloc(width * height * 4, 255);
+  const approved = await maskPortraitPaper(pale, width, height);
+  for (const rgb of [[255, 255, 255], [0, 0, 0], [31, 47, 72], [186, 68, 23]]) {
+    const original = Buffer.alloc(width * height * 4);
+    for (let p = 0; p < width * height; p++) { original.set(rgb, p * 4); original[p * 4 + 3] = 255; }
+    const before = Buffer.from(original);
+    const masked = await maskPortraitPaper(original, width, height, 'image');
+    assert.deepEqual(masked.alpha, approved.alpha, 'Geometry is independent of paper detection and pixel colour.');
+    for (let p = 0; p < width * height; p++) assert.deepEqual(masked.pixels.subarray(p * 4, p * 4 + 3), original.subarray(p * 4, p * 4 + 3));
+    assert.deepEqual(original, before);
+    const boundaries = [new Set<number>(), new Set<number>(), new Set<number>(), new Set<number>()];
+    for (let along = 20; along < 380; along++) for (let inward = 0; inward < 15; inward++) {
+      for (const [edge, x, y] of [[0, inward, along], [1, width - 1 - inward, along], [2, along, inward], [3, along, height - 1 - inward]]) {
+        if (masked.alpha[y * width + x] >= 128 && (inward === 0 || masked.alpha[(edge < 2 ? y : edge === 2 ? y - 1 : y + 1) * width + (edge >= 2 ? x : edge === 0 ? x - 1 : x + 1)] < 128)) boundaries[edge].add(inward);
+      }
+    }
+    for (const boundary of boundaries) assert.ok(boundary.size >= 3, 'Each side has an organic, nonrectangular boundary.');
+    assert.equal(masked.alpha[250 * width + 200], 255);
+    assert.equal(masked.alpha[30 * width + 30], 255, 'No broad fade inside the image.');
+  }
+});
+
+for (const format of ['post', 'story'] as const) {
+  test(`Explicit portrait types ${format}: Light drawing stays identical; all other cases keep RGB with organic edges`, async () => {
+    const bytes = await sharp({ create: { width: 240, height: 300, channels: 4, background: '#172534' } })
+      .composite([{ input: await sharp({ create: { width: 120, height: 150, channels: 4, background: '#ffffff' } }).png().toBuffer(), left: 60, top: 70 }]).png().toBuffer();
+    const portraitImageUrl = `data:image/png;base64,${bytes.toString('base64')}`;
+    const options = { format, theme: 'light' as const, imageFormat: 'png' as const, composition: 'editorial' as const, quoteVariant: 'portrait' as const };
+    const portraitConfig = { darkPreset: 'slide' as const, [format]: { imageOffsetX: 0, imageOffsetY: 0, imageScale: 1 } };
+    const payload = { ...DEV_QUOTE, portraitImageUrl, portraitConfig };
+    const legacy = await renderShareImageRequest({ payload, options });
+    const drawing = await renderShareImageRequest({ payload: { ...payload, portraitConfig: { ...portraitConfig, portraitType: 'drawing' } }, options });
+    assert.deepEqual(drawing.pages[1].image, legacy.pages[1].image, 'Drawing + Light is byte-for-byte unchanged.');
+    assert.deepEqual(drawing.pages[1].boxes, legacy.pages[1].boxes);
+    for (const [portraitType, theme] of [['drawing', 'dark'], ['standard', 'light'], ['standard', 'dark']] as const) {
+      const result = await renderShareImageRequest({ payload: { ...payload, portraitConfig: { ...portraitConfig, portraitType } }, options: { ...options, theme } });
+      assert.equal(result.pages.length, 2);
+      assert.equal(result.pages[1].boxes.some(box => box.name === 'portrait-slide'), false, 'Explicit type has no ivory mount even with a saved slide preset.');
+      const { data, info } = await sharp(result.pages[1].image).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      const box = result.pages[1].boxes.find(box => box.name === 'portrait-photo') ?? result.pages[1].boxes.find(box => box.name === 'portrait-ink');
+      assert.ok(box);
+      const at = (x: number, y: number) => data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3);
+      assert.deepEqual(at(Math.round(box.left + box.width / 2), Math.round(box.top + box.height / 2)), Buffer.from([255, 255, 255]), 'Original interior white remains visible.');
+      assert.deepEqual(at(Math.round(box.left + box.width * 0.1), Math.round(box.top + box.height * 0.1)), Buffer.from([23, 37, 52]), 'Dark photographic edges retain original RGB inside the narrow contour.');
+      const signature = result.pages[1].boxes.find(box => box.name === 'portrait-signature')!;
+      const footer = result.pages[1].boxes.find(box => box.name === 'footer')!;
+      assert.ok(signature.top >= box.top + box.height);
+      assert.ok(footer.top >= signature.top + signature.height + 63);
+      const first = await renderShareImageRequest({ payload, options: { ...options, theme, quoteVariant: 'standard' } });
+      assert.deepEqual(result.pages[0].image, first.pages[0].image, 'The first quote slide is unaffected.');
+    }
+  });
+}
 
 async function illustration() {
   return sharp(Buffer.from(`<svg width="240" height="300" xmlns="http://www.w3.org/2000/svg">

@@ -18,12 +18,12 @@ export function getDarkPrintDimensions(width: number, height: number) {
   return { width: frameWidth + padding * 2, height: frameHeight + padding * 2 };
 }
 
-export async function prepareDarkPortraitPrint(image: Buffer, width: number, height: number) {
+export async function prepareDarkPortraitPrint(image: Buffer, width: number, height: number, directImage = false) {
   const { border, padding, frameWidth, frameHeight } = darkPrintFrame(width, height);
   const objectWidth = frameWidth + padding * 2, objectHeight = frameHeight + padding * 2;
   const original = await sharp(image).resize(width, height, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
   const photo = { left: padding + border, top: padding + border, width, height };
-  const stock = cornerPaper(original, width, height);
+  const stock = directImage ? undefined : cornerPaper(original, width, height);
   // Use the existing transparent space below the image: neither the portrait
   // nor its signature moves. Extend its own paper, then deckle the sheet edge.
   const margin = stock ? Math.max(1, Math.round(Math.min(width, height) * 0.045)) : 0;
@@ -69,23 +69,34 @@ export async function prepareDarkPortraitPrint(image: Buffer, width: number, hei
       }
     }
   }
-  const print = await maskPortraitPaper(sheet, width, sheetHeight);
+  const print = await maskPortraitPaper(sheet, width, sheetHeight, directImage ? 'image' : 'paper');
+  const pixels = await compositePortraitPrint(print, width, sheetHeight, objectWidth, objectHeight, photo.left, photo.top, height);
+  // Keep the existing signature anchor independent of the visible contour.
+  const layoutBounds = await darkPrintLayoutBounds(frameWidth, frameHeight, padding, objectWidth, objectHeight);
+  return { pixels, width: objectWidth, height: objectHeight, padding, photo, layoutBounds };
+}
+
+/** Same contour and contact shadow on the photograph itself, at its existing size. */
+export async function prepareOrganicPortraitImage(image: Buffer, width: number, height: number) {
+  const original = await sharp(image).resize(width, height, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
+  const print = await maskPortraitPaper(original, width, height, 'image');
+  return compositePortraitPrint(print, width, height, width, height, 0, 0);
+}
+
+async function compositePortraitPrint(print: { pixels: Buffer; alpha: Buffer }, width: number, height: number,
+  objectWidth: number, objectHeight: number, left: number, top: number, sourceHeight = height) {
   const silhouette = Buffer.alloc(objectWidth * objectHeight);
-  const shiftY = Math.max(1, Math.round(Math.min(width, height) / 800 * 0.8));
-  for (let y = 0; y < sheetHeight; y++) {
-    print.alpha.copy(silhouette, (y + photo.top + shiftY) * objectWidth + photo.left, y * width, (y + 1) * width);
+  const shiftY = Math.max(1, Math.round(Math.min(width, sourceHeight) / 800 * 0.8));
+  for (let y = 0; y < height && y + top + shiftY < objectHeight; y++) {
+    print.alpha.copy(silhouette, (y + top + shiftY) * objectWidth + left, y * width, (y + 1) * width);
   }
   // Contact shadow follows the actual fibrous alpha; no rectangular backing.
   const blurred = await sharp(silhouette, { raw: { width: objectWidth, height: objectHeight, channels: 1 } })
-    .blur(Math.max(0.6, Math.min(width, height) / 800 * 0.9)).greyscale().raw().toBuffer();
+    .blur(Math.max(0.6, Math.min(width, sourceHeight) / 800 * 0.9)).greyscale().raw().toBuffer();
   const shadow = Buffer.alloc(objectWidth * objectHeight * 4);
   for (let pixel = 0; pixel < blurred.length; pixel++) shadow[pixel * 4 + 3] = Math.round(blurred[pixel] * 0.09);
-  const pixels = await sharp(shadow, { raw: { width: objectWidth, height: objectHeight, channels: 4 } })
-    .composite([{ input: print.pixels, raw: { width, height: sheetHeight, channels: 4 }, left: photo.left, top: photo.top }]).raw().toBuffer();
-  // Layout is independent from the visible alpha. Preserve the existing name/
-  // signature anchor exactly while the surface receives a natural paper contour.
-  const layoutBounds = await darkPrintLayoutBounds(frameWidth, frameHeight, padding, objectWidth, objectHeight);
-  return { pixels, width: objectWidth, height: objectHeight, padding, photo, layoutBounds };
+  return sharp(shadow, { raw: { width: objectWidth, height: objectHeight, channels: 4 } })
+    .composite([{ input: print.pixels, raw: { width, height, channels: 4 }, left, top }]).raw().toBuffer();
 }
 
 async function darkPrintLayoutBounds(frameWidth: number, frameHeight: number, padding: number, width: number, height: number) {

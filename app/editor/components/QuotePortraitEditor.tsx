@@ -44,6 +44,17 @@ export function QuotePortraitEditor({ value, previewPayload, onChange, disabled 
     <div className={styles.layout}>
       <div className={styles.controlPanel}>
         <p className={styles.hint}>Prepara il ritratto e la firma della seconda slide. Post e Story hanno posizioni indipendenti.</p>
+        <label className={styles.blendControl} htmlFor={`${id}-portrait-type`}>Tipo di ritratto
+          <select id={`${id}-portrait-type`} disabled={controlsDisabled || !hasImage} value={value.portraitType ?? ''}
+            aria-describedby={`${id}-portrait-type-hint`} onChange={event => {
+              if (event.target.value === 'drawing' || event.target.value === 'standard') onChange({ ...value, portraitType: event.target.value });
+            }}>
+            {!value.portraitType && <option value="" disabled>Non configurato · trattamento precedente</option>}
+            <option value="drawing">Disegno</option>
+            <option value="standard">Standard</option>
+          </select>
+        </label>
+        <p id={`${id}-portrait-type-hint`} className={styles.hint}>Disegno conserva la fusione attuale in Light e usa bordi organici in Dark. Standard conserva i colori originali con bordi organici in entrambi i temi. La scelta vale per Post e Story.</p>
         <fieldset className={styles.controls} disabled={controlsDisabled || !hasImage}>
           <legend className={styles.legend}>Posizione del ritratto · {format === 'post' ? 'Post' : 'Story'}</legend>
           {(['imageOffsetX', 'imageOffsetY', 'imageScale'] as const).map(field => {
@@ -57,7 +68,7 @@ export function QuotePortraitEditor({ value, previewPayload, onChange, disabled 
             </label>;
           })}
         </fieldset>
-        <label className={styles.blendControl} htmlFor={`${id}-blend-mode`}>Fusione del ritratto · Light
+        {value.portraitType !== 'standard' && <><label className={styles.blendControl} htmlFor={`${id}-blend-mode`}>Fusione del ritratto · Light
           <select id={`${id}-blend-mode`} disabled={controlsDisabled || !hasImage} value={normalizeQuotePortraitBlendMode(value.blendMode)}
             aria-describedby={`${id}-blend-hint`} onChange={event => onChange({ ...value, blendMode: normalizeQuotePortraitBlendMode(event.target.value) })}>
             <option value="multiply">Moltiplica</option>
@@ -65,15 +76,15 @@ export function QuotePortraitEditor({ value, previewPayload, onChange, disabled 
             <option value="darken">Scurisci</option>
           </select>
         </label>
-        <p id={`${id}-blend-hint`} className={styles.hint}>In Light: Moltiplica integra il disegno nella carta; Normale conserva i colori; Scurisci mantiene i segni più scuri della carta.</p>
-        <label className={styles.blendControl} htmlFor={`${id}-dark-preset`}>Trattamento del ritratto · Dark
+        <p id={`${id}-blend-hint`} className={styles.hint}>In Light: Moltiplica integra il disegno nella carta; Normale conserva i colori; Scurisci mantiene i segni più scuri della carta.</p></>}
+        {!value.portraitType && <><label className={styles.blendControl} htmlFor={`${id}-dark-preset`}>Trattamento del ritratto · Dark
           <select id={`${id}-dark-preset`} disabled={controlsDisabled || !hasImage} value={normalizeQuotePortraitDarkPreset(value.darkPreset)}
             aria-describedby={`${id}-dark-hint`} onChange={event => onChange({ ...value, darkPreset: normalizeQuotePortraitDarkPreset(event.target.value) })}>
             <option value="normal">Normale · consigliato</option>
             <option value="slide">Diapositiva</option>
           </select>
         </label>
-        <p id={`${id}-dark-hint`} className={styles.hint}>In Dark: Normale mostra la foto originale senza filtri; Diapositiva la inserisce in una cornice chiara, leggermente ruotata. Usa X, Y e Scala del ritratto per spostarla o ingrandirla. Il preset vale per Post e Story.</p>
+        <p id={`${id}-dark-hint`} className={styles.hint}>In Dark: Normale mostra la foto originale senza filtri; Diapositiva la inserisce in una cornice chiara, leggermente ruotata. Usa X, Y e Scala del ritratto per spostarla o ingrandirla. Il preset vale per Post e Story.</p></>}
         <button type="button" className={styles.reset} disabled={controlsDisabled || !value[format]}
           onClick={() => { const next = { ...value }; delete next[format]; onChange(next); }}>Centra il ritratto · {format === 'post' ? 'Post' : 'Story'}</button>
         {!hasImage && <p className={styles.hint}>Serve il ritratto della figura associata alla citazione. In sua assenza viene esportata la sola citazione.</p>}

@@ -3,6 +3,7 @@ import type { ShareFormat } from './types.ts';
 import { normalizeEditorialMediaValue } from '../editorial-media.ts';
 
 export type QuoteShareVariant = 'standard' | 'portrait';
+export type QuotePortraitType = 'drawing' | 'standard';
 export const QUOTE_PORTRAIT_BLEND_MODES = ['multiply', 'normal', 'darken'] as const;
 export type QuotePortraitBlendMode = typeof QUOTE_PORTRAIT_BLEND_MODES[number];
 export const QUOTE_PORTRAIT_DARK_PRESETS = ['normal', 'slide'] as const;
@@ -13,6 +14,7 @@ const LEGACY_DARK_PRESETS: Record<string, QuotePortraitDarkPreset> = {
 };
 export type QuotePortraitPosition = Pick<ShareRevealConfig, 'imageOffsetX' | 'imageOffsetY' | 'imageScale'>;
 export interface QuotePortraitConfig extends Partial<Record<ShareFormat, QuotePortraitPosition>> {
+  portraitType?: QuotePortraitType;
   blendMode?: QuotePortraitBlendMode;
   darkPreset?: QuotePortraitDarkPreset;
   signature?: {
@@ -47,6 +49,7 @@ export function sanitizeQuotePortraitConfig(value: unknown): QuotePortraitConfig
     return !!position && typeof position === 'object' && !Array.isArray(position);
   }).map(format => [format, normalizeQuotePortraitPosition(config[format])]));
   const portrait: QuotePortraitConfig = { ...positions,
+    ...(config.portraitType === 'drawing' || config.portraitType === 'standard' ? { portraitType: config.portraitType } : {}),
     ...(QUOTE_PORTRAIT_BLEND_MODES.includes(config.blendMode as QuotePortraitBlendMode)
       ? { blendMode: normalizeQuotePortraitBlendMode(config.blendMode) } : {}),
     ...(QUOTE_PORTRAIT_DARK_PRESETS.includes(config.darkPreset as QuotePortraitDarkPreset)

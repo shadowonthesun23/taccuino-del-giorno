@@ -59,24 +59,27 @@ export function cornerPaper(pixels: Buffer, width: number, height: number) {
 }
 
 /** Full export-resolution alpha only. RGB, including the drawing, stays original.
- * The same restrained material contour is used on all four sides, with no fade. */
-export async function maskPortraitPaper(original: Buffer, width: number, height: number) {
+ * The same restrained material contour is used on all four sides, with no fade.
+ * Image mode masks the source directly, independently of corner colours/marks.
+ * The default paper mode retains the original behaviour for unconfigured days. */
+export async function maskPortraitPaper(original: Buffer, width: number, height: number, mode: 'paper' | 'image' = 'paper') {
   const pixels = Buffer.from(original), alpha = Buffer.alloc(width * height);
-  const stock = cornerPaper(original, width, height), scale = Math.max(0.2, Math.min(width, height) / 800);
-  if (!stock) {
+  const stock = mode === 'paper' ? cornerPaper(original, width, height) : undefined;
+  const scale = Math.max(0.2, Math.min(width, height) / 800);
+  if (!stock && mode === 'paper') {
     // A photo without recognisable paper is never treated as blank stock.
     for (let p = 0; p < alpha.length; p++) alpha[p] = original[p * 4 + 3];
     return { pixels, alpha, paperDetected: false };
   }
   const marks = Buffer.alloc(width * height);
-  for (let p = 0; p < marks.length; p++) {
+  for (let p = 0; mode === 'paper' && stock && p < marks.length; p++) {
     const i = p * 4;
     const distance = Math.max(...stock.map((value, channel) => Math.abs(original[i + channel] - value)));
     if (distance >= 18) marks[p] = 255;
   }
   // Only this protection mask is expanded softly, never the portrait itself.
-  const protectedMarks = await sharp(marks, { raw: { width, height, channels: 1 } })
-    .blur(Math.max(0.6, scale * 1.2)).threshold(1).greyscale().raw().toBuffer();
+  const protectedMarks = mode === 'paper' ? await sharp(marks, { raw: { width, height, channels: 1 } })
+    .blur(Math.max(0.6, scale * 1.2)).threshold(1).greyscale().raw().toBuffer() : marks;
   const left = Float64Array.from({ length: height }, (_, y) => edgeProfile(y, scale, 0x7a13));
   const right = Float64Array.from({ length: height }, (_, y) => edgeProfile(y, scale, 0x43b9));
   const top = Float64Array.from({ length: width }, (_, x) => edgeProfile(x, scale, 0x9173));
@@ -93,5 +96,5 @@ export async function maskPortraitPaper(original: Buffer, width: number, height:
     alpha[p] = Math.round(original[i + 3] * coverage);
     pixels[i + 3] = alpha[p];
   }
-  return { pixels, alpha, paperDetected: true };
+  return { pixels, alpha, paperDetected: !!stock };
 }
