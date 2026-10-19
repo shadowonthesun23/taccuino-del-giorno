@@ -2,22 +2,31 @@ import {
   QuoteShareCredits, QuoteShareDocument, QuoteShareEmptyHeader, QuoteShareFooter, QuoteShareParagraph,
 } from '../../components/share/QuoteShareDocument.ts';
 import { loadShareAssets, type ShareAssets } from './assets.server.ts';
-import { getQuoteParagraphs, getQuoteShareTypography, quoteBlockGap, QUOTE_COMPOSITIONS } from './quote.ts';
+import { getQuoteParagraphs, getQuoteShareTypography, getQuoteShareFallbackTypography, quoteBlockGap, QUOTE_COMPOSITIONS } from './quote.ts';
 import { getShareFrame, getShareSeal, measureShareDocument, measureShareNodes, renderSharePages } from './renderer.server.ts';
 import { ShareLayoutError, type QuoteShareLayout, type QuoteSharePayload, type QuoteShareRenderOptions, type QuoteShareTypography } from './types.ts';
 import { renderQuotePortrait } from './quote-portrait-render.server.ts';
 
-/** Prefer the ideal size, then a modest size reduction, tighter leading, and finally tracking. */
-function* quoteTypographyCandidates(ideal: QuoteShareTypography): Generator<QuoteShareTypography> {
-  const minimumFontSize = ideal.quoteFontSize - 10;
-  for (let quoteFontSize = ideal.quoteFontSize; quoteFontSize >= minimumFontSize; quoteFontSize -= 1) {
+/** Keep enlarged credits first; only then approach legacy sizes and legacy quote fitting. */
+function* quoteTypographyCandidates(ideal: QuoteShareTypography, fallback: QuoteShareTypography): Generator<QuoteShareTypography> {
+  for (let quoteFontSize = ideal.quoteFontSize; quoteFontSize >= fallback.quoteFontSize; quoteFontSize -= 1) {
     yield { ...ideal, quoteFontSize };
   }
+  const creditSteps = Math.max(ideal.sourceFontSize - fallback.sourceFontSize, ideal.bioFontSize - fallback.bioFontSize);
+  for (let step = 1; step <= creditSteps; step += 1) {
+    yield { ...fallback,
+      sourceFontSize: Math.max(fallback.sourceFontSize, ideal.sourceFontSize - step),
+      bioFontSize: Math.max(fallback.bioFontSize, ideal.bioFontSize - step) };
+  }
+  const minimumFontSize = fallback.quoteFontSize - 10;
+  for (let quoteFontSize = fallback.quoteFontSize - 1; quoteFontSize >= minimumFontSize; quoteFontSize -= 1) {
+    yield { ...fallback, quoteFontSize };
+  }
   for (const quoteLineHeight of [1.40, 1.38, 1.36, 1.34]) {
-    yield { ...ideal, quoteFontSize: minimumFontSize, quoteLineHeight };
+    yield { ...fallback, quoteFontSize: minimumFontSize, quoteLineHeight };
   }
   for (const quoteLetterSpacing of [-0.005, -0.01, -0.015]) {
-    yield { quoteFontSize: minimumFontSize, quoteLineHeight: 1.34, quoteLetterSpacing };
+    yield { ...fallback, quoteFontSize: minimumFontSize, quoteLineHeight: 1.34, quoteLetterSpacing };
   }
 }
 
@@ -39,12 +48,18 @@ export async function layoutQuoteShare(
     QuoteShareEmptyHeader(canvas.contentWidth),
     QuoteShareFooter(payload, canvas.contentWidth, options, getShareSeal(assets, options)),
   ], 0);
-  const heights = await measureShareNodes([QuoteShareCredits(payload, canvas.contentWidth, options)], canvas.contentWidth, assets);
-  const creditsHeight = heights.get('quote-credits');
-  if (creditsHeight === undefined) throw new ShareLayoutError('Misura mancante dell’attribuzione della citazione.');
-  const quoteCapacity = frame.bodyCapacity - typography.creditsGap - creditsHeight;
+  const creditMeasurements = new Map<string, number>();
 
-  for (const resolved of quoteTypographyCandidates(ideal)) {
+  for (const resolved of quoteTypographyCandidates(ideal, getQuoteShareFallbackTypography(options))) {
+    const creditsKey = `${resolved.sourceFontSize}:${resolved.bioFontSize}`;
+    let creditsHeight = creditMeasurements.get(creditsKey);
+    if (creditsHeight === undefined) {
+      const heights = await measureShareNodes([QuoteShareCredits(payload, canvas.contentWidth, { ...options, ...resolved })], canvas.contentWidth, assets);
+      creditsHeight = heights.get('quote-credits');
+      if (creditsHeight === undefined) throw new ShareLayoutError('Misura mancante dell’attribuzione della citazione.');
+      creditMeasurements.set(creditsKey, creditsHeight);
+    }
+    const quoteCapacity = frame.bodyCapacity - typography.creditsGap - creditsHeight;
     if (quoteCapacity < resolved.quoteFontSize * resolved.quoteLineHeight) continue;
     const measured = await measureShareNodes(paragraphs.map(paragraph =>
       QuoteShareParagraph(paragraph, quoteWidth, { ...options, ...resolved })), canvas.contentWidth, assets);

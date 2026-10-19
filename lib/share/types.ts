@@ -222,6 +222,8 @@ export interface QuoteSharePage extends SharePageBase {
 }
 
 export interface QuoteShareTypography {
+  sourceFontSize: number;
+  bioFontSize: number;
   quoteFontSize: number;
   quoteLineHeight: number;
   /** Tracking in em, converted to pixels at the resolved font size for Satori. */

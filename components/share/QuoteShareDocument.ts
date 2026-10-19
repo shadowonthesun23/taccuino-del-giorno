@@ -27,11 +27,13 @@ export function QuoteShareParagraph(block: Pick<QuoteShareBlock, 'id' | 'text'>,
 }
 
 export function QuoteShareCredits(
-  payload: QuoteSharePayload, width: number, options: QuoteShareRenderOptions,
+  payload: QuoteSharePayload, width: number, options: QuoteShareRenderOptions & Partial<QuoteShareTypography>,
 ) {
   const typography = QUOTE_COMPOSITIONS[options.composition];
   const palette = getRenderPalette(options.theme);
   const signatureComposition = options.composition === 'signature';
+  const sourceFontSize = options.sourceFontSize ?? typography.source[options.format];
+  const bioFontSize = options.bioFontSize ?? typography.bio[options.format];
   const text: CSSProperties = {
     ...column,
     alignItems: signatureComposition ? 'center' : 'stretch',
@@ -51,13 +53,13 @@ export function QuoteShareCredits(
   } }, payload.quoteAuthor),
   h('div', { 'data-share-box': 'quote-source', style: {
     ...text, fontFamily: SHARE_FONTS.editorial,
-    fontSize: typography.source[options.format] + (signatureComposition ? 3 : 0),
+    fontSize: sourceFontSize,
     fontWeight: 400, fontStyle: 'italic', lineHeight: 1.35, color: palette.muted,
   } }, payload.quoteSource),
   h('div', { 'data-share-box': 'quote-bio', style: {
     ...text, width: Math.min(width, typography.bioWidth), fontFamily: SHARE_FONTS.editorial,
-    marginTop: signatureComposition ? typography.source[options.format] * 1.35 : 0,
-    fontSize: typography.bio[options.format], fontWeight: 400, fontStyle: 'normal', lineHeight: 1.45, color: palette.muted,
+    marginTop: signatureComposition ? sourceFontSize * 1.35 : 0,
+    fontSize: bioFontSize, fontWeight: 400, fontStyle: 'normal', lineHeight: 1.45, color: palette.muted,
   } }, payload.shortBio),
   );
 }

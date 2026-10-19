@@ -6,7 +6,7 @@ import satori from 'satori';
 import { QuoteShareCredits, QuoteShareDocument, QuoteShareParagraph } from '../components/share/QuoteShareDocument.ts';
 import { loadShareAssets } from '../lib/share/assets.server.ts';
 import { DEV_LONG_QUOTE, DEV_QUOTE } from '../lib/share/dev-quote-fixture.ts';
-import { createQuoteSharePayload, getQuoteParagraphs, getQuoteShareTypography, getShortQuoteBio, QUOTE_COMPOSITIONS } from '../lib/share/quote.ts';
+import { createQuoteSharePayload, getQuoteParagraphs, getQuoteShareTypography, getQuoteShareFallbackTypography, getShortQuoteBio, QUOTE_COMPOSITIONS } from '../lib/share/quote.ts';
 import { layoutQuoteShare, renderQuoteShare } from '../lib/share/quote-render.server.ts';
 import { measureShareNodes } from '../lib/share/renderer.server.ts';
 import { SHARE_FONTS, SHARE_FORMATS, SHARE_PALETTES, SHARE_SPACE } from '../lib/share/tokens.ts';
@@ -18,6 +18,17 @@ import {
 const compositions: QuoteShareComposition[] = ['editorial', 'signature'];
 const formats: ShareFormat[] = ['post', 'story'];
 const themes: ShareTheme[] = ['light', 'dark'];
+
+test('Quote readability sizes are explicit in both formats and preserve the author signature', () => {
+  assert.deepEqual(QUOTE_COMPOSITIONS.editorial.quote, { post: 62, story: 64 });
+  assert.deepEqual(QUOTE_COMPOSITIONS.signature.quote, { post: 64, story: 68 });
+  assert.deepEqual(QUOTE_COMPOSITIONS.editorial.author, { post: 80, story: 84 });
+  assert.deepEqual(QUOTE_COMPOSITIONS.signature.author, { post: 102, story: 108 });
+  for (const composition of compositions) {
+    assert.deepEqual(QUOTE_COMPOSITIONS[composition].source, { post: 36, story: 38 });
+    assert.deepEqual(QUOTE_COMPOSITIONS[composition].bio, { post: 40, story: 42 });
+  }
+});
 
 test('Satori centers actual signature text lines, including short and multi-paragraph quotes, in Post and Story', async () => {
   const assets = await loadShareAssets();
@@ -269,7 +280,7 @@ test('A and B use Regular IM Fell quote, Jane Austen author, italic source and s
     assert.equal(author.style?.color, SHARE_PALETTES[theme].ink);
     assert.equal(source.style?.fontFamily, SHARE_FONTS.editorial);
     assert.equal(source.style?.fontStyle, 'italic');
-    assert.equal(source.style?.fontSize, typography.source[format] + (composition === 'signature' ? 3 : 0));
+    assert.equal(source.style?.fontSize, typography.source[format]);
     assert.equal(bio.style?.fontSize, typography.bio[format]);
     assert.ok(typography.bio[format] < typography.quote[format]);
     assert.equal(bio.style?.width, typography.bioWidth);
@@ -300,7 +311,9 @@ test('Longer quotations trigger measured fitting, with identical typography in m
       QuoteShareParagraph(paragraph, layout.quoteWidth, { ...options, ...ideal })), layout.contentWidth, assets);
     assert.ok(idealHeights.get('quote-0')! > layout.pages[0].quoteCapacity, `${composition} ${format}: ideal text needs fitting`);
     assert.ok(layout.quoteFontSize < ideal.quoteFontSize);
-    assert.ok(layout.quoteFontSize >= ideal.quoteFontSize - 10);
+    assert.ok(layout.quoteFontSize >= getQuoteShareFallbackTypography(options).quoteFontSize - 10);
+    const credits = await measureShareNodes([QuoteShareCredits(payload, layout.contentWidth, layout)], layout.contentWidth, assets);
+    assert.equal(credits.get('quote-credits'), layout.pages[0].creditsHeight);
     assert.ok(layout.quoteLineHeight >= 1.34);
     assert.ok(layout.quoteLetterSpacing >= -0.015);
     const resolvedHeights = await measureShareNodes(layout.pages[0].blocks.map(block =>
@@ -330,14 +343,14 @@ test('Measured fitting tightens leading before using only slight negative tracki
   const payload = { ...DEV_QUOTE, quoteText: Array(4).fill(DEV_QUOTE.quoteText).join(' ') };
   const leading = await layoutQuoteShare(payload, { composition: 'editorial', format: 'post', theme: 'light' });
   assertIntact(leading, payload);
-  assert.equal(leading.quoteFontSize, QUOTE_COMPOSITIONS.editorial.quote.post - 10);
+  assert.equal(leading.quoteFontSize, getQuoteShareFallbackTypography({ composition: 'editorial', format: 'post', theme: 'light' }).quoteFontSize - 10);
   assert.ok(leading.quoteLineHeight < QUOTE_COMPOSITIONS.editorial.lineHeight && leading.quoteLineHeight >= 1.34);
   assert.equal(leading.quoteLetterSpacing, 0);
 
   const signaturePayload = { ...DEV_QUOTE, quoteText: Array(3).fill(DEV_QUOTE.quoteText).join(' ') };
   const tracking = await layoutQuoteShare(signaturePayload, { composition: 'signature', format: 'post', theme: 'light' });
   assertIntact(tracking, signaturePayload);
-  assert.equal(tracking.quoteFontSize, QUOTE_COMPOSITIONS.signature.quote.post - 10);
+  assert.equal(tracking.quoteFontSize, getQuoteShareFallbackTypography({ composition: 'signature', format: 'post', theme: 'light' }).quoteFontSize - 10);
   assert.equal(tracking.quoteLineHeight, 1.34);
   assert.ok(tracking.quoteLetterSpacing < 0 && tracking.quoteLetterSpacing >= -0.015);
 });
@@ -399,8 +412,31 @@ test('Short quotations keep ideal typography and credits never contain a page-co
     assert.equal(layout.quoteFontSize, ideal.quoteFontSize);
     assert.equal(layout.quoteLineHeight, ideal.quoteLineHeight);
     assert.equal(layout.quoteLetterSpacing, 0);
+    assert.equal(layout.sourceFontSize, ideal.sourceFontSize);
+    assert.equal(layout.bioFontSize, ideal.bioFontSize);
     assert.equal(layout.pages[0].quoteCapacity,
       layout.bodyCapacity - QUOTE_COMPOSITIONS[composition].creditsGap - layout.pages[0].creditsHeight);
+  }
+});
+
+test('Measured medium quotes preserve enlarged Story credits and adapt Post independently', async () => {
+  const payload = { ...DEV_QUOTE, quoteText: Array(2).fill(DEV_QUOTE.quoteText).join(' ') };
+  for (const composition of compositions) {
+    const post = await layoutQuoteShare(payload, { composition, format: 'post', theme: 'light' });
+    const story = await layoutQuoteShare(payload, { composition, format: 'story', theme: 'light' });
+    assertIntact(post, payload);
+    assertIntact(story, payload);
+    assert.equal(story.sourceFontSize, QUOTE_COMPOSITIONS[composition].source.story);
+    assert.equal(story.bioFontSize, QUOTE_COMPOSITIONS[composition].bio.story);
+    assert.ok(story.quoteFontSize > post.quoteFontSize);
+    for (const layout of [post, story]) {
+      const credits = QuoteShareCredits(payload, layout.contentWidth, layout);
+      assert.equal(findBox(credits, 'quote-author')?.style?.fontSize, QUOTE_COMPOSITIONS[composition].author[layout.format]);
+      assert.equal(findBox(credits, 'quote-source')?.style?.fontSize, layout.sourceFontSize);
+      assert.equal(findBox(credits, 'quote-source')?.style?.fontStyle, 'italic');
+      assert.equal(findBox(credits, 'quote-bio')?.style?.fontSize, layout.bioFontSize);
+      assert.equal(findBox(credits, 'quote-bio')?.style?.lineHeight, 1.45);
+    }
   }
 });
 

@@ -8,17 +8,27 @@ export const DEFAULT_QUOTE_COMPOSITION: QuoteShareComposition = 'editorial';
 
 export const QUOTE_COMPOSITIONS = {
   editorial: {
-    label: 'Editoriale', quote: { post: 52, story: 54 }, lineHeight: 1.42,
-    author: { post: 80, story: 84 }, source: { post: 28, story: 30 }, bio: { post: 30, story: 32 },
+    label: 'Editoriale', quote: { post: 62, story: 64 }, lineHeight: 1.42,
+    author: { post: 80, story: 84 }, source: { post: 36, story: 38 }, bio: { post: 40, story: 42 },
     quoteInset: 0, bioWidth: 850, alignment: 'left', quoteAlignment: 'left', authorPaddingRight: 0, creditsGap: 36,
   },
   signature: {
-    label: 'Firma', quote: { post: 54, story: 56 }, lineHeight: 1.42,
-    author: { post: 102, story: 108 }, source: { post: 28, story: 30 }, bio: { post: 30, story: 32 },
+    label: 'Firma', quote: { post: 64, story: 68 }, lineHeight: 1.42,
+    author: { post: 102, story: 108 }, source: { post: 36, story: 38 }, bio: { post: 40, story: 42 },
     quoteInset: 36, bioWidth: 912, alignment: 'left', quoteAlignment: 'center', authorPaddingRight: 16, creditsGap: 40,
   },
 } as const;
 export const QUOTE_SPACE = { paragraphGap: 26, creditsInnerGap: 16 } as const;
+
+export function getQuoteShareFallbackTypography(options: QuoteShareRenderOptions): QuoteShareTypography {
+  return {
+    quoteFontSize: options.composition === 'editorial'
+      ? (options.format === 'post' ? 52 : 54) : (options.format === 'post' ? 54 : 56),
+    sourceFontSize: options.format === 'post' ? 28 : 30,
+    bioFontSize: options.format === 'post' ? 30 : 32,
+    quoteLineHeight: QUOTE_COMPOSITIONS[options.composition].lineHeight, quoteLetterSpacing: 0,
+  };
+}
 
 /** Select one complete saved sentence; quote text itself is never shortened. */
 export function getShortQuoteBio(description: string): string {
@@ -29,7 +39,8 @@ export function getShortQuoteBio(description: string): string {
 
 export function getQuoteShareTypography(options: QuoteShareRenderOptions): QuoteShareTypography {
   const composition = QUOTE_COMPOSITIONS[options.composition];
-  return { quoteFontSize: composition.quote[options.format], quoteLineHeight: composition.lineHeight, quoteLetterSpacing: 0 };
+  return { quoteFontSize: composition.quote[options.format], sourceFontSize: composition.source[options.format],
+    bioFontSize: composition.bio[options.format], quoteLineHeight: composition.lineHeight, quoteLetterSpacing: 0 };
 }
 
 export function createQuoteSharePayload(
