@@ -106,7 +106,7 @@ test('page width and location participate in the framing calculation', () => {
 });
 
 test('all three measured image formats retain the iris in the free area across desktop sizes', () => {
-  const viewports = [[1100, 600], [1100, 650], [1280, 720], [1440, 900], [1728, 1117], [1920, 1080], [2560, 1440]];
+  const viewports = [[1100, 600], [1100, 650], [1280, 720], [1440, 900], [1728, 1117], [1920, 844], [1920, 1080], [2560, 1440]];
   for (const [width, height] of viewports) {
     for (const detail of Object.values(MUSEUM_GUIDED_OBSERVATIONS)) {
       const rail = Math.min(36, Math.max(20, width * 0.026));
@@ -121,6 +121,61 @@ test('all three measured image formats retain the iris in the free area across d
         focus: detail.focus,
         panel: { x: width - panelWidth, y: (height - panelHeight) / 2, width: panelWidth, height: panelHeight },
       });
+    }
+  }
+});
+
+test('Klimt details expand the vertical viewing area only when the ordinary corridor is too short', () => {
+  const details = [
+    { focusX: 0.47, focusY: 0.45, radiusX: 0.23, radiusY: 0.32 },
+    { focusX: 0.58, focusY: 0.83, radiusX: 0.21, radiusY: 0.15 },
+  ];
+  for (const [width, height] of [[1366, 768], [1512, 982], [1920, 844], [1920, 1080]]) {
+    const rail = Math.min(36, Math.max(20, width * 0.026));
+    const imageSize = Math.min(height * 0.82 - 230, width * 0.68 - rail * 2);
+    const image = { x: (width - imageSize) / 2, y: height * 0.41 + 19 - imageSize / 2, width: imageSize, height: imageSize };
+    const panelWidth = Math.min(380, Math.max(340, width * 0.255));
+    const panelHeight = Math.min(560, height - 128);
+    const panel = { x: width - panelWidth, y: (height - panelHeight) / 2, width: panelWidth, height: panelHeight };
+
+    for (const [index, focus] of details.entries()) {
+      const pose = getMuseumGuidedObservationPose({ width, height, image, focus, panel });
+      assert.ok(pose, `Klimt detail ${index + 1} remains available at ${width}×${height}`);
+      assert.ok(pose.scale >= 1.2 && pose.scale <= 3.2);
+      if (index === 0 && width === 1366) near(pose.scale, 1.2789389258555135);
+      if (index === 0 && width >= 1512) assert.ok(pose.scale > 1.2, 'the expanded area yields a valid measured approach');
+      const focusX = (image.x + image.width * focus.focusX) * pose.scale + pose.x;
+      const focusY = (image.y + image.height * focus.focusY) * pose.scale + pose.y;
+      const radiusX = image.width * focus.radiusX * pose.scale;
+      const radiusY = image.height * focus.radiusY * pose.scale;
+      assert.ok(focusX - radiusX >= 24 - 0.001, 'the complete curator focus clears the left room edge');
+      assert.ok(focusX + radiusX < panel.x - 20, 'the detail remains clear of the readable paper panel');
+      assert.ok(focusY - radiusY >= 24 - 0.001, 'the complete curator focus clears the upper room edge');
+      assert.ok(focusY + radiusY <= height - 24 + 0.001, 'the complete curator focus clears the lower room edge');
+    }
+  }
+});
+
+test('horizontal and vertical paintings retain guided poses at the reported desktop sizes', () => {
+  const details = [
+    MUSEUM_GUIDED_OBSERVATIONS['chase-gathering-autumn-flowers'],
+    MUSEUM_GUIDED_OBSERVATIONS['arcimboldo-lautomne-autumn'],
+  ];
+  for (const [width, height] of [[1366, 768], [1512, 982], [1920, 844], [1920, 1080]]) {
+    for (const detail of details) {
+      const ratio = detail.referenceImage.width / detail.referenceImage.height;
+      const rail = Math.min(36, Math.max(20, width * 0.026));
+      const imageHeight = Math.min(height * 0.82 - 230, (width * 0.68 - rail * 2) / ratio);
+      const imageWidth = imageHeight * ratio;
+      const panelWidth = Math.min(380, Math.max(340, width * 0.255));
+      const panelHeight = Math.min(560, height - 128);
+      const pose = getMuseumGuidedObservationPose({ width, height,
+        image: { x: (width - imageWidth) / 2, y: height * 0.41 + 19 - imageHeight / 2, width: imageWidth, height: imageHeight },
+        focus: detail.focus,
+        panel: { x: width - panelWidth, y: (height - panelHeight) / 2, width: panelWidth, height: panelHeight },
+      });
+      assert.ok(pose, `${detail.artworkId} remains measurable at ${width}×${height}`);
+      assert.ok(pose.scale >= 1.2 && pose.scale <= 3.2);
     }
   }
 });

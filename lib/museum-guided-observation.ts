@@ -17,6 +17,25 @@ export interface MuseumGuidedObservation {
   referenceImage: { src: string; width: number; height: number; sha256?: string };
 }
 
+/**
+ * The curator reference may describe the intended master dimensions while a
+ * lossless web export differs by a few pixels. Keep coordinates usable only
+ * when the same source is loaded and its aspect ratio still matches closely.
+ */
+export function isMuseumObservationReferenceImageReady(
+  reference: MuseumGuidedObservation['referenceImage'],
+  loaded: { src: string; naturalWidth: number; naturalHeight: number },
+): boolean {
+  if (loaded.src !== reference.src
+    || !Number.isFinite(reference.width) || !Number.isFinite(reference.height)
+    || !Number.isFinite(loaded.naturalWidth) || !Number.isFinite(loaded.naturalHeight)
+    || reference.width <= 0 || reference.height <= 0 || loaded.naturalWidth <= 0 || loaded.naturalHeight <= 0) return false;
+
+  const referenceRatio = reference.width / reference.height;
+  const loadedRatio = loaded.naturalWidth / loaded.naturalHeight;
+  return Math.abs(loadedRatio / referenceRatio - 1) <= 0.01;
+}
+
 /** Local prototype data. Pixel measurements were made on these actual WebPs. */
 export const MUSEUM_GUIDED_OBSERVATIONS: Readonly<Record<string, MuseumGuidedObservation>> = {
   'chase-gathering-autumn-flowers': {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { RESTING_MUSEUM_CAMERA, type MuseumCameraPose } from '@/lib/museum-camera';
 import { getMuseumMobileObservationPose, getMuseumObservationWallBounds, MUSEUM_MOBILE_OBSERVATION_DURATION_MS, MUSEUM_OBSERVATION_DESKTOP_QUERY, MUSEUM_OBSERVATION_DURATION_MS } from '@/lib/museum-guided-camera';
-import type { MuseumGuidedObservation } from '@/lib/museum-guided-observation';
+import { isMuseumObservationReferenceImageReady, type MuseumGuidedObservation } from '@/lib/museum-guided-observation';
 import { getMuseumGuidedObservationLayout } from '@/lib/museum-observation-layout';
 
 export type MuseumViewMode = 'room' | 'manual' | 'guided';
@@ -148,8 +148,9 @@ export function useMuseumGuidedObservation({
     const image = imageRef.current;
     const panel = panelRef.current;
     if (!room || !camera || !image || !panel
-      || image.getAttribute('src') !== detail.referenceImage.src
-      || image.naturalWidth !== detail.referenceImage.width || image.naturalHeight !== detail.referenceImage.height) return null;
+      || !isMuseumObservationReferenceImageReady(detail.referenceImage, {
+        src: image.getAttribute('src') ?? '', naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight,
+      })) return null;
 
     // Recover the actual image rectangle even during a manual approach/return.
     // The frame rails and any entry transform are excluded from these units.
@@ -207,8 +208,10 @@ export function useMuseumGuidedObservation({
     const camera = cameraRef.current;
     const image = imageRef.current;
     const stage = mobileStageRef.current;
-    if (!room || !camera || !image || !stage || image.getAttribute('src') !== candidate.referenceImage.src
-      || image.naturalWidth !== candidate.referenceImage.width || image.naturalHeight !== candidate.referenceImage.height) return null;
+    if (!room || !camera || !image || !stage
+      || !isMuseumObservationReferenceImageReady(candidate.referenceImage, {
+        src: image.getAttribute('src') ?? '', naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight,
+      })) return null;
     const roomRect = room.getBoundingClientRect();
     const cameraRect = camera.getBoundingClientRect();
     const imageRect = image.getBoundingClientRect();

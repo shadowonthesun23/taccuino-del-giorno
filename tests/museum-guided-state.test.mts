@@ -6,7 +6,8 @@ import ts from 'typescript';
 import * as camera from '../lib/museum-camera.ts';
 import * as guidedCamera from '../lib/museum-guided-camera.ts';
 import * as pageLayout from '../lib/museum-observation-layout.ts';
-import { MUSEUM_GUIDED_OBSERVATIONS } from '../lib/museum-guided-observation.ts';
+import * as observation from '../lib/museum-guided-observation.ts';
+import { isMuseumObservationReferenceImageReady, MUSEUM_GUIDED_OBSERVATIONS } from '../lib/museum-guided-observation.ts';
 import type { useMuseumGuidedObservation } from '../components/ui/useMuseumGuidedObservation.ts';
 
 const detail = MUSEUM_GUIDED_OBSERVATIONS['chase-gathering-autumn-flowers'];
@@ -17,6 +18,8 @@ type Effect = { deps: unknown[]; cleanup?: () => void };
 /** Execute real handlers/effect cleanups with controllable geometry and time.
  * This checks state and focus, and makes no browser or aesthetic assertions. */
 function harness(details?: readonly typeof detail[]) {
+  const initialDetail = details?.[0] ?? detail;
+  const isSquareArtwork = initialDetail.referenceImage.width === initialDetail.referenceImage.height;
   let cursor = 0, nextId = 0;
   const slots = new Map<number, unknown>();
   const effects = new Map<number, Effect>();
@@ -28,10 +31,13 @@ function harness(details?: readonly typeof detail[]) {
   const focus: string[] = [];
   const state = {
     width: 1440, height: 900, desktop: true, reduced: false, roomOpen: true, panelInset: 0,
-    imageSrc: detail.referenceImage.src, naturalWidth: 2400, naturalHeight: 1307,
+    imageSrc: initialDetail.referenceImage.src,
+    naturalWidth: initialDetail.referenceImage.width, naturalHeight: initialDetail.referenceImage.height,
     rendered: { scale: 1, x: 0, y: 0 }, pose: { scale: 1, x: 0, y: 0 }, mode: 'room', resets: 0, paperHeight: 460,
-    image: { x: 270, y: 140, width: 900, height: 490 }, stageHeight: 532,
-    labels: [{ x: 1150, y: 240, width: 160, height: 90 }, { x: 1150, y: 340, width: 160, height: 50 }],
+    image: isSquareArtwork ? { x: 466, y: 134, width: 508, height: 508 } : { x: 270, y: 140, width: 900, height: 490 }, stageHeight: 532,
+    labels: isSquareArtwork
+      ? [{ x: 80, y: 240, width: 160, height: 90 }, { x: 80, y: 340, width: 160, height: 50 }]
+      : [{ x: 1150, y: 240, width: 160, height: 90 }, { x: 1150, y: 340, width: 160, height: 50 }],
   };
   const same = (left: unknown[], right: unknown[]) => left.length === right.length && right.every((value, i) => Object.is(value, left[i]));
   const react = {
@@ -67,10 +73,12 @@ function harness(details?: readonly typeof detail[]) {
   const api = {} as { useMuseumGuidedObservation: typeof useMuseumGuidedObservation };
   runInNewContext(code, {
     exports: api,
+    document: { body: { classList: { contains: (className: string) => className === 'museum-room-open' } } },
     require: (name: string) => {
       if (name === 'react') return react;
       if (name === '@/lib/museum-camera') return camera;
       if (name === '@/lib/museum-guided-camera') return guidedCamera;
+      if (name === '@/lib/museum-guided-observation') return observation;
       if (name === '@/lib/museum-observation-layout') return pageLayout;
       throw new Error(`Unexpected observation dependency: ${name}`);
     },
@@ -117,7 +125,7 @@ function harness(details?: readonly typeof detail[]) {
     removeEventListener: (name: string, callback: () => void) => imageListeners.get(name)?.delete(callback),
   };
   const props = {
-    detail, details, roomOpen: true,
+    detail: initialDetail, details, roomOpen: true,
     roomRef: { current: { get clientWidth() { return state.width; }, get clientHeight() { return state.height; }, getBoundingClientRect: () => ({ left: 0, top: 0, width: state.width, height: state.height }) } },
     cameraRef: { current: { get offsetWidth() { return state.width; }, getBoundingClientRect: () => ({ left: state.rendered.x, top: state.rendered.y, width: state.width * state.rendered.scale, height: state.height * state.rendered.scale }) } },
     imageRef: { current: painting }, exitRef: { current: focusNode('exit') },
@@ -220,6 +228,53 @@ test('multi-step navigation fades before changing sides and content, then preser
   assert.equal(h.state.mode, 'guided');
   assert.equal(h.render().active, true);
   h.unmount();
+});
+
+test('both Klimt details remain available while Previous and Next move between their focuses', () => {
+  const referenceImage = { src: '/images/seasonal/klimt-beech-grove.webp', width: 2400, height: 2400 };
+  const klimtDetails = [
+    { ...detail, id: 'klimt-trunks', artworkId: 'klimt-beech-grove', referenceImage,
+      focus: { focusX: 0.47, focusY: 0.45, radiusX: 0.23, radiusY: 0.32 } },
+    { ...detail, id: 'klimt-colour', artworkId: 'klimt-beech-grove', referenceImage,
+      focus: { focusX: 0.58, focusY: 0.83, radiusX: 0.21, radiusY: 0.15 } },
+  ];
+  const h = harness(klimtDetails);
+  // The published reference is square; the exact local WebP is 2400×2382.
+  h.state.naturalHeight = 2382;
+  h.state.reduced = true;
+  assert.equal(h.render().available, true);
+  h.render().begin(); h.render(); h.flushFrames();
+  assert.equal(h.render().detail, klimtDetails[0]);
+  const firstPose = { ...h.state.pose };
+
+  h.render().navigate(1);
+  h.render(); h.flushFrames();
+  assert.equal(h.render().index, 1);
+  assert.equal(h.render().detail, klimtDetails[1]);
+  assert.ok(h.state.pose.scale >= 1.2);
+  assert.notDeepEqual(h.state.pose, firstPose);
+
+  h.render().navigate(-1);
+  h.render(); h.flushFrames();
+  assert.equal(h.render().index, 0);
+  assert.equal(h.render().detail, klimtDetails[0]);
+  assert.deepEqual(h.state.pose, firstPose);
+  h.render().navigate(-1);
+  assert.equal(h.render().index, 0, 'Previous stays on the first detail');
+  h.render().navigate(1);
+  h.render(); h.flushFrames();
+  assert.equal(h.render().index, 1);
+  h.render().navigate(1);
+  assert.equal(h.render().index, 1, 'Next stays on the last detail');
+  h.unmount();
+});
+
+test('reference matching accepts the Klimt export dimensions but rejects a different crop or source', () => {
+  const reference = { src: '/images/seasonal/klimt-beech-grove.webp', width: 2400, height: 2400 };
+  assert.equal(isMuseumObservationReferenceImageReady(reference, { src: reference.src, naturalWidth: 2400, naturalHeight: 2382 }), true);
+  assert.equal(isMuseumObservationReferenceImageReady(reference, { src: reference.src, naturalWidth: 2400, naturalHeight: 2370 }), false);
+  assert.equal(isMuseumObservationReferenceImageReady(reference, { src: '/images/replacement.webp', naturalWidth: 2400, naturalHeight: 2400 }), false);
+  assert.equal(isMuseumObservationReferenceImageReady(reference, { src: reference.src, naturalWidth: 0, naturalHeight: 0 }), false);
 });
 
 test('closing during fade-out or fade-in cancels the page transition and stale navigation timers', () => {
