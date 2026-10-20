@@ -26,6 +26,8 @@ function harness(details?: readonly typeof detail[]) {
   const frames = new Map<number, () => void>();
   const timers = new Map<number, { callback: () => void; duration: number }>();
   const observers = new Set<{ callback: () => void }>();
+  const placementObservers = new Set<{ callback: () => void }>();
+  const fontListeners = new Set<() => void>();
   const mediaListeners = new Set<() => void>();
   const imageListeners = new Map<string, Set<() => void>>();
   const focus: string[] = [];
@@ -73,7 +75,11 @@ function harness(details?: readonly typeof detail[]) {
   const api = {} as { useMuseumGuidedObservation: typeof useMuseumGuidedObservation };
   runInNewContext(code, {
     exports: api,
-    document: { body: { classList: { contains: (className: string) => className === 'museum-room-open' } } },
+    process: { env: { NODE_ENV: 'test' } },
+    document: {
+      body: { classList: { contains: (className: string) => className === 'museum-room-open' } },
+      fonts: { addEventListener: (_: string, callback: () => void) => fontListeners.add(callback), removeEventListener: (_: string, callback: () => void) => fontListeners.delete(callback) },
+    },
     require: (name: string) => {
       if (name === 'react') return react;
       if (name === '@/lib/museum-camera') return camera;
@@ -97,6 +103,12 @@ function harness(details?: readonly typeof detail[]) {
       observe() { /* Geometry is supplied explicitly below. */ }
       disconnect() { observers.delete(this.entry); }
     },
+    MutationObserver: class {
+      entry: { callback: () => void };
+      constructor(callback: () => void) { this.entry = { callback }; placementObservers.add(this.entry); }
+      observe() { /* The real exhibit's style/data-label-placement mutation. */ }
+      disconnect() { placementObservers.delete(this.entry); }
+    },
   });
   const focusNode = (name: string) => ({ focus: () => { focus.push(name); } });
   const panelStyles = new Map<string, string>();
@@ -108,7 +120,7 @@ function harness(details?: readonly typeof detail[]) {
     querySelector: (selector: string) => selector === '.museum-observation-navigation'
       ? (details && details.length > 1 ? { offsetHeight: 44 } : null)
       : ({ scrollHeight: state.paperHeight - 2, offsetHeight: state.paperHeight, clientHeight: state.paperHeight - 2, querySelector: () => ({ scrollHeight: state.paperHeight - 2 }) }),
-    getBoundingClientRect: () => ({ left: 1040, top: Number.parseFloat(panelStyles.get('--museum-observation-page-center-y') ?? '450') - 230, width: 368, height: 460 }),
+    getBoundingClientRect: () => ({ left: state.width - 368, top: Number.parseFloat(panelStyles.get('--museum-observation-page-center-y') ?? '450') - 230, width: 368, height: 460 }),
   };
   const labelRect = (index: number) => {
     const rect = state.labels[index];
@@ -149,7 +161,7 @@ function harness(details?: readonly typeof detail[]) {
   const flushFrames = () => { const batch = [...frames.values()]; frames.clear(); batch.forEach(callback => callback()); };
   render(); flushFrames();
   return {
-    state, props, focus, timers, frames, observers, mediaListeners, imageListeners, panelStyles, panelAttributes, render, flushFrames,
+    state, props, focus, timers, frames, observers, placementObservers, fontListeners, mediaListeners, imageListeners, panelStyles, panelAttributes, render, flushFrames,
     resize: () => observers.forEach(observer => observer.callback()),
     runTimer: (duration: number) => {
       const match = [...timers.entries()].find(([, timer]) => timer.duration === duration);
@@ -161,6 +173,99 @@ function harness(details?: readonly typeof detail[]) {
     unmount: () => effects.forEach(effect => effect.cleanup?.()),
   };
 }
+
+test('late image load and position-only plaque updates recover availability without a resize', () => {
+  const h = harness();
+  h.state.naturalWidth = 0;
+  h.resize(); h.flushFrames();
+  assert.equal(h.render().available, false);
+  h.state.naturalWidth = detail.referenceImage.width;
+  h.imageListeners.get('load')?.forEach(callback => callback()); h.flushFrames();
+  assert.equal(h.render().available, true);
+  const labels = structuredClone(h.state.labels);
+  h.state.labels[0].width = 0;
+  h.placementObservers.forEach(observer => observer.callback()); h.flushFrames();
+  assert.equal(h.render().available, false);
+  h.state.labels = labels;
+  h.placementObservers.forEach(observer => observer.callback()); h.flushFrames();
+  assert.equal(h.render().available, true);
+  h.fontListeners.forEach(callback => callback()); h.flushFrames();
+  assert.equal(h.render().available, true);
+  h.unmount();
+  assert.equal(h.placementObservers.size, 0);
+  assert.equal(h.fontListeners.size, 0);
+});
+
+test('a real broad Courbet focus becomes available and opens after the minimum-approach fallback', () => {
+  const courbet = { ...detail, artworkId: 'courbet-la-mer-en-automne-autumn-sea',
+    referenceImage: { src: '/images/seasonal/courbet-la-mer-en-automne-autumn-sea.webp', width: 2400, height: 1753 },
+    focus: { focusX: .47, focusY: .79, radiusX: .31, radiusY: .165 } };
+  const h = harness([courbet, { ...courbet, id: 'second' }]);
+  h.state.width = 1512; h.state.height = 982;
+  h.state.image = { x: 362.734375, y: 131.5, width: 787.53125, height: 575.234375 };
+  h.state.labels = [{ x: 1205.265625, y: 375.6796875, width: 164, height: 91.859375 },
+    { x: 1205.265625, y: 477.609375, width: 164, height: 57.6875 }];
+  h.state.reduced = true;
+  h.resize(); h.flushFrames();
+  assert.equal(h.render().available, true);
+  h.render().begin(); h.render(); h.flushFrames();
+  assert.equal(h.render().active, true);
+  assert.equal(h.state.pose.scale, 1.2);
+  h.render().navigate(1); h.render(); h.flushFrames();
+  assert.equal(h.render().index, 1);
+  assert.equal(h.render().available, true);
+  h.state.image.width = 0; h.resize(); h.flushFrames();
+  assert.equal(h.render().available, false, 'an actually invalid image never becomes available');
+  h.unmount();
+});
+
+test('mobile availability shares reference validation, allowing compatible exports and rejecting changed crops', () => {
+  const klimt = { ...detail, artworkId: 'klimt-beech-grove',
+    referenceImage: { src: '/images/seasonal/klimt-beech-grove.webp', width: 2400, height: 2400 } };
+  const h = harness([klimt]);
+  h.state.width = 390; h.state.height = 844; h.state.desktop = false;
+  h.state.image = { x: 38, y: 240, width: 314, height: 312 };
+  h.state.naturalHeight = 2382;
+  h.resize(); h.flushFrames();
+  assert.equal(h.render().mobileAvailable, true);
+  h.render().beginMobile();
+  assert.equal(h.render().mobileActive, true);
+  h.state.reduced = true; h.render().close(); h.render();
+  h.state.naturalHeight = 2300;
+  h.imageListeners.get('load')?.forEach(callback => callback()); h.flushFrames();
+  assert.equal(h.render().mobileAvailable, false);
+  h.state.naturalHeight = 2400; h.state.imageSrc = '/different-source.webp';
+  h.imageListeners.get('load')?.forEach(callback => callback()); h.flushFrames();
+  assert.equal(h.render().mobileAvailable, false);
+  h.unmount();
+});
+
+test('all three published Bruegel focuses open on the verified asset despite its historical metadata error', () => {
+  const focuses = [
+    { focusX: .27, focusY: .78, radiusX: .23, radiusY: .18 },
+    { focusX: .40250856304028704, focusY: .2681096470800342, radiusX: .23, radiusY: .22 },
+    { focusX: .76, focusY: .49, radiusX: .2, radiusY: .15 },
+  ];
+  const details = focuses.map((focus, index) => ({ ...detail, id: `bruegel-${index}`, artworkId: 'bruegel-return-herd', focus,
+    referenceImage: { src: '/images/seasonal/bruegel-return-herd.webp', width: 2400, height: 1766 } }));
+  const h = harness(details);
+  h.state.width = 1920; h.state.height = 844;
+  h.state.naturalHeight = 1737;
+  h.state.image = { x: 640.78125, y: 133.5, width: 638.4375, height: 462.078125 };
+  h.state.labels = [{ x: 1335.21875, y: 319.1015625, width: 164, height: 91.859375 },
+    { x: 1335.21875, y: 421.03125, width: 164, height: 57.6875 }];
+  h.state.reduced = true;
+  h.resize(); h.flushFrames();
+  assert.equal(h.render().available, true);
+  h.render().begin(); h.render(); h.flushFrames();
+  for (let index = 0; index < details.length; index += 1) {
+    assert.equal(h.render().index, index);
+    assert.equal(h.render().available, true);
+    assert.equal(h.render().active, true);
+    if (index < details.length - 1) { h.render().navigate(1); h.render(); h.flushFrames(); }
+  }
+  h.unmount();
+});
 
 test('activation from a manually moved camera coordinates guided mode, pose and focus', () => {
   const h = harness();
@@ -519,10 +624,14 @@ test('mobile reduced motion updates the shared camera and returns immediately wi
   h.unmount();
 });
 
-test('reopening during the return cancels stale timers without duplicating observers', () => {
+test('reopening waits for the camera return without duplicating observers', () => {
   const h = harness();
   h.render().begin(); h.render().close();
   assert.equal(h.timers.size, 1);
+  h.render().begin(); h.flushFrames();
+  assert.equal(h.timers.size, 1);
+  assert.equal(h.render().active, false);
+  h.finishReturn();
   h.render().begin(); h.flushFrames();
   assert.equal(h.timers.size, 0);
   assert.equal(h.render().active, true);

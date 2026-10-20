@@ -7,6 +7,9 @@ export interface MuseumObservationRect {
   height: number;
 }
 
+/** Optional local development trace; never used to relax geometry checks. */
+export type MuseumObservationDiagnostic = (reason: string, measurements?: unknown) => void;
+
 /** Coordinates and ellipse radii belong to the original, uncropped image. */
 export interface MuseumObservationFocus {
   focusX: number;
@@ -117,6 +120,7 @@ export function getMuseumGuidedObservationPose({
   panel,
   horizontalFocusBias = 0,
   panelSide = 'right',
+  onDiagnostic,
 }: {
   width: number;
   height: number;
@@ -126,20 +130,22 @@ export function getMuseumGuidedObservationPose({
   /** Small normalized shift used only when wall plaques obstruct the page. */
   horizontalFocusBias?: number;
   panelSide?: 'left' | 'right';
+  onDiagnostic?: MuseumObservationDiagnostic;
 }): MuseumCameraPose | null {
+  const reject = (reason: string) => { onDiagnostic?.(reason); return null; };
   const values = [width, height, horizontalFocusBias, ...Object.values(image), ...Object.values(focus), ...Object.values(panel)];
-  if (!values.every(Number.isFinite) || width < 1100 || height < 600) return null;
-  if (Math.abs(horizontalFocusBias) > 0.2) return null;
-  if (image.width <= 0 || image.height <= 0 || panel.width <= 0 || panel.height <= 0) return null;
-  if (image.x < 0 || image.y < 0 || image.x + image.width > width + 1 || image.y + image.height > height + 1) return null;
-  if (panel.x < 0 || panel.y < 0 || panel.x + panel.width > width || panel.y + panel.height > height) return null;
+  if (!values.every(Number.isFinite) || width < 1100 || height < 600) return reject('camera-invalid-room');
+  if (Math.abs(horizontalFocusBias) > 0.2) return reject('camera-invalid-bias');
+  if (image.width <= 0 || image.height <= 0 || panel.width <= 0 || panel.height <= 0) return reject('camera-empty-rect');
+  if (image.x < 0 || image.y < 0 || image.x + image.width > width + 1 || image.y + image.height > height + 1) return reject('camera-image-outside-room');
+  if (panel.x < 0 || panel.y < 0 || panel.x + panel.width > width || panel.y + panel.height > height) return reject('camera-panel-outside-room');
   if (focus.focusX < 0 || focus.focusX > 1 || focus.focusY < 0 || focus.focusY > 1
-    || focus.radiusX <= 0 || focus.radiusX > 0.5 || focus.radiusY <= 0 || focus.radiusY > 0.5) return null;
+    || focus.radiusX <= 0 || focus.radiusX > 0.5 || focus.radiusY <= 0 || focus.radiusY > 0.5) return reject('camera-invalid-focus');
 
   const margin = Math.max(24, Math.min(44, width * 0.022));
   const freeX = panelSide === 'left' ? panel.x + panel.width + margin : margin;
   const freeWidth = panelSide === 'left' ? width - panel.x - panel.width - margin * 2 : panel.x - margin * 2;
-  if (freeWidth < 620) return null;
+  if (freeWidth < 620) return reject('camera-narrow-corridor');
 
   const centerX = image.x + image.width * focus.focusX;
   const centerY = image.y + image.height * focus.focusY;
@@ -152,48 +158,59 @@ export function getMuseumGuidedObservationPose({
   // curator focus must still fit inside every candidate viewing area.
   const ordinaryTop = Math.max(76, margin);
   const ordinaryBottom = margin + 56;
-  for (let areaStep = 0; areaStep <= 4; areaStep += 1) {
-    const progress = areaStep / 4;
-    const topInset = ordinaryTop + (24 - ordinaryTop) * progress;
-    const bottomInset = ordinaryBottom + (24 - ordinaryBottom) * progress;
-    const free = {
-      x: freeX,
-      y: topInset,
-      width: freeWidth,
-      height: height - topInset - bottomInset,
-    };
-    if (free.height < 400) continue;
+  // Preserve every existing successful composition. Only after those fail,
+  // try the minimum approach against the actual containment inequalities:
+  // the preferred 52%/54% detail size is not a physical visibility limit.
+  for (const minimumApproach of [false, true]) {
+    for (let areaStep = 0; areaStep <= 4; areaStep += 1) {
+      const progress = areaStep / 4;
+      const topInset = ordinaryTop + (24 - ordinaryTop) * progress;
+      const bottomInset = ordinaryBottom + (24 - ordinaryBottom) * progress;
+      const free = {
+        x: freeX,
+        y: topInset,
+        width: freeWidth,
+        height: height - topInset - bottomInset,
+      };
+      if (free.height < 400) { onDiagnostic?.('camera-short-corridor', { free }); continue; }
 
-    const targetScale = Math.min(
-      3.2, // Same maximum approach as the manual camera.
-      free.width * 0.52 / (radiusX * 2),
-      free.height * 0.54 / (radiusY * 2),
-      free.width * 1.55 / image.width,
-      free.height * 1.55 / image.height,
-    );
-    if (targetScale < minScale) continue;
+      const preferredScale = Math.min(
+        3.2, // Same maximum approach as the manual camera.
+        free.width * 0.52 / (radiusX * 2),
+        free.height * 0.54 / (radiusY * 2),
+        free.width * 1.55 / image.width,
+        free.height * 1.55 / image.height,
+      );
+      if (minimumApproach && preferredScale >= minScale) continue;
+      const targetScale = minimumApproach ? minScale : preferredScale;
+      if (targetScale < minScale) { onDiagnostic?.('camera-detail-scale', { free, targetScale, minScale }); continue; }
 
-    const targetX = free.x + free.width * (panelSide === 'left' ? 0.35 + horizontalFocusBias : 0.5 + horizontalFocusBias);
-    const targetY = free.y + free.height * 0.47;
-    // Try progressively quieter approaches if the room boundaries constrain
-    // the desired composition. This bounded search is deterministic, not an animation.
-    for (let step = 0; step <= 12; step += 1) {
-      const scale = targetScale - (targetScale - minScale) * step / 12;
-      const minX = Math.max(width * (1 - scale), free.x - (centerX - radiusX) * scale);
-      const maxX = Math.min(0, free.x + free.width - (centerX + radiusX) * scale);
-      const minY = Math.max(height * (1 - scale), free.y - (centerY - radiusY) * scale);
-      const maxY = Math.min(0, free.y + free.height - (centerY + radiusY) * scale);
-      if (minX > maxX || minY > maxY) continue;
+      const targetX = free.x + free.width * (panelSide === 'left' ? 0.35 + horizontalFocusBias : 0.5 + horizontalFocusBias);
+      const targetY = free.y + free.height * 0.47;
+      let boundsRejections = 0;
+      let centeringRejections = 0;
+      // Try progressively quieter approaches if the room boundaries constrain
+      // the desired composition. This bounded search is deterministic, not an animation.
+      for (let step = 0; step <= 12; step += 1) {
+        const scale = targetScale - (targetScale - minScale) * step / 12;
+        const minX = Math.max(width * (1 - scale), free.x - (centerX - radiusX) * scale);
+        const maxX = Math.min(0, free.x + free.width - (centerX + radiusX) * scale);
+        const minY = Math.max(height * (1 - scale), free.y - (centerY - radiusY) * scale);
+        const maxY = Math.min(0, free.y + free.height - (centerY + radiusY) * scale);
+        if (minX > maxX || minY > maxY) { boundsRejections += 1; continue; }
 
-      const pose = clampMuseumCamera({
-        scale,
-        x: Math.min(maxX, Math.max(minX, targetX - centerX * scale)),
-        y: Math.min(maxY, Math.max(minY, targetY - centerY * scale)),
-      }, width, height);
-      if (Math.abs(centerX * scale + pose.x - targetX) > free.width * 0.2
-        || Math.abs(centerY * scale + pose.y - targetY) > free.height * 0.2) continue;
-      return pose;
+        const pose = clampMuseumCamera({
+          scale,
+          x: Math.min(maxX, Math.max(minX, targetX - centerX * scale)),
+          y: Math.min(maxY, Math.max(minY, targetY - centerY * scale)),
+        }, width, height);
+        if (Math.abs(centerX * scale + pose.x - targetX) > free.width * 0.2
+          || Math.abs(centerY * scale + pose.y - targetY) > free.height * 0.2) { centeringRejections += 1; continue; }
+        onDiagnostic?.('camera-pose', { free, pose });
+        return pose;
+      }
+      onDiagnostic?.('camera-no-contained-composition', { free, targetScale, boundsRejections, centeringRejections });
     }
   }
-  return null;
+  return reject('camera-no-feasible-pose');
 }

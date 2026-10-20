@@ -1,10 +1,10 @@
 import type { MuseumCameraPose } from './museum-camera.ts';
-import { getMuseumGuidedObservationPose, type MuseumObservationFocus, type MuseumObservationRect } from './museum-guided-camera.ts';
+import { getMuseumGuidedObservationPose, type MuseumObservationDiagnostic, type MuseumObservationFocus, type MuseumObservationRect } from './museum-guided-camera.ts';
 
 /** Keep the centered composition whenever it clears the measured wall plaques.
  * A small, bounded horizontal bias is considered only when the page otherwise
  * has no readable collision-free vertical interval. */
-export function getMuseumGuidedObservationLayout({ width, height, image, focus, panel, labels, navigationHeight = 0 }: {
+export function getMuseumGuidedObservationLayout({ width, height, image, focus, panel, labels, navigationHeight = 0, onDiagnostic }: {
   width: number;
   height: number;
   image: MuseumObservationRect;
@@ -12,12 +12,14 @@ export function getMuseumGuidedObservationLayout({ width, height, image, focus, 
   panel: MuseumObservationRect;
   labels: readonly MuseumObservationRect[];
   navigationHeight?: number;
+  onDiagnostic?: MuseumObservationDiagnostic;
 }): { pose: MuseumCameraPose; panelCenterY: number; panelMaxHeight: number; panelSide: 'left' | 'right' } | null {
   for (let step = 0; step <= 10; step += 1) {
     const horizontalFocusBias = step * 0.02;
-    const pose = getMuseumGuidedObservationPose({ width, height, image, focus, panel, horizontalFocusBias });
+    onDiagnostic?.('layout-attempt', { side: 'right', horizontalFocusBias, panel });
+    const pose = getMuseumGuidedObservationPose({ width, height, image, focus, panel, horizontalFocusBias, onDiagnostic });
     if (!pose) continue;
-    const placement = getMuseumObservationPanelPlacement({ width, height, panel, labels, pose, navigationHeight });
+    const placement = getMuseumObservationPanelPlacement({ width, height, panel, labels, pose, navigationHeight, onDiagnostic });
     if (placement) return { pose, panelCenterY: placement.centerY, panelMaxHeight: placement.maxHeight, panelSide: 'right' };
   }
 
@@ -26,9 +28,10 @@ export function getMuseumGuidedObservationLayout({ width, height, image, focus, 
   // the original plaques in place and leaves the guided view usable.
   // Mirror the measured right inset so the fallback keeps the same breathing room.
   const leftPanel = { ...panel, x: Math.max(0, width - panel.x - panel.width) };
-  const pose = getMuseumGuidedObservationPose({ width, height, image, focus, panel: leftPanel, panelSide: 'left' });
+  onDiagnostic?.('layout-attempt', { side: 'left', panel: leftPanel });
+  const pose = getMuseumGuidedObservationPose({ width, height, image, focus, panel: leftPanel, panelSide: 'left', onDiagnostic });
   if (pose) {
-    const placement = getMuseumObservationPanelPlacement({ width, height, panel: leftPanel, labels, pose, navigationHeight });
+    const placement = getMuseumObservationPanelPlacement({ width, height, panel: leftPanel, labels, pose, navigationHeight, onDiagnostic });
     if (placement) return { pose, panelCenterY: placement.centerY, panelMaxHeight: placement.maxHeight, panelSide: 'left' };
   }
   return null;
@@ -36,7 +39,7 @@ export function getMuseumGuidedObservationLayout({ width, height, image, focus, 
 
 /** The page is editorial; plaques stay at their original wall coordinates.
  * Prefer a readable height, then the nearest free vertical interval. */
-export function getMuseumObservationPanelPlacement({ width, height, panel, labels, pose, navigationHeight = 0 }: {
+export function getMuseumObservationPanelPlacement({ width, height, panel, labels, pose, navigationHeight = 0, onDiagnostic }: {
   width: number;
   height: number;
   panel: MuseumObservationRect;
@@ -44,14 +47,15 @@ export function getMuseumObservationPanelPlacement({ width, height, panel, label
   pose: MuseumCameraPose;
   /** Measured external navigation plus its gap; zero preserves single notes. */
   navigationHeight?: number;
+  onDiagnostic?: MuseumObservationDiagnostic;
 }): { centerY: number; maxHeight: number } | null {
   if (![width, height, navigationHeight, ...Object.values(panel), ...Object.values(pose), ...labels.flatMap(rect => Object.values(rect))].every(Number.isFinite)
     || width <= 0 || height <= 0 || panel.x < 0 || panel.x + panel.width > width + 1
-    || navigationHeight < 0 || panel.width <= 0 || panel.height <= 0 || pose.scale <= 0 || labels.some(rect => rect.width <= 0 || rect.height <= 0)) return null;
+    || navigationHeight < 0 || panel.width <= 0 || panel.height <= 0 || pose.scale <= 0 || labels.some(rect => rect.width <= 0 || rect.height <= 0)) { onDiagnostic?.('panel-invalid-measurements'); return null; }
   const edge = 64;
   const gap = 18;
   const totalHeight = panel.height + navigationHeight;
-  if (totalHeight > height - edge * 2) return null;
+  if (totalHeight > height - edge * 2) { onDiagnostic?.('panel-too-tall', { totalHeight, availableHeight: height - edge * 2 }); return null; }
   const obstacles = labels.map(rect => ({
     x: rect.x * pose.scale + pose.x,
     y: rect.y * pose.scale + pose.y,
@@ -78,5 +82,6 @@ export function getMuseumObservationPanelPlacement({ width, height, panel, label
     const top = Math.max(interval.top, Math.min(interval.bottom - maxHeight, (height - maxHeight) / 2));
     return { centerY: top + maxHeight / 2, maxHeight: maxHeight - navigationHeight };
   }).sort((a, b) => b.maxHeight - a.maxHeight || Math.abs(a.centerY - height / 2) - Math.abs(b.centerY - height / 2));
+  onDiagnostic?.(candidates.length ? 'panel-placement' : 'panel-no-readable-interval', { obstacles, free, minHeight, placement: candidates[0] });
   return candidates[0] ?? null;
 }

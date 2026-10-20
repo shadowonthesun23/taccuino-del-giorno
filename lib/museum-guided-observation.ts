@@ -17,6 +17,22 @@ export interface MuseumGuidedObservation {
   referenceImage: { src: string; width: number; height: number; sha256?: string };
 }
 
+/** Verified metadata aliases, not a general relaxation of crop validation.
+ * Bruegel's WebP is byte-identical to b884ab5 (2026-09-13), before the
+ * 2026-10-10 curator records declared its height as 1766 instead of 1737.
+ * Focus/iris coordinates are normalized on that same, unchanged source.
+ * The regression test binds this exception to the versioned asset digest. */
+export const MUSEUM_OBSERVATION_REFERENCE_COMPATIBILITY = [
+  {
+    src: '/images/seasonal/bruegel-return-herd.webp',
+    recordedWidth: 2400,
+    recordedHeight: 1766,
+    naturalWidth: 2400,
+    naturalHeight: 1737,
+    sha256: '24e9f87b13742d5ed12194e09d6877000987ca9dce0613600352739a8840f193',
+  },
+] as const;
+
 /**
  * The curator reference may describe the intended master dimensions while a
  * lossless web export differs by a few pixels. Keep coordinates usable only
@@ -30,6 +46,13 @@ export function isMuseumObservationReferenceImageReady(
     || !Number.isFinite(reference.width) || !Number.isFinite(reference.height)
     || !Number.isFinite(loaded.naturalWidth) || !Number.isFinite(loaded.naturalHeight)
     || reference.width <= 0 || reference.height <= 0 || loaded.naturalWidth <= 0 || loaded.naturalHeight <= 0) return false;
+
+  const verifiedAlias = MUSEUM_OBSERVATION_REFERENCE_COMPATIBILITY.some(alias =>
+    reference.src === alias.src
+    && reference.width === alias.recordedWidth && reference.height === alias.recordedHeight
+    && loaded.naturalWidth === alias.naturalWidth && loaded.naturalHeight === alias.naturalHeight
+    && (!reference.sha256 || reference.sha256 === alias.sha256));
+  if (verifiedAlias) return true;
 
   const referenceRatio = reference.width / reference.height;
   const loadedRatio = loaded.naturalWidth / loaded.naturalHeight;

@@ -11,6 +11,53 @@ const base = {
   labels: [{ x: 1100, y: 100, width: 164, height: 90 }, { x: 1100, y: 200, width: 164, height: 50 }],
 };
 
+test('real Courbet and Polenov details use a contained minimum approach when the preferred scale is too small', () => {
+  // DOM measurements and published curator focuses from the local Museum,
+  // 1512×982. Both returned null before the minimum-approach fallback.
+  const width = 1512, height = 982;
+  const samples = [
+    { image: { x: 362.734375, y: 131.5, width: 787.53125, height: 575.234375 },
+      focus: { focusX: .47, focusY: .79, radiusX: .31, radiusY: .165 } },
+    { image: { x: 285.859375, y: 134, width: 940.28125, height: 575.234375 },
+      focus: { focusX: .6, focusY: .38, radiusX: .25, radiusY: .2 } },
+  ];
+  for (const { image, focus } of samples) {
+    const panel = { x: 1114, y: 216.5, width: 380, height: 549 };
+    const labels = [
+      { x: image.x + image.width + 55, y: 375.6796875, width: 164, height: 91.859375 },
+      { x: image.x + image.width + 55, y: 477.609375, width: 164, height: 57.6875 },
+    ];
+    const trace: string[] = [];
+    const layout = getMuseumGuidedObservationLayout({ width, height, image, focus, panel, labels, navigationHeight: 54,
+      onDiagnostic: reason => trace.push(reason) });
+    assert.ok(layout);
+    assert.ok(trace.includes('camera-detail-scale'), 'the preferred-size attempt was rejected first');
+    assert.equal(layout.pose.scale, 1.2);
+    const { pose } = layout;
+    const x = (image.x + image.width * focus.focusX) * pose.scale + pose.x;
+    const y = (image.y + image.height * focus.focusY) * pose.scale + pose.y;
+    const rx = image.width * focus.radiusX * pose.scale, ry = image.height * focus.radiusY * pose.scale;
+    const panelX = layout.panelSide === 'left' ? 18 : panel.x;
+    assert.ok(x - rx >= 24 && x + rx <= width - 24);
+    assert.ok(y - ry >= 24 && y + ry <= height - 24);
+    assert.ok(layout.panelSide === 'left' ? x - rx > panelX + panel.width : x + rx < panelX);
+    assert.ok(layout.panelMaxHeight >= 320);
+    assert.deepEqual(getMuseumObservationPanelPlacement({ width, height, panel: { ...panel, x: panelX }, labels, pose, navigationHeight: 54 }),
+      { centerY: layout.panelCenterY, maxHeight: layout.panelMaxHeight });
+  }
+});
+
+test('diagnostics distinguish a physically impossible focus from a blocked reading corridor', () => {
+  const reasons: string[] = [];
+  const onDiagnostic = (reason: string) => reasons.push(reason);
+  assert.equal(getMuseumGuidedObservationLayout({ width: 1100, height: 600,
+    image: { x: 1, y: 1, width: 1098, height: 598 }, focus: { focusX: .5, focusY: .5, radiusX: .5, radiusY: .5 },
+    panel: { x: 782, y: 64, width: 300, height: 472 }, labels: [], onDiagnostic }), null);
+  assert.ok(reasons.includes('camera-no-feasible-pose'));
+  assert.equal(getMuseumObservationPanelPlacement({ ...base, labels: [{ x: 1100, y: 64, width: 164, height: 772 }], onDiagnostic }), null);
+  assert.ok(reasons.includes('panel-no-readable-interval'));
+});
+
 test('upper wall plaques move the page down with a safety gap, without moving either plaque', () => {
   const before = structuredClone(base);
   const layout = getMuseumObservationPanelPlacement(base);

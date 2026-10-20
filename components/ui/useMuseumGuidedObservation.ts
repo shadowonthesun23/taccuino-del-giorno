@@ -142,7 +142,16 @@ export function useMuseumGuidedObservation({
 
   const measurePose = useCallback((candidate = detail) => {
     const detail = candidate;
-    if (!roomOpen || !detail || !window.matchMedia(MUSEUM_OBSERVATION_DESKTOP_QUERY).matches) return null;
+    const diagnostic = process.env.NODE_ENV === 'development'
+      && new URLSearchParams(window.location.search).get('museumObservationDebug') === '1';
+    const trace: { reason: string; measurements?: unknown }[] = [];
+    const report = (reason: string, measurements?: unknown) => {
+      if (diagnostic) console.debug('[museum-observation]', JSON.stringify({ artworkId: detail?.artworkId, reason, measurements, trace }));
+    };
+    if (!roomOpen || !detail || !window.matchMedia(MUSEUM_OBSERVATION_DESKTOP_QUERY).matches) {
+      report(!roomOpen ? 'room-closed' : !detail ? 'no-details' : 'desktop-media-mismatch');
+      return null;
+    }
     const room = roomRef.current;
     const camera = cameraRef.current;
     const image = imageRef.current;
@@ -150,7 +159,15 @@ export function useMuseumGuidedObservation({
     if (!room || !camera || !image || !panel
       || !isMuseumObservationReferenceImageReady(detail.referenceImage, {
         src: image.getAttribute('src') ?? '', naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight,
-      })) return null;
+      })) {
+      report(!room || !camera || !image || !panel ? 'missing-dom'
+        : image.naturalWidth <= 0 || image.naturalHeight <= 0 ? 'image-not-loaded'
+          : image.getAttribute('src') !== detail.referenceImage.src ? 'reference-source-mismatch' : 'reference-proportions-mismatch', {
+        reference: detail.referenceImage,
+        loaded: image ? { src: image.getAttribute('src'), width: image.naturalWidth, height: image.naturalHeight } : null,
+      });
+      return null;
+    }
 
     // Recover the actual image rectangle even during a manual approach/return.
     // The frame rails and any entry transform are excluded from these units.
@@ -165,14 +182,14 @@ export function useMuseumGuidedObservation({
     const reading = paper?.querySelector<HTMLElement>('.museum-observation-reading');
     const exhibit = image.closest<HTMLElement>('.museum-main-exhibit');
     const label = exhibit?.querySelector<HTMLElement>('.museum-wall-label');
-    if (!label || !triggerRef.current) return null;
+    if (!label || !triggerRef.current) { report('missing-plaques'); return null; }
     const roomScale = roomRect.width / room.clientWidth;
     const wallImage = getMuseumObservationWallBounds(
       { x: imageRect.left, y: imageRect.top, width: imageRect.width, height: imageRect.height },
       { x: cameraRect.left, y: cameraRect.top, width: cameraRect.width, height: cameraRect.height },
       camera.offsetWidth,
     );
-    if (!wallImage || roomScale <= 0) return null;
+    if (!wallImage || roomScale <= 0) { report('invalid-wall-bounds'); return null; }
     const paperHeight = Math.min(room.clientHeight - 128 - navigationHeight, paper
       ? (reading ?? paper).scrollHeight + paper.offsetHeight - paper.clientHeight : panelRect.height / roomScale);
     const page = {
@@ -193,12 +210,14 @@ export function useMuseumGuidedObservation({
         camera.offsetWidth,
       );
     });
-    if (labels.some(rect => !rect)) return null;
+    if (labels.some(rect => !rect)) { report('invalid-plaque-bounds'); return null; }
     const layout = getMuseumGuidedObservationLayout({
       width: room.clientWidth, height: room.clientHeight, image: wallImage,
       focus: detail.focus, panel: page, labels: labels as NonNullable<typeof labels[number]>[],
       navigationHeight,
+      onDiagnostic: diagnostic ? (reason, measurements) => trace.push({ reason, measurements }) : undefined,
     });
+    report(layout ? 'available' : 'layout-unavailable', { width: room.clientWidth, height: room.clientHeight, image: wallImage, focus: detail.focus, panel: page, labels, navigationHeight, layout });
     return isValidObservationLayout(layout) ? layout : null;
   }, [roomOpen, detail, roomRef, cameraRef, imageRef]);
 
@@ -418,8 +437,9 @@ export function useMuseumGuidedObservation({
         }
       }
       const image = imageRef.current;
-      const imageMatchesDetail = Boolean(image && image.getAttribute('src') === detail.referenceImage.src
-        && image.naturalWidth === detail.referenceImage.width && image.naturalHeight === detail.referenceImage.height);
+      const imageMatchesDetail = Boolean(image && isMuseumObservationReferenceImageReady(detail.referenceImage, {
+        src: image.getAttribute('src') ?? '', naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight,
+      }));
       setMobileAvailable(Boolean(allowMobile && !desktop.matches && imageMatchesDetail));
 
       if (presentationRef.current === 'mobile') {
@@ -503,8 +523,13 @@ export function useMuseumGuidedObservation({
     };
     const observer = new ResizeObserver(schedule);
     const exhibit = imageRef.current?.closest<HTMLElement>('.museum-main-exhibit');
+    // Plaque positioning writes coordinates after a separate RAF. Its size
+    // can stay unchanged, so ResizeObserver alone misses this new geometry.
+    const placementObserver = new MutationObserver(schedule);
+    if (exhibit) placementObserver.observe(exhibit, { attributes: true, attributeFilter: ['style', 'data-label-placement'] });
     for (const node of [roomRef.current, imageRef.current, panelRef.current, triggerRef.current, exhibit, mobileStageRef.current,
       panelRef.current?.querySelector('.museum-observation-content'),
+      panelRef.current?.querySelector('.museum-observation-reading'),
       panelRef.current?.querySelector('.museum-observation-navigation'),
       exhibit?.querySelector<HTMLElement>('.museum-wall-label')]) {
       if (node) observer.observe(node);
@@ -513,12 +538,15 @@ export function useMuseumGuidedObservation({
     image?.addEventListener('load', schedule);
     image?.addEventListener('error', schedule);
     desktop.addEventListener('change', schedule);
+    document.fonts?.addEventListener('loadingdone', schedule);
     schedule();
     return () => {
       observer.disconnect();
+      placementObserver.disconnect();
       image?.removeEventListener('load', schedule);
       image?.removeEventListener('error', schedule);
       desktop.removeEventListener('change', schedule);
+      document.fonts?.removeEventListener('loadingdone', schedule);
       if (frame !== null) cancelAnimationFrame(frame);
       cancelBeginRetry();
     };
