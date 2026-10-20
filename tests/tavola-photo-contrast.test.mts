@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getTavolaContentRect, getTavolaFigureInk, getTavolaPhotoInk, getTavolaToneAlpha } from '../lib/tavola-photo-contrast.ts';
+import { getTavolaContentRect, getTavolaFigureInk, getTavolaPhotoInk, getTavolaPhotoFocusToneAlpha, getTavolaToneAlpha, TAVOLA_PHOTO_FOCUS_CONTRAST, TAVOLA_PHOTO_FOCUS_SATURATION, type TavolaInk } from '../lib/tavola-photo-contrast.ts';
 
 test('Figure captions stay white on midtones and mixed photos, switching only on near-white backgrounds', () => {
   assert.equal(getTavolaFigureInk([180, 170, 155, 255]), 'light');
@@ -63,4 +63,33 @@ test('photographic tone leaves readable pixels untouched and corrects mixed ligh
   assert.ok(getTavolaToneAlpha(245, 240, 230, 'light') > .4);
   assert.ok(getTavolaToneAlpha(25, 25, 25, 'dark') < 1);
   assert.ok(getTavolaToneAlpha(245, 240, 230, 'light') < 1);
+});
+
+test('photo focus correction protects both inks through resting, hover and interrupted filter transitions', () => {
+  const luminance = (rgb: number[]) => rgb.map(channel => {
+    const value = channel / 255;
+    return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+  }).reduce((total, value, index) => total + value * [.2126, .7152, .0722][index], 0);
+  const inks = { light: [255, 248, 237], dark: [48, 40, 32] };
+  for (const r of [0, 51, 102, 153, 204, 255]) for (const g of [0, 51, 102, 153, 204, 255]) for (const b of [0, 51, 102, 153, 204, 255]) {
+    for (const ink of ['light', 'dark'] as TavolaInk[]) {
+      const alpha = getTavolaPhotoFocusToneAlpha(r, g, b, ink);
+      assert.ok(alpha >= getTavolaToneAlpha(r, g, b, ink));
+      const target = inks[ink === 'light' ? 'dark' : 'light'];
+      const inkLuminance = luminance(inks[ink]);
+      // Independent progress covers interruption/reversal as well as a full hover.
+      for (const saturationProgress of [0, .25, .5, .75, 1]) for (const contrastProgress of [0, .25, .5, .75, 1]) {
+        const s = TAVOLA_PHOTO_FOCUS_SATURATION + (1 - TAVOLA_PHOTO_FOCUS_SATURATION) * saturationProgress;
+        const c = TAVOLA_PHOTO_FOCUS_CONTRAST + (1 - TAVOLA_PHOTO_FOCUS_CONTRAST) * contrastProgress;
+        const filtered = [
+          r * (.213 + .787 * s) + g * (.715 - .715 * s) + b * (.072 - .072 * s),
+          r * (.213 - .213 * s) + g * (.715 + .285 * s) + b * (.072 - .072 * s),
+          r * (.213 - .213 * s) + g * (.715 - .715 * s) + b * (.072 + .928 * s),
+        ].map(channel => (channel - 127.5) * c + 127.5);
+        const background = luminance(filtered.map((channel, i) => channel + (target[i] - channel) * alpha));
+        const ratio = (Math.max(inkLuminance, background) + .05) / (Math.min(inkLuminance, background) + .05);
+        assert.ok(ratio >= 4.5 - 1e-10, `${r},${g},${b} ${ink}: ${ratio}`);
+      }
+    }
+  }
 });

@@ -1,11 +1,11 @@
 'use client';
 
 import { useCallback, useLayoutEffect, useRef } from 'react';
-import { getTavolaContentRect, getTavolaFigureInk, getTavolaPhotoInk, getTavolaToneAlpha, type TavolaContentRect, type TavolaInk } from '@/lib/tavola-photo-contrast';
+import { getTavolaContentRect, getTavolaFigureInk, getTavolaPhotoInk, getTavolaPhotoFocusToneAlpha, getTavolaToneAlpha, type TavolaContentRect, type TavolaInk } from '@/lib/tavola-photo-contrast';
 import { getPhotoDrawRect } from '../prototipo-mobile/photo-contrast';
 
 /** Desktop-only, decoded-image sampling. No requests or scroll listeners. */
-export function useTavolaPhotoContrast(enabled: boolean, source?: string | null) {
+export function useTavolaPhotoContrast(enabled: boolean, source?: string | null, photoFocus = false) {
   const rootRef = useRef<HTMLButtonElement | null>(null);
   const ref = useCallback((element: HTMLButtonElement | null) => { rootRef.current = element; }, []);
   useLayoutEffect(() => {
@@ -32,6 +32,21 @@ export function useTavolaPhotoContrast(enabled: boolean, source?: string | null)
     };
     const measure = () => {
       if (!desktop.matches) { clear(); return; }
+      if (photoFocus) {
+        const heading = root.querySelector<HTMLElement>(':scope > .correspondence-entry-label, :scope > .correspondence-reading-label');
+        const hint = root.querySelector<HTMLElement>('.tavola-photo-focus-hint');
+        const fullLabel = hint?.querySelector<HTMLElement>('.tavola-read-more-label');
+        if (heading && hint && fullLabel) {
+          const range = document.createRange();
+          range.selectNodeContents(heading);
+          const right = root.getBoundingClientRect().right - parseFloat(getComputedStyle(root).paddingRight);
+          const available = right - range.getBoundingClientRect().right - 8;
+          // Measure actual glyphs after fonts/resize/localization, leaving the
+          // section label intact. An impossibly narrow header keeps only the
+          // accessible invitation, rather than painting over its section name.
+          hint.dataset.variant = available >= fullLabel.getBoundingClientRect().width ? 'text' : available >= 18 ? 'arrow' : 'hidden';
+        }
+      }
       const image = root.querySelector('img');
       if (!image?.complete || !image.naturalWidth) return;
       const card = root.getBoundingClientRect();
@@ -132,7 +147,8 @@ export function useTavolaPhotoContrast(enabled: boolean, source?: string | null)
           for (let i = 0; i < coverage.length; i += 4) {
             const pixel = i / 4, weight = coverage[i + 3] / 255;
             if (!weight || weight < priority[pixel]) continue;
-            const alpha = getTavolaToneAlpha(photograph.data[i], photograph.data[i + 1], photograph.data[i + 2], ink) * weight;
+            const toneAlpha = photoFocus ? getTavolaPhotoFocusToneAlpha : getTavolaToneAlpha;
+            const alpha = toneAlpha(photograph.data[i], photograph.data[i + 1], photograph.data[i + 2], ink) * weight;
             if (weight === priority[pixel] && alpha * 255 < correction.data[i + 3]) continue;
             priority[pixel] = weight;
             correction.data.set([...target, Math.round(alpha * 255)], i);
@@ -146,6 +162,9 @@ export function useTavolaPhotoContrast(enabled: boolean, source?: string | null)
           else blocks.add(region);
         });
         blocks.forEach(block => {
+          // The preview museum pill has its own contrast-safe translucent
+          // material; the photo sampler still protects the bare title/artist.
+          if (photoFocus && block.matches('.tavola-museum-invitation')) return;
           if (getComputedStyle(block).display === 'none') return;
           const bounds = block.getBoundingClientRect();
           const range = document.createRange();
@@ -163,7 +182,9 @@ export function useTavolaPhotoContrast(enabled: boolean, source?: string | null)
             }
           }
           if (!pixels.length) return;
-          const ink = figureCaption?.contains(block) ? figureInk
+          // Live desktop CSS fixes captions to ivory. Only the preview aligns
+          // its existing local correction with that effective ink and filters.
+          const ink = photoFocus ? 'light' : figureCaption?.contains(block) ? figureInk
             : getTavolaPhotoInk(pixels, root.matches('.correspondence-music') ? 'light' : undefined);
           if (!block.matches('.correspondence-read-more')) paintTextTone(block, ink);
           const color = ink === 'dark' ? '#302820' : '#fff8ed';
@@ -207,6 +228,6 @@ export function useTavolaPhotoContrast(enabled: boolean, source?: string | null)
       desktop.removeEventListener('change', schedule);
       clear();
     };
-  }, [enabled, source]);
+  }, [enabled, source, photoFocus]);
   return ref;
 }

@@ -4,6 +4,8 @@ const linear = (channel: number) => {
 };
 const luminance = (r: number, g: number, b: number) => .2126 * linear(r) + .7152 * linear(g) + .0722 * linear(b);
 export type TavolaInk = 'dark' | 'light';
+export const TAVOLA_PHOTO_FOCUS_SATURATION = .68;
+export const TAVOLA_PHOTO_FOCUS_CONTRAST = .95;
 /** The Figure keeps white captions unless nearly the entire caption area
  * is exceptionally bright. Isolated highlights must not flip its typography. */
 export function getTavolaFigureInk(pixels: ArrayLike<number>): TavolaInk {
@@ -101,4 +103,18 @@ export function getTavolaToneAlpha(r: number, g: number, b: number, ink: TavolaI
     else low = middle;
   }
   return high;
+}
+
+/** Bound every channel over the CSS saturation/contrast transition. The four
+ * corners also cover interrupted transitions, without resampling on hover.
+ * CSS filter saturation uses sRGB coefficients, not linear WCAG luminance. */
+export function getTavolaPhotoFocusToneAlpha(r: number, g: number, b: number, ink: TavolaInk): number {
+  const grey = .213 * r + .715 * g + .072 * b;
+  const worst = [r, g, b].map(channel => {
+    const values = [TAVOLA_PHOTO_FOCUS_SATURATION, 1].flatMap(saturation =>
+      [TAVOLA_PHOTO_FOCUS_CONTRAST, 1].map(contrast =>
+        ((grey + (channel - grey) * saturation) - 127.5) * contrast + 127.5));
+    return ink === 'light' ? Math.max(...values) : Math.min(...values);
+  });
+  return getTavolaToneAlpha(worst[0], worst[1], worst[2], ink);
 }

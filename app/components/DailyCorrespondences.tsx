@@ -27,15 +27,16 @@ import PlanetIcon from './PlanetIcon';
 import TavolaSkyIllustration from './TavolaSkyIllustration';
 import { useTavolaPhotoContrast } from './useTavolaPhotoContrast';
 import { useSkyRegion } from './useSkyRegion';
+import { TAVOLA_PHOTO_FOCUS_CONTRAST, TAVOLA_PHOTO_FOCUS_SATURATION } from '@/lib/tavola-photo-contrast';
 
 const eagerImageProps = getImageLoadingProps(true);
-
 /** Sample each desktop caption without changing mobile or exported cards. */
-function TavolaPhotoButton({ immersive, photoSource, children, ...props }: ComponentPropsWithoutRef<'button'> & {
+function TavolaPhotoButton({ immersive, photoSource, photoFocus = false, children, ...props }: ComponentPropsWithoutRef<'button'> & {
   immersive: boolean;
   photoSource?: string | null;
+  photoFocus?: boolean;
 }) {
-  const ref = useTavolaPhotoContrast(immersive, photoSource);
+  const ref = useTavolaPhotoContrast(immersive, photoSource, photoFocus);
   return (
     <button ref={immersive ? ref : undefined} {...props}>
       {children}
@@ -44,7 +45,7 @@ function TavolaPhotoButton({ immersive, photoSource, children, ...props }: Compo
   );
 }
 
-/** Photography-only treatment for the experimental desktop Tavola.
+/** Photography-only treatment for the desktop Tavola.
  * It is not rendered in the social/export folio. */
 function TavolaProgressiveBlur({ imageUrl, imageStyle }: { imageUrl: string; imageStyle?: CSSProperties }) {
   return (
@@ -129,7 +130,17 @@ function getExportPoemSource(text: string, author: string, lingua: LanguageCode)
     .trim();
 }
 
-function ContinueReadingHint({ lingua, author = false, iconOnly = false }: { lingua: LanguageCode; author?: boolean; iconOnly?: boolean }) {
+function ContinueReadingHint({ lingua, author = false, iconOnly = false, photoFocus = false }: { lingua: LanguageCode; author?: boolean; iconOnly?: boolean; photoFocus?: boolean }) {
+  if (photoFocus) {
+    const label = t('correspondenceReadMore', lingua);
+    return (
+      <span className="correspondence-read-more correspondence-read-more-text tavola-photo-focus-hint">
+        <span className="sr-only">{label}</span>
+        <span className="tavola-read-more-label" aria-hidden="true">{label}</span>
+        <span className="tavola-read-more-arrow" aria-hidden="true">→</span>
+      </span>
+    );
+  }
   return (
     <span className={`correspondence-read-more${iconOnly ? '' : ' correspondence-read-more-text'}`} aria-hidden="true">
       {iconOnly ? <BookOpen strokeWidth={1.45} /> : t(author ? 'correspondenceReadAuthor' : 'correspondenceReadMore', lingua)}
@@ -179,6 +190,7 @@ export default function DailyCorrespondences({
   const visiblePlanets = planetResult?.key === planetResultKey ? planetResult.planets : null;
   const [completedAuthorIntro, setCompletedAuthorIntro] = useState<string | null>(null);
   const isSocialPresentation = presentation === 'social';
+  const photoFocus = !isSocialPresentation;
   const photoClass = isSocialPresentation ? '' : ' tavola-photo-card';
   const markAuthorIntroComplete = useCallback(() => setCompletedAuthorIntro(data.autore_giorno), [data.autore_giorno]);
   const authorIntroHighlighted = completedAuthorIntro === data.autore_giorno;
@@ -302,7 +314,7 @@ export default function DailyCorrespondences({
   );
 
   const saintEntry = saintOfTheDay ? (
-    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={saintArtworkImageAvailable ? saintArtworkImageUrl : null} type="button" className={`correspondence-entry correspondence-saint${photoClass}`} onClick={() => scrollTo('santi')}>
+    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={saintArtworkImageAvailable ? saintArtworkImageUrl : null} photoFocus={photoFocus} type="button" className={`correspondence-entry correspondence-saint${photoClass}`} onClick={() => scrollTo('santi')}>
       <span data-photo-ink={isSocialPresentation ? undefined : 'top'} className="correspondence-entry-label"><Church aria-hidden="true" />{t('correspondenceSaint', lingua)}</span>
       <span className="correspondence-entry-content">
         {saintArtworkImageAvailable ? (
@@ -314,12 +326,12 @@ export default function DailyCorrespondences({
         <span data-photo-ink={isSocialPresentation ? undefined : 'bottom'}><strong>{saintOfTheDay.nome}</strong><em className="correspondence-entry-full-copy">{saintOfTheDay.ruolo}</em><em className="correspondence-entry-export-copy">{exportSaintRole}</em></span>
       </span>
       {!isSocialPresentation && saintArtworkImageAvailable ? <TavolaProgressiveBlur imageUrl={saintArtworkImageUrl} imageStyle={getEditorialMediaCropImageStyle(saintImageCrop)} /> : null}
-      <ContinueReadingHint lingua={lingua} />
+      <ContinueReadingHint lingua={lingua} photoFocus={photoFocus && saintArtworkImageAvailable} />
     </TavolaPhotoButton>
   ) : null;
 
   const artworkEntry = displayedTrace ? (
-    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={traceImageAvailable ? traceImageUrl : null} type="button" className={`correspondence-entry correspondence-artwork${photoClass}${!renderableTrace ? ' tavola-trace-fallback' : ''}`} onClick={() => scrollTo('traccia')}>
+    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={traceImageAvailable ? traceImageUrl : null} photoFocus={photoFocus} type="button" className={`correspondence-entry correspondence-artwork${photoClass}${!renderableTrace ? ' tavola-trace-fallback' : ''}`} onClick={() => scrollTo('traccia')}>
       <span data-photo-ink={isSocialPresentation ? undefined : 'top'} className="correspondence-entry-label"><FileText aria-hidden="true" />{t('correspondenceTrace', lingua)}</span>
       <span className="correspondence-entry-content">
         {traceImageAvailable ? (
@@ -329,12 +341,12 @@ export default function DailyCorrespondences({
         <span data-photo-ink={isSocialPresentation ? undefined : 'bottom'}><strong aria-label={displayedTrace.title} title={displayedTrace.title}>{displayedTrace.title}</strong><em className="correspondence-entry-full-copy">{[displayedTrace.type, displayedTrace.source].filter(Boolean).join(' · ')}</em><em className="correspondence-entry-export-copy">{displayedTrace.dateLabel || displayedTrace.type || displayedTrace.source || ''}</em></span>
       </span>
       {!isSocialPresentation && traceImageAvailable ? <TavolaProgressiveBlur imageUrl={traceImageUrl} /> : null}
-      <ContinueReadingHint lingua={lingua} />
+      <ContinueReadingHint lingua={lingua} photoFocus={photoFocus && traceImageAvailable} />
     </TavolaPhotoButton>
   ) : null;
 
   const musicEntry = (
-    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={availableMusicCover} type="button" className={`correspondence-entry correspondence-music${photoClass}`} onClick={() => scrollTo('musica')}>
+    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={availableMusicCover} photoFocus={photoFocus} type="button" className={`correspondence-entry correspondence-music${photoClass}`} onClick={() => scrollTo('musica')}>
       <span data-photo-ink={isSocialPresentation ? undefined : 'top'} className="correspondence-entry-label"><Music aria-hidden="true" />{t('correspondenceMusic', lingua)}</span>
       <span className="correspondence-entry-content">
         {availableMusicCover ? (
@@ -344,7 +356,7 @@ export default function DailyCorrespondences({
         <span data-photo-ink={isSocialPresentation ? undefined : 'bottom'}><strong>{data.musica.brano}</strong><em>{data.musica.autore}</em></span>
       </span>
       {!isSocialPresentation && availableMusicCover ? <TavolaProgressiveBlur imageUrl={availableMusicCover} /> : null}
-      <ContinueReadingHint lingua={lingua} />
+      <ContinueReadingHint lingua={lingua} photoFocus={photoFocus && Boolean(availableMusicCover)} />
     </TavolaPhotoButton>
   );
 
@@ -377,7 +389,7 @@ export default function DailyCorrespondences({
   );
 
   const poemEntry = data.poesia.testo.trim() ? (
-    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={poemImageAvailable ? poemImageUrl : null} type="button" className={`correspondence-reading correspondence-poem${photoClass}`} onClick={() => scrollTo('poesia')}>
+    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={poemImageAvailable ? poemImageUrl : null} photoFocus={photoFocus} type="button" className={`correspondence-reading correspondence-poem${photoClass}`} onClick={() => scrollTo('poesia')}>
       <span data-photo-ink={isSocialPresentation ? undefined : 'top'} className="correspondence-reading-label"><Feather aria-hidden="true" />{t('correspondencePoem', lingua)}</span>
       <span className={`correspondence-reading-content${poemImageAvailable ? ' has-image' : ''}`}>
         {poemImageAvailable ? (
@@ -389,7 +401,7 @@ export default function DailyCorrespondences({
         <span data-photo-ink={isSocialPresentation ? undefined : 'bottom'}><strong>{data.poesia.autore}</strong><em className="correspondence-entry-full-copy">{getCorrespondenceExcerpt(data.poesia.fonte || getFirstSentence(data.poesia.testo), 58)}</em><em className="correspondence-entry-export-copy">{exportPoemSource}</em></span>
       </span>
       {!isSocialPresentation && poemImageAvailable ? <TavolaProgressiveBlur imageUrl={poemImageUrl} imageStyle={getEditorialMediaCropImageStyle(poetImageCrop)} /> : null}
-      <ContinueReadingHint lingua={lingua} />
+      <ContinueReadingHint lingua={lingua} photoFocus={photoFocus && poemImageAvailable} />
     </TavolaPhotoButton>
   ) : null;
 
@@ -408,7 +420,7 @@ export default function DailyCorrespondences({
   );
 
   const apodEntry = apod ? (
-    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={apodImageAvailable ? apodImageUrl : null} type="button" className={`correspondence-entry correspondence-apod${photoClass}`} onClick={() => scrollTo('apod')}>
+    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={apodImageAvailable ? apodImageUrl : null} photoFocus={photoFocus} type="button" className={`correspondence-entry correspondence-apod${photoClass}`} onClick={() => scrollTo('apod')}>
       <span data-photo-ink={isSocialPresentation ? undefined : 'top'} className="correspondence-entry-label"><Telescope aria-hidden="true" />{t('correspondenceApod', lingua)}</span>
       <span className="correspondence-entry-content">
         {apodImageAvailable ? (
@@ -418,14 +430,14 @@ export default function DailyCorrespondences({
         <span data-photo-ink={isSocialPresentation ? undefined : 'bottom'}><strong>{lingua === 'IT' ? apod.title_it : apod.title_en}</strong><em>NASA APOD</em></span>
       </span>
       {!isSocialPresentation && apodImageAvailable ? <TavolaProgressiveBlur imageUrl={apodImageUrl} /> : null}
-      <ContinueReadingHint lingua={lingua} />
+      <ContinueReadingHint lingua={lingua} photoFocus={photoFocus && apodImageAvailable} />
     </TavolaPhotoButton>
   ) : null;
 
   // One artwork, one navigation target. On phones this wrapper remains
   // transparent to the original grid; desktop places it in the closing triptych.
   const seasonalEntry = seasonalArtwork ? (
-    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={seasonalArtworkImageAvailable ? seasonalArtwork.imageUrl : null} type="button" className={`daily-correspondences-seasonal${photoClass}${isSocialPresentation ? '' : ' tavola-seasonal-card'}`} onClick={openSeasonalArtwork}>
+    <TavolaPhotoButton immersive={!isSocialPresentation} photoSource={seasonalArtworkImageAvailable ? seasonalArtwork.imageUrl : null} photoFocus={photoFocus} type="button" className={`daily-correspondences-seasonal${photoClass}${isSocialPresentation ? '' : ' tavola-seasonal-card'}`} onClick={openSeasonalArtwork}>
       <span className="daily-correspondences-seasonal-label daily-correspondences-seasonal-full-label">{t('seasonalArtwork', lingua)}</span>
       {!isSocialPresentation ? <span data-photo-ink="top" className="tavola-seasonal-label"><Palette aria-hidden="true" />{t('tavolaSeasonalArtwork', lingua)}</span> : null}
       <span className="daily-correspondences-seasonal-label daily-correspondences-seasonal-export-label">{lingua === 'IT' ? 'L’opera stagionale' : t('seasonalArtwork', lingua)}</span>
@@ -436,9 +448,9 @@ export default function DailyCorrespondences({
         ) : <Palette aria-hidden="true" />}
       </span>
       <span data-photo-ink={isSocialPresentation ? undefined : 'bottom'} className="daily-correspondences-seasonal-copy"><strong>{seasonalArtwork.title}</strong><em>{seasonalArtwork.artist}{seasonalArtwork.year ? ` · ${seasonalArtwork.year}` : ''}</em></span>
-      <small>{t('seasonalArtworkOpen', lingua)} <ArrowDown aria-hidden="true" strokeWidth={1.7} /></small>
+      <small className={photoFocus ? 'tavola-museum-invitation' : undefined}>{photoFocus ? <span>{t('seasonalArtworkOpen', lingua)}</span> : t('seasonalArtworkOpen', lingua)} <ArrowDown aria-hidden="true" strokeWidth={1.7} /></small>
       {!isSocialPresentation && seasonalArtworkImageAvailable ? <TavolaProgressiveBlur imageUrl={seasonalArtwork.imageUrl} /> : null}
-      <ContinueReadingHint lingua={lingua} iconOnly />
+      {!photoFocus ? <ContinueReadingHint lingua={lingua} iconOnly /> : null}
     </TavolaPhotoButton>
   ) : null;
 
@@ -453,7 +465,11 @@ export default function DailyCorrespondences({
       <article
         className={`daily-correspondences-sheet ${isDark ? 'is-dark' : ''}${isSocialPresentation ? ' daily-correspondences-export correspondence-complete-folio' : ' is-immersive-desktop'}`}
         data-seal-color={sealColor}
-        style={!isSocialPresentation ? { '--tavola-section-font': janeAust.style.fontFamily } as CSSProperties : undefined}
+        style={!isSocialPresentation ? {
+          '--tavola-section-font': janeAust.style.fontFamily,
+          '--tavola-photo-rest-saturation': TAVOLA_PHOTO_FOCUS_SATURATION,
+          '--tavola-photo-rest-contrast': TAVOLA_PHOTO_FOCUS_CONTRAST,
+        } as CSSProperties : undefined}
       >
         <header className="daily-correspondences-header">
           <span id={isSocialPresentation ? undefined : 'correspondences-title'} className="daily-correspondences-kicker">{t('correspondencesTitle', lingua)}</span>

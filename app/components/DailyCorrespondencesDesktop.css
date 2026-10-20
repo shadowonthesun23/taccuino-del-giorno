@@ -10,6 +10,150 @@
 .tavola-seasonal-label { display: none; }
 .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) .correspondence-bible .tavola-bible-excerpt { display: none; }
 
+/* Standard desktop Tavola: only photograph pixels, including both blurred copies.
+   Screen/hover gates keep touch, print and export presentations unchanged. */
+@media screen and (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export) {
+    & .tavola-photo-card:is(.correspondence-poem, .correspondence-saint, .correspondence-music, .correspondence-artwork, .correspondence-apod, .tavola-seasonal-card):has(img) {
+      --tavola-photo-saturation: var(--tavola-photo-rest-saturation);
+      --tavola-photo-contrast: var(--tavola-photo-rest-contrast);
+      --tavola-photo-inline-padding: clamp(13px, 1.3vw, 20px);
+      /* Reclaim the old invitation footer without moving any photo layer. */
+      padding-bottom: 16px;
+
+      & .tavola-photo-focus-hint {
+        display: flex;
+        align-items: center;
+        inset: var(--tavola-photo-hint-top, 13px) var(--tavola-photo-inline-padding) auto auto;
+        width: 18px;
+        height: calc(clamp(.85rem, 1.03vw, 1rem) * 1.55);
+        max-width: none;
+        opacity: 0;
+        filter: none;
+        transform: none;
+        transition: opacity 220ms ease-out;
+
+        /* Keep the full label measurable even when only its arrow is shown. */
+        & .tavola-read-more-label { position: absolute; right: 0; width: max-content; opacity: 0; }
+        &[data-variant='text'] {
+          width: max-content;
+          & .tavola-read-more-label { position: static; opacity: 1; }
+          & .tavola-read-more-arrow { display: none; }
+        }
+      }
+      &:is(:hover, :focus-visible) .tavola-photo-focus-hint:not([data-variant='hidden']) { opacity: 1; }
+
+      &:is(:hover, :focus-visible) {
+        --tavola-photo-saturation: 1;
+        --tavola-photo-contrast: 1;
+      }
+
+      & :is(.correspondence-media-frame > img, .correspondence-entry-content > img, .daily-correspondences-seasonal-preview > img, .tavola-photo-progressive > span > img) {
+        filter: blur(var(--tavola-photo-focus-blur, 0px)) saturate(var(--tavola-photo-saturation)) contrast(var(--tavola-photo-contrast));
+        transition: filter 400ms cubic-bezier(.22, 1, .36, 1);
+      }
+      & .tavola-photo-progressive > span > img { --tavola-photo-focus-blur: 2px; }
+      & .tavola-photo-progressive > span + span > img { --tavola-photo-focus-blur: 4px; }
+
+      @media (prefers-reduced-motion: no-preference) {
+        transition: transform 400ms cubic-bezier(.22, 1, .36, 1), box-shadow 400ms ease;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        & .tavola-photo-focus-hint { transition: none; }
+        & :is(.correspondence-media-frame > img, .correspondence-entry-content > img, .daily-correspondences-seasonal-preview > img, .tavola-photo-progressive > span > img) { transition: none; }
+      }
+    }
+
+    & .correspondence-apod.tavola-photo-card:has(img) {
+      --tavola-photo-inline-padding: 15px;
+      --tavola-photo-hint-top: 15px;
+    }
+
+    /* Keep the museum invitation in the existing flow below title and artist.
+       Its dark translucent backing stays readable on pale and dark paintings. */
+    & .tavola-photo-card.tavola-seasonal-card {
+      padding-bottom: 16px;
+      &:is(:hover, :focus-visible) { transform: none; }
+      & > small.tavola-museum-invitation {
+        display: inline-grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        align-self: flex-start;
+        flex-shrink: 0;
+        position: relative;
+        z-index: 3;
+        width: fit-content;
+        max-width: 100%;
+        margin-top: 3px;
+        padding: 6px 10px;
+        gap: 7px;
+        border: 1px solid rgb(239 226 206 / .2);
+        border-radius: 999px;
+        background-color: rgb(66 58 49 / .84);
+        color: #fff8ed;
+        -webkit-backdrop-filter: blur(6px);
+        backdrop-filter: blur(6px);
+        box-shadow: none;
+        font-family: var(--font-im-fell-double-pica), Georgia, serif;
+        font-size: .75rem;
+        font-synthesis: none;
+        font-weight: 400;
+        line-height: 1.25;
+        letter-spacing: .01em;
+        text-transform: none;
+        white-space: normal;
+        text-wrap: pretty;
+        transition: background-color 400ms ease, border-color 400ms ease;
+        & > span { min-width: 0; overflow-wrap: anywhere; }
+        & > svg { width: 12px; height: 12px; transition: translate 400ms ease; }
+      }
+      &:is(:hover, :focus-visible) > .tavola-museum-invitation {
+        background-color: rgb(66 58 49 / .92);
+        border-color: rgb(239 226 206 / .3);
+        & > svg { translate: 2px 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        & > .tavola-museum-invitation, & > .tavola-museum-invitation > svg { transition: none; }
+        &:is(:hover, :focus-visible) > .tavola-museum-invitation > svg { translate: none; }
+      }
+    }
+
+    /* Sky engravings retain more pigment and tonal detail than photographs.
+       A separate background plane leaves every caption/control unfiltered. */
+    & .correspondence-sky.tavola-sky-atlas {
+      --tavola-sky-focus-saturation: .84;
+      --tavola-sky-focus-contrast: .98;
+      background-image: none;
+      &::before {
+        content: '';
+        display: block;
+        position: absolute;
+        z-index: 0;
+        inset: 0;
+        width: auto;
+        height: auto;
+        opacity: 1;
+        border-radius: inherit;
+        transform: none;
+        background: var(--tavola-sky-background) 35% center / cover no-repeat;
+        pointer-events: none;
+      }
+      & .tavola-sky-illustration { z-index: 1; }
+      &::before, & :is(.tavola-sky-moon > img, .tavola-sky-orbit-planet > img, .tavola-sky-event-art > img, .tavola-sky-star-art > img) {
+        filter: saturate(var(--tavola-sky-focus-saturation)) contrast(var(--tavola-sky-focus-contrast));
+        transition: filter 400ms cubic-bezier(.22, 1, .36, 1);
+      }
+      &:is(:hover, :focus-within) {
+        --tavola-sky-focus-saturation: 1;
+        --tavola-sky-focus-contrast: 1;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        &::before, & :is(.tavola-sky-moon > img, .tavola-sky-orbit-planet > img, .tavola-sky-event-art > img, .tavola-sky-star-art > img) { transition: none; }
+      }
+    }
+  }
+}
+
 @media (min-width: 1100px) {
   .daily-correspondences:not(.correspondence-export-frame):has(> .daily-correspondences-sheet.is-immersive-desktop:not(.daily-correspondences-export)) {
     width: clamp(780px, calc(50vw + 140px), 1100px);
