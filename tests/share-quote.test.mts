@@ -211,6 +211,22 @@ test('Quote payload keeps independent author identities, full stored text, sourc
   assert.equal(explicit.shortBio, DEV_QUOTE.shortBio);
 });
 
+test('Short bios preserve name initials and stop before the following sentence', () => {
+  for (const name of ['Ursula K. Le Guin', 'J. R. R. Tolkien', 'C. S. Lewis', 'W. B. Yeats', 'J.R.R. Tolkien', 'Italo Calvino']) {
+    const first = `Nata oggi nel 1929 a Berkeley, in California, ${name} ha lasciato opere memorabili.`;
+    const description = `  ${first} Una seconda frase da escludere. Una terza frase.`;
+    assert.equal(getShortQuoteBio(description), first);
+    const payload = createQuoteSharePayload({ autore_giorno: name, breve_descrizione: description,
+      citazione: { autore: name, testo: DEV_QUOTE.quoteText, fonte: DEV_QUOTE.quoteSource } }, { date: DEV_QUOTE.date });
+    assert.equal(payload.shortBio, first);
+    assert.equal(getShortQuoteBio(first.slice(0, -1)), first.slice(0, -1));
+  }
+  for (const ending of ['!', '?', '.']) {
+    const first = `Italo Calvino scriveva${ending}`;
+    assert.equal(getShortQuoteBio(`${first} Ursula K. Le Guin scriveva a sua volta.`), first);
+  }
+});
+
 test('Short bios preserve the first complete saved sentence, including birth and death anniversaries', () => {
   for (const prefix of ['Nato in questo giorno nel 1809', 'Nata in questo giorno nel 1809', 'Scomparso in questa data nel 1849', 'Scomparsa in questa data nel 1849']) {
     const first = `${prefix}, Edgar Allan Poe fu poeta, narratore e critico statunitense.`;

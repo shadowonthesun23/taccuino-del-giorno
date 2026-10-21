@@ -32,8 +32,11 @@ export function getQuoteShareFallbackTypography(options: QuoteShareRenderOptions
 
 /** Select one complete saved sentence; quote text itself is never shortened. */
 export function getShortQuoteBio(description: string): string {
-  const first = new Intl.Segmenter('it', { granularity: 'sentence' }).segment(description)[Symbol.iterator]().next().value;
-  const sentence = first?.segment.trim() ?? '';
+  // Hide name-initial periods only while finding boundaries. Equal-length
+  // replacements keep Segmenter's offsets valid for the untouched saved text.
+  const boundaries = description.replace(/(?<!\p{L})(\p{Lu})\.(?=\s*\p{Lu})/gu, '$1_');
+  const first = new Intl.Segmenter('it', { granularity: 'sentence' }).segment(boundaries)[Symbol.iterator]().next().value;
+  const sentence = first ? description.slice(0, first.segment.length).trim() : '';
   return sentence;
 }
 
