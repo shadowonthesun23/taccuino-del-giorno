@@ -844,18 +844,18 @@
       justify-content: center;
       position: absolute;
       z-index: 6;
-      /* Center 30px from both edges; both ribbon ends extend past the clip. */
-      top: 19px;
-      right: -40px;
+      /* Compact ribbon centered 22px from both edges, with its ends outside. */
+      top: 13px;
+      right: -48px;
       width: 140px;
-      height: 22px;
+      height: 18px;
       margin: 0;
       padding: 0;
       background: var(--daily-accent, #b85045);
       color: #fff8ed;
       box-shadow: 0 2px 4px rgb(48 40 32 / .16), inset 0 1px 0 rgb(255 248 237 / .18);
       font-family: var(--tavola-section-font), Georgia, serif;
-      font-size: 13px;
+      font-size: 11px;
       font-weight: 400;
       font-style: italic;
       font-synthesis: none;
