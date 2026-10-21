@@ -844,9 +844,10 @@
       justify-content: center;
       position: absolute;
       z-index: 6;
-      top: 18px;
-      right: -20px;
-      width: 100px;
+      /* Center 30px from both edges; both ribbon ends extend past the clip. */
+      top: 19px;
+      right: -40px;
+      width: 140px;
       height: 22px;
       margin: 0;
       padding: 0;
@@ -865,18 +866,19 @@
       white-space: nowrap;
       pointer-events: none;
       opacity: 0;
-      transform: rotate(45deg);
+      /* One transform per state: production optimization may fold a separate
+         translate into rotation, leaving an offset after hover resets it. */
+      transform: translate(14px, -14px) rotate(45deg);
       transform-origin: center;
-      translate: 14px -14px;
-      transition: opacity 180ms ease-out, translate 260ms cubic-bezier(.22, 1, .36, 1);
+      transition: opacity 180ms ease-out, transform 260ms cubic-bezier(.22, 1, .36, 1);
     }
     &:is([data-seal-color='verde-chiaro'], [data-seal-color='rame'], [data-seal-color='argento'], [data-seal-color='ocra']) .tavola-corner-tab { color: #302820; }
-    & button:focus-visible > .tavola-corner-tab-clip .tavola-corner-tab { opacity: 1; translate: 0 0; }
+    & button:focus-visible > .tavola-corner-tab-clip .tavola-corner-tab { opacity: 1; transform: rotate(45deg); }
     @media (hover: hover) and (pointer: fine) {
-      & button:hover > .tavola-corner-tab-clip .tavola-corner-tab { opacity: 1; translate: 0 0; }
+      & button:hover > .tavola-corner-tab-clip .tavola-corner-tab { opacity: 1; transform: rotate(45deg); }
     }
     @media (prefers-reduced-motion: reduce) {
-      & .tavola-corner-tab { transition: none; translate: 0 0; }
+      & .tavola-corner-tab { transition: none; transform: rotate(45deg); }
     }
   }
 }
