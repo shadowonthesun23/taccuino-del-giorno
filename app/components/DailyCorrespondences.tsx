@@ -14,6 +14,7 @@ import { getImageLoadingProps } from '@/lib/browser-utils';
 import { OPEN_EPHEMERIS_EVENT } from '@/lib/constants';
 import { getCanonicalSiteLabel } from '@/lib/public-urls';
 import { getAuthorTeaser, sanitizeAuthorDescription } from '@/lib/author-description';
+import { getFirstSentence } from '@/lib/first-sentence';
 import { getWordTitleMetrics, getWordTitleStyle } from '@/lib/word-title';
 import { hasDailyTrace } from '@/lib/manual-day';
 import { t } from '@/lib/translation';
@@ -60,10 +61,6 @@ function TavolaProgressiveBlur({ imageUrl, imageStyle }: { imageUrl: string; ima
   );
 }
 
-function getFirstSentence(text: string) {
-  return text.match(/^[\s\S]*?[.!?](?=\s|$)/u)?.[0]?.trim() || text.trim();
-}
-
 function getCorrespondenceExcerpt(text: string, maxLength: number) {
   const normalized = text.replace(/\s+/gu, ' ').trim();
   if (normalized.length <= maxLength) return normalized;
@@ -79,10 +76,10 @@ function getCorrespondenceExcerpt(text: string, maxLength: number) {
 
 function getExportAuthorDescription(text: string, author: string, lingua: LanguageCode) {
   const teaser = getFirstSentence(text).replace(/\s{2,}/g, ' ').trim();
-  if (lingua !== 'IT') return getAuthorTeaser(teaser);
+  if (lingua !== 'IT') return getAuthorTeaser(teaser, Number.MAX_SAFE_INTEGER);
 
   const dateLead = teaser.match(/^(.+?\bnel\s+\d{3,4})[,.]/iu)?.[1]?.trim();
-  if (!dateLead) return getAuthorTeaser(teaser);
+  if (!dateLead) return getAuthorTeaser(teaser, Number.MAX_SAFE_INTEGER);
 
   const escapedAuthor = author.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
   const rest = teaser
@@ -130,21 +127,30 @@ function getExportPoemSource(text: string, author: string, lingua: LanguageCode)
     .trim();
 }
 
+function TavolaCornerTab({ lingua }: { lingua: LanguageCode }) {
+  return (
+    <span className="tavola-corner-tab-clip" aria-hidden="true">
+      <span className="tavola-corner-tab">{t('correspondenceOpen', lingua)}</span>
+    </span>
+  );
+}
+
 function ContinueReadingHint({ lingua, author = false, iconOnly = false, photoFocus = false }: { lingua: LanguageCode; author?: boolean; iconOnly?: boolean; photoFocus?: boolean }) {
+  const cornerTab = <TavolaCornerTab lingua={lingua} />;
   if (photoFocus) {
     const label = t('correspondenceReadMore', lingua);
     return (
-      <span className="correspondence-read-more correspondence-read-more-text tavola-photo-focus-hint">
+      <><span className="correspondence-read-more correspondence-read-more-text tavola-photo-focus-hint">
         <span className="sr-only">{label}</span>
         <span className="tavola-read-more-label" aria-hidden="true">{label}</span>
         <span className="tavola-read-more-arrow" aria-hidden="true">→</span>
-      </span>
+      </span>{cornerTab}</>
     );
   }
   return (
-    <span className={`correspondence-read-more${iconOnly ? '' : ' correspondence-read-more-text'}`} aria-hidden="true">
+    <><span className={`correspondence-read-more${iconOnly ? '' : ' correspondence-read-more-text'}`} aria-hidden="true">
       {iconOnly ? <BookOpen strokeWidth={1.45} /> : t(author ? 'correspondenceReadAuthor' : 'correspondenceReadMore', lingua)}
-    </span>
+    </span>{cornerTab}</>
   );
 }
 
@@ -451,6 +457,7 @@ export default function DailyCorrespondences({
       <small className={photoFocus ? 'tavola-museum-invitation' : undefined}>{photoFocus ? <span>{t('seasonalArtworkOpen', lingua)}</span> : t('seasonalArtworkOpen', lingua)} <ArrowDown aria-hidden="true" strokeWidth={1.7} /></small>
       {!isSocialPresentation && seasonalArtworkImageAvailable ? <TavolaProgressiveBlur imageUrl={seasonalArtwork.imageUrl} /> : null}
       {!photoFocus ? <ContinueReadingHint lingua={lingua} iconOnly /> : null}
+      {!isSocialPresentation ? <TavolaCornerTab lingua={lingua} /> : null}
     </TavolaPhotoButton>
   ) : null;
 
@@ -466,7 +473,7 @@ export default function DailyCorrespondences({
         className={`daily-correspondences-sheet ${isDark ? 'is-dark' : ''}${isSocialPresentation ? ' daily-correspondences-export correspondence-complete-folio' : ' is-immersive-desktop'}`}
         data-seal-color={sealColor}
         style={!isSocialPresentation ? {
-          '--tavola-section-font': janeAust.style.fontFamily,
+          '--tavola-section-font': garamond.style.fontFamily,
           '--tavola-photo-rest-saturation': TAVOLA_PHOTO_FOCUS_SATURATION,
           '--tavola-photo-rest-contrast': TAVOLA_PHOTO_FOCUS_CONTRAST,
         } as CSSProperties : undefined}

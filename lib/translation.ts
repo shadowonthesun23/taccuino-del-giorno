@@ -387,6 +387,9 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
   correspondenceReadMore: {
     IT: 'Leggi →', EN: 'Read →', FR: 'Lire →', DE: 'Lesen →', ES: 'Leer →', PT: 'Ler →'
   },
+  correspondenceOpen: {
+    IT: 'Apri', EN: 'Open', FR: 'Ouvrir', DE: 'Öffnen', ES: 'Abrir', PT: 'Abrir'
+  },
   correspondenceReadAuthor: {
     IT: 'Scopri la figura →', EN: 'Discover the figure →', FR: 'Découvrir la figure →', DE: 'Persönlichkeit entdecken →', ES: 'Descubre la figura →', PT: 'Descobre a figura →'
   },

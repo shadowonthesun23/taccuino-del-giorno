@@ -22,6 +22,7 @@ export function useTavolaPhotoContrast(enabled: boolean, source?: string | null,
         element.style.removeProperty('color');
         element.style.removeProperty('text-shadow');
         element.style.removeProperty('--correspondence-hover-ink');
+        element.style.removeProperty('--tavola-heading-ink');
         element.removeAttribute('data-tavola-contrast');
       });
       changed.clear();
@@ -182,14 +183,16 @@ export function useTavolaPhotoContrast(enabled: boolean, source?: string | null,
             }
           }
           if (!pixels.length) return;
-          // Live desktop CSS fixes captions to ivory. Only the preview aligns
-          // its existing local correction with that effective ink and filters.
-          const ink = photoFocus ? 'light' : figureCaption?.contains(block) ? figureInk
+          const isHeading = block.matches('.correspondence-entry-label, .correspondence-reading-label, .correspondence-author-label, .daily-correspondences-seasonal-full-label, .tavola-seasonal-label');
+          // Headings use their own sampled region; all other captions retain
+          // the existing ink and photographic correction in each presentation.
+          const ink = isHeading ? getTavolaPhotoInk(pixels) : photoFocus ? 'light' : figureCaption?.contains(block) ? figureInk
             : getTavolaPhotoInk(pixels, root.matches('.correspondence-music') ? 'light' : undefined);
           if (!block.matches('.correspondence-read-more')) paintTextTone(block, ink);
           const color = ink === 'dark' ? '#302820' : '#fff8ed';
+          if (isHeading) block.style.setProperty('--tavola-heading-ink', color);
           block.style.color = color;
-          block.style.textShadow = ink === 'dark' ? '0 1px 2px #ffffff50' : '0 1px 3px #0009';
+          block.style.textShadow = isHeading ? 'none' : ink === 'dark' ? '0 1px 2px #ffffff50' : '0 1px 3px #0009';
           block.style.setProperty('--correspondence-hover-ink', color);
           block.dataset.tavolaContrast = ink;
           changed.add(block);

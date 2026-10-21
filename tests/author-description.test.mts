@@ -25,6 +25,15 @@ test('gives the live author teaser more room without fabricating a full stop', (
   assert.ok(!teaser.endsWith('.'));
 });
 
+test('the full Tavola biography preserves initials and excludes the second sentence', () => {
+  for (const author of ['Ursula K. Le Guin', 'J. R. R. Tolkien', 'C. S. Lewis', 'W. B. Yeats', 'Italo Calvino']) {
+    const first = `Nata oggi nel 1929 a Berkeley, in California, ${author} ha scritto romanzi e racconti che esplorano mondi immaginari e interrogano la società.`;
+    assert.ok(first.length > 112);
+    assert.equal(getAuthorTeaser(`${first} Una seconda frase da escludere.`, Number.MAX_SAFE_INTEGER), first);
+    assert.equal(getAuthorTeaser(first, Number.MAX_SAFE_INTEGER), first);
+  }
+});
+
 test('keeps a brief opening qualification and its saved punctuation', () => {
   const description = 'Scrittore e giornalista cileno. Una biografia molto più articolata segue qui.';
   assert.equal(getAuthorShortDescription(description, 'Nome Cognome'), 'Scrittore e giornalista cileno.');

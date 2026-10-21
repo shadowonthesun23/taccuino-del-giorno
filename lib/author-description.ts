@@ -1,3 +1,5 @@
+import { getFirstSentence } from './first-sentence.ts';
+
 const EDITORIAL_SELECTION_PREFIX = /^\s*scelta\s+editoriale\s*(?::|[—–-])\s*/iu;
 const DEFAULT_AUTHOR_TEASER_MAX_LENGTH = 112;
 const DIRECT_QUALIFICATION = /^(?:(?:un|uno|una|un['’])\s*)?(?:(?:celebre|grande|prolifico|importante|illustre)\s+)?(?:scrittor[ei]|scrittric[ei]|poet[ai]|poetess[ae]|filosof[oa]|giornalist[ai]|narrator[ei]|narratric[ei]|romanzier[ei]|enciclopedist[ai]|critic[oa]|saggist[ai]|drammaturg[oa]|sceneggiator[ei]|artist[ai]|pittor[ei]|pittric[ei]|scultor[ei]|scultric[ei]|architett[oa]|compositor[ei]|compositric[ei]|musicist[ai]|regist[ai]|attor[ei]|attric[ei]|danzator[ei]|danzatric[ei]|coreograf[oa]|fotograf[oa]|pensator[ei]|pensatric[ei]|matematic[oa]|direttor[ei]|direttric[ei]|storic[oa]|scienziat[oa]|teolog[oa])\b/iu;
@@ -107,7 +109,7 @@ export function getAuthorShortDescription(description: string, authorName = '', 
 }
 
 export function getAuthorTeaser(text: string, maxLength = DEFAULT_AUTHOR_TEASER_MAX_LENGTH): string {
-  const firstSentence = text.match(/^[\s\S]*?[.!?](?=\s|$)/u)?.[0]?.trim() || text.trim();
+  const firstSentence = getFirstSentence(text);
   const cleanedSentence = firstSentence
     .replace(/\s*[([{][^\])}]*[\])}]/g, '')
     .replace(/\s{2,}/g, ' ')
