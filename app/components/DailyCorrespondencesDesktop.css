@@ -839,14 +839,17 @@
       pointer-events: none;
     }
     & .tavola-corner-tab {
-      display: grid;
-      place-items: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       position: absolute;
       z-index: 6;
-      top: 10px;
-      right: -28px;
+      top: 18px;
+      right: -20px;
       width: 100px;
       height: 22px;
+      margin: 0;
+      padding: 0;
       background: var(--daily-accent, #b85045);
       color: #fff8ed;
       box-shadow: 0 2px 4px rgb(48 40 32 / .16), inset 0 1px 0 rgb(255 248 237 / .18);
@@ -857,11 +860,13 @@
       font-synthesis: none;
       line-height: 1;
       letter-spacing: .015em;
+      text-align: center;
       text-shadow: none;
       white-space: nowrap;
       pointer-events: none;
       opacity: 0;
       transform: rotate(45deg);
+      transform-origin: center;
       translate: 14px -14px;
       transition: opacity 180ms ease-out, translate 260ms cubic-bezier(.22, 1, .36, 1);
     }
