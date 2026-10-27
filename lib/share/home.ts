@@ -24,6 +24,7 @@ export interface ShareImageRequest { payload: SharePayload; options: ShareImageO
 export interface ShareImageManifest {
   palette?: ShareRenderOptions['palette'];
   texture?: ShareRenderOptions['texture'];
+  bodyFontSize?: ShareRenderOptions['bodyFontSize'];
   type: HomeShareType;
   format: ShareFormat;
   theme: ShareTheme;
@@ -123,6 +124,7 @@ export function getShareText(payload: SharePayload): string {
 export function getShareFilename(payload: SharePayload, options: ShareImageOptions, page?: number): string {
   const composition = payload.type === 'quote' ? `-${options.composition}` : '';
   const background = `${options.palette && !options.palette.startsWith('original-') ? `-${options.palette}` : ''}${options.texture && options.texture !== 'none' ? `-${options.texture}` : ''}`;
+  const bodySize = options.bodyFontSize ? `-${options.bodyFontSize}px` : '';
   const extension = (options.imageFormat ?? 'jpeg') === 'jpeg' ? 'jpg' : 'png';
-  return `day-atlas-${payload.type}-${payload.date}-${options.format}-${options.theme}${composition}${background}${page ? `-${String(page).padStart(2, '0')}.${extension}` : '.zip'}`;
+  return `day-atlas-${payload.type}-${payload.date}-${options.format}-${options.theme}${bodySize}${composition}${background}${page ? `-${String(page).padStart(2, '0')}.${extension}` : '.zip'}`;
 }

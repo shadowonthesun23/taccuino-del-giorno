@@ -27,9 +27,10 @@ interface ShareDialogProps {
   lingua: LanguageCode;
   triggerRef: RefObject<HTMLElement | null>;
   onClose: () => void;
+  personalBodyFontSize?: number;
 }
 
-export default function ShareDialog({ id, payload, initialPreferences, homeTheme, lingua, triggerRef, onClose }: ShareDialogProps) {
+export default function ShareDialog({ id, payload, initialPreferences, homeTheme, lingua, triggerRef, onClose, personalBodyFontSize }: ShareDialogProps) {
   const [mode, setMode] = useState<ShareMode>('image');
   const [preferences, setPreferences] = useState(initialPreferences);
   const [quoteVariant, setQuoteVariant] = useState<QuoteShareVariant>('standard');
@@ -48,8 +49,9 @@ export default function ShareDialog({ id, payload, initialPreferences, homeTheme
   const titleId = useId();
   const request = useMemo(() => ({ payload, options: {
     ...getShareImageOptions(payload.type, preferences, selectedStyle),
+    ...(payload.type === 'poem' && payload.personal && personalBodyFontSize ? { bodyFontSize: personalBodyFontSize } : {}),
     ...(payload.type === 'quote' && quoteVariant === 'portrait' ? { quoteVariant } : {}),
-  } }), [payload, preferences, selectedStyle, quoteVariant]);
+  } }), [payload, preferences, selectedStyle, quoteVariant, personalBodyFontSize]);
   const key = useMemo(() => `${JSON.stringify(request)}:${attempt}`, [request, attempt]);
   const document = render?.key === key ? render.document : undefined;
   const error = render?.key === key ? render.error : undefined;

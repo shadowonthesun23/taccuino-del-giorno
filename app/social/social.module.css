@@ -97,6 +97,26 @@
 .editorialDetail { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
 .editorialShare { min-width: 46px; text-align: center; }
 .editorialShare > span { display: inline-block; max-width: 110px; color: var(--muted); font-size: 13px; }
+.personalComposer { margin-top: 42px; padding-top: 28px; border-top: 1px solid var(--rule); }
+.personalFields { display: grid; grid-template-columns: 1fr; gap: 14px; margin: 18px 0 24px; }
+.personalFields label { display: grid; gap: 6px; color: var(--muted); font-size: 15px; }
+.personalFields :is(input, textarea, select) { width: 100%; min-width: 0; border: 1px solid var(--rule); border-radius: 3px; padding: 12px; color: var(--ink); background: rgb(255 253 244 / 0.35); font-size: 17px; line-height: 1.5; }
+.personalFields textarea { resize: vertical; white-space: pre-wrap; }
+.personalSize output { justify-self: end; color: var(--ink); font-variant-numeric: tabular-nums; }
+.personalFields .personalSize input[type="range"] { min-height: 30px; padding: 0; accent-color: var(--accent); }
+.personalFields .personalHeadingToggle { display: flex; grid-column: 1 / -1; gap: 10px; align-items: center; color: var(--ink); }
+.personalFields .personalHeadingToggle input[type="checkbox"] { flex: 0 0 20px; width: 20px; min-height: 20px; height: 20px; accent-color: var(--accent); }
+.signatureUpload { display: grid; gap: 8px; min-width: 0; padding: 14px; border: 1px solid var(--rule); background: rgb(255 253 244 / 0.18); }
+.signatureUpload label { display: grid; gap: 7px; color: var(--muted); font-size: 15px; }
+.signatureUpload input { width: 100%; min-width: 0; }
+.signatureUpload p, .signatureUpload span { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.signatureUpload [role="alert"] { color: var(--accent); }
+.signaturePreview { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.signaturePreview img { display: block; width: min(100%, 260px); height: 90px; object-fit: contain; object-position: left center; padding: 8px; border: 1px dashed var(--rule); background: repeating-conic-gradient(rgb(120 110 95 / 0.09) 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
+.signaturePreview button { min-height: 40px; }
+.personalExport { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; margin-top: 20px; }
+.personalExport p { min-width: 0; margin: 0; color: var(--muted); font-size: 16px; line-height: 1.5; }
+.personalHint { color: var(--muted); font-size: 16px; }
 .root .editorialShare :global(button.card-save-button) { position: relative; top: auto; right: auto; width: 46px; height: 46px; min-height: 46px; padding: 0; opacity: 1; pointer-events: auto; }
 :global(.dark) .editorialCard, :global([data-theme="dark"]) .editorialCard { background: rgb(255 245 220 / 0.025); }
 :global(.dark) .root, :global([data-theme="dark"]) .root { --paper: #211d18; --ink: #eadcc6; --muted: #baa98f; --rule: #605140; --accent: #c38a68; }
@@ -109,6 +129,10 @@
   .dateNavActions { grid-template-columns: 80px 100px; width: auto; }
   .carouselLayout { grid-template-columns: minmax(0, 1fr) minmax(240px, 0.7fr); gap: 48px; }
   .styles { max-width: 520px; }
+  .personalFields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .personalFields .personalBody { grid-column: 1 / -1; }
+  .personalFields > .signatureUpload { grid-column: 1 / -1; }
+  .personalExport { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .caption { min-height: 410px; }
   .actions > button { flex-grow: 0; }
   .exportArea .actions > button { flex-grow: 1; }

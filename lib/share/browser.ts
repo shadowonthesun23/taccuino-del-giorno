@@ -23,6 +23,7 @@ export async function prepareShareImages(response: Response, request: ShareImage
   if (!manifest.pages?.length || manifest.type !== request.payload.type || manifest.format !== request.options.format
     || manifest.imageFormat !== (request.options.imageFormat ?? 'jpeg')
     || manifest.theme !== request.options.theme || manifest.composition !== request.options.composition
+    || manifest.bodyFontSize !== request.options.bodyFontSize
     || manifest.quoteVariant !== request.options.quoteVariant) {
     throw new Error('Risposta Share non coerente con le opzioni selezionate.');
   }

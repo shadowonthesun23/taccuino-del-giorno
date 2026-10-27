@@ -11,6 +11,28 @@ import { prepareShareArtwork } from './artwork.server.ts';
 import { getDefaultShareCardStyle, resolveShareCardStyle } from './card-style.ts';
 import { layoutPoemReveal } from './poem-reveal.server.ts';
 
+function splitPersonalTextUnits(units: ReturnType<typeof getShareTextUnits>, width: number, fontSize: number) {
+  const maxCharacters = Math.max(14, Math.floor(width / (fontSize * 0.52)));
+  return units.flatMap(unit => {
+    if (!unit.text.trim()) return [unit];
+    const lines: string[] = [];
+    let line = '';
+    for (const word of unit.text.trim().split(/\s+/u)) {
+      const pieces = word.length > maxCharacters
+        ? Array.from({ length: Math.ceil(word.length / maxCharacters) }, (_, index) => word.slice(index * maxCharacters, (index + 1) * maxCharacters))
+        : [word];
+      for (const piece of pieces) {
+        if (line && line.length + piece.length + 1 > maxCharacters) {
+          lines.push(line);
+          line = piece;
+        } else line = line ? `${line} ${piece}` : piece;
+      }
+    }
+    if (line) lines.push(line);
+    return lines.map((text, index) => ({ ...unit, id: `${unit.id}-part-${index + 1}`, text, raw: text }));
+  });
+}
+
 export { assertSharePageBounds } from './renderer.server.ts';
 
 export async function layoutPoemShare(
@@ -21,11 +43,22 @@ export async function layoutPoemShare(
   if (!payload.body.trim()) throw new ShareLayoutError('Il testo editoriale della poesia è vuoto.');
   const canvas = getShareFrame({ format: options.format, theme: options.theme,
     ...(options.imageFormat ? { imageFormat: options.imageFormat } : {}) });
-  const units = getShareTextUnits(payload.body, 'verse');
+  const sourceUnits = getShareTextUnits(payload.body, 'verse');
+  const personalTypography = options.bodyFontSize ? { bodySize: options.bodyFontSize } : undefined;
+  const bodyUnits = payload.personal && options.bodyFontSize
+    ? splitPersonalTextUnits(sourceUnits, canvas.contentWidth, options.bodyFontSize)
+    : sourceUnits;
+  const units = payload.personalSignature ? [...bodyUnits, {
+    id: 'personal-signature', kind: 'signature' as const,
+    stanza: (bodyUnits.at(-1)?.stanza ?? 0) + 1,
+    text: payload.personalSignature.type === 'text' ? payload.personalSignature.text : '',
+    raw: '',
+    ...(payload.personalSignature.type === 'image' ? { imageDataUrl: payload.personalSignature.imageDataUrl } : {}),
+  }] : bodyUnits;
   const measured = await measureShareDocument(canvas, assets, [
     PoemShareHeader(payload, canvas.contentWidth, options.theme, options.format, 1, 2),
     PoemShareFooter(payload, canvas.contentWidth, options.theme, getShareSeal(assets, options), options.format),
-    ...units.map(unit => PoemShareLine(unit, canvas.contentWidth, options.theme)),
+    ...units.map(unit => PoemShareLine(unit, canvas.contentWidth, options.theme, personalTypography)),
   ], SHARE_TYPE.body * SHARE_TYPE.bodyLineHeight);
   const { heights } = measured;
   let frame = measured.frame;
@@ -47,6 +80,7 @@ export async function layoutPoemShare(
   const base: PoemShareLayout = {
     ...frame, noteHeadingHeight: 0,
     pages,
+    ...(options.bodyFontSize ? { bodyFontSize: options.bodyFontSize } : {}),
   };
   const style = options.cardStyle === undefined
     ? payload.shareStyles ? getDefaultShareCardStyle(payload) : payload.shareReveal ? 'material' : 'base'

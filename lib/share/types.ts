@@ -22,6 +22,11 @@ export interface ShareEditorialPayload {
 
 export interface PoemSharePayload extends ShareEditorialPayload {
   type: 'poem';
+  /** Personal Social text uses the shared export template without editorial lookup data. */
+  personal?: true;
+  hideHeading?: true;
+  personalEyebrow?: { text: string; font: 'display' | 'editorial' | 'mono'; fontSize: number; hidden?: true };
+  personalSignature?: { type: 'text'; text: string } | { type: 'image'; imageDataUrl: string };
   author: string;
   note?: string;
   artwork?: ShareArtwork;
@@ -100,6 +105,8 @@ export interface ShareRenderOptions {
   format: ShareFormat;
   theme: ShareTheme;
   imageFormat?: ShareImageFormat;
+  /** User-selected body size for a personal text export. */
+  bodyFontSize?: number;
 }
 
 export interface ShareCardRenderOptions extends ShareRenderOptions {
@@ -119,9 +126,10 @@ export interface ShareSafeArea {
 
 export interface ShareTextUnit {
   id: string;
-  kind: 'verse' | 'note';
+  kind: 'verse' | 'note' | 'signature';
   stanza: number;
   text: string;
+  imageDataUrl?: string;
   /** Exact original characters, including the original newline sequence. */
   raw: string;
 }
@@ -161,6 +169,7 @@ export interface PoemShareTypography { titleSize: number; authorSize: number; bo
 
 export interface PoemShareLayout extends ShareDocumentLayout<PoemSharePage> {
   noteHeadingHeight: number;
+  bodyFontSize?: number;
   /** Compact continuation header, with the same reading column and template footer. */
   continuationFrame?: ShareLayoutFrame;
   /** First-page typography and the illustrated background shared by all pages. */

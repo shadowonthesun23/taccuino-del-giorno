@@ -13,8 +13,12 @@ import styles from './ShareDialog.module.css';
 
 const ShareDialog = dynamic(() => import('./ShareDialog'), { ssr: false });
 
-export function ShareButton({ type, data, date, isDark, lingua, saintMedia, poemMedia }: {
-  type: HomeShareType; data: DatiTaccuino; date: string; isDark: boolean; lingua: LanguageCode;
+export function ShareButton({ type, data, payload: customPayload, date, isDark, lingua, saintMedia, poemMedia, personalBodyFontSize, triggerLabel, triggerClassName, triggerDisabled = false }: {
+  type: HomeShareType; data?: DatiTaccuino; payload?: SharePayload; date: string; isDark: boolean; lingua: LanguageCode;
+  personalBodyFontSize?: number;
+  triggerLabel?: string;
+  triggerClassName?: string;
+  triggerDisabled?: boolean;
   saintMedia?: SaintShareMedia;
   poemMedia?: PoemShareMedia;
 }) {
@@ -27,16 +31,18 @@ export function ShareButton({ type, data, date, isDark, lingua, saintMedia, poem
     const url = getHomeShareUrl(date, type);
     const preferences = getSharePreferences(theme);
     rememberSharePreferences(preferences);
-    setSession({ payload: createHomeSharePayload(type, data, { date, url, saintMedia, poemMedia }), preferences });
+    const payload = customPayload ?? (data ? createHomeSharePayload(type, data, { date, url, saintMedia, poemMedia }) : null);
+    if (payload) setSession({ payload, preferences });
   }
   return <>
     <button ref={triggerRef} type="button" data-export-ignore data-share-trigger={type}
-      className={`card-save-button notebook-action notebook-action-compact notebook-action-icon ${isDark ? 'is-dark' : ''} ${styles.trigger}`}
-      aria-label={t('share', lingua)} data-label={t('share', lingua)}
-      aria-haspopup="dialog" aria-controls={session ? id : undefined} aria-expanded={!!session} onClick={open}>
-      <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+      className={`card-save-button notebook-action notebook-action-compact notebook-action-icon ${isDark ? 'is-dark' : ''} ${styles.trigger} ${triggerClassName ?? ''}`}
+      aria-label={triggerLabel ?? t('share', lingua)} data-label={triggerLabel ?? t('share', lingua)}
+      aria-haspopup="dialog" aria-controls={session ? id : undefined} aria-expanded={!!session} disabled={triggerDisabled} onClick={open}>
+      <Share2 className="w-3.5 h-3.5" aria-hidden="true" />{triggerLabel ? <span>{triggerLabel}</span> : null}
     </button>
     {session && <ShareDialog id={id} payload={session.payload} initialPreferences={session.preferences}
+      {...(session.payload.type === 'poem' && session.payload.personal && personalBodyFontSize ? { personalBodyFontSize } : {})}
       homeTheme={isDark ? 'dark' : 'light'} lingua={lingua} triggerRef={triggerRef} onClose={close} />}
   </>;
 }

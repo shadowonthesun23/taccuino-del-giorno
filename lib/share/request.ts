@@ -13,6 +13,7 @@ import { normalizeQuotePortraitPosition, QUOTE_SIGNATURE_MAX_DATA_URL_LENGTH, sa
 export const MAX_SHARE_REQUEST_BYTES = 800_000;
 const MAX_QUOTE_PORTRAIT_REQUEST_BYTES = MAX_SHARE_REQUEST_BYTES + QUOTE_SIGNATURE_MAX_DATA_URL_LENGTH;
 const MAX_TEXT_LENGTH = 16_000;
+const MAX_PERSONAL_SIGNATURE_DATA_URL_LENGTH = 200_000;
 
 export class ShareRequestError extends Error {
   status: number;
@@ -74,6 +75,43 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
   if (options.cardStyle !== undefined && (!['saint', 'poem'].includes(String(data.type)) || !['base', 'classic', 'material'].includes(String(options.cardStyle)))) {
     throw new ShareRequestError('Stile Share non valido.');
   }
+  if (data.personal !== undefined && (data.type !== 'poem' || data.personal !== true)) throw new ShareRequestError('Contenuto personale Share non valido.');
+  if (data.hideHeading !== undefined && (data.personal !== true || data.hideHeading !== true)) throw new ShareRequestError('Intestazione personale Share non valida.');
+  let personalEyebrow: NonNullable<Extract<SharePayload, { type: 'poem' }>['personalEyebrow']> | undefined;
+  if (data.personalEyebrow !== undefined) {
+    if (data.personal !== true) throw new ShareRequestError('Etichetta personale Share non valida.');
+    const eyebrow = record(data.personalEyebrow);
+    if (!['display', 'editorial', 'mono'].includes(String(eyebrow.font))
+      || typeof eyebrow.fontSize !== 'number' || !Number.isInteger(eyebrow.fontSize) || eyebrow.fontSize < 10 || eyebrow.fontSize > 48
+      || (eyebrow.hidden !== undefined && typeof eyebrow.hidden !== 'boolean')) {
+      throw new ShareRequestError('Stile dell’etichetta personale non valido.');
+    }
+    personalEyebrow = {
+      text: text(eyebrow.text, 'eyebrowText', 100),
+      font: eyebrow.font as 'display' | 'editorial' | 'mono',
+      fontSize: eyebrow.fontSize,
+      ...(eyebrow.hidden === true ? { hidden: true } : {}),
+    };
+  }
+  let personalSignature: { type: 'text'; text: string } | { type: 'image'; imageDataUrl: string } | undefined;
+  if (data.personalSignature !== undefined) {
+    if (data.personal !== true) throw new ShareRequestError('Firma personale Share non valida.');
+    const signature = record(data.personalSignature);
+    if (signature.type === 'text') {
+      personalSignature = { type: 'text', text: text(signature.text, 'signatureText', 300, true) };
+    } else if (signature.type === 'image') {
+      const imageDataUrl = text(signature.imageDataUrl, 'signatureImage', MAX_PERSONAL_SIGNATURE_DATA_URL_LENGTH, true);
+      if (!/^data:image\/(?:png|webp);base64,[A-Za-z0-9+/]+={0,2}$/u.test(imageDataUrl)) {
+        throw new ShareRequestError('La firma deve essere un PNG o WebP trasparente.');
+      }
+      personalSignature = { type: 'image', imageDataUrl };
+    } else throw new ShareRequestError('Tipo di firma personale non supportato.');
+  }
+  if (options.bodyFontSize !== undefined && (data.type !== 'poem' || data.personal !== true
+    || typeof options.bodyFontSize !== 'number' || !Number.isInteger(options.bodyFontSize)
+    || options.bodyFontSize < 22 || options.bodyFontSize > 56)) {
+    throw new ShareRequestError('Grandezza del testo personale non valida.');
+  }
   const date = text(data.date, 'date', 10, true);
   try { formatShareDate(date); } catch { throw new ShareRequestError('Data Share non valida.'); }
   const submittedUrl = text(data.url, 'url', 2_048, true);
@@ -121,7 +159,11 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
     };
     if (data.type === 'poem') {
       const artwork = parseShareArtwork(data.artwork);
-      payload = { ...editorial, type: 'poem', author: text(data.author, 'author', 300, true),
+      payload = { ...editorial, type: 'poem', author: text(data.author, 'author', 300, data.personal !== true),
+        ...(data.personal === true ? { personal: true as const } : {}),
+        ...(data.hideHeading === true ? { hideHeading: true as const } : {}),
+        ...(personalEyebrow ? { personalEyebrow } : {}),
+        ...(personalSignature ? { personalSignature } : {}),
         ...(artwork ? { artwork } : {}),
         ...(data.shareReveal !== undefined ? { shareReveal: normalizeShareReveal(data.shareReveal) } : {}),
         ...(data.shareStyles !== undefined ? { shareStyles: normalizeShareCardStyleConfig(record(data.shareStyles)) } : {}) };
@@ -137,6 +179,7 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
       imageFormat: imageFormat as 'jpeg' | 'png',
       ...(isSharePalette(options.palette) ? { palette: options.palette } : {}),
       ...(isShareTexture(options.texture) ? { texture: options.texture } : {}),
+      ...(typeof options.bodyFontSize === 'number' ? { bodyFontSize: options.bodyFontSize } : {}),
       ...(data.type === 'quote' ? { composition: options.composition as 'editorial' | 'signature' } : {}),
       ...(data.type === 'quote' && options.quoteVariant !== undefined ? { quoteVariant: options.quoteVariant as QuoteShareVariant } : {}),
       ...(portraitPosition ? { portraitPosition } : {}),
