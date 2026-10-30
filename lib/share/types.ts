@@ -25,6 +25,7 @@ export interface PoemSharePayload extends ShareEditorialPayload {
   /** Personal Social text uses the shared export template without editorial lookup data. */
   personal?: true;
   hideHeading?: true;
+  hideFooterDate?: true;
   personalEyebrow?: { text: string; font: 'display' | 'editorial' | 'mono'; fontSize: number; hidden?: true };
   personalSignature?: { type: 'text'; text: string } | { type: 'image'; imageDataUrl: string };
   author: string;

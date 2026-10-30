@@ -77,6 +77,7 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
   }
   if (data.personal !== undefined && (data.type !== 'poem' || data.personal !== true)) throw new ShareRequestError('Contenuto personale Share non valido.');
   if (data.hideHeading !== undefined && (data.personal !== true || data.hideHeading !== true)) throw new ShareRequestError('Intestazione personale Share non valida.');
+  if (data.hideFooterDate !== undefined && (data.personal !== true || data.hideFooterDate !== true)) throw new ShareRequestError('Impostazione della data nel footer non valida.');
   let personalEyebrow: NonNullable<Extract<SharePayload, { type: 'poem' }>['personalEyebrow']> | undefined;
   if (data.personalEyebrow !== undefined) {
     if (data.personal !== true) throw new ShareRequestError('Etichetta personale Share non valida.');
@@ -162,6 +163,7 @@ export function parseShareImageRequest(input: unknown): ShareImageRequest {
       payload = { ...editorial, type: 'poem', author: text(data.author, 'author', 300, data.personal !== true),
         ...(data.personal === true ? { personal: true as const } : {}),
         ...(data.hideHeading === true ? { hideHeading: true as const } : {}),
+        ...(data.hideFooterDate === true ? { hideFooterDate: true as const } : {}),
         ...(personalEyebrow ? { personalEyebrow } : {}),
         ...(personalSignature ? { personalSignature } : {}),
         ...(artwork ? { artwork } : {}),

@@ -7,7 +7,7 @@ import type { ShareEditorialPayload, ShareFormat, ShareTheme } from '../../lib/s
 
 const column: CSSProperties = { display: 'flex', flexDirection: 'column', flexShrink: 0 };
 
-export function ShareDocumentFooter(payload: Pick<ShareEditorialPayload, 'source' | 'date' | 'url'>, width: number, theme: ShareTheme, sealDataUrl: string, format: ShareFormat) {
+export function ShareDocumentFooter(payload: Pick<ShareEditorialPayload, 'source' | 'date' | 'url'> & { hideFooterDate?: boolean }, width: number, theme: ShareTheme, sealDataUrl: string, format: ShareFormat) {
   const palette = getRenderPalette(theme);
   const metadata: CSSProperties = {
     display: 'flex', fontFamily: SHARE_FONTS.mono, fontSize: SHARE_TYPE.metadata,
@@ -27,11 +27,11 @@ export function ShareDocumentFooter(payload: Pick<ShareEditorialPayload, 'source
           display: 'flex', fontFamily: SHARE_FONTS.editorial, fontSize: 27,
           fontStyle: 'italic', lineHeight: 1.3, color: palette.ink,
         } }, 'Il giorno da custodire'),
-        h('div', { 'data-share-box': 'date', style: {
+        !payload.hideFooterDate ? h('div', { 'data-share-box': 'date', style: {
           ...metadata, width: leftWidth, marginTop: 8, fontSize: SHARE_TYPE.date[format],
           // Keep the existing measured row height: only the date glyphs grow.
           lineHeight: `${SHARE_TYPE.metadata * SHARE_TYPE.metadataLineHeight}px`,
-        } }, formatShareDate(payload.date)),
+        } }, formatShareDate(payload.date)) : null,
         h('div', { 'data-share-box': 'url', style: { ...metadata, width: leftWidth } }, getCanonicalBaseUrl()),
       ),
       h('div', { 'data-share-box': 'seal', style: {
