@@ -48,7 +48,10 @@ export async function measureShareDocument(
     return measured;
   };
   const headerHeight = measuredHeight('header');
-  const footerHeight = measuredHeight('footer');
+  // Satori can round nested footer rows up by one pixel between measurement
+  // and final rasterization. Reserve two extra Story pixels so the footer
+  // (especially the seal, which reaches its lower edge) stays in the safe area.
+  const footerHeight = measuredHeight('footer') + (frame.format === 'story' ? 2 : 0);
   const bodyTop = frame.safeArea.top + headerHeight + SHARE_SPACE.headerGap;
   const footerTop = frame.height - frame.safeArea.bottom - footerHeight;
   const bodyCapacity = footerTop - SHARE_SPACE.footerGap - bodyTop;
