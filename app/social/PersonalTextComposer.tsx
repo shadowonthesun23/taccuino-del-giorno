@@ -16,6 +16,7 @@ export default function PersonalTextComposer({ isDark, date }: { isDark: boolean
   const [kind, setKind] = useState<PersonalKind>('citazione');
   const [fontSize, setFontSize] = useState(40);
   const [hideHeading, setHideHeading] = useState(false);
+  const [hideHeadingAuthor, setHideHeadingAuthor] = useState(false);
   const [hideFooterDate, setHideFooterDate] = useState(false);
   const [showEyebrow, setShowEyebrow] = useState(true);
   const [eyebrowText, setEyebrowText] = useState('');
@@ -33,6 +34,7 @@ export default function PersonalTextComposer({ isDark, date }: { isDark: boolean
     body: text.trim(),
     source: '',
     ...(hideHeading ? { hideHeading: true as const } : {}),
+    ...(hideHeadingAuthor ? { hideHeadingAuthor: true as const } : {}),
     ...(hideFooterDate ? { hideFooterDate: true as const } : {}),
     personalEyebrow: {
       text: eyebrowText.trim() || (kind === 'poesia' ? 'Poesia personale' : 'Testo personale'),
@@ -45,7 +47,7 @@ export default function PersonalTextComposer({ isDark, date }: { isDark: boolean
     date,
     url: getPublicShareUrl('poem', date),
     seal: 'editorial' as const,
-  }), [author, date, eyebrowFont, eyebrowSize, eyebrowText, hideFooterDate, hideHeading, kind, signatureImage, signatureMode, showEyebrow, text, title]);
+  }), [author, date, eyebrowFont, eyebrowSize, eyebrowText, hideFooterDate, hideHeading, hideHeadingAuthor, kind, signatureImage, signatureMode, showEyebrow, text, title]);
 
   async function uploadSignature(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -76,6 +78,7 @@ export default function PersonalTextComposer({ isDark, date }: { isDark: boolean
       <label className={styles.personalBody}>Il tuo testo<textarea value={text} maxLength={16000} rows={7} onChange={event => setText(event.target.value)} placeholder="Scrivi o incolla qui il tuo testo…" /></label>
       <label>Firma o autore<input value={author} maxLength={160} onChange={event => setAuthor(event.target.value)} placeholder="Facoltativo" /></label>
       <label className={styles.personalHeadingToggle}><input type="checkbox" checked={hideHeading} onChange={event => setHideHeading(event.target.checked)} />Nascondi titolo e autore in alto</label>
+      <label className={styles.personalHeadingToggle}><input type="checkbox" checked={hideHeadingAuthor} disabled={hideHeading} onChange={event => setHideHeadingAuthor(event.target.checked)} />Nascondi la firma sotto il titolo</label>
       <label className={styles.personalHeadingToggle}><input type="checkbox" checked={hideFooterDate} onChange={event => setHideFooterDate(event.target.checked)} />Nascondi la data nel footer</label>
       <label className={styles.personalHeadingToggle}><input type="checkbox" checked={showEyebrow} onChange={event => setShowEyebrow(event.target.checked)} />Mostra l’etichetta in alto</label>
       <label>Testo dell’etichetta<input value={eyebrowText} maxLength={100} disabled={!showEyebrow} onChange={event => setEyebrowText(event.target.value)} placeholder={kind === 'poesia' ? 'Poesia personale' : 'Testo personale'} /></label>

@@ -35,14 +35,14 @@ export function PoemShareHeader(payload: PoemSharePayload, width: number, theme:
       fontWeight: 400, lineHeight: continuation ? 1.3 : 1.5,
       whiteSpace: 'pre-wrap', wordBreak: typography ? 'normal' : 'break-word',
     } }, payload.title || payload.label) : null,
-    !payload.hideHeading ? h('div', { 'data-share-box': 'author', style: {
+    !payload.hideHeading && !payload.hideHeadingAuthor ? h('div', { 'data-share-box': 'author', style: {
       display: 'flex', width, fontFamily: payload.personal ? SHARE_FONTS.display : SHARE_FONTS.editorial,
       fontSize: continuation ? Math.min(26, typography?.authorSize ?? 26) : typography?.authorSize ?? SHARE_TYPE.author[format],
       fontWeight: 400, fontStyle: 'normal', color: palette.ink,
       lineHeight: 1.25, paddingTop: continuation ? 0 : 6, paddingBottom: continuation ? 0 : 4,
       whiteSpace: 'pre-wrap', wordBreak: typography ? 'normal' : 'break-word',
     } }, payload.author) : null,
-    !payload.hideHeading ? h('div', { 'data-share-box': 'author-rule', style: { width: 64, height: 3, backgroundColor: palette.accent, marginTop: 6 } }) : null,
+    !payload.hideHeading && !payload.hideHeadingAuthor ? h('div', { 'data-share-box': 'author-rule', style: { width: 64, height: 3, backgroundColor: palette.accent, marginTop: 6 } }) : null,
   );
 }
 
