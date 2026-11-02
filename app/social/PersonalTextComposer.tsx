@@ -6,6 +6,7 @@ import { getPublicShareUrl } from '@/lib/public-urls';
 import { readEditorialImageFile } from '@/lib/editorial-image-upload';
 import { QUOTE_SIGNATURE_MAX_DATA_URL_LENGTH } from '@/lib/share/quote-portrait';
 import styles from './social.module.css';
+import NotionCitationPicker, { type NotionCitation } from './NotionCitationPicker';
 
 type PersonalKind = 'citazione' | 'poesia';
 
@@ -13,6 +14,7 @@ export default function PersonalTextComposer({ isDark, date }: { isDark: boolean
   const [title, setTitle] = useState('Un pensiero da custodire');
   const [text, setText] = useState('');
   const [author, setAuthor] = useState('');
+  const [source, setSource] = useState('');
   const [kind, setKind] = useState<PersonalKind>('citazione');
   const [fontSize, setFontSize] = useState(40);
   const [hideHeading, setHideHeading] = useState(false);
@@ -32,7 +34,7 @@ export default function PersonalTextComposer({ isDark, date }: { isDark: boolean
     title: title.trim(),
     author: author.trim(),
     body: text.trim(),
-    source: '',
+    source: source.trim(),
     ...(hideHeading ? { hideHeading: true as const } : {}),
     ...(hideHeadingAuthor ? { hideHeadingAuthor: true as const } : {}),
     ...(hideFooterDate ? { hideFooterDate: true as const } : {}),
@@ -47,7 +49,15 @@ export default function PersonalTextComposer({ isDark, date }: { isDark: boolean
     date,
     url: getPublicShareUrl('poem', date),
     seal: 'editorial' as const,
-  }), [author, date, eyebrowFont, eyebrowSize, eyebrowText, hideFooterDate, hideHeading, hideHeadingAuthor, kind, signatureImage, signatureMode, showEyebrow, text, title]);
+  }), [author, date, eyebrowFont, eyebrowSize, eyebrowText, hideFooterDate, hideHeading, hideHeadingAuthor, kind, signatureImage, signatureMode, showEyebrow, source, text, title]);
+
+  function importCitation(citation: NotionCitation) {
+    setTitle(citation.title.slice(0, 100));
+    setAuthor(citation.author.slice(0, 160));
+    setText(citation.quote.slice(0, 16_000));
+    setSource(citation.source.slice(0, 1_000));
+    setKind('citazione');
+  }
 
   async function uploadSignature(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -71,12 +81,14 @@ export default function PersonalTextComposer({ isDark, date }: { isDark: boolean
 
   return <section className={styles.personalComposer} aria-labelledby="personal-text-heading">
     <div className={styles.editorialIntro}><h2 id="personal-text-heading">I miei testi</h2><p>Componi una citazione, una poesia o un pensiero e scaricalo in Post o Story.</p></div>
+    <NotionCitationPicker onSelect={importCitation} />
     <div className={styles.personalFields}>
       <label>Tipo di card<select value={kind} onChange={event => setKind(event.target.value as PersonalKind)}><option value="citazione">Citazione</option><option value="poesia">Poesia / testo libero</option></select></label>
       <label>Titolo<input value={title} maxLength={100} onChange={event => setTitle(event.target.value)} placeholder="Un pensiero da custodire" /></label>
       <label className={styles.personalSize}>Grandezza del testo <output>{fontSize} px</output><input type="range" min="22" max="56" step="1" value={fontSize} onChange={event => setFontSize(Number(event.target.value))} /></label>
       <label className={styles.personalBody}>Il tuo testo<textarea value={text} maxLength={16000} rows={7} onChange={event => setText(event.target.value)} placeholder="Scrivi o incolla qui il tuo testo…" /></label>
       <label>Firma o autore<input value={author} maxLength={160} onChange={event => setAuthor(event.target.value)} placeholder="Facoltativo" /></label>
+      <label>Fonte / riferimento<input value={source} maxLength={1000} onChange={event => setSource(event.target.value)} placeholder="Facoltativa" /></label>
       <label className={styles.personalHeadingToggle}><input type="checkbox" checked={hideHeading} onChange={event => setHideHeading(event.target.checked)} />Nascondi titolo e autore in alto</label>
       <label className={styles.personalHeadingToggle}><input type="checkbox" checked={hideHeadingAuthor} disabled={hideHeading} onChange={event => setHideHeadingAuthor(event.target.checked)} />Nascondi la firma sotto il titolo</label>
       <label className={styles.personalHeadingToggle}><input type="checkbox" checked={hideFooterDate} onChange={event => setHideFooterDate(event.target.checked)} />Nascondi la data nel footer</label>
