@@ -100,24 +100,39 @@
 .personalComposer { margin-top: 42px; padding-top: 28px; border-top: 1px solid var(--rule); }
 .notionImport { margin-top: 18px; }
 .root .notionTrigger { min-height: 44px; border-color: var(--accent); color: var(--accent); }
-.notionPicker { display: grid; gap: 14px; margin-top: 12px; padding: 16px; border: 1px solid var(--rule); background: rgb(255 253 244 / 0.22); box-shadow: 0 5px 18px rgb(47 35 20 / 0.05); }
+.notionPicker { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; padding: 18px; border: 1px solid var(--rule); border-radius: 4px; background: rgb(255 253 244 / 0.35); box-shadow: 0 5px 18px rgb(47 35 20 / 0.05); }
+.notionHead { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: baseline; justify-content: space-between; }
+.notionHead h3 { margin: 0 0 4px; font-size: 24px; font-weight: normal; }
+.notionCount { flex: none; color: var(--accent); font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase; }
 .notionIntro, .notionStatus, .notionError { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
 .notionSearch { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 9px; align-items: end; }
 .notionSearchLabel { grid-column: 1 / -1; color: var(--muted); font-size: 14px; }
-.notionSearch > input[type="search"] { width: 100%; min-width: 0; min-height: 44px; padding: 9px 11px; border: 1px solid var(--rule); border-radius: 3px; color: var(--ink); background: rgb(255 253 244 / 0.35); font-size: 16px; }
-.notionFavorites { grid-column: 1 / -1; display: flex; gap: 9px; align-items: center; color: var(--ink); font-size: 15px; }
+.notionSearch > input[type="search"] { width: 100%; min-width: 0; min-height: 44px; padding: 9px 11px; border: 1px solid var(--rule); border-radius: 3px; color: var(--ink); background: rgb(255 253 244 / 0.5); font-size: 16px; }
+.notionSearch > button { min-width: 84px; }
+.notionFilters { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.notionFavorites { display: flex; gap: 9px; align-items: center; color: var(--ink); font-size: 15px; }
 .notionFavorites input { flex: 0 0 20px; width: 20px; height: 20px; accent-color: var(--accent); }
-.notionSearch button { min-width: 84px; }
-.notionResults { display: grid; max-height: min(48vh, 480px); overflow: auto; overscroll-behavior: contain; border-top: 1px solid var(--rule); }
-.root .notionResult { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; min-height: 68px; padding: 12px 6px; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; text-align: left; }
-.root .notionResult:hover { background: rgb(115 94 59 / 0.07); }
-.notionResultIndex { padding-top: 2px; color: var(--accent); font-size: 13px; }
-.notionResultCopy { display: grid; min-width: 0; gap: 3px; }
-.notionResultCopy strong { color: var(--ink); font-size: 17px; font-weight: normal; }
-.notionResultMeta { color: var(--muted); font-size: 13px; }
-.notionResultQuote { display: -webkit-box; overflow: hidden; color: var(--ink); font-size: 15px; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.notionTagFilter { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 15px; }
+.notionTagFilter select { min-height: 40px; padding: 6px 8px; border: 1px solid var(--rule); border-radius: 3px; color: var(--ink); background: rgb(255 253 244 / 0.5); font: inherit; font-size: 15px; }
+.root .notionClear { min-height: 40px; padding: 6px 12px; font-size: 15px; }
+.notionSelected { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin: 0; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 4px; background: rgb(138 73 51 / 0.08); color: var(--ink); font-size: 15px; line-height: 1.45; }
+.root .notionSelected button { flex: none; min-height: 40px; padding: 6px 14px; border-color: var(--accent); color: var(--accent); font-size: 15px; }
+.notionResults { display: flex; flex-direction: column; gap: 10px; max-height: min(56vh, 560px); margin: 0; padding: 2px 4px 2px 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; scrollbar-gutter: stable; }
+.notionResultItem { flex: 0 0 auto; }
+.root .notionResult { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 100%; height: auto; min-height: 0; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 4px; background: rgb(255 253 244 / 0.45); text-align: left; }
+.root .notionResult:hover { border-color: var(--accent); background: rgb(255 253 244 / 0.75); }
+.root .notionResultSelected { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); background: rgb(138 73 51 / 0.07); }
+.notionResultTop { display: flex; gap: 8px; align-items: baseline; }
+.notionResultTitle { flex: 1 1 auto; min-width: 0; color: var(--muted); font-size: 13px; letter-spacing: 0.05em; text-transform: uppercase; overflow-wrap: anywhere; }
+.notionFavorite { flex: none; color: var(--accent); font-size: 15px; }
+.notionChosen { flex: none; color: var(--accent); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+.notionResultQuote { display: -webkit-box; overflow: hidden; color: var(--ink); font-size: 18px; font-style: italic; line-height: 1.45; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.notionResultMeta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.notionResultMeta strong { color: var(--ink); font-weight: normal; }
+.notionTags { display: flex; flex-wrap: wrap; gap: 6px; }
+.notionTag { padding: 2px 9px; border: 1px solid var(--rule); border-radius: 999px; color: var(--muted); font-size: 12px; }
 .notionError { color: var(--accent); }
-.root .notionLoadMore { justify-self: center; min-height: 44px; }
+.root .notionLoadMore { align-self: center; min-height: 44px; }
 .personalFields { display: grid; grid-template-columns: 1fr; gap: 14px; margin: 18px 0 24px; }
 .personalFields label { display: grid; gap: 6px; color: var(--muted); font-size: 15px; }
 .personalFields :is(input, textarea, select) { width: 100%; min-width: 0; border: 1px solid var(--rule); border-radius: 3px; padding: 12px; color: var(--ink); background: rgb(255 253 244 / 0.35); font-size: 17px; line-height: 1.5; }
