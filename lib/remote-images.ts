@@ -1,5 +1,6 @@
 const TRUSTED_IMAGE_HOST_SUFFIXES = [
   'qpfgsfnfyyegeplkdacr.supabase.co',
+  'xvbydgrauyntuqzrbnhs.supabase.co',
   'artic.edu',
   'clevelandart.org',
   'metmuseum.org',
