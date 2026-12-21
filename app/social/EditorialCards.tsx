@@ -6,7 +6,6 @@ import { useTheme } from '@/app/components/ThemeProvider';
 import { getEditorialPoemMedia } from '@/lib/editorial-media';
 import type { InstagramDay } from '@/lib/social/instagram';
 import type { ReadingMedia, SaintArtworkResult } from '@/lib/types';
-import PersonalTextComposer from './PersonalTextComposer';
 import styles from './social.module.css';
 
 export default function EditorialCards({ day }: { day: InstagramDay }) {
@@ -62,6 +61,5 @@ export default function EditorialCards({ day }: { day: InstagramDay }) {
         </div>
       </article>)}
     </div>
-    <PersonalTextComposer isDark={isDark} date={day.date} />
   </section>;
 }

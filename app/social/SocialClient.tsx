@@ -14,6 +14,8 @@ import InstagramCarousel from './InstagramCarousel';
 import InstagramCaption from './InstagramCaption';
 import InstagramStory from './InstagramStory';
 import EditorialCards from './EditorialCards';
+import PersonalTextComposer from './PersonalTextComposer';
+import { useTheme } from '@/app/components/ThemeProvider';
 import styles from './social.module.css';
 
 function adjacentDate(date: string, delta: number) {
@@ -28,7 +30,8 @@ export default function SocialClient({ initialDate }: { initialDate: string }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [retry, setRetry] = useState(0);
-  const [section, setSection] = useState<'artwork' | 'cards'>('artwork');
+  const [section, setSection] = useState<'artwork' | 'cards' | 'quotes'>('artwork');
+  const { isDark } = useTheme();
 
   useEffect(() => {
     markSocialClientMounted();
@@ -82,13 +85,15 @@ export default function SocialClient({ initialDate }: { initialDate: string }) {
     <nav className={styles.sectionNav} aria-label="Sezioni dello studio">
       <button type="button" aria-current={section === 'artwork' ? 'page' : undefined} onClick={() => setSection('artwork')}>Opera del giorno</button>
       <button type="button" aria-current={section === 'cards' ? 'page' : undefined} onClick={() => setSection('cards')}>Card editoriali</button>
+      <button type="button" aria-current={section === 'quotes' ? 'page' : undefined} onClick={() => setSection('quotes')}>Citazioni</button>
     </nav>
-    {loading ? <p id="social-initial-loading" role="status" className={styles.loadState}>Apro la giornata…</p> : null}
+    {section !== 'quotes' && loading ? <p id="social-initial-loading" role="status" className={styles.loadState}>Apro la giornata…</p> : null}
     <div id="social-bootstrap-error" hidden className={styles.error} role="alert" suppressHydrationWarning>
       <p>{SOCIAL_OPEN_ERROR}</p><a href={`/social?data=${date}`}>Riprova</a>
     </div>
-    {error ? <div className={styles.error} role="alert"><p>{error}</p><button type="button" onClick={() => { setLoading(true); setError(''); setRetry((value) => value + 1); }}>Riprova</button></div> : null}
-    {day && day.date === date && !loading ? section === 'artwork'
+    {section !== 'quotes' && error ? <div className={styles.error} role="alert"><p>{error}</p><button type="button" onClick={() => { setLoading(true); setError(''); setRetry((value) => value + 1); }}>Riprova</button></div> : null}
+    {section === 'quotes' ? <PersonalTextComposer isDark={isDark} date={date} />
+      : day && day.date === date && !loading ? section === 'artwork'
       ? <div key={date} id="opera-del-giorno"><InstagramCarousel day={day} /><InstagramCaption day={day} /><InstagramStory key={instagramStoryIdentity(day)} day={day} /></div>
       : <EditorialCards key={date} day={day} /> : null}
   </main>;
