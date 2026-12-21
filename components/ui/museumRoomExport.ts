@@ -206,6 +206,112 @@ async function inlineCssBackground(
   cloneNode.style.setProperty('background-size', resolvedSizes.join(', '));
 }
 
+// html-to-image rasterises the clone through an SVG <foreignObject>; repeating
+// CSS background layers (the museum frame rails) do not paint there at all,
+// in Chromium as well as WebKit — only the no-repeat corners survived, which
+// Antonello saw in his exported room. Replace the frame's background layers
+// with absolutely-positioned <img> tiles in the export clone: images paint
+// reliably in the snapshot, and tiling preserves the rail pattern exactly.
+function layerPositionOffset(token: string | undefined, area: number, tile: number) {
+  if (!token || token === 'left' || token === 'top') return 0;
+  if (token === 'right' || token === 'bottom') return area - tile;
+  if (token === 'center') return (area - tile) / 2;
+  if (token.endsWith('%')) return ((area - tile) * Number.parseFloat(token)) / 100;
+  if (token.endsWith('px')) return Number.parseFloat(token);
+  return 0;
+}
+
+async function replaceFrameBackgroundWithImages(
+  sourceNode: HTMLElement,
+  cloneNode: HTMLElement,
+  cache: Map<string, Promise<string>>,
+) {
+  const computed = window.getComputedStyle(sourceNode);
+  const backgroundImage = computed.getPropertyValue('background-image');
+  if (!backgroundImage.includes('url(')) return false;
+
+  const rect = sourceNode.getBoundingClientRect();
+  const width = rect.width;
+  const height = rect.height;
+  if (!width || !height) return false;
+
+  const imageLayers = splitCssLayers(backgroundImage);
+  const sizeLayers = splitCssLayers(computed.getPropertyValue('background-size'));
+  const positionLayers = splitCssLayers(computed.getPropertyValue('background-position'));
+  const repeatLayers = splitCssLayers(computed.getPropertyValue('background-repeat'));
+
+  const layer = document.createElement('div');
+  layer.setAttribute('aria-hidden', 'true');
+  // Absolutely-positioned children anchor to the padding box, while the
+  // frame backgrounds use background-origin: border-box. Offset the layer
+  // by the border widths so tile coordinates match the border box.
+  const borderTop = Number.parseFloat(computed.borderTopWidth) || 0;
+  const borderRight = Number.parseFloat(computed.borderRightWidth) || 0;
+  const borderBottom = Number.parseFloat(computed.borderBottomWidth) || 0;
+  const borderLeft = Number.parseFloat(computed.borderLeftWidth) || 0;
+  layer.style.cssText = `position:absolute;left:${-borderLeft}px;top:${-borderTop}px;`
+    + `width:${width}px;height:${height}px;overflow:hidden;pointer-events:none;z-index:2;`
+    + `margin-right:${-borderRight}px;margin-bottom:${-borderBottom}px;`;
+
+  // CSS paints the first background layer on top; append in reverse order.
+  for (let index = imageLayers.length - 1; index >= 0; index -= 1) {
+    const urlMatch = imageLayers[index]?.match(/url\((['"]?)(.*?)\1\)/iu);
+    if (!urlMatch) continue;
+    let dataUrlPromise = cache.get(urlMatch[2]);
+    if (!dataUrlPromise) {
+      dataUrlPromise = fetchImageDataUrl(urlMatch[2]);
+      cache.set(urlMatch[2], dataUrlPromise);
+    }
+    const dataUrl = await dataUrlPromise;
+    const intrinsic = await decodeImageSize(dataUrl);
+    const tokens = (sizeLayers[index] ?? 'auto').split(/\s+/u).filter(Boolean);
+    const widthPx = tokens[0]?.endsWith('px') ? Number.parseFloat(tokens[0]) : null;
+    const heightPx = tokens[1]?.endsWith('px') ? Number.parseFloat(tokens[1]) : null;
+    const tileWidth = widthPx ?? (heightPx && intrinsic.height ? (heightPx * intrinsic.width) / intrinsic.height : intrinsic.width);
+    const tileHeight = heightPx ?? (widthPx && intrinsic.width ? (widthPx * intrinsic.height) / intrinsic.width : intrinsic.height);
+    if (!tileWidth || !tileHeight) continue;
+
+    const positionTokens = (positionLayers[index] ?? '0% 0%').split(/\s+/u).filter(Boolean);
+    const startX = layerPositionOffset(positionTokens[0], width, tileWidth);
+    const startY = layerPositionOffset(positionTokens[1], height, tileHeight);
+    const repeat = repeatLayers[index] ?? 'repeat';
+    const repeatX = repeat === 'repeat' || repeat === 'repeat-x';
+    const repeatY = repeat === 'repeat' || repeat === 'repeat-y';
+
+    const xs = [startX];
+    if (repeatX) {
+      for (let x = startX - tileWidth; x > -tileWidth; x -= tileWidth) xs.unshift(x);
+      for (let x = startX + tileWidth; x < width; x += tileWidth) xs.push(x);
+    }
+    const ys = [startY];
+    if (repeatY) {
+      for (let y = startY - tileHeight; y > -tileHeight; y -= tileHeight) ys.unshift(y);
+      for (let y = startY + tileHeight; y < height; y += tileHeight) ys.push(y);
+    }
+
+    for (const y of ys) {
+      for (const x of xs) {
+        const image = document.createElement('img');
+        image.src = dataUrl;
+        image.alt = '';
+        image.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${tileWidth}px;height:${tileHeight}px;max-width:none;pointer-events:none;`;
+        layer.appendChild(image);
+      }
+    }
+  }
+
+  if (!layer.childElementCount) return false;
+  if (window.getComputedStyle(cloneNode).position === 'static') {
+    cloneNode.style.position = 'relative';
+  }
+  cloneNode.style.setProperty('background-image', 'none');
+  cloneNode.appendChild(layer);
+  await Promise.all(
+    Array.from(layer.querySelectorAll('img')).map((image) => waitForImage(image).catch(() => undefined)),
+  );
+  return true;
+}
+
 async function inlineCriticalCssImages(source: HTMLElement, clone: HTMLElement) {
   const cache = new Map<string, Promise<string>>();
   const pairs = [
@@ -221,6 +327,10 @@ async function inlineCriticalCssImages(source: HTMLElement, clone: HTMLElement) 
       const cloneNode = cloneNodes[index];
       if (!cloneNode) return;
       if (property === 'background-image') {
+        if (selector === '.museum-frame-inner'
+          && await replaceFrameBackgroundWithImages(sourceNode, cloneNode, cache)) {
+          return;
+        }
         await inlineCssBackground(sourceNode, cloneNode, cache);
         return;
       }
