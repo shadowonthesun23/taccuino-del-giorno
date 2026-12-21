@@ -138,6 +138,74 @@ async function inlineCssImageUrls(value: string, cache: Map<string, Promise<stri
   );
 }
 
+function splitCssLayers(value: string) {
+  const layers: string[] = [];
+  let depth = 0;
+  let current = '';
+  for (const char of value) {
+    if (char === '(') depth += 1;
+    if (char === ')') depth -= 1;
+    if (char === ',' && depth === 0) {
+      layers.push(current.trim());
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  if (current.trim()) layers.push(current.trim());
+  return layers;
+}
+
+async function decodeImageSize(dataUrl: string) {
+  const image = new Image();
+  image.src = dataUrl;
+  await image.decode().catch(() => undefined);
+  return { width: image.naturalWidth, height: image.naturalHeight };
+}
+
+// html-to-image/WebKit does not paint repeating background layers whose
+// background-size contains `auto` when the image is a data URL (the museum
+// frame rails vanished, only the explicit-size corners survived). Resolve
+// every layer to explicit pixel sizes and copy the background longhands
+// onto the clone so the SVG snapshot paints exactly like the live room.
+async function inlineCssBackground(
+  sourceNode: HTMLElement,
+  cloneNode: HTMLElement,
+  cache: Map<string, Promise<string>>,
+) {
+  const computed = window.getComputedStyle(sourceNode);
+  const backgroundImage = computed.getPropertyValue('background-image');
+  if (!backgroundImage.includes('url(')) return;
+
+  cloneNode.style.setProperty('background-image', await inlineCssImageUrls(backgroundImage, cache));
+  for (const property of ['background-repeat', 'background-position', 'background-origin', 'background-clip']) {
+    cloneNode.style.setProperty(property, computed.getPropertyValue(property));
+  }
+
+  const imageLayers = splitCssLayers(backgroundImage);
+  const sizeLayers = splitCssLayers(computed.getPropertyValue('background-size'));
+  const resolvedSizes = await Promise.all(sizeLayers.map(async (size, index) => {
+    const tokens = size.split(/\s+/u).filter(Boolean);
+    if (!tokens.includes('auto')) return size;
+    const urlMatch = imageLayers[index]?.match(/url\((['"]?)(.*?)\1\)/iu);
+    if (!urlMatch) return size;
+    let dataUrl = cache.get(urlMatch[2]);
+    if (!dataUrl) {
+      dataUrl = fetchImageDataUrl(urlMatch[2]);
+      cache.set(urlMatch[2], dataUrl);
+    }
+    const intrinsic = await decodeImageSize(await dataUrl);
+    if (!intrinsic.width || !intrinsic.height) return size;
+    const [widthToken, heightToken] = tokens;
+    const widthPx = widthToken?.endsWith('px') ? Number.parseFloat(widthToken) : null;
+    const heightPx = heightToken?.endsWith('px') ? Number.parseFloat(heightToken) : null;
+    const width = widthPx ?? (heightPx ? (heightPx * intrinsic.width) / intrinsic.height : intrinsic.width);
+    const height = heightPx ?? (widthPx ? (widthPx * intrinsic.height) / intrinsic.width : intrinsic.height);
+    return `${width}px ${height}px`;
+  }));
+  cloneNode.style.setProperty('background-size', resolvedSizes.join(', '));
+}
+
 async function inlineCriticalCssImages(source: HTMLElement, clone: HTMLElement) {
   const cache = new Map<string, Promise<string>>();
   const pairs = [
@@ -152,11 +220,18 @@ async function inlineCriticalCssImages(source: HTMLElement, clone: HTMLElement) 
     return sourceNodes.flatMap((sourceNode, index) => properties.map(async (property) => {
       const cloneNode = cloneNodes[index];
       if (!cloneNode) return;
+      if (property === 'background-image') {
+        await inlineCssBackground(sourceNode, cloneNode, cache);
+        return;
+      }
       const value = window.getComputedStyle(sourceNode).getPropertyValue(property);
       if (!value.includes('url(')) return;
       cloneNode.style.setProperty(property, await inlineCssImageUrls(value, cache));
     }));
   }));
+
+  // Ensure every inlined background image is decoded before rasterising.
+  await Promise.all(Array.from(cache.values()).map(async (dataUrl) => decodeImageSize(await dataUrl)));
 }
 
 function waitForStablePaint() {
