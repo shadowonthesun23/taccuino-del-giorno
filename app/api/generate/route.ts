@@ -43,13 +43,14 @@ import { fetchVaticanSaints, type VaticanSaintCandidate } from '@/lib/vatican-sa
 
 export const maxDuration = 180;
 
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
-// Keep a stable, lighter model available when the primary model is busy or
-// returns a transient error. Both models support structured JSON responses.
-const FALLBACK_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+// gemini-2.5-flash was deprecated on 2026-12-01 and auto-routes to
+// gemini-3.5-flash-lite, so name the current primary explicitly and keep a
+// genuinely different fallback model for 503/quota periods.
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_GEMINI_MODEL = 'gemini-3.6-flash';
 // Keep each request bounded so retry, repair, and fallback can share the
 // global generation budget. The remaining time is computed per attempt.
-const GEMINI_ATTEMPT_TIMEOUT_MS = 45_000;
+const GEMINI_ATTEMPT_TIMEOUT_MS = 40_000;
 const GEMINI_GENERATION_BUDGET_MS = 165_000;
 const GEMINI_BUDGET_RESERVE_MS = 500;
 const GEMINI_AUTHOR_SEED_MAX_TIMEOUT_MS = 20_000;
@@ -58,9 +59,10 @@ const GEMINI_AUTHOR_SEED_MAX_TIMEOUT_MS = 20_000;
 const GEMINI_FINALIZATION_RESERVE_MS = 2_000;
 const GEMINI_MIN_REQUEST_TIMEOUT_MS = 4_000;
 const GEMINI_MIN_FALLBACK_TIMEOUT_MS = 8_000;
-const MAX_FULL_GENERATION_ATTEMPTS = 2;
+const MAX_FULL_GENERATION_ATTEMPTS = 4;
 const MAX_WORD_REPAIR_ATTEMPTS = 2;
-const RETRY_BACKOFF_MS = 250;
+const RETRY_BACKOFF_BASE_MS = 1_000;
+const RETRY_BACKOFF_MAX_MS = 8_000;
 const wikiquoteFetch = createPoliteCachedFetch({ serializedHosts: ['it.wikiquote.org'] });
 const leCitazioniFetch = createPoliteCachedFetch({ serializedHosts: ['le-citazioni.it'] });
 
@@ -175,9 +177,12 @@ function getUserFacingGenerationError(error: unknown): string {
   }
 }
 
-async function waitBeforeRetry(startedAt: number) {
+async function waitBeforeRetry(startedAt: number, attempt = 1) {
   const remainingMs = getRemainingGenerationMs(startedAt);
-  const delayMs = Math.min(RETRY_BACKOFF_MS, Math.max(0, remainingMs - GEMINI_BUDGET_RESERVE_MS - GEMINI_MIN_REQUEST_TIMEOUT_MS));
+  // Exponential backoff (1s, 2s, 4s, capped at 8s) so 503/429 overload
+  // periods get breathing room without eating the whole budget.
+  const backoffMs = Math.min(RETRY_BACKOFF_MAX_MS, RETRY_BACKOFF_BASE_MS * 2 ** Math.max(0, attempt - 1));
+  const delayMs = Math.min(backoffMs, Math.max(0, remainingMs - GEMINI_BUDGET_RESERVE_MS - GEMINI_MIN_REQUEST_TIMEOUT_MS));
   if (delayMs > 0) {
     await new Promise((resolve) => setTimeout(resolve, delayMs));
   }
@@ -901,8 +906,50 @@ async function regenerateDailyMusic(
   return repaired;
 }
 
+type GenerationLogEntry = {
+  data: string | null;
+  source: 'cron' | 'editor';
+  outcome: 'success' | 'failure' | 'skipped';
+  model: string | null;
+  error: string | null;
+  duration_ms: number;
+};
+
+// Persistent generation log: Vercel Hobby runtime logs expire after ~1 hour,
+// so every cron/editor outcome is recorded in Supabase. Preferred store is
+// the generation_log table (see supabase/migrations); until that migration
+// is applied, entries are appended (capped) to seasonal_artwork_config.
+// Logging must never break generation: all failures here are swallowed.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function recordGenerationLog(supabase: any, entry: GenerationLogEntry) {
+  try {
+    const { error } = await supabase.from('generation_log').insert(entry);
+    if (!error) return;
+    const { data, error: readError } = await supabase
+      .from('site_settings')
+      .select('seasonal_artwork_config')
+      .eq('id', 'global')
+      .maybeSingle();
+    if (readError || !data) return;
+    const config = (data.seasonal_artwork_config ?? {}) as Record<string, unknown>;
+    const previous = Array.isArray(config.generationLog) ? config.generationLog : [];
+    const generationLog = [...previous, { ...entry, at: new Date().toISOString() }].slice(-60);
+    await supabase
+      .from('site_settings')
+      .update({ seasonal_artwork_config: { ...config, generationLog } })
+      .eq('id', 'global');
+  } catch {
+    // Intentionally ignored: observability must not break generation.
+  }
+}
+
 async function handleGenerate(request: Request, allowEditorRequest: boolean) {
   const generationStartedAt = Date.now();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let logSupabase: any = null;
+  let logDataIso: string | null = null;
+  let logSource: 'cron' | 'editor' = 'editor';
+  let logModel: string | null = null;
 
   try {
     const requestUrl = new URL(request.url);
@@ -928,6 +975,8 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
       throw new Error('Configurazione Supabase incompleta: verifica NEXT_PUBLIC_SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY.');
     }
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    logSupabase = supabase;
+    logSource = isVercelCron ? 'cron' : 'editor';
 
     const dataParam = requestUrl.searchParams.get('data')?.trim();
     const forcedAuthor = isManualCall ? requestUrl.searchParams.get('autore')?.trim() ?? '' : '';
@@ -935,6 +984,7 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
     const { dataIso, dataDiOggiStr } = dataParam && /^\d{4}-\d{2}-\d{2}$/.test(dataParam)
       ? getDatePartsFromIso(dataParam)
       : getRomeDateParts();
+    logDataIso = dataIso;
 
     const readGenerationMode = async (): Promise<GenerationMode> => {
       const { data, error } = await supabase
@@ -965,7 +1015,28 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
 
     if (generationGuard.action === 'skip') {
       console.info(generationGuard.message);
+      await recordGenerationLog(supabase, {
+        data: dataIso, source: logSource, outcome: 'skipped', model: null,
+        error: generationGuard.reason, duration_ms: getElapsedGenerationMs(generationStartedAt),
+      });
       return Response.json({ ok: true, skipped: true, reason: generationGuard.reason });
+    }
+
+    // The 09:05 CET retry cron (after the Gemini free-tier quota reset at
+    // 09:00 CET) must never overwrite a day the night cron already made.
+    if (isVercelCron) {
+      const { data: existingDay } = await supabase
+        .from('contenuti_giornalieri')
+        .select('data')
+        .eq('data', dataIso)
+        .maybeSingle();
+      if (existingDay) {
+        await recordGenerationLog(supabase, {
+          data: dataIso, source: 'cron', outcome: 'skipped', model: null,
+          error: 'already-generated', duration_ms: getElapsedGenerationMs(generationStartedAt),
+        });
+        return Response.json({ ok: true, skipped: true, reason: 'already-generated' });
+      }
     }
     if (generationGuard.action === 'conflict') {
       return new Response(generationGuard.message, { status: 409 });
@@ -1028,6 +1099,7 @@ async function handleGenerate(request: Request, allowEditorRequest: boolean) {
       );
     }
     const modelCandidates = uniqueModelCandidates(process.env.GEMINI_MODEL);
+    logModel = modelCandidates[0] ?? null;
     const authorSeedAttemptBudget: AuthorSeedAttemptBudget = { remaining: 3 };
     const initialAuthorSeed = await generateInitialAuthorSeedWithRecovery(
       () => generateAuthorSeedWithTechnicalFallback(
@@ -1287,7 +1359,7 @@ Restituisci questo JSON:
 
           qualityFeedback = `\n\nLa proposta precedente è stata rifiutata perché ${allQualityIssues.join('; ')}. `
             + 'Rigenera l’intero JSON correggendo rigorosamente questi problemi.';
-          await waitBeforeRetry(generationStartedAt);
+          await waitBeforeRetry(generationStartedAt, fullGenerationAttempts);
           continue;
         }
 
@@ -1301,19 +1373,21 @@ Restituisci questo JSON:
         }
 
         logTechnicalError('generazione completa', modelName, error, generationStartedAt);
-        const fallbackModel = modelCandidates[modelIndex + 1];
         if (
           fullGenerationAttempts >= MAX_FULL_GENERATION_ATTEMPTS
-          || !fallbackModel
           || (getGeminiAttemptTimeout(generationStartedAt) ?? 0) < GEMINI_MIN_FALLBACK_TIMEOUT_MS
         ) {
           break;
         }
 
-        modelIndex += 1;
+        // Cycle primary -> fallback -> primary ... so transient 503/429
+        // periods get several chances across genuinely different models.
+        modelIndex = (modelIndex + 1) % modelCandidates.length;
+        const fallbackModel = modelCandidates[modelIndex];
+        logModel = fallbackModel;
         qualityFeedback = '';
         console.info(`Tentativo fallback Gemini... modello ${fallbackModel}; ${getGenerationTiming(generationStartedAt)}.`);
-        await waitBeforeRetry(generationStartedAt);
+        await waitBeforeRetry(generationStartedAt, fullGenerationAttempts);
       }
     }
 
@@ -1395,11 +1469,21 @@ Restituisci questo JSON:
     // may change the successful generation response.
     scheduleArchivePortraitVariant(dataIso, getGeneratedAuthor({ autore_giorno: finalizedData.autore_giorno }), supabase, after);
 
+    await recordGenerationLog(supabase, {
+      data: dataIso, source: logSource, outcome: 'success', model: logModel,
+      error: null, duration_ms: getElapsedGenerationMs(generationStartedAt),
+    });
     return new Response('Successo!');
   } catch (err) {
     const message = getUserFacingGenerationError(err);
 
     console.error(`Errore fatale in /api/generate; ${getGenerationTiming(generationStartedAt)}:`, err);
+    if (logSupabase) {
+      await recordGenerationLog(logSupabase, {
+        data: logDataIso, source: logSource, outcome: 'failure', model: logModel,
+        error: getSafeErrorMessage(err), duration_ms: getElapsedGenerationMs(generationStartedAt),
+      });
+    }
     return new Response(message, { status: 500 });
   }
 }

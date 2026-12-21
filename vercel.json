@@ -5,6 +5,10 @@
         {
             "path": "/api/generate",
             "schedule": "5 0 * * *"
+        },
+        {
+            "path": "/api/generate?retry=quota-reset",
+            "schedule": "5 8 * * *"
         }
     ]
 }
