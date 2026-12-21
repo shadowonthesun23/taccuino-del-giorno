@@ -44,10 +44,11 @@ import { fetchVaticanSaints, type VaticanSaintCandidate } from '@/lib/vatican-sa
 export const maxDuration = 180;
 
 // gemini-2.5-flash was deprecated on 2026-12-01 and auto-routes to
-// gemini-3.5-flash-lite, so name the current primary explicitly and keep a
-// genuinely different fallback model for 503/quota periods.
-const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
-const FALLBACK_GEMINI_MODEL = 'gemini-3.6-flash';
+// gemini-3.5-flash-lite. Primary is the stronger free-tier Flash for
+// editorial quality; fallback is a genuinely different free-tier model
+// (also used first for the cheaper author-seed step) for 503/quota periods.
+const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+const FALLBACK_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 // Keep each request bounded so retry, repair, and fallback can share the
 // global generation budget. The remaining time is computed per attempt.
 const GEMINI_ATTEMPT_TIMEOUT_MS = 40_000;
