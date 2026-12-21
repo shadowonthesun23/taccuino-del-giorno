@@ -3,6 +3,7 @@ import {
   isImageContentType,
   trustedImageRedirectUrl,
   trustedImageUrl,
+  legacyImageCandidateUrls,
 } from '@/lib/remote-images';
 import { rateLimit } from '@/lib/request-guard';
 
@@ -60,16 +61,19 @@ export async function GET(request: Request) {
 
   let upstream: Response | null = null;
   let lastError: unknown = null;
-  for (const userAgent of USER_AGENTS) {
+  for (const candidateUrl of legacyImageCandidateUrls(imageUrl)) {
+   for (const userAgent of USER_AGENTS) {
     try {
-      upstream = await fetchUpstream(imageUrl, userAgent);
+      upstream = await fetchUpstream(candidateUrl, userAgent);
       if (upstream.ok && upstream.body) break;
-      lastError = new Error(`Upstream ${upstream.status} from ${imageUrl.hostname}`);
+      lastError = new Error(`Upstream ${upstream.status} from ${candidateUrl.hostname}`);
       upstream = null;
     } catch (error) {
       lastError = error;
       upstream = null;
     }
+   }
+   if (upstream?.ok && upstream.body) break;
   }
 
   if (!upstream?.ok || !upstream.body) {

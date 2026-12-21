@@ -86,6 +86,27 @@ export function trustedImageRedirectUrl(currentUrl: URL, location: string | null
   }
 }
 
+// The xvbydgrauyntuqzrbnhs Supabase project no longer resolves in DNS
+// (getaddrinfo ENOTFOUND from Vercel, 21 Dec 2026), but some clients still
+// hold artwork URLs pointing at it. Rewrite known files to their current
+// equivalents on the live Day Atlas project; unknown files fall back to the
+// same storage path on the live project.
+const LEGACY_ARTWORK_REWRITES: Record<string, string> = {
+  '/storage/v1/object/public/artwork-images/winter-deluge-poussin.webp':
+    'https://qpfgsfnfyyegeplkdacr.supabase.co/storage/v1/object/public/seasonal-artwork/seasonal/seasonal-505ab005-62c1-588f-baf9-c9e928b15b62/poussin-hiver-deluge-originale-9e4bc20a.webp',
+};
+
+export function legacyImageCandidateUrls(url: URL): URL[] {
+  if (url.hostname !== 'xvbydgrauyntuqzrbnhs.supabase.co') return [url];
+  const candidates: URL[] = [];
+  const mapped = LEGACY_ARTWORK_REWRITES[url.pathname];
+  if (mapped) candidates.push(new URL(mapped));
+  const samePath = new URL(url.toString());
+  samePath.hostname = 'qpfgsfnfyyegeplkdacr.supabase.co';
+  candidates.push(samePath);
+  return candidates;
+}
+
 export function isImageContentType(contentType: string | null) {
   return Boolean(contentType?.toLowerCase().startsWith('image/'));
 }
