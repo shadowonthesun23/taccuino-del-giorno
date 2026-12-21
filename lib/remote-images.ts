@@ -62,8 +62,23 @@ export function trustedImageRedirectUrl(currentUrl: URL, location: string | null
       && !redirectUrl.password
       && redirectUrl.hostname.endsWith('.us.archive.org')
       && redirectUrl.pathname === '/view_archive.php';
+    // Supabase Storage may redirect a public object from the project gateway
+    // (<ref>.supabase.co) to the direct storage host (<ref>.storage.supabase.co).
+    // Allow only the same project ref and only storage paths.
+    const supabaseRef = currentUrl.hostname.endsWith('.supabase.co')
+      ? currentUrl.hostname.slice(0, -'.supabase.co'.length)
+      : null;
+    const isSupabaseStorageRedirect = Boolean(supabaseRef)
+      && !supabaseRef!.includes('.')
+      && redirectUrl.protocol === 'https:'
+      && !redirectUrl.username
+      && !redirectUrl.password
+      && redirectUrl.hostname === `${supabaseRef}.storage.supabase.co`
+      && redirectUrl.pathname.startsWith('/storage/v1/');
 
-    return (isOpenLibraryCover && isOpenLibraryArchiveAsset) || isArchiveDeliveryAsset
+    return (isOpenLibraryCover && isOpenLibraryArchiveAsset)
+      || isArchiveDeliveryAsset
+      || isSupabaseStorageRedirect
       ? redirectUrl
       : null;
   } catch {
