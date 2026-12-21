@@ -79,7 +79,9 @@ function waitForImage(image: HTMLImageElement) {
 }
 
 async function waitForImages(root: HTMLElement) {
-  await Promise.all(Array.from(root.querySelectorAll<HTMLImageElement>('img')).map(waitForImage));
+  // A broken source image (e.g. a dead legacy host) must not abort the
+  // export: inlineCloneImages re-fetches every image through the proxy.
+  await Promise.allSettled(Array.from(root.querySelectorAll<HTMLImageElement>('img')).map(waitForImage));
 }
 
 function resolveImageSource(source: string) {
@@ -91,7 +93,7 @@ function resolveImageSource(source: string) {
 async function fetchImageDataUrl(source: string) {
   if (/^data:image\//iu.test(source)) return source;
   const response = await fetch(/^blob:/iu.test(source) ? source : resolveImageSource(source), {
-    cache: 'force-cache',
+    cache: 'no-cache',
     credentials: 'same-origin',
   });
   if (!response.ok) throw new Error(`Risorsa grafica non recuperabile (HTTP ${response.status}).`);
@@ -256,7 +258,7 @@ export async function downloadMuseumRoom(
   const cssHeight = source.clientHeight || window.innerHeight;
   const exportSize = getMuseumRoomExportSize(cssWidth, cssHeight);
   const backgroundColor = window.getComputedStyle(source).backgroundColor || '#494b3c';
-  const fontEmbedCSS = await getFontEmbedCSS(source);
+  const fontEmbedCSS = await getFontEmbedCSS(source).catch(() => undefined);
   const clone = prepareExportClone(source, cssWidth, cssHeight);
   const exportFrame = document.createElement('div');
   Object.assign(exportFrame.style, {
