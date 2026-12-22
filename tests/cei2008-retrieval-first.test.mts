@@ -7,10 +7,7 @@ import {
   parseCei2008Reference,
   type Cei2008PassageResult,
 } from '../lib/cei2008.ts';
-import {
-  Cei2008FinalizationError,
-  finalizeGeneratedBible,
-} from '../lib/finalize-generated-bible.ts';
+import { finalizeGeneratedBible } from '../lib/finalize-generated-bible.ts';
 import { buildDailyFigureSeedPrompt, DAILY_FIGURE_EDITORIAL_RULES } from '../lib/daily-figure.ts';
 
 const fixture = () => readFile(
@@ -53,8 +50,9 @@ test('a normalizable reference with typographic dash retrieves CEI 2008', async 
   }
 });
 
-test('failed retrieval prevents the persistence path from being reached', async () => {
-  let upsertReached = false;
+test('failed retrieval keeps the generated content and warns instead of aborting', async () => {
+  let attempts = 0;
+  const warnings: string[] = [];
   const failedPassage: Cei2008PassageResult = {
     ok: false,
     reference: null,
@@ -65,16 +63,22 @@ test('failed retrieval prevents the persistence path from being reached', async 
     error: { code: 'invalid_reference', message: 'Riferimento non valido.' },
   };
 
-  await assert.rejects(async () => {
-    const finalized = await finalizeGeneratedBible(
-      { bibbia: { testo: 'Testo Gemini', fonte: 'riferimento inventato' } },
-      { fetchPassage: async () => failedPassage },
-    );
-    upsertReached = true;
-    return finalized;
-  }, Cei2008FinalizationError);
+  const finalized = await finalizeGeneratedBible(
+    { bibbia: { testo: '', fonte: 'riferimento inventato', nota: 'Nota conservata.' } },
+    {
+      fetchPassage: async () => { attempts += 1; return failedPassage; },
+      onWarning: (warning) => warnings.push(warning),
+    },
+  );
 
-  assert.equal(upsertReached, false);
+  // The day still saves (persistence path stays reachable) with the
+  // generated bible content untouched and no false CEI attribution.
+  assert.equal(finalized.bibbia.testo, '');
+  assert.equal(finalized.bibbia.fonte, 'riferimento inventato');
+  assert.equal(finalized.bibbia.nota, 'Nota conservata.');
+  assert.equal(attempts, 1, 'a non-transient failure is not retried');
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /invalid_reference/u);
 });
 
 test('incomplete verse ranges fail structurally', async () => {
@@ -119,20 +123,51 @@ test('an ambiguous duplicate verse fails structurally', async () => {
   }
 });
 
-test('an HTTP failure is structured and cannot preserve generated text', async () => {
+test('an HTTP failure is structured, retried once, then falls back softly', async () => {
   const result = await fetchCei2008Passage('Proverbi 2,1', {
     fetch: async () => new Response('upstream unavailable', { status: 503 }),
   });
   assert.equal(result.ok, false);
   if (!result.ok) assert.equal(result.error.code, 'http_error');
 
-  await assert.rejects(
-    finalizeGeneratedBible(
-      { bibbia: { testo: 'Testo Gemini', fonte: 'Proverbi 2,1' } },
-      { fetchPassage: async () => result },
-    ),
-    Cei2008FinalizationError,
+  let attempts = 0;
+  const warnings: string[] = [];
+  const finalized = await finalizeGeneratedBible(
+    { bibbia: { testo: '', fonte: 'Proverbi 2,1', nota: 'Nota conservata.' } },
+    {
+      fetchPassage: async () => { attempts += 1; return result; },
+      retryDelayMs: 0,
+      onWarning: (warning) => warnings.push(warning),
+    },
   );
+
+  assert.equal(attempts, 2, 'a transient HTTP failure gets exactly one retry');
+  assert.equal(finalized.bibbia.testo, '');
+  assert.equal(finalized.bibbia.fonte, 'Proverbi 2,1');
+  assert.doesNotMatch(finalized.bibbia.fonte, /CEI 2008/u);
+  assert.equal(finalized.bibbia.nota, 'Nota conservata.');
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /http_error/u);
+});
+
+test('a CEI timeout on the first attempt can still succeed on retry', async () => {
+  const html = await fixture();
+  let attempts = 0;
+  const finalized = await finalizeGeneratedBible(
+    { bibbia: { testo: '', fonte: 'Proverbi 2,1-2' } },
+    {
+      retryDelayMs: 0,
+      fetch: async () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error('The operation was aborted due to timeout');
+        return new Response(html, { status: 200 });
+      },
+    },
+  );
+
+  assert.equal(attempts, 2);
+  assert.match(finalized.bibbia.testo, /Figlio mio/u);
+  assert.equal(finalized.bibbia.fonte, 'Proverbi 2,1-2 — CEI 2008');
 });
 
 test('the parser excludes headings, notes, navigation and verse numbers', async () => {

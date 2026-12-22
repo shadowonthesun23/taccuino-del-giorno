@@ -1400,6 +1400,7 @@ Restituisci questo JSON:
     const candidateForFinalization = generatedData;
 
     let finalizedData: GeneratedDailyData;
+    let ceiWarning: string | null = null;
     try {
       generatedData = await finalizeGeneratedPoem(candidateForFinalization, {
         timeoutMs: 10_000,
@@ -1415,9 +1416,15 @@ Restituisci questo JSON:
           ].map((candidate) => candidate.source?.trim() ?? '').filter(Boolean))].slice(0, 6);
         },
       });
-      finalizedData = await finalizeGeneratedBible(generatedData, { timeoutMs: 8_000 });
+      // CEI finalization is failure-safe: a BibbiaEdu timeout/outage keeps
+      // the generated bible content and only records a warning, it must
+      // never abort the whole generation (22 Dec 2026 night run).
+      finalizedData = await finalizeGeneratedBible(generatedData, {
+        timeoutMs: 4_000,
+        onWarning: (warning) => { ceiWarning = warning; },
+      });
       const finalizedPoemText = typeof finalizedData.poesia?.testo === 'string' ? finalizedData.poesia.testo : '';
-      console.info(`${finalizedPoemText.trim() ? 'Poesia autenticata da fonti server' : 'Poesia non reperita nemmeno nei fallback verificati'} e passaggio BibbiaEdu CEI 2008 finalizzati prima dell'upsert; ${getGenerationTiming(generationStartedAt)}.`);
+      console.info(`${finalizedPoemText.trim() ? 'Poesia autenticata da fonti server' : 'Poesia non reperita nemmeno nei fallback verificati'}${ceiWarning ? ', passaggio CEI 2008 non recuperato (avviso nel log di generazione)' : ' e passaggio BibbiaEdu CEI 2008 finalizzati'} prima dell'upsert; ${getGenerationTiming(generationStartedAt)}.`);
     } catch (error) {
       console.error(
         `Finalizzazione contenuti autenticati interrotta prima dell'upsert: ${getSafeErrorMessage(error)}`,
@@ -1472,7 +1479,9 @@ Restituisci questo JSON:
 
     await recordGenerationLog(supabase, {
       data: dataIso, source: logSource, outcome: 'success', model: logModel,
-      error: null, duration_ms: getElapsedGenerationMs(generationStartedAt),
+      // A soft CEI failure still succeeds, but stays visible in the log.
+      error: ceiWarning ? `warning: ${ceiWarning}` : null,
+      duration_ms: getElapsedGenerationMs(generationStartedAt),
     });
     return new Response('Successo!');
   } catch (err) {

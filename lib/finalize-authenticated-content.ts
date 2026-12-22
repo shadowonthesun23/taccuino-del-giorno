@@ -7,7 +7,7 @@ export async function finalizeAuthenticatedContent<T extends Record<string, unkn
 ): Promise<T> {
   const [quoteData, bibleData] = await Promise.all([
     finalizeGeneratedQuote(generatedData, options),
-    finalizeGeneratedBible(generatedData, { timeoutMs: options.timeoutMs ?? 8_000 }),
+    finalizeGeneratedBible(generatedData, { timeoutMs: options.timeoutMs ?? 4_000 }),
   ]);
   return { ...bibleData, citazione: quoteData.citazione };
 }
