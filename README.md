@@ -1,5 +1,7 @@
 # Day Atlas — Il giorno da custodire
 
+![Day Atlas — Il giorno da custodire](docs/og-image.png)
+
 **Day Atlas** è un archivio culturale quotidiano, pubblico e gratuito:
 ogni giorno una pagina da custodire, costruita intorno a una figura nata
 in quel giorno — di solito un autore letterario, talvolta un artista o un
