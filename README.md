@@ -1,49 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Day Atlas — Il giorno da custodire
 
-## Getting Started
+**Day Atlas** è un archivio culturale quotidiano, pubblico e gratuito:
+ogni giorno una pagina da custodire, costruita intorno a una figura nata
+in quel giorno — di solito un autore letterario, talvolta un artista o un
+musicista — con la sua opera, una citazione, la parola del giorno con
+etimologia e definizione, un versetto biblico, eventi storici e una
+galleria di dipinti stagionali in rotazione.
 
-First, run the development server:
+Sito: https://dayatlas.vercel.app
+
+## Il progetto
+
+Day Atlas è mantenuto da un singolo sviluppatore e aggiornato ogni giorno.
+I contenuti giornalieri vivono in un database Supabase e vengono generati
+da automazioni editoriali con revisione manuale: l'autore del giorno è
+preferibilmente nato in quella data, le citazioni sono passi completi e di
+senso compiuto, la parola del giorno è scelta perché non scontata, a volte
+desueta, mai banale. Le stagioni hanno ciascuna la propria galleria di
+dipinti, con schede curatoriali e dettagli ingrandibili delle opere.
+
+## Stack tecnico
+
+- **Next.js** (App Router) e **React**, **TypeScript**
+- **Tailwind CSS**
+- **Supabase** per i contenuti giornalieri e la configurazione del sito
+- Deploy su **Vercel**, collegato al repository GitHub
+- Suite di test automatizzati a copertura delle logiche editoriali e di
+  generazione dei contenuti
+
+## Sviluppo locale
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Servono le variabili d'ambiente per Supabase, da configurare in locale:
+nessuna chiave è inclusa nel repository.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Licenza
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Il codice è rilasciato con licenza MIT (vedi `LICENSE`).
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-
-## Accesso editor
-
-La pagina `/editor` è un’area riservata: l’accesso avviene con Supabase Auth e le API editoriali verificano anche l’UUID dell’utente autorizzato lato server.
-
-Per abilitarla:
-
-1. Crea un solo utente in Supabase, nella sezione Authentication → Users, con email e password.
-2. Copia l’UUID dell’utente e aggiungilo alle variabili d’ambiente locali e di Vercel come `EDITOR_USER_ID`.
-3. Mantieni `SUPABASE_SERVICE_ROLE_KEY` e `CRON_SECRET` esclusivamente nelle variabili server-side. Non inserirli nel browser o in `NEXT_PUBLIC_*`.
-4. Se non vuoi nuove registrazioni nel progetto Supabase, disattiva la registrazione pubblica nelle impostazioni Authentication.
-
-Sono già necessarie anche `NEXT_PUBLIC_SUPABASE_URL` e la chiave pubblica Supabase (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` oppure l’attuale `NEXT_PUBLIC_SUPABASE_ANON_KEY`). Il cron di `/api/generate` continua a usare `CRON_SECRET` senza passare dall’area editor.
+I contenuti editoriali, i testi curati e le immagini restano dei rispettivi
+titolari: le opere d'arte riprodotte sono in pubblico dominio o usate secondo
+le rispettive licenze, e la licenza MIT sul codice non si estende a essi.
