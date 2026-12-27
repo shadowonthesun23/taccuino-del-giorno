@@ -17,7 +17,15 @@ export interface SaintArtworkCredit {
 }
 
 function cleanCreditValue(value: unknown) {
-  return normalizeEditorialMediaAttribution(value);
+  // Wikimedia Commons extmetadata sometimes appends structured-data
+  // statements to the plain title/author, e.g.
+  // 'The Apostle Saint John title QS:P1476,en:"..." label QS:Len,"..."'.
+  // Keep only the human-readable part before those markers.
+  return normalizeEditorialMediaAttribution(value)
+    .replace(/\s+(?:title|label)\s+QS:.*$/i, '')
+    .replace(/\s+QS:[A-Za-z0-9:]+.*$/i, '')
+    .replace(/^["“]|["”]$/g, '')
+    .trim();
 }
 
 function safeSourceHref(value: unknown, imageUrl: string) {

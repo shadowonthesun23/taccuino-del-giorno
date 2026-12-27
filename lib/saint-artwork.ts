@@ -92,6 +92,19 @@ function metadataValue(metadata: JsonRecord | null, key: string): string {
   return stripHtml(asRecord(metadata?.[key])?.value);
 }
 
+// Commons extmetadata sometimes appends structured-data statements to the
+// plain ObjectName/Artist, e.g. 'The Apostle Saint John Evangelista title
+// QS:P1476,en:"..." label QS:Len,"..." label QS:Les,"..."'. Keep only the
+// human-readable part before those markers, otherwise the credit line
+// becomes an unreadable wall of text over the saint photo.
+function cleanCommonsMetadata(value: string): string {
+  return value
+    .replace(/\s+(?:title|label)\s+QS:.*$/i, '')
+    .replace(/\s+QS:[A-Za-z0-9:]+.*$/i, '')
+    .replace(/^["“]|["”]$/g, '')
+    .trim();
+}
+
 function isAllowedLicense(license: string): boolean {
   const normalized = license.toLowerCase();
   return ALLOWED_LICENSE_TERMS.some((term) => normalized.includes(term));
@@ -154,8 +167,11 @@ async function commonsArtwork(filename: string): Promise<SaintArtwork | null> {
   return {
     imageUrl,
     sourceUrl: asString(imageInfo?.descriptionurl) || 'https://commons.wikimedia.org/',
-    title: metadataValue(metadata, 'ObjectName') || filename.replace(/_/g, ' '),
-    author: metadataValue(metadata, 'Artist') || metadataValue(metadata, 'Credit'),
+    title: cleanCommonsMetadata(metadataValue(metadata, 'ObjectName'))
+      || filename.replace(/_/g, ' '),
+    author: cleanCommonsMetadata(
+      metadataValue(metadata, 'Artist') || metadataValue(metadata, 'Credit')
+    ),
     license,
     licenseUrl: metadataValue(metadata, 'LicenseUrl'),
     source: 'wikimedia',

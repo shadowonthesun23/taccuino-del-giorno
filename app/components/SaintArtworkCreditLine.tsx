@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import type { SaintArtwork } from '@/lib/saint-artwork';
 import type { EditorialMediaOverrides } from '@/lib/editorial-media';
 import type { LanguageCode } from '@/lib/types';
@@ -14,6 +14,17 @@ const LABELS: Record<LanguageCode, string> = {
   DE: 'Kunstwerk',
   ES: 'Iconografía',
   PT: 'Obra de arte',
+};
+
+// The credit sits absolutely at the card's bottom edge, so an unbounded
+// caption grows upward over the saint photo. Clamp it to two lines; the
+// full text stays available via title/aria-label and the source link.
+const CREDIT_CLAMP_STYLE: CSSProperties = {
+  display: '-webkit-box',
+  WebkitBoxOrient: 'vertical',
+  WebkitLineClamp: 2,
+  overflow: 'hidden',
+  maxWidth: '100%',
 };
 
 export default function SaintArtworkCreditLine({
@@ -57,6 +68,8 @@ export default function SaintArtworkCreditLine({
         target="_blank"
         rel="noopener noreferrer"
         className="saint-card-credit"
+        style={CREDIT_CLAMP_STYLE}
+        title={accessibleText}
         aria-label={accessibleText}
       >
         {caption}
@@ -65,7 +78,13 @@ export default function SaintArtworkCreditLine({
   }
 
   return (
-    <span className="saint-card-credit" role="note" aria-label={accessibleText}>
+    <span
+      className="saint-card-credit"
+      style={CREDIT_CLAMP_STYLE}
+      title={accessibleText}
+      role="note"
+      aria-label={accessibleText}
+    >
       {caption}
     </span>
   );
