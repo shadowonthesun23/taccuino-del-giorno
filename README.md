@@ -21,6 +21,14 @@ senso compiuto, la parola del giorno è scelta perché non scontata, a volte
 desueta, mai banale. Le stagioni hanno ciascuna la propria galleria di
 dipinti, con schede curatoriali e dettagli ingrandibili delle opere.
 
+## Uno sguardo
+![La pagina del giorno](docs/home.jpg)
+*La pagina del giorno: figura, parola, poesia, santo e opera stagionale.*
+![La cartolina del giorno, fronte](docs/cartolina-fronte.jpg)
+![La cartolina del giorno, retro](docs/cartolina-retro.jpg)
+*La cartolina del giorno, fronte e retro, scaricabile dal sito.*
+![Il piede della pagina con i marchi Day Atlas](docs/footer.jpg)
+
 ## Stack tecnico
 
 - **Next.js** (App Router) e **React**, **TypeScript**
