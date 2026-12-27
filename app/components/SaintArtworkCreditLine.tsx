@@ -19,12 +19,17 @@ const LABELS: Record<LanguageCode, string> = {
 // The credit sits absolutely at the card's bottom edge, so an unbounded
 // caption grows upward over the saint photo. Clamp it to two lines; the
 // full text stays available via title/aria-label and the source link.
+// Its width also stops short of the mounted-slide polaroid anchored at
+// the card's right edge (same reserve as the saints copy column), so the
+// credit wraps in the free space instead of running under the polaroid
+// and colliding with its handwritten caption. The 58% floor keeps it
+// readable on narrow screens, where the polaroid sits in normal flow.
 const CREDIT_CLAMP_STYLE: CSSProperties = {
   display: '-webkit-box',
   WebkitBoxOrient: 'vertical',
   WebkitLineClamp: 2,
   overflow: 'hidden',
-  maxWidth: '100%',
+  maxWidth: 'min(100%, max(58%, calc(100% - clamp(12.5rem, 22vw, 16rem))))',
 };
 
 export default function SaintArtworkCreditLine({
